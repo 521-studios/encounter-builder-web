@@ -2,14 +2,14 @@
 // through the edge (the shared request() attaches X-Access-Token, which pfsrd2
 // ignores). Used to search monsters and load full stat blocks for rendering.
 //
-// Note: pfsrd2 game_ids here are "Monsters:3028" / "NPCs:3025" form — this is the
-// id the API looks entries up by, and exactly what the encounter monster ref
-// stores so a later view can re-fetch the same creature.
+// Note: a ref stores the game_id the API returned when it was picked: an md5, or,
+// for creatures picked before pfsrd2's content-addressed ids, the old
+// "Monsters:3028" / "NPCs:3025" form, which the API still resolves via aliases.
 import { request, buildHeaders, bodyHash } from './client.js'
 import { getToken } from './token.js'
 import { config } from '../config.js'
 
-// pfsrd2 game ids look like "Monsters:2382" — the colon is part of the id and
+// Old-form pfsrd2 ids look like "Monsters:2382": the colon is part of the id and
 // the API matches on the RAW colon (encoding it to %3A 404s). Encode everything
 // else but keep the colon, matching the pfsrd2-display harness.
 function gameIdPath(gameId) {

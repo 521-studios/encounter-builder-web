@@ -1,17 +1,18 @@
-// OIDC Authorization Code + PKCE against lets-roll's Doorkeeper provider.
+// OIDC Authorization Code + PKCE against the env's provider (VITE_OIDC_AUTHORITY):
+// auth-service, or lets-roll's Doorkeeper where an env hasn't moved yet.
 //
-// lets-roll issues RS256 JWT *access tokens* (access_token_generator '::Oidc')
-// with aud = the client_id, verifiable via the provider's JWKS — that is the
-// token the cluster APIs (encounter-builder-api) verify. So the bearer we send
-// to the API is `user.access_token`, not the id_token. Access tokens expire in
-// 15 min and refresh tokens are issued, so automaticSilentRenew keeps a working
-// session across a long encounter-building sitting.
+// Both issue RS256 JWT *access tokens* with aud = the client_id, verifiable via
+// the provider's JWKS: the token the cluster APIs (encounter-builder-api)
+// verify. So the bearer we send to the API is `user.access_token`, not the
+// id_token. Access tokens expire in 15 min and refresh tokens are issued
+// (auth-service always adds offline_access), so automaticSilentRenew keeps a
+// working session across a long encounter-building sitting.
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
 
 if (!config.authority) {
   // Fail loud: a missing authority silently breaks login otherwise.
-  throw new Error('VITE_OIDC_AUTHORITY is required (the lets-roll issuer URL)')
+  throw new Error('VITE_OIDC_AUTHORITY is required (the OIDC issuer URL)')
 }
 
 // Derived from the current origin so the same build works on localhost, staging,

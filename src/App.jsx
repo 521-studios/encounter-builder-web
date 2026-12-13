@@ -214,7 +214,7 @@ export default function App() {
       {status === 'loading' && <p>Loading…</p>}
       {status === 'anon' && (
         <div className="signin">
-          <button className="primary" onClick={() => login()}>Sign in with lets-roll</button>
+          <button className="primary" onClick={() => login()}>Sign in</button>
           <button className="link" onClick={() => enterAnon(false)}>Use without signing in</button>
           <p className="signin-note">
             No account needed — build an encounter with the full Pathfinder 2e bestiary and stat blocks.
