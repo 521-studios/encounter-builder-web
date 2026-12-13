@@ -45,7 +45,8 @@ jobs:
 
       - name: Build SPA
         env:
-          VITE_OIDC_AUTHORITY: https://lets-roll.staging.521studios.com
+          # cy73.24: staging sign-in is on auth-service; lets-roll stays its own host.
+          VITE_OIDC_AUTHORITY: https://auth.staging.521studios.com
           VITE_LETS_ROLL_URL: https://lets-roll.staging.521studios.com
         run: |
           # npm pins the public pfsrd2-display git dep as git+ssh; CI has no ssh

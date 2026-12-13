@@ -8,8 +8,9 @@ export function creds() {
   return { email, password }
 }
 
-// Drive the full OIDC Authorization-Code+PKCE login: SPA "Sign in" → lets-roll
-// Devise form → back to the SPA authed, campaigns loaded. Reusable across specs.
+// Drive the full OIDC Authorization-Code+PKCE login: SPA "Sign in" → the
+// provider's form (auth-service #email/#password, or lets-roll Devise #user_*
+// where an env still signs in there) → back to the SPA authed, campaigns loaded.
 export async function login(page, baseURL) {
   await page.goto(baseURL, { waitUntil: 'domcontentloaded' })
 
@@ -18,9 +19,10 @@ export async function login(page, baseURL) {
   await signIn.click()
 
   const { email, password } = creds()
-  await page.locator('#user_email').waitFor({ timeout: 20_000 })
-  await page.locator('#user_email').fill(email)
-  await page.locator('#user_password').fill(password)
+  const emailField = page.locator('#email, #user_email')
+  await emailField.waitFor({ timeout: 20_000 })
+  await emailField.fill(email)
+  await page.locator('#password, #user_password').fill(password)
   await page.locator('input[type="submit"], button[type="submit"]').first().click()
 
   await page.waitForURL((u) => u.toString().startsWith(baseURL), { timeout: 20_000 })

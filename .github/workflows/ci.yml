@@ -27,7 +27,7 @@ jobs:
       - name: Build
         env:
           # CI just verifies the build compiles; a real authority is baked per-env at deploy.
-          VITE_OIDC_AUTHORITY: https://lets-roll.staging.521studios.com
+          VITE_OIDC_AUTHORITY: https://auth.staging.521studios.com
         run: npm run build
 
       - name: Test

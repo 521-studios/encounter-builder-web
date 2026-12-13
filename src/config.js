@@ -5,7 +5,7 @@
 const env = import.meta.env ?? {}
 
 export const config = {
-  // The lets-roll issuer, baked per-env via VITE_OIDC_AUTHORITY at build time.
+  // The OIDC issuer (auth-service, or lets-roll before an env's cut-over), baked per-env at build time.
   authority: env.VITE_OIDC_AUTHORITY,
   // lets-roll's own host (its /api/v1 and game pages). The issuer today, but not
   // after the auth-service cut-over (we5k.2.6), so it's its own setting.
