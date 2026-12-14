@@ -372,7 +372,13 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .monster-expand { background: none; border: none; padding: 0; margin: 0; color: inherit; font-family: inherit; font-size: inherit; cursor: pointer; text-align: left; }
 .monster-expand:hover { color: var(--accent); }
 .monster-header-level { font-weight: 700; white-space: nowrap; color: var(--gold); }
-.monster-header-source, .monster-header-init, .monster-header-loading { font-size: 0.85em; color: var(--muted); }
+.monster-header-source, .monster-header-init, .monster-header-identity, .monster-header-loading { font-size: 0.85em; color: var(--muted); }
+/* hzg8: a GM-set value reads as changed, like a template's highlight. */
+.monster-header-init.overridden { color: var(--accent); }
+.instance-overrides { margin: 0.5rem 0; }
+.instance-overrides-fields, .tweak { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
+.instance-overrides-fields input { flex: 1; min-width: 8rem; }
+.tweak-delta { width: 5rem; }
 .monster-kills { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; font-size: 0.9em; }
 .statblock {
   background: var(--card);
