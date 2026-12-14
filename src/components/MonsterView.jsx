@@ -54,9 +54,12 @@ export default function MonsterView({ monster, onChange, disabled }) {
   const [templates, setTemplates] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  // The latest monster prop and overrides-apply sequence, for writes that land after an await.
+  const [layerError, setLayerError] = useState(null) // an overrides apply failed: shown inline, view kept
+  // The latest monster prop, overrides and overrides-apply sequence, for writes that
+  // land after an await (a stale apply must not persist old overrides or an old stack).
   const latest = useRef(monster)
   latest.current = monster
+  const ovRef = useRef(overrides)
   const seq = useRef(0)
 
   // Load the base creature and rebuild the applied-template stack from the ref by
@@ -71,8 +74,11 @@ export default function MonsterView({ monster, onChange, disabled }) {
     setStack([])
     setLayer(null)
     setError(null)
+    setLayerError(null)
+    seq.current++ // drop any apply still in flight for the previous creature
     const ov = overridesOf(ref)
     setOverrides(ov)
+    ovRef.current = ov
     ;(async () => {
       try {
         const b = await pfsrd2.entryFull(baseGameId)
@@ -129,16 +135,21 @@ export default function MonsterView({ monster, onChange, disabled }) {
     onChange({ ...latest.current, ref: buildMonsterRef(baseGameId, nextStack, nextOverrides, resolved) })
   }
 
-  // Re-apply the overrides over a new top creature and persist; a later call wins.
-  async function relayer(nextStack, nextOverrides, nextTop) {
+  // The stack below the overrides changed (or their tweaks did): persist at once with
+  // the new top as the snapshot, then re-apply the tweaks over it and persist the
+  // layered result. A later call wins; the overrides persisted are always the latest.
+  async function relayer(nextStack, nextTop) {
     const mine = ++seq.current
+    setLayer(null) // the old layer's patches were computed against the old top
+    setLayerError(null)
+    persist(nextStack, ovRef.current, nextTop)
     try {
-      const l = await applyOverrides(nextTop, nextOverrides)
-      if (mine !== seq.current) return
+      const l = await applyOverrides(nextTop, ovRef.current)
+      if (mine !== seq.current || !l) return
       setLayer(l)
-      persist(nextStack, nextOverrides, l?.creature || nextTop)
+      persist(nextStack, ovRef.current, l.creature)
     } catch (e) {
-      if (mine === seq.current) setError(errorMessage(e))
+      if (mine === seq.current) setLayerError(errorMessage(e))
     }
   }
 
@@ -162,7 +173,7 @@ export default function MonsterView({ monster, onChange, disabled }) {
         },
       ]
       setStack(next)
-      await relayer(next, overrides, applied.creature)
+      await relayer(next, applied.creature)
     } catch (e) {
       setError(errorMessage(e))
     }
@@ -172,17 +183,19 @@ export default function MonsterView({ monster, onChange, disabled }) {
   function onRemoveLast() {
     const next = stack.slice(0, -1)
     setStack(next)
-    relayer(next, overrides, next.length ? next[next.length - 1].creature : base)
+    relayer(next, next.length ? next[next.length - 1].creature : base)
   }
   function onClearAll() {
     setStack([])
-    relayer([], overrides, base)
+    relayer([], base)
   }
 
   function onOverridesChange(next) {
+    const tweaksChanged = tweaksKey(next) !== tweaksKey(ovRef.current)
     setOverrides(next)
-    persist(stack, next, current) // text edits need nothing more; keeps a tweak edit if its apply fails
-    if (tweaksKey(next) !== tweaksKey(overrides)) relayer(stack, next, top)
+    ovRef.current = next
+    if (tweaksChanged) relayer(stack, top)
+    else persist(stack, next, current) // text-only edit: the current layer still holds
   }
 
   if (error) return <p className="error">Could not load stat block: {error}</p>
@@ -206,6 +219,7 @@ export default function MonsterView({ monster, onChange, disabled }) {
           <InstanceOverrides overrides={overrides} unmatched={unmatchedTweaks(overrides, top)} onChange={onOverridesChange} />
         </>
       )}
+      {layerError && <p className="error">Could not apply the overrides' tweaks: {layerError}</p>}
       <div className="statblock">
         <CreatureStatBlock
           data={nick ? { ...current, name: nick } : current}

@@ -36,6 +36,8 @@ test('overridesTemplate turns tweaks into adjustment effects on the right paths'
       { stat: 'Will', delta: 3 },
       { stat: "Lore (Gorum's)", delta: 1 },
       { stat: 'Athletics', delta: 0 }, // inert, dropped
+      { stat: 'Athletics', delta: '1e999' }, // non-finite, dropped
+      { stat: 'constructor', delta: 1 }, // not a fixed stat: a (missing) skill
     ],
   })
   const effects = t.monster_template.changes.map((c) => c.effects[0])
@@ -47,11 +49,12 @@ test('overridesTemplate turns tweaks into adjustment effects on the right paths'
       ['adjustment', '$.defense.ac.value', 1],
       ['adjustment', '$.defense.saves.will.value', 3],
       ['adjustment', "$.statistics.skills[?(@.name=='Lore (Gorum\\'s)')].value", 1],
+      ['adjustment', "$.statistics.skills[?(@.name=='constructor')].value", 1],
     ],
   )
   assert.deepEqual(
     t.monster_template.changes.map((c) => c.text),
-    ['Stealth +2', 'perception -1', 'AC +1', 'Will +3', "Lore (Gorum's) +1"],
+    ['Stealth +2', 'perception -1', 'AC +1', 'Will +3', "Lore (Gorum's) +1", 'constructor +1'],
   )
 })
 

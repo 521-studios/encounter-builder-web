@@ -50,9 +50,9 @@ export default function MonsterLine({ monster, itemId, entryOf, disabled, kills,
   // hzg8: GM overrides with no slot in the creature data show as lines; an initiative
   // override replaces the Perception-based line.
   const ov = overridesOf(monster.ref) || {}
-  const pronouns = (ov.pronouns || '').trim()
-  const alignment = (ov.alignment || '').trim()
-  const initOverride = (ov.initiative || '').trim()
+  const pronouns = String(ov.pronouns ?? '').trim()
+  const alignment = String(ov.alignment ?? '').trim()
+  const initOverride = String(ov.initiative ?? '').trim()
 
   return (
     <CreatureCard

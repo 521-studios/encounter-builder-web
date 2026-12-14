@@ -16,14 +16,14 @@ test('each edit persists at once (no Save) and tweaks add, edit and remove', () 
 
   const ov = { pronouns: '', alignment: '', initiative: '', tweaks: [{ stat: 'Stealth', delta: 1 }, { stat: 'Swim', delta: 2 }] }
   rerender(<InstanceOverrides overrides={ov} unmatched={[1]} onChange={onChange} />)
-  fireEvent.change(screen.getAllByLabelText('tweak amount')[0], { target: { value: '3' } })
+  fireEvent.change(screen.getByLabelText('tweak 1 amount'), { target: { value: '3' } })
   assert.deepEqual(calls.at(-1).tweaks[0], { stat: 'Stealth', delta: 3 })
   // a stat the creature lacks is shown, not refused
   assert.equal(screen.getAllByText(/not on this creature/).length, 1)
   const orig = window.confirm
   window.confirm = () => true
   try {
-    fireEvent.click(screen.getAllByLabelText('Remove tweak')[0])
+    fireEvent.click(screen.getByLabelText('Remove tweak 1'))
   } finally {
     window.confirm = orig
   }

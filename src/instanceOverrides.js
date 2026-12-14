@@ -38,7 +38,7 @@ export function templateMods(ref) {
 // Tweaks that would change something: a named stat and a non-zero whole delta.
 export function activeTweaks(ov) {
   return (ov?.tweaks || [])
-    .map((t) => ({ stat: String(t.stat || '').trim(), delta: Math.trunc(Number(t.delta)) || 0 }))
+    .map((t) => ({ stat: String(t.stat || '').trim(), delta: Number.isFinite(Number(t.delta)) ? Math.trunc(Number(t.delta)) : 0 }))
     .filter((t) => t.stat && t.delta)
 }
 
@@ -55,8 +55,10 @@ export function hasOverrides(ov) {
 const quote = (s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
 const signed = (n) => `${n > 0 ? '+' : ''}${n}`
 
+const fixedTarget = (stat) => (Object.hasOwn(FIXED_TARGETS, stat.toLowerCase()) ? FIXED_TARGETS[stat.toLowerCase()] : null)
+
 function target(stat) {
-  return FIXED_TARGETS[stat.toLowerCase()] || `$.statistics.skills[?(@.name=='${quote(stat)}')].value`
+  return fixedTarget(stat) || `$.statistics.skills[?(@.name=='${quote(stat)}')].value`
 }
 
 // The inline template for the tweaks, or null when there are none.
@@ -87,7 +89,7 @@ export function unmatchedTweaks(ov, creature) {
   const skills = new Set((creature?.stat_block?.statistics?.skills || []).map((s) => s?.name))
   return (ov?.tweaks || []).flatMap((t, i) => {
     const stat = String(t.stat || '').trim()
-    return stat && !FIXED_TARGETS[stat.toLowerCase()] && !skills.has(stat) ? [i] : []
+    return stat && !fixedTarget(stat) && !skills.has(stat) ? [i] : []
   })
 }
 
