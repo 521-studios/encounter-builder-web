@@ -12,6 +12,8 @@ import {
   buildInput,
   reorderById,
   emptyExit,
+  emptyPrecondition,
+  gatedBy,
   incomingLinks,
   roomNeighbours,
   keyed,
@@ -224,6 +226,13 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
     patch({ exits: exits.map((e, j) => (j === i ? { ...e, ...fields } : e)) })
   const addExit = () => patch({ exits: [...exits, emptyExit()] })
   const removeExit = (i) => patch({ exits: exits.filter((_, j) => j !== i) })
+  // d886 preconditions: encounters this one waits on (authoring only, no enforcement).
+  const preconditions = enc.preconditions || []
+  const setPrecondition = (i, fields) =>
+    patch({ preconditions: preconditions.map((p, j) => (j === i ? { ...p, ...fields } : p)) })
+  const addPrecondition = () => patch({ preconditions: [...preconditions, emptyPrecondition()] })
+  const removePrecondition = (i) => patch({ preconditions: preconditions.filter((_, j) => j !== i) })
+  const gates = gatedBy(preconditions, siblingEncounters)
   // Rooms whose exits point AT this encounter; "connect" adds the reciprocal exit here
   // (making the passage two-way).
   const incoming = incomingLinks(encounterId, siblingEncounters, exits)
@@ -396,6 +405,19 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
             disabled={released}
             onChange={(e) => patch({ name: e.target.value })}
           />
+          {gates.length > 0 && (
+            <span className="gated-badge" data-testid="gated-badge">
+              Gated: after{' '}
+              {gates.map((g, i) => (
+                <span key={g.id}>
+                  {i > 0 && ', '}
+                  <button type="button" className="link" title={g.note || undefined} onClick={() => onOpenEncounter?.(g.id)}>
+                    {g.name}
+                  </button>
+                </span>
+              ))}
+            </span>
+          )}
           {isCombatRoom(budget.roomType) && hasChallenges ? (
             <span
               className={`difficulty-badge difficulty-badge--${budget.threat}`}
@@ -618,6 +640,57 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
                   <option key={t} value={t}>{ROOM_TYPE_LABELS[t]}</option>
                 ))}
               </select>
+            </label>
+
+            <fieldset className="preconditions">
+              <legend>Preconditions</legend>
+              <p className="muted">
+                This encounter happens only after another one (A25's mist after the A11 haunt is
+                defeated). Put what the module says in the note. Nothing is enforced.
+              </p>
+              {preconditions.map((p, i) => (
+                <div className="precondition" data-testid="precondition" key={p._key}>
+                  <select
+                    aria-label="precondition encounter"
+                    value={p.after_encounter_id || ''}
+                    disabled={released}
+                    onChange={(e) => setPrecondition(i, { after_encounter_id: e.target.value })}
+                  >
+                    <option value="">— Pick an encounter —</option>
+                    {exitTargets.map((t) => (
+                      <option key={t.id} value={t.id}>{t.name || 'Untitled'}</option>
+                    ))}
+                    {p.after_encounter_id && !exitTargets.some((t) => String(t.id) === String(p.after_encounter_id)) && (
+                      <option value={p.after_encounter_id}>{siblingsLoaded ? '(deleted encounter)' : 'Linked encounter…'}</option>
+                    )}
+                  </select>
+                  <input
+                    className="precondition-note"
+                    aria-label="precondition note"
+                    placeholder="Note (e.g. after A11 is destroyed)"
+                    value={p.note || ''}
+                    disabled={released}
+                    onChange={(e) => setPrecondition(i, { note: e.target.value })}
+                  />
+                  {!released && <RemoveButton label="precondition" onRemove={() => removePrecondition(i)} />}
+                </div>
+              ))}
+              {!released && (
+                <button type="button" className="add-precondition" onClick={addPrecondition}>
+                  + precondition
+                </button>
+              )}
+            </fieldset>
+
+            <label className="field">
+              <span>Repeats</span>
+              <input
+                aria-label="repeats"
+                placeholder="e.g. once per night"
+                value={enc.repeats || ''}
+                disabled={released}
+                onChange={(e) => patch({ repeats: e.target.value })}
+              />
             </label>
 
             <PartyFields

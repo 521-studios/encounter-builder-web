@@ -29,6 +29,7 @@ const encounterDefaults = () => ({
   currency: {},
   content: [], // the single ordered Encounter authoring list
   exits: [],
+  preconditions: [],
 })
 
 function emptyState() {

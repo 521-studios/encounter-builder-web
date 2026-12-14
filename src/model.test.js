@@ -51,7 +51,30 @@ import {
   exitInput,
   incomingLinks,
   clearSaveErrorOnSave,
+  emptyPrecondition,
+  preconditionInput,
+  gatedBy,
 } from './model.js'
+
+// d886 preconditions: blank rows persist (like exits); the badge lists linked, live ones.
+test('preconditions: keyed, serialized (blank kept, note trimmed), and badge resolution', () => {
+  const enc = keyed({ name: 'A25', preconditions: [{ after_encounter_id: 'a11', note: ' after A11 is destroyed ' }, {}], repeats: ' once per night ' })
+  assert.ok(enc.preconditions.every((p) => p._key))
+  const input = toEncounterInput(enc)
+  assert.deepEqual(input.preconditions, [{ after_encounter_id: 'a11', note: 'after A11 is destroyed' }, { after_encounter_id: '', note: '' }])
+  assert.equal(input.repeats, 'once per night')
+  assert.deepEqual(toEncounterInput(keyed({ name: 'x' })).preconditions, [])
+  assert.deepEqual(stripKey(emptyPrecondition()), { after_encounter_id: '', note: '' })
+  assert.deepEqual(preconditionInput({ _key: 'k', after_encounter_id: 'a1' }), { after_encounter_id: 'a1', note: '' })
+
+  const siblings = [{ id: 'a11', name: 'A11' }, { id: 'd9', name: 'D9' }]
+  const pre = [{ after_encounter_id: 'a11', note: 'haunt defeated' }, { after_encounter_id: '' }, { after_encounter_id: 'gone' }, { after_encounter_id: 'a11' }, { after_encounter_id: 'd9' }]
+  assert.deepEqual(gatedBy(pre, siblings), [
+    { id: 'a11', name: 'A11', note: 'haunt defeated' },
+    { id: 'd9', name: 'D9', note: '' },
+  ])
+  assert.deepEqual(gatedBy(undefined, siblings), [])
+})
 
 test('keyed migrates legacy monsters into content (with ids) and keys treasure lines', () => {
   const out = keyed({
