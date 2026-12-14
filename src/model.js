@@ -146,7 +146,7 @@ export function keyed(e) {
     if (c.type === 'treasure') return { ...c, treasure: withKey(c.treasure || {}) }
     return c
   })
-  return { ...e, content, exits: (e.exits || []).map(withKey) }
+  return { ...e, content, exits: (e.exits || []).map(withKey), preconditions: (e.preconditions || []).map(withKey) }
 }
 
 // gameIdOf resolves a monster/treasure line's content game_id — the single rule
@@ -585,6 +585,9 @@ export function toEncounterInput(enc) {
     // so it survives a navigate-away before the GM fills in the target/label (the map
     // ignores empty exits; the API accepts them). Don't filter here.
     exits: (enc.exits || []).map(exitInput),
+    // d886: blank rows persist like exits. Always sent (the API keeps them when omitted).
+    preconditions: (enc.preconditions || []).map(preconditionInput),
+    repeats: (enc.repeats || '').trim(),
   }
   // Party overrides use the shared clear-encoding: set when overridden, omitted
   // when nil so the full-replace PUT clears back to inherit (encounter -> chapter
@@ -786,6 +789,33 @@ export function exitInput(e) {
     skill: (rest.skill || '').trim(),
     dc: Math.round(Number(rest.dc) || 0),
   }
+}
+
+// d886: a precondition says this encounter happens only after another one
+// (after_encounter_id, a soft reference like an exit's) with an optional note for
+// what the module says ("after A11 is destroyed; DC drops to 20"). Authoring only.
+export function emptyPrecondition() {
+  return withKey({ after_encounter_id: '', note: '' })
+}
+
+export function preconditionInput(p) {
+  return { after_encounter_id: p.after_encounter_id || '', note: (p.note || '').trim() }
+}
+
+// The "Gated: after X" badge: each linked precondition whose encounter is among the
+// siblings, once each, in row order. Unlinked rows and deleted targets are skipped.
+export function gatedBy(preconditions, siblings) {
+  const byId = new Map((siblings || []).map((s) => [String(s.id), s]))
+  const seen = new Set()
+  const out = []
+  for (const p of preconditions || []) {
+    const id = String(p.after_encounter_id || '')
+    const s = byId.get(id)
+    if (!s || seen.has(id)) continue
+    seen.add(id)
+    out.push({ id, name: s.name || 'Untitled', note: (p.note || '').trim() })
+  }
+  return out
 }
 
 export function emptyTreasure() {
