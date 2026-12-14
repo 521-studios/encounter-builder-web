@@ -140,3 +140,22 @@ test('MonsterLine shows one killed toggle per creature only when onKill is given
   rerender(<MonsterLine monster={monster} itemId="m1" kills={kills} onKill={noop} disabled entryOf={entryOf} onChange={noop} onRemove={noop} />)
   assert.equal(screen.getByLabelText('Goblin Warrior #2 killed').disabled, true) // released: read-only
 })
+
+test('MonsterLine shows hzg8 override lines and an initiative override in place of Perception', () => {
+  const monster = {
+    ref: {
+      base: { game_id: 'Monsters:1' },
+      modifications: [{ instance_overrides: { pronouns: 'she/her', alignment: 'CE', initiative: 'Stealth +9', tweaks: [] } }],
+      json: entry,
+    },
+    count: 1,
+    nickname: 'Tangletop',
+    adjustment: 'none',
+  }
+  const { container } = render(<MonsterLine monster={monster} entryOf={entryOf} onChange={noop} onRemove={noop} />)
+  assert.match(container.textContent, /Tangletop/)
+  assert.equal(screen.getByTestId('monster-header-identity').textContent, 'she/her · CE')
+  const init = screen.getByTestId('monster-header-init')
+  assert.equal(init.textContent, 'Initiative Stealth +9')
+  assert.ok(init.classList.contains('overridden'))
+})

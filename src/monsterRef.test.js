@@ -21,3 +21,20 @@ test('a non-empty stack yields a derived ref with base, modifications, and the l
     json: { name: 'Fire Elite Goblin' }, // the LAST creature is the resolved snapshot
   })
 })
+
+test('instance overrides ride last, and an overrides-only ref snapshots the resolved creature', () => {
+  const ov = { pronouns: 'she/her', tweaks: [] }
+  const stack = [{ template: { game_id: 'T:elite', name: 'Elite' }, creature: { name: 'Elite Goblin' } }]
+  assert.deepEqual(buildMonsterRef('Monsters:1', stack, ov, { name: 'tweaked' }), {
+    base: { game_id: 'Monsters:1' },
+    modifications: [{ template_game_id: 'T:elite', template_name: 'Elite' }, { instance_overrides: ov }],
+    json: { name: 'tweaked' },
+  })
+  assert.deepEqual(buildMonsterRef('Monsters:1', [], ov, { name: 'Goblin' }), {
+    base: { game_id: 'Monsters:1' },
+    modifications: [{ instance_overrides: ov }],
+    json: { name: 'Goblin' },
+  })
+  // blank overrides with no templates go back to pristine
+  assert.deepEqual(buildMonsterRef('Monsters:1', [], { pronouns: ' ', tweaks: [] }, { name: 'Goblin' }), { game_id: 'Monsters:1' })
+})

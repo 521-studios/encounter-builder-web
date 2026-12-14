@@ -19,6 +19,7 @@ import { creatureHeader } from '../creatureHeader.js'
 import WikiMarkdown from './WikiMarkdown.jsx'
 import TreasureBudget from './TreasureBudget.jsx'
 import MonsterView from './MonsterView.jsx'
+import { overridesOf, overridesSummary } from '../instanceOverrides.js'
 import HazardView from './HazardView.jsx'
 import AfflictionView from './AfflictionView.jsx'
 
@@ -112,6 +113,9 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
               {name}{count > 1 ? ` (${count})` : ''}
               {hdr.level != null && <span className="print-entry-level"> — CREATURE {hdr.level}</span>}
             </h3>
+            {overridesSummary(overridesOf(m.ref)) && (
+              <p className="print-overrides" data-testid="print-overrides">{overridesSummary(overridesOf(m.ref))}</p>
+            )}
             <MonsterView monster={m} onChange={noop} disabled />
           </div>
         )
