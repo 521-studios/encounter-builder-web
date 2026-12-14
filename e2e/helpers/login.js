@@ -11,7 +11,7 @@ export function creds() {
 // Drive the full OIDC Authorization-Code+PKCE login: SPA "Sign in" → the
 // provider's form (auth-service #email/#password, or lets-roll Devise #user_*
 // where an env still signs in there) → back to the SPA authed, campaigns loaded.
-export async function login(page, baseURL) {
+export async function login(page, baseURL, { settleTimeout = 15_000 } = {}) {
   await page.goto(baseURL, { waitUntil: 'domcontentloaded' })
 
   const signIn = page.getByRole('button', { name: /sign in/i })
@@ -27,7 +27,7 @@ export async function login(page, baseURL) {
 
   await page.waitForURL((u) => u.toString().startsWith(baseURL), { timeout: 20_000 })
   // settle into authed: campaigns list (or the "no GM campaigns" empty state)
-  await page.locator('.campaigns, .empty').first().waitFor({ timeout: 15_000 })
+  await page.locator('.campaigns, .empty').first().waitFor({ timeout: settleTimeout })
   await expect(page.getByRole('button', { name: /sign out/i })).toBeVisible()
 }
 

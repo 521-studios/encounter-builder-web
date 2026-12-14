@@ -5,6 +5,7 @@ import { defineConfig, devices } from '@playwright/test'
 // is where the bugs live. Override the target with EB_BASE_URL.
 export default defineConfig({
   testDir: '.',
+  globalSetup: './global-setup.js',
   timeout: 90_000,
   expect: { timeout: 15_000 },
   retries: process.env.CI ? 1 : 0,
