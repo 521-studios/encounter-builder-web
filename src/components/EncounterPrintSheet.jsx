@@ -216,6 +216,16 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         if (!(a.amount > 0)) return null
         return <p className="print-xp" key={key}>{a.amount} XP — {a.reason || ''}</p>
       }
+      case 'image': {
+        const img = c.image || {}
+        if (!img.url) return null
+        return (
+          <figure className="print-image" data-testid="print-image" key={key}>
+            <img src={img.url} alt={img.alt || ''} />
+            {img.caption && <figcaption>{img.caption}</figcaption>}
+          </figure>
+        )
+      }
       case 'reward': {
         const r = c.reward || {}
         if (!r.label && !r.description) return null

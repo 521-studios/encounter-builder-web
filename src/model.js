@@ -357,13 +357,14 @@ export function challengesInput(enc) {
 // Each item is { id, type, <payload> }. Pools are POSITIONAL headers — treasure/coin
 // after a pool item (until the next pool) belong to it, so there is no per-line pool id.
 export const CONTENT_SECTIONS = [
-  { label: 'Text', types: ['markdown', 'box_text'] },
+  { label: 'Text', types: ['markdown', 'box_text', 'image'] },
   { label: 'Challenges', types: ['monster', 'hazard', 'affliction', 'skill_check'] },
   { label: 'Rewards', types: ['pool', 'treasure', 'coin', 'xp_award', 'reward'] },
 ]
 export const CONTENT_TYPE_LABELS = {
   markdown: 'Markdown section',
   box_text: 'Box text',
+  image: 'Image',
   monster: 'Monster',
   hazard: 'Hazard',
   affliction: 'Affliction',
@@ -397,6 +398,8 @@ export function emptyContentItem(type) {
       return { id, type, xp_award: { amount: 0, reason: '' } }
     case 'reward':
       return { id, type, reward: { kind: 'information', label: '', description: '' } }
+    case 'image':
+      return { id, type, image: { key: '', caption: '', alt: '' } }
     default:
       return { id, type }
   }
@@ -518,6 +521,9 @@ export function contentInput(enc) {
         break
       case 'reward':
         out.push({ id: c.id, type: c.type, reward: rewardInput(c.reward || {}) })
+        break
+      case 'image': // ugom.2; url is read-only (the API derives it from the key)
+        out.push({ id: c.id, type: c.type, image: { key: c.image?.key || '', caption: (c.image?.caption || '').trim(), alt: (c.image?.alt || '').trim() } })
         break
       default:
         break

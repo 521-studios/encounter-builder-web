@@ -6,7 +6,7 @@ import AfflictionLine from './AfflictionLine.jsx'
 import SkillCheckEditor from './SkillCheckEditor.jsx'
 import MarkdownBlock from './MarkdownBlock.jsx'
 import TreasureLine from './TreasureLine.jsx'
-import { PoolHeaderEditor, CoinEditor, XPAwardEditor, RewardEditor } from './ContentEditors.jsx'
+import { PoolHeaderEditor, CoinEditor, XPAwardEditor, RewardEditor, ImageEditor } from './ContentEditors.jsx'
 
 // The unified "Encounter" content list: one ordered, drag-reorderable sequence of
 // every item type (text / box-text / monster / hazard / affliction / skill-check /
@@ -27,6 +27,7 @@ export default function EncounterContent({
   onAddLoadoutToTreasure,
   kills,
   onKill,
+  uploadImage,
 }) {
   const dialogRef = useRef(null)
   const [dragId, setDragId] = useState(null)
@@ -85,6 +86,8 @@ export default function EncounterContent({
         return <XPAwardEditor award={c.xp_award} disabled={released} onChange={(a) => onSetItem(c.id, { xp_award: a })} onRemove={() => onRemove(c.id)} />
       case 'reward':
         return <RewardEditor reward={c.reward} disabled={released} siblings={siblings} onOpenEncounter={onOpenEncounter} onChange={(r) => onSetItem(c.id, { reward: r })} onRemove={() => onRemove(c.id)} />
+      case 'image':
+        return <ImageEditor image={c.image} disabled={released} upload={uploadImage} onChange={(image) => onSetItem(c.id, { image })} onRemove={() => onRemove(c.id)} />
       default:
         return null
     }
@@ -153,7 +156,7 @@ export default function EncounterContent({
               <div key={section.label} className="content-add-section">
                 <span className="content-add-section-label">{section.label}</span>
                 <div className="challenge-type-grid">
-                  {section.types.map((t) => (
+                  {section.types.filter((t) => t !== 'image' || uploadImage).map((t) => (
                     <button key={t} type="button" className="challenge-type" onClick={() => add(t)}>
                       {CONTENT_TYPE_LABELS[t]}
                     </button>

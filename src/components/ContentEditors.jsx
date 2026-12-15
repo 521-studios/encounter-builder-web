@@ -2,6 +2,7 @@ import { CURRENCIES, REWARD_KINDS, REWARD_KIND_LABELS } from '../model.js'
 import RemoveButton from './RemoveButton.jsx'
 import WikiMarkdown from './WikiMarkdown.jsx'
 import SkillInput from './SkillInput.jsx'
+import MapImageUpload from './MapImageUpload.jsx'
 
 // The small reward-section editors for the unified Encounter content list. Each is a
 // card with the standard corner ×; all edits flow through onChange with the whole
@@ -140,5 +141,37 @@ export function RewardEditor({ reward, disabled, siblings, onOpenEncounter, onCh
         <WikiMarkdown text={reward.description} encounters={siblings} onOpenEncounter={onOpenEncounter} />
       ) : null}
     </div>
+  )
+}
+
+// An inline image (ugom.2). Picking a file uploads it straight away and the item
+// persists (no Save); caption and alt text sit beside it. `upload(file)` resolves to
+// { key, url, ... } and is absent where uploads aren't possible (signed-out local
+// mode), in which case the picker is replaced by a note.
+export function ImageEditor({ image, disabled, upload, onChange, onRemove }) {
+  const img = image || {}
+  const set = (fields) => onChange({ ...img, ...fields })
+  return (
+    <figure className="content-image">
+      {!disabled && <RemoveButton className="remove-x-abs" label="image" onRemove={onRemove} />}
+      {img.url ? <img src={img.url} alt={img.alt || ''} /> : <p className="muted">No image picked yet.</p>}
+      {!disabled && (
+        <>
+          {upload ? (
+            <MapImageUpload
+              noun="image"
+              upload={upload}
+              mapImage={img.key ? img : null}
+              onChange={(up) => set(up ? { key: up.key, url: up.url } : { key: '', url: '' })}
+            />
+          ) : (
+            <p className="muted">Sign in to upload images.</p>
+          )}
+          <input aria-label="image caption" placeholder="caption (optional)" value={img.caption || ''} onChange={(e) => set({ caption: e.target.value })} />
+          <input aria-label="image alt text" placeholder="alt text: what the image shows" value={img.alt || ''} onChange={(e) => set({ alt: e.target.value })} />
+        </>
+      )}
+      {disabled && img.caption && <figcaption>{img.caption}</figcaption>}
+    </figure>
   )
 }

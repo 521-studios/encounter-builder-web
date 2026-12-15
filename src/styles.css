@@ -301,6 +301,10 @@ button.encounter { flex: 1; text-align: left; }
 
 /* Reward-section content editors (each a card with the standard corner ×). */
 .content-pool, .content-coin, .content-xp, .content-reward { position: relative; padding-right: 1.5rem; }
+.content-image { position: relative; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.content-image img, .print-sheet .print-image img { max-width: 100%; height: auto; border-radius: 4px; }
+.content-image figcaption, .print-sheet .print-image figcaption { font-size: 0.9em; color: var(--muted); font-style: italic; }
+.print-sheet .print-image { margin: 0.5rem 0; break-inside: avoid; }
 .content-pool { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; border-bottom: 1px solid var(--border-strong); padding-bottom: 0.4rem; }
 .content-pool .pool-name { flex: 1; min-width: 10rem; font-weight: 600; }
 .content-pool .pool-gate { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted); }

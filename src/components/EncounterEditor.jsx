@@ -37,6 +37,8 @@ import EncounterPrintSheet from './EncounterPrintSheet.jsx'
 import TreasurePackage from './TreasurePackage.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import RoomView from './RoomView.jsx'
+import { uploadEncounterImage } from '../api/mapUpload.js'
+import { isAnon } from '../api/anon.js'
 
 const ENCOUNTER_TABS = [
   { id: 'config', label: 'Config' },
@@ -728,6 +730,7 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
               onReorder={reorderContent}
               kills={enc.kills}
               onKill={status === 'prepared' ? undefined : markKill}
+              uploadImage={isAnon() ? undefined : (file) => uploadEncounterImage(campaignId, encounterId, file)}
             />
           </div>
         )}
