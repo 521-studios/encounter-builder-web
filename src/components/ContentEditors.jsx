@@ -151,10 +151,11 @@ export function RewardEditor({ reward, disabled, siblings, onOpenEncounter, onCh
 export function ImageEditor({ image, disabled, upload, onChange, onRemove }) {
   const img = image || {}
   const set = (fields) => onChange({ ...img, ...fields })
+  const src = img.url || (img.key ? `/${img.key}` : '') // the API derives url the same way
   return (
     <figure className="content-image">
       {!disabled && <RemoveButton className="remove-x-abs" label="image" onRemove={onRemove} />}
-      {img.url ? <img src={img.url} alt={img.alt || ''} /> : <p className="muted">No image picked yet.</p>}
+      {src ? <img src={src} alt={img.alt || ''} /> : <p className="muted">No image picked yet.</p>}
       {!disabled && (
         <>
           {upload ? (
