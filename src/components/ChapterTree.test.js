@@ -63,3 +63,18 @@ test('ChapterTree: a lone chapter starts expanded even with nothing open', async
   render(<ChapterTree campaignId="c1" onEdit={() => {}} onEditChapter={() => {}} reloadKey={0} />)
   await screen.findByRole('button', { name: /^A1/ })
 })
+
+test('ChapterTree: moving the open room into a collapsed Unsorted expands Unsorted', async () => {
+  setAnon(false)
+  let list = encs
+  globalThis.fetch = async (url) => res(String(url).endsWith('/chapters') ? chapters : list)
+  const props = { campaignId: 'c1', onEdit: () => {}, onEditChapter: () => {}, selectedId: 'e1' }
+  const { rerender } = render(<ChapterTree {...props} reloadKey={0} />)
+  await screen.findByRole('button', { name: /^A1/ })
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse Unsorted' }))
+  assert.equal(screen.queryByRole('button', { name: /^Loose/ }), null)
+  list = encs.map((e) => (e.id === 'e1' ? { ...e, chapter_id: '' } : e))
+  rerender(<ChapterTree {...props} reloadKey={1} />)
+  await screen.findByRole('button', { name: /^Loose/ }) // Unsorted re-expanded…
+  assert.ok(screen.getByRole('button', { name: /^A1/ })) // …showing the moved room
+})

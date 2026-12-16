@@ -18,8 +18,14 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
   // collapses every chapter but the open encounter's (7cks); chapters created later
   // and Unsorted start open.
   const [collapsed, setCollapsed] = useState(null)
-  // The current chapter: the open chapter, else the open encounter's (7cks).
-  const currentOf = (encs) => openChapterId || encs.find((e) => e.id === selectedId)?.chapter_id || null
+  // The current group: the open chapter, else the open encounter's (Unsorted when it
+  // has no chapter or a deleted one, matching groupEncountersByChapter) (7cks).
+  const currentOf = (chs, encs) => {
+    if (openChapterId) return openChapterId
+    const enc = encs.find((e) => e.id === selectedId)
+    if (!enc) return null
+    return chs.some((c) => c.id === enc.chapter_id) ? enc.chapter_id : UNSORTED
+  }
   const currentRef = useRef(currentOf)
   currentRef.current = currentOf
   const [busy, setBusy] = useState(false) // a create/move is in flight
@@ -40,7 +46,7 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
       if (mine !== loadToken.current) return // superseded by a newer load
       setChapters(chs)
       setEncounters(encs)
-      const current = currentRef.current(encs)
+      const current = currentRef.current(chs, encs)
       // A lone chapter starts open: collapsing it would only hide the rooms.
       setCollapsed((prev) => prev ?? new Set(chs.length > 1 ? chs.map((c) => c.id).filter((id) => id !== current) : []))
     } catch (e) {
@@ -58,7 +64,7 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
   }, [campaignId])
   // When the current chapter changes (open a room or chapter, or move the open room),
   // expand it. Only on a change, so a GM can still collapse it.
-  const current = currentOf(encounters)
+  const current = currentOf(chapters || [], encounters)
   useEffect(() => {
     if (current) setCollapsed((prev) => (prev?.has(current) ? new Set([...prev].filter((id) => id !== current)) : prev))
   }, [current])
