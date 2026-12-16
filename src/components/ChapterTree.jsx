@@ -14,7 +14,12 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
   const [chapters, setChapters] = useState(null) // null = loading
   const [encounters, setEncounters] = useState([])
   const [error, setError] = useState(null)
-  const [collapsed, setCollapsed] = useState(() => new Set()) // chapter ids that are collapsed
+  // Chapter ids that are collapsed. null until the first load of a campaign, which
+  // collapses every chapter but the open encounter's (7cks); chapters created later
+  // and Unsorted start open.
+  const [collapsed, setCollapsed] = useState(null)
+  const selectedRef = useRef(selectedId)
+  selectedRef.current = selectedId
   const [busy, setBusy] = useState(false) // a create/move is in flight
   const [dragOverKey, setDragOverKey] = useState(null) // group being dragged over
   const dragEnc = useRef(null) // the encounter currently being dragged
@@ -33,6 +38,8 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
       if (mine !== loadToken.current) return // superseded by a newer load
       setChapters(chs)
       setEncounters(encs)
+      const current = encs.find((e) => e.id === selectedRef.current)?.chapter_id
+      setCollapsed((prev) => prev ?? new Set(chs.map((c) => c.id).filter((id) => id !== current)))
     } catch (e) {
       if (mine !== loadToken.current) return
       setError(errorMessage(e))
@@ -44,7 +51,13 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
   // is swapped on success, so an unrelated save doesn't flash the whole sidebar.
   useEffect(() => {
     setChapters(null)
+    setCollapsed(null)
   }, [campaignId])
+  // Opening an encounter (sidebar, deep link, gate/exit link) shows it in the tree.
+  useEffect(() => {
+    const ch = encounters.find((e) => e.id === selectedId)?.chapter_id
+    if (ch) setCollapsed((prev) => (prev?.has(ch) ? new Set([...prev].filter((id) => id !== ch)) : prev))
+  }, [selectedId]) // eslint-disable-line react-hooks/exhaustive-deps -- only on a new selection, so a GM can still collapse it
   useEffect(() => {
     load()
   }, [load, reloadKey])
@@ -99,7 +112,7 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
 
   const toggle = (id) =>
     setCollapsed((prev) => {
-      const next = new Set(prev)
+      const next = new Set(prev || [])
       next.has(id) ? next.delete(id) : next.add(id)
       return next
     })
@@ -114,7 +127,7 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
     <section className="chapters" data-testid="chapter-tree">
       {groups.map((g) => {
         const key = g.chapter ? g.chapter.id : UNSORTED
-        const isOpen = !collapsed.has(key)
+        const isOpen = !collapsed?.has(key)
         const chapterId = g.chapter ? g.chapter.id : '' // '' = Unsorted
         return (
           <div
