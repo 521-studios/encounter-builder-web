@@ -9,6 +9,13 @@ test('no-sign-in: one click lands in an encounter ready for a monster', async ({
   await expect(page.locator('.editor').getByLabel('party level')).toBeVisible()
   await expect(page.locator('.editor').getByLabel('party size')).toBeVisible()
   await expect(page.locator('[data-testid="creature-search"]').first()).toBeVisible()
+  // ztiq: a one-off shows no dungeon tools until the GM asks for them.
+  await expect(page.getByRole('tab', { name: 'Exits' })).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Config' }).click()
+  await expect(page.locator('.editor').getByLabel('room type')).toHaveCount(0)
+  await page.getByTestId('show-room-tools').click()
+  await expect(page.getByRole('tab', { name: 'Exits' })).toBeVisible()
+  await expect(page.locator('.editor').getByLabel('room type')).toBeVisible()
 
   await page.getByRole('button', { name: 'Exit' }).click()
   await page.getByRole('button', { name: 'Use without signing in' }).click()

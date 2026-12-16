@@ -97,6 +97,20 @@ export function statusRollup(encounters) {
 export function isCombatRoom(roomType) {
   return !roomType || roomType === 'combat'
 }
+
+// ztiq: does this encounter already use a dungeon tool (chapter, room type, exits,
+// preconditions, repeats, room map)? If so the editor shows them; a one-off doesn't.
+export function usesRoomTools(enc) {
+  return Boolean(
+    enc.chapter_id ||
+      !isCombatRoom(enc.room_type) ||
+      enc.exits?.length ||
+      enc.preconditions?.length ||
+      (enc.repeats || '').trim() ||
+      enc.map_image ||
+      enc.map_region,
+  )
+}
 // Display label for a room type, falling back to the raw value for an unknown one
 // (e.g. a type added server-side the client doesn't know yet).
 export function roomTypeLabel(roomType) {
