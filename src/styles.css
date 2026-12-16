@@ -488,12 +488,14 @@ button.encounter.selected {
     border-bottom: 1px solid var(--border);
   }
   .main { overflow-y: visible; }
-  /* m5we: on a phone the open item gets the screen; Close brings the sidebar back. */
-  .two-pane--open .sidebar { display: none; }
+  /* m5we: on a phone a loaded item gets the screen; its Close brings the sidebar back.
+     Keyed on the loaded header (which carries Close), so a loading/error view keeps it. */
+  .two-pane:has(.main .editor-head, .main .detail-head) .sidebar { display: none; }
   .editor .editor-header, .chapter-detail .detail-header { grid-template-columns: minmax(0, 1fr); }
   .editor-head, .detail-head { flex-wrap: wrap; }
   .editor-head .title-input, .detail-head .title-input { flex-basis: 100%; min-width: 0; }
-  .tabs { overflow-x: auto; }
+  .tabs { overflow-x: auto; overflow-y: hidden; }
+  .editor-tabrow { flex-wrap: wrap; }
 }
 
 /* Chapter tree (sidebar): chapters expand to their natural-sorted encounters. */
