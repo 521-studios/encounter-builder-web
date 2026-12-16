@@ -232,7 +232,7 @@ export default function App() {
       )}
 
       {status === 'authed' && campaign && (
-        <div className="two-pane">
+        <div className={`two-pane${view.kind === 'empty' ? '' : ' two-pane--open'}`}>
           <aside className="sidebar">
             <CampaignSwitcher
               campaign={campaign}
