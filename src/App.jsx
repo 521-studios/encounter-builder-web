@@ -248,6 +248,7 @@ export default function App() {
               onEdit={(enc) => setView({ kind: 'encounter', enc })}
               onEditChapter={(chapter) => setView({ kind: 'chapter', chapter })}
               selectedId={view.kind === 'encounter' ? view.enc.id : null}
+              openChapterId={view.kind === 'chapter' ? view.chapter.id : null}
             />
           </aside>
           <section className="main">

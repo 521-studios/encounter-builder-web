@@ -39,3 +39,27 @@ test('ChapterTree: only the current chapter and Unsorted start expanded', async 
   fireEvent.click(screen.getByRole('button', { name: 'Collapse One' }))
   assert.equal(screen.queryByRole('button', { name: /^A1/ }), null) // and the GM can still collapse it
 })
+
+test('ChapterTree: an open chapter counts as current; moving the open room expands its new chapter', async () => {
+  setAnon(false)
+  let list = encs
+  globalThis.fetch = async (url) => res(String(url).endsWith('/chapters') ? chapters : list)
+  const props = { campaignId: 'c1', onEdit: () => {}, onEditChapter: () => {} }
+  const { rerender } = render(<ChapterTree {...props} reloadKey={0} openChapterId="ch1" />)
+  await screen.findByRole('button', { name: /^A1/ }) // viewing ch1 → expanded
+  assert.equal(screen.queryByRole('button', { name: /^B1/ }), null)
+
+  // Open A1, then move it into the collapsed ch2 (a save bumps reloadKey).
+  rerender(<ChapterTree {...props} reloadKey={0} selectedId="e1" />)
+  list = encs.map((e) => (e.id === 'e1' ? { ...e, chapter_id: 'ch2' } : e))
+  rerender(<ChapterTree {...props} reloadKey={1} selectedId="e1" />)
+  await screen.findByRole('button', { name: /^B1/ }) // ch2 expanded with the moved room
+  assert.ok(screen.getByRole('button', { name: /^A1/ }))
+})
+
+test('ChapterTree: a lone chapter starts expanded even with nothing open', async () => {
+  setAnon(false)
+  globalThis.fetch = async (url) => res(String(url).endsWith('/chapters') ? [chapters[0]] : [encs[0]])
+  render(<ChapterTree campaignId="c1" onEdit={() => {}} onEditChapter={() => {}} reloadKey={0} />)
+  await screen.findByRole('button', { name: /^A1/ })
+})

@@ -10,7 +10,7 @@ import { toEncounterInput, canonicalStatus, statusRollup, isDone } from '../mode
 // detail (rename/delete/party live there); the ▸ caret is the only expand toggle.
 // "+ encounter" / "+ chapter" create an untitled record and open it immediately.
 // Chapterless/dangling encounters render under a synthetic "Unsorted" group.
-export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadKey, selectedId }) {
+export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadKey, selectedId, openChapterId }) {
   const [chapters, setChapters] = useState(null) // null = loading
   const [encounters, setEncounters] = useState([])
   const [error, setError] = useState(null)
@@ -18,8 +18,10 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
   // collapses every chapter but the open encounter's (7cks); chapters created later
   // and Unsorted start open.
   const [collapsed, setCollapsed] = useState(null)
-  const selectedRef = useRef(selectedId)
-  selectedRef.current = selectedId
+  // The current chapter: the open chapter, else the open encounter's (7cks).
+  const currentOf = (encs) => openChapterId || encs.find((e) => e.id === selectedId)?.chapter_id || null
+  const currentRef = useRef(currentOf)
+  currentRef.current = currentOf
   const [busy, setBusy] = useState(false) // a create/move is in flight
   const [dragOverKey, setDragOverKey] = useState(null) // group being dragged over
   const dragEnc = useRef(null) // the encounter currently being dragged
@@ -38,8 +40,9 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
       if (mine !== loadToken.current) return // superseded by a newer load
       setChapters(chs)
       setEncounters(encs)
-      const current = encs.find((e) => e.id === selectedRef.current)?.chapter_id
-      setCollapsed((prev) => prev ?? new Set(chs.map((c) => c.id).filter((id) => id !== current)))
+      const current = currentRef.current(encs)
+      // A lone chapter starts open: collapsing it would only hide the rooms.
+      setCollapsed((prev) => prev ?? new Set(chs.length > 1 ? chs.map((c) => c.id).filter((id) => id !== current) : []))
     } catch (e) {
       if (mine !== loadToken.current) return
       setError(errorMessage(e))
@@ -53,11 +56,12 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
     setChapters(null)
     setCollapsed(null)
   }, [campaignId])
-  // Opening an encounter (sidebar, deep link, gate/exit link) shows it in the tree.
+  // When the current chapter changes (open a room or chapter, or move the open room),
+  // expand it. Only on a change, so a GM can still collapse it.
+  const current = currentOf(encounters)
   useEffect(() => {
-    const ch = encounters.find((e) => e.id === selectedId)?.chapter_id
-    if (ch) setCollapsed((prev) => (prev?.has(ch) ? new Set([...prev].filter((id) => id !== ch)) : prev))
-  }, [selectedId]) // eslint-disable-line react-hooks/exhaustive-deps -- only on a new selection, so a GM can still collapse it
+    if (current) setCollapsed((prev) => (prev?.has(current) ? new Set([...prev].filter((id) => id !== current)) : prev))
+  }, [current])
   useEffect(() => {
     load()
   }, [load, reloadKey])
