@@ -52,6 +52,7 @@ test('party level/size inherits campaign -> chapter -> encounter with per-layer 
   await expect(page.getByTestId('chapter-tree')).toBeVisible() // reload restores the two-pane directly (no campaign picker)
   await page.locator('button.encounter', { hasText: encName }).first().click()
   await expect(page.locator('.editor')).toBeVisible()
+  await openTab(page, 'Config') // party fields live on Config
   await expect(page.locator('.editor').getByLabel('party level')).toHaveValue('10')
   await expect(page.locator('.editor').getByLabel('party size')).toHaveAttribute('placeholder', '4') // still inheriting
 
@@ -70,6 +71,7 @@ test('party level/size inherits campaign -> chapter -> encounter with per-layer 
   await chapterDetail2.getByLabel('party level').fill('')
   await expect(chapterDetail2.getByTestId('chapter-saved')).toHaveText('Saved')
   await page.locator('button.encounter', { hasText: encName }).first().click()
+  await openTab(page, 'Config')
   // Re-opening re-fetches the encounter: its own level must still be cleared
   // (value ''), proving the encounter-level clear-to-inherit persisted — the
   // placeholder alone resolves from chapter/campaign regardless of the value.

@@ -34,7 +34,8 @@ test('autosave flushes a pending edit when the editor closes (no explicit save)'
   await expect(page.getByTestId('chapter-tree')).toBeVisible() // reload restores the two-pane directly (no campaign picker)
   const encounterBtn = page.locator('button.encounter', { hasText: name })
   await expect(encounterBtn).toBeVisible()
-  await encounterBtn.click() // re-opens on Config
+  await encounterBtn.click()
+  await openTab(page, 'Config') // Notes; an empty room re-opens on Config anyway (m8z4)
   await expect(page.getByLabel('Notes')).toHaveValue(desc)
 
   // Cleanup.
