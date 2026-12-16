@@ -6,7 +6,25 @@
 // graceful, never a broken link. No data change: [[...]] is text the GM already types.
 
 const WIKI = /\[\[([^\][]+)\]\]/g
-const EMBED = /!\[\[[^\][]+\]\]/g
+const EMBED = /!\[\[([^\][]+)\]\]/g
+const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i
+// z8ve: PF2 action glyphs are rules text (the action cost), so they become a plain
+// marker; checked in this order so "reaction"/"free" win over a digit in the name.
+const GLYPHS = [
+  [/reaction/i, '[reaction]'],
+  [/free/i, '[free action]'],
+  [/3|three|triple/i, '[three actions]'],
+  [/2|two|double/i, '[two actions]'],
+  [/1|one|single/i, '[one action]'],
+]
+// ![[note]] (a transcluded note, e.g. a creature) reads as a wiki link; ![[x.png|15]]
+// is an action glyph marker, or dropped for any other image (we don't host them).
+function embed(raw) {
+  const target = raw.split('|')[0].trim()
+  if (!IMAGE.test(target)) return `[[${raw}]]`
+  const stem = target.replace(IMAGE, '')
+  return GLYPHS.find(([re]) => re.test(stem))?.[1] || ''
+}
 const norm = (s) => (s || '').trim().toLowerCase()
 const HREF_PREFIX = '#eb-encounter-'
 
@@ -17,7 +35,7 @@ export function preprocessWikiLinks(text, encounters) {
   const byName = new Map()
   for (const e of encounters || []) if (e && e.name) byName.set(norm(e.name), String(e.id))
   return text
-    .replace(EMBED, '') // z8ve: ![[file.png|15]] embeds (module glyphs) have no image here
+    .replace(EMBED, (_, raw) => embed(raw))
     .replace(WIKI, (_, raw) => {
       // z8ve: Obsidian alias [[Target|Shown text]] resolves Target, shows the alias.
       const [target, alias] = raw.split('|').map((x) => x.trim())

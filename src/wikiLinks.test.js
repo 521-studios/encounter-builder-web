@@ -37,10 +37,15 @@ test('wikiTargetId extracts the encounter id, and ignores other links', () => {
 })
 
 // z8ve: module text uses Obsidian aliases and image embeds; neither may leak raw.
-test('preprocessWikiLinks resolves [[Target|Alias]] and drops ![[embeds]]', () => {
+test('preprocessWikiLinks resolves [[Target|Alias]], marks action glyphs, reads note embeds as links', () => {
   assert.equal(
     preprocessWikiLinks('[[A9. Walkway|the walkway]] and [[Stonescales|STONESCALE SPIRITS]]', encounters),
     '[the walkway](#eb-encounter-9) and STONESCALE SPIRITS',
   )
-  assert.equal(preprocessWikiLinks('Trigger ![[reaction-w.png|15]] A creature moves', encounters), 'Trigger  A creature moves')
+  assert.equal(preprocessWikiLinks('**Hiss** ![[reaction-w.png|15]] **Trigger**', encounters), '**Hiss** [reaction] **Trigger**')
+  assert.equal(preprocessWikiLinks('Strike ![[two-actions.png]]', encounters), 'Strike [two actions]')
+  assert.equal(preprocessWikiLinks('![[action-1-w.png|15]] ![[free-action.png]] ![[3-actions.png]]', encounters), '[one action] [free action] [three actions]')
+  assert.equal(preprocessWikiLinks('See ![[map-overview.jpg]] here', encounters), 'See  here') // other images drop
+  // A transcluded note (e.g. a creature) reads as its name, or a link when it's a room.
+  assert.equal(preprocessWikiLinks('![[Web Lurker]] and ![[A9. Walkway]]', encounters), 'Web Lurker and [A9. Walkway](#eb-encounter-9)')
 })
