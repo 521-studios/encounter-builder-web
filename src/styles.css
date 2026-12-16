@@ -358,6 +358,19 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .line .grow { flex: 1; min-width: 10rem; }
+/* qe3d: the search box comes first, its results drop right under it, and the level/
+   category/trait filters follow (the library renders them first). The × on an
+   unpicked search row sits at the row's top, not centred on the open results. */
+.ItemSearch, .CreatureSearch { display: flex; flex-direction: column; }
+.ItemSearch__input, .ItemSearch__results, .ItemSearch__status,
+.CreatureSearch__input, .CreatureSearch__results, .CreatureSearch__status { order: -1; }
+.ItemSearch__input, .CreatureSearch__input { margin-bottom: 6px; }
+.ItemSearch__filters, .CreatureSearch__filters { margin-bottom: 0; }
+.line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line { align-items: flex-start; }
+/* qe3d (design): on a phone the row wraps; keep the × pinned in the top corner
+   rather than letting it fall under the filters. */
+.line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line { position: relative; padding-right: 1.8rem; }
+:is(.line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line) > .remove-x { position: absolute; top: 0.45rem; right: 0; }
 .line input[type="number"] { width: 5rem; }
 .check { display: inline-flex; align-items: center; gap: 0.3rem; }
 
@@ -504,6 +517,8 @@ button.encounter.selected {
      Keyed on the loaded header (which carries Close), so a loading/error view keeps it. */
   .two-pane:has(.main .editor-head, .main .detail-head) .sidebar { display: none; }
   .editor-head .title-input, .detail-head .title-input { flex-basis: 100%; }
+  /* qe3d: the item search takes the row; "+ custom item" wraps under it. */
+  .line.treasure-line > .grow { flex-basis: 100%; }
 }
 
 /* Chapter tree (sidebar): chapters expand to their natural-sorted encounters. */
@@ -825,7 +840,7 @@ button.chapter-name:hover { color: var(--gold); }
 
 /* Richer skill checks (xhwl): successes input, alternative-skill rows, per-degree outcomes. */
 .skill-check { position: relative; }
-.skill-check .skill-check-head { padding-right: 1.5rem; } /* clear the corner × */
+.skill-check .skill-check-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding-right: 1.5rem; } /* clear the corner ×; qe3d: gaps between fields */
 .check-successes { width: 3.5rem; }
 .check-successes-field { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted); font-size: 0.85rem; cursor: help; }
 .check-alts { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.3rem 0 0 1rem; }
@@ -842,7 +857,7 @@ button.chapter-name:hover { color: var(--gold); }
 /* Creature equipment loadout (0o77). */
 .loadout { margin: 0.5rem 0 0.5rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; border-left: 2px solid var(--border); padding-left: 0.75rem; }
 .loadout-line { display: flex; flex-direction: column; gap: 0.25rem; }
-.loadout-search { display: flex; align-items: center; gap: 0.5rem; }
+.loadout-search { display: flex; align-items: flex-start; gap: 0.5rem; } /* qe3d: "remove" beside the box, not the filters */
 .loadout-controls { display: flex; align-items: center; gap: 0.6rem; }
 .loadout-controls input[type=number] { width: 3.5rem; }
 .loadout-actions { display: flex; gap: 0.75rem; }
