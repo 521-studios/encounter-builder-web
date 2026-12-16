@@ -46,6 +46,10 @@ test('preprocessWikiLinks resolves [[Target|Alias]], marks action glyphs, reads 
   assert.equal(preprocessWikiLinks('Strike ![[two-actions.png]]', encounters), 'Strike [two actions]')
   assert.equal(preprocessWikiLinks('![[action-1-w.png|15]] ![[free-action.png]] ![[3-actions.png]]', encounters), '[one action] [free action] [three actions]')
   assert.equal(preprocessWikiLinks('See ![[map-overview.jpg]] here', encounters), 'See  here') // other images drop
+  // Only "action" glyphs map; a digit or word elsewhere in an image name doesn't count.
+  assert.equal(preprocessWikiLinks('![[map-2.png]]|![[stone-wall.png]]|![[action-w.png|15]]|![[action-10.png]]', encounters), '||[one action]|[one action]')
+  // Table-escaped pipe and heading targets still resolve to the room.
+  assert.equal(preprocessWikiLinks('[[A9. Walkway\\|walk]] [[A9. Walkway#Treasure|loot]]', encounters), '[walk](#eb-encounter-9) [loot](#eb-encounter-9)')
   // A transcluded note (e.g. a creature) reads as its name, or a link when it's a room.
   assert.equal(preprocessWikiLinks('![[Web Lurker]] and ![[A9. Walkway]]', encounters), 'Web Lurker and [A9. Walkway](#eb-encounter-9)')
 })

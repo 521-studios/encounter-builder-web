@@ -9,21 +9,24 @@ const WIKI = /\[\[([^\][]+)\]\]/g
 const EMBED = /!\[\[([^\][]+)\]\]/g
 const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i
 // z8ve: PF2 action glyphs are rules text (the action cost), so they become a plain
-// marker; checked in this order so "reaction"/"free" win over a digit in the name.
-const GLYPHS = [
-  [/reaction/i, '[reaction]'],
-  [/free/i, '[free action]'],
-  [/3|three|triple/i, '[three actions]'],
-  [/2|two|double/i, '[two actions]'],
-  [/1|one|single/i, '[one action]'],
-]
+// marker. Only names with "action" in them count (any other image drops); the count
+// must be its own token, so "map-2.png" or "action-10.png" never read as two/one+.
+function glyph(stem) {
+  const s = stem.toLowerCase()
+  if (s.includes('reaction')) return '[reaction]'
+  if (!s.includes('action')) return null
+  const tok = (alts) => new RegExp(`(^|[^a-z0-9])(${alts})([^a-z0-9]|$)`).test(s)
+  if (tok('free')) return '[free action]'
+  if (tok('3|three|triple')) return '[three actions]'
+  if (tok('2|two|double')) return '[two actions]'
+  return '[one action]' // a plain "action" glyph, or 1/one/single
+}
 // ![[note]] (a transcluded note, e.g. a creature) reads as a wiki link; ![[x.png|15]]
 // is an action glyph marker, or dropped for any other image (we don't host them).
 function embed(raw) {
   const target = raw.split('|')[0].trim()
   if (!IMAGE.test(target)) return `[[${raw}]]`
-  const stem = target.replace(IMAGE, '')
-  return GLYPHS.find(([re]) => re.test(stem))?.[1] || ''
+  return glyph(target.replace(IMAGE, '')) || ''
 }
 const norm = (s) => (s || '').trim().toLowerCase()
 const HREF_PREFIX = '#eb-encounter-'
@@ -38,8 +41,10 @@ export function preprocessWikiLinks(text, encounters) {
     .replace(EMBED, (_, raw) => embed(raw))
     .replace(WIKI, (_, raw) => {
       // z8ve: Obsidian alias [[Target|Shown text]] resolves Target, shows the alias.
-      const [target, alias] = raw.split('|').map((x) => x.trim())
-      const label = alias || target
+      // Obsidian escapes the pipe as \| inside tables; [[Room#Heading]] targets Room.
+      const [first, ...rest] = raw.split('|')
+      const target = first.replace(/\\$/, '').split('#')[0].trim()
+      const label = rest.join('|').trim() || first.replace(/\\$/, '').trim()
       const id = byName.get(norm(target))
       return id ? `[${label}](${HREF_PREFIX}${id})` : label
     })
