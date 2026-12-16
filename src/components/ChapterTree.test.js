@@ -78,3 +78,17 @@ test('ChapterTree: moving the open room into a collapsed Unsorted expands Unsort
   await screen.findByRole('button', { name: /^Loose/ }) // Unsorted re-expanded…
   assert.ok(screen.getByRole('button', { name: /^A1/ })) // …showing the moved room
 })
+
+// 0vby: Prepared is the default and shows no tag; any other status keeps its tag.
+test('ChapterTree: a row shows its status only when it is not Prepared', async () => {
+  setAnon(false)
+  const mixed = [
+    { id: 'e3', name: 'Loose', status: 'prepared', chapter_id: '' },
+    { id: 'e4', name: 'Done', status: 'complete', chapter_id: '' },
+  ]
+  globalThis.fetch = async (url) => res(String(url).endsWith('/chapters') ? [] : mixed)
+  render(<ChapterTree campaignId="c1" onEdit={() => {}} onEditChapter={() => {}} reloadKey={0} />)
+  const loose = await screen.findByRole('button', { name: /^Loose/ })
+  assert.equal(loose.querySelector('.status'), null)
+  assert.equal(screen.getByRole('button', { name: /^Done/ }).querySelector('.status').textContent, 'complete')
+})

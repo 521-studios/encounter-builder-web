@@ -219,7 +219,11 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
                         aria-pressed={e.id === selectedId}
                         onClick={() => onEdit(e)}
                       >
-                        {e.name} <span className={`status status--${canonicalStatus(e.status)}`}>{canonicalStatus(e.status)}</span>
+                        {e.name}
+                        {/* 0vby: Prepared is the default; only a status that says something shows. */}
+                        {canonicalStatus(e.status) !== 'prepared' && (
+                          <span className={`status status--${canonicalStatus(e.status)}`}>{canonicalStatus(e.status)}</span>
+                        )}
                       </button>
                     </li>
                   ))}
