@@ -405,6 +405,18 @@ export function emptyContentItem(type) {
   }
 }
 
+// A legacy text block that reads as read-aloud text, as box text, else null. Legacy
+// blocks carry no read-aloud flag, so this goes by the module conventions: a title
+// naming it ("Read-aloud", "Boxed text"), or a body that is all blockquote (its `>`
+// markers are dropped, since the box already sets it apart).
+// ponytail: title/blockquote heuristic; a block written any other way stays markdown.
+export function readAloudBlock(b) {
+  if (/\bread[- ]?aloud\b|\bbox(ed)? text\b/i.test(b.title || '')) return b
+  const lines = (b.body || '').split('\n').filter((l) => l.trim())
+  if (!lines.length || !lines.every((l) => /^ {0,3}>/.test(l))) return null
+  return { ...b, body: (b.body || '').replace(/^ {0,3}> ?/gm, '') }
+}
+
 // Build the ordered content list from a raw encounter: its `content` if present, else
 // migrate every legacy source in reading order — Description (text_blocks) → Challenges
 // (challenges, or the raw monster/hazard/affliction/skill/challenge_blocks arrays) →
@@ -415,8 +427,12 @@ export function migrateContent(e) {
   if (e?.content?.length) return e.content.map((c) => ({ ...c, id: c.id || crypto.randomUUID() }))
   const out = []
   const add = (type, payload, key) => out.push({ id: crypto.randomUUID(), type, [key]: payload })
-  // Description
-  for (const b of encounterBlocks(e)) add('markdown', b, 'markdown')
+  // Description (read-aloud blocks become box text; see readAloudBlock)
+  for (const b of encounterBlocks(e)) {
+    const box = readAloudBlock(b)
+    if (box) add('box_text', box, 'markdown')
+    else add('markdown', b, 'markdown')
+  }
   // Challenges (challenges list if present, else the raw arrays via migrateChallenges)
   const challenges = e?.challenges?.length ? e.challenges : migrateChallenges(e)
   for (const c of challenges) {
