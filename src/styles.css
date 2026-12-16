@@ -365,6 +365,10 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .ItemSearch__input, .CreatureSearch__input { margin-bottom: 6px; }
 .ItemSearch__filters, .CreatureSearch__filters { margin-bottom: 0; }
 .line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line { align-items: flex-start; }
+/* qe3d (design): on a phone the row wraps; keep the × pinned in the top corner
+   rather than letting it fall under the filters. */
+.line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line { position: relative; padding-right: 1.8rem; }
+:is(.line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line) > .remove-x { position: absolute; top: 0.45rem; right: 0; }
 .line input[type="number"] { width: 5rem; }
 .check { display: inline-flex; align-items: center; gap: 0.3rem; }
 
@@ -511,6 +515,8 @@ button.encounter.selected {
      Keyed on the loaded header (which carries Close), so a loading/error view keeps it. */
   .two-pane:has(.main .editor-head, .main .detail-head) .sidebar { display: none; }
   .editor-head .title-input, .detail-head .title-input { flex-basis: 100%; }
+  /* qe3d: the item search takes the row; "+ custom item" wraps under it. */
+  .line.treasure-line > .grow { flex-basis: 100%; }
 }
 
 /* Chapter tree (sidebar): chapters expand to their natural-sorted encounters. */
