@@ -67,6 +67,7 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
   // written to the store optimistically and it owns the debounced backend write.
   const saveState = useSyncExternalStore(subscribeFlush, () => flushState(encKey(campaignId, encounterId)))
   const [chapters, setChapters] = useState([]) // for the Chapter picker (keyboard-accessible move)
+  const [chaptersLoaded, setChaptersLoaded] = useState(false) // ztiq: don't hide room tools before we know
   const [siblingEncounters, setSiblingEncounters] = useState([]) // campaign encounters, for the exit target picker
   const [siblingsLoaded, setSiblingsLoaded] = useState(false) // the picker list finished loading (so an unresolved exit is genuinely deleted, not just still-loading)
   const [campaignSettings, setCampaignSettings] = useState(null) // party inheritance base (null = loading)
@@ -88,7 +89,11 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
     let alive = true
     chaptersApi
       .list(campaignId)
-      .then((cs) => alive && setChapters(cs))
+      .then((cs) => {
+        if (!alive) return
+        setChapters(cs)
+        setChaptersLoaded(true)
+      })
       // Picker falls back to Unsorted-only; also flag it so the party-inheritance
       // hint (which reads the encounter's chapter override) isn't a silent lie.
       .catch(() => alive && setPartyContextError(true))
@@ -170,6 +175,11 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
   const treasureIncomplete = budget.loading || budget.failedCount > 0 || budget.unpricedCount > 0 || budget.unknownCount > 0
   const treasureStand = treasureStanding(budget.cp, treasureTargetGp, treasureIncomplete)
 
+  // ztiq: latch the room tools on once this encounter has used them (see roomTools).
+  useEffect(() => {
+    if (enc && (chapters.length > 0 || usesRoomTools(enc))) setShowRoomTools(true)
+  }, [enc, chapters])
+
   if (error && !enc) return <p className="error" role="alert">{error}</p>
   if (!enc) return <p>Loading encounter…</p>
 
@@ -214,7 +224,11 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
   const status = canonicalStatus(enc.status)
   // ztiq: a one-off encounter (no chapters in the campaign, no dungeon field in use)
   // shows only what it needs; the room tools appear once chapters exist or on request.
-  const roomTools = showRoomTools || chapters.length > 0 || usesRoomTools(enc)
+  // Once shown they stay for this encounter (latched below), so clearing the last
+  // exit or repeat doesn't yank the field out from under the GM. Until chapters load
+  // (or if they fail to) we show them rather than pop them in later.
+  const roomToolsNow = chapters.length > 0 || usesRoomTools(enc) || partyContextError
+  const roomTools = showRoomTools || roomToolsNow || !chaptersLoaded
   const tabs = roomTools ? ENCOUNTER_TABS : ENCOUNTER_TABS.filter((t) => t.id !== 'exits' && t.id !== 'room')
 
   // The single ordered "Encounter" content list (every item type). Adding takes a
