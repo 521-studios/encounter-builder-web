@@ -7,13 +7,14 @@ import { isCombatRoom, roomTypeLabel } from '../model.js'
 // row for the effective party level, with the computed band highlighted and the
 // loot marked over/under its target. Fetching lives in the hook so the difficulty
 // badge on the title can share it.
-export default function TreasureBudget({ budget, partyLevel, partySize }) {
+export default function TreasureBudget({ budget, partyLevel, partySize, hasChallenges = true }) {
   const { cp, xp, awardXp = 0, totalXp = xp, roomType = 'combat', threat, canonicalThreat, xpPer4, loading, unpricedCount, unknownCount, failedCount, onRetry } = budget
 
   // Non-combat rooms (hazard/haunt/social/knowledge/…) have no meaningful combat
   // difficulty band or treasure target — the panel drops the band, the Table 5-3
   // chart, and the canonical lens, and just shows the room type + any loot/XP.
-  const combat = isCombatRoom(roomType)
+  // p0rv: a Combat room with nothing to fight has no difficulty either (as the badge, egmm).
+  const combat = isCombatRoom(roomType) && hasChallenges
 
   // The treasure total is a floor whenever some lines couldn't be valued (still
   // loading, a failed fetch, or a genuinely unpriceable derived/"Varies" item).

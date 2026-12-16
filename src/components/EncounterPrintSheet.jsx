@@ -299,7 +299,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         </section>
       )}
 
-      <TreasureBudget budget={budget} partyLevel={effectiveParty.level} partySize={effectiveParty.size} />
+      <TreasureBudget budget={budget} partyLevel={effectiveParty.level} partySize={effectiveParty.size} hasChallenges={challenges} />
     </div>,
     document.body,
   )
