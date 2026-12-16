@@ -8,6 +8,7 @@ import {
   ROOM_TYPES,
   ROOM_TYPE_LABELS,
   isCombatRoom,
+  usesRoomTools,
   roomTypeLabel,
   buildInput,
   reorderById,
@@ -71,6 +72,7 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
   const [campaignSettings, setCampaignSettings] = useState(null) // party inheritance base (null = loading)
   const [partyContextError, setPartyContextError] = useState(false) // chapters/settings load failed
   const [showBudget, setShowBudget] = useState(false) // the treasure chip toggles the full budget table
+  const [showRoomTools, setShowRoomTools] = useState(false) // ztiq: the GM asked for the dungeon tools on a one-off
   const skills = useSkills() // Perception + the character skills, for the skill-check / exit pickers
 
   // encRef exposes the latest working copy to the flush handlers (for the error
@@ -210,6 +212,10 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
   const hasChallenges = content.some((c) => c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction')
   const combat = isCombatRoom(budget.roomType) && hasChallenges
   const status = canonicalStatus(enc.status)
+  // ztiq: a one-off encounter (no chapters in the campaign, no dungeon field in use)
+  // shows only what it needs; the room tools appear once chapters exist or on request.
+  const roomTools = showRoomTools || chapters.length > 0 || usesRoomTools(enc)
+  const tabs = roomTools ? ENCOUNTER_TABS : ENCOUNTER_TABS.filter((t) => t.id !== 'exits' && t.id !== 'room')
 
   // The single ordered "Encounter" content list (every item type). Adding takes a
   // ready-built item so EncounterContent owns its id; all edits persist via patch.
@@ -596,7 +602,7 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
 
         <div className="editor-tabrow">
           <div className="tabs" role="tablist" aria-label="Encounter sections">
-            {ENCOUNTER_TABS.map((t) => (
+            {tabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -633,91 +639,102 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
       <div className="tab-panel">
         {tab === 'config' && (
           <div role="tabpanel" id="encpanel-config" aria-labelledby="enctab-config">
-            <label className="field">
-              <span>Chapter</span>
-              <select
-                aria-label="chapter"
-                value={chapters.some((c) => c.id === enc.chapter_id) ? enc.chapter_id : ''}
-                disabled={released}
-                onChange={(e) => patch({ chapter_id: e.target.value })}
-              >
-                <option value="">Unsorted</option>
-                {chapters.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
+            {roomTools && (
+              <>
+              <label className="field">
+                <span>Chapter</span>
+                <select
+                  aria-label="chapter"
+                  value={chapters.some((c) => c.id === enc.chapter_id) ? enc.chapter_id : ''}
+                  disabled={released}
+                  onChange={(e) => patch({ chapter_id: e.target.value })}
+                >
+                  <option value="">Unsorted</option>
+                  {chapters.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field">
+                <span>Room type</span>
+                <select
+                  aria-label="room type"
+                  value={enc.room_type || 'combat'}
+                  disabled={released}
+                  onChange={(e) => patch({ room_type: e.target.value })}
+                >
+                  {ROOM_TYPES.map((t) => (
+                    <option key={t} value={t}>{ROOM_TYPE_LABELS[t]}</option>
+                  ))}
+                </select>
+              </label>
+
+              <fieldset className="preconditions">
+                <legend>Preconditions</legend>
+                <p className="muted">
+                  This encounter happens only after another one (A25's mist after the A11 haunt is
+                  defeated). Put what the module says in the note. Nothing is enforced.
+                </p>
+                {preconditions.map((p, i) => (
+                  <div className="precondition" data-testid="precondition" key={p._key}>
+                    <select
+                      aria-label="precondition encounter"
+                      value={p.after_encounter_id || ''}
+                      disabled={released}
+                      onChange={(e) => setPrecondition(i, { after_encounter_id: e.target.value })}
+                    >
+                      <option value="">— Pick an encounter —</option>
+                      {exitTargets.map((t) => (
+                        <option key={t.id} value={t.id}>{t.name || 'Untitled'}</option>
+                      ))}
+                      {p.after_encounter_id && !exitTargets.some((t) => String(t.id) === String(p.after_encounter_id)) && (
+                        <option value={p.after_encounter_id}>{siblingsLoaded ? '(deleted encounter)' : 'Linked encounter…'}</option>
+                      )}
+                    </select>
+                    <input
+                      className="precondition-note"
+                      aria-label="precondition note"
+                      placeholder="Note (e.g. after A11 is destroyed)"
+                      value={p.note || ''}
+                      disabled={released}
+                      onChange={(e) => setPrecondition(i, { note: e.target.value })}
+                    />
+                    {!released && <RemoveButton label="precondition" onRemove={() => removePrecondition(i)} />}
+                  </div>
                 ))}
-              </select>
-            </label>
+                {!released && (
+                  <button type="button" className="add-precondition" onClick={addPrecondition}>
+                    + precondition
+                  </button>
+                )}
+              </fieldset>
 
-            <label className="field">
-              <span>Room type</span>
-              <select
-                aria-label="room type"
-                value={enc.room_type || 'combat'}
-                disabled={released}
-                onChange={(e) => patch({ room_type: e.target.value })}
-              >
-                {ROOM_TYPES.map((t) => (
-                  <option key={t} value={t}>{ROOM_TYPE_LABELS[t]}</option>
-                ))}
-              </select>
-            </label>
-
-            <fieldset className="preconditions">
-              <legend>Preconditions</legend>
-              <p className="muted">
-                This encounter happens only after another one (A25's mist after the A11 haunt is
-                defeated). Put what the module says in the note. Nothing is enforced.
-              </p>
-              {preconditions.map((p, i) => (
-                <div className="precondition" data-testid="precondition" key={p._key}>
-                  <select
-                    aria-label="precondition encounter"
-                    value={p.after_encounter_id || ''}
-                    disabled={released}
-                    onChange={(e) => setPrecondition(i, { after_encounter_id: e.target.value })}
-                  >
-                    <option value="">— Pick an encounter —</option>
-                    {exitTargets.map((t) => (
-                      <option key={t.id} value={t.id}>{t.name || 'Untitled'}</option>
-                    ))}
-                    {p.after_encounter_id && !exitTargets.some((t) => String(t.id) === String(p.after_encounter_id)) && (
-                      <option value={p.after_encounter_id}>{siblingsLoaded ? '(deleted encounter)' : 'Linked encounter…'}</option>
-                    )}
-                  </select>
-                  <input
-                    className="precondition-note"
-                    aria-label="precondition note"
-                    placeholder="Note (e.g. after A11 is destroyed)"
-                    value={p.note || ''}
-                    disabled={released}
-                    onChange={(e) => setPrecondition(i, { note: e.target.value })}
-                  />
-                  {!released && <RemoveButton label="precondition" onRemove={() => removePrecondition(i)} />}
-                </div>
-              ))}
-              {!released && (
-                <button type="button" className="add-precondition" onClick={addPrecondition}>
-                  + precondition
-                </button>
-              )}
-            </fieldset>
-
-            <label className="field">
-              <span>Repeats</span>
-              <input
-                aria-label="repeats"
-                placeholder="e.g. once per night"
-                value={enc.repeats || ''}
-                disabled={released}
-                onChange={(e) => patch({ repeats: e.target.value })}
-              />
-            </label>
+              <label className="field">
+                <span>Repeats</span>
+                <input
+                  aria-label="repeats"
+                  placeholder="e.g. once per night"
+                  value={enc.repeats || ''}
+                  disabled={released}
+                  onChange={(e) => patch({ repeats: e.target.value })}
+                />
+              </label>
+              </>
+            )}
 
             {!isAnon() && partyFields}
             <label className="field">
               <span>Notes</span>
               <textarea value={enc.notes || ''} disabled={released} onChange={(e) => patch({ notes: e.target.value })} />
             </label>
+            {!roomTools && !released && (
+              <p>
+                <button type="button" className="link" data-testid="show-room-tools" onClick={() => setShowRoomTools(true)}>
+                  Room tools: chapter, room type, exits, map, preconditions
+                </button>
+              </p>
+            )}
           </div>
         )}
 

@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   canonicalStatus,
+  usesRoomTools,
   statusRollup,
   isDone,
   keyed,
@@ -928,4 +929,19 @@ test('migrateContent turns read-aloud text blocks into box text (0pjt)', () => {
   assert.deepEqual(content[0].markdown, { title: 'Read-aloud', body: 'The door creaks.' })
   assert.equal(content[1].markdown.body, 'A cold wind blows.\n\nTorches gutter.')
   assert.equal(content[3].markdown.body, 'The ogre is asleep.\n> quoted line')
+})
+
+test('usesRoomTools: a bare one-off uses none; any dungeon field turns them on (ztiq)', () => {
+  assert.equal(usesRoomTools({ name: 'x', room_type: 'combat', exits: [], preconditions: [], repeats: ' ' }), false)
+  for (const f of [
+    { chapter_id: 'c1' },
+    { room_type: 'social' },
+    { exits: [{ label: 'Exterior' }] },
+    { preconditions: [{ note: 'after A11' }] },
+    { repeats: 'once per night' },
+    { map_image: { url: 'u' } },
+    { map_region: { x: 0, y: 0, w: 1, h: 1 } },
+  ]) {
+    assert.equal(usesRoomTools(f), true, JSON.stringify(f))
+  }
 })
