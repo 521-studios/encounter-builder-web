@@ -6,6 +6,7 @@
 // graceful, never a broken link. No data change: [[...]] is text the GM already types.
 
 const WIKI = /\[\[([^\][]+)\]\]/g
+const EMBED = /!\[\[[^\][]+\]\]/g
 const norm = (s) => (s || '').trim().toLowerCase()
 const HREF_PREFIX = '#eb-encounter-'
 
@@ -15,11 +16,15 @@ export function preprocessWikiLinks(text, encounters) {
   if (!text) return text || ''
   const byName = new Map()
   for (const e of encounters || []) if (e && e.name) byName.set(norm(e.name), String(e.id))
-  return text.replace(WIKI, (_, raw) => {
-    const name = raw.trim()
-    const id = byName.get(norm(name))
-    return id ? `[${name}](${HREF_PREFIX}${id})` : name
-  })
+  return text
+    .replace(EMBED, '') // z8ve: ![[file.png|15]] embeds (module glyphs) have no image here
+    .replace(WIKI, (_, raw) => {
+      // z8ve: Obsidian alias [[Target|Shown text]] resolves Target, shows the alias.
+      const [target, alias] = raw.split('|').map((x) => x.trim())
+      const label = alias || target
+      const id = byName.get(norm(target))
+      return id ? `[${label}](${HREF_PREFIX}${id})` : label
+    })
 }
 
 // The encounter id encoded in a wiki-link href, or null for any other link.

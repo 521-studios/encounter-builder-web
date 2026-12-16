@@ -35,3 +35,12 @@ test('wikiTargetId extracts the encounter id, and ignores other links', () => {
   assert.equal(wikiTargetId('#other'), null)
   assert.equal(wikiTargetId(''), null)
 })
+
+// z8ve: module text uses Obsidian aliases and image embeds; neither may leak raw.
+test('preprocessWikiLinks resolves [[Target|Alias]] and drops ![[embeds]]', () => {
+  assert.equal(
+    preprocessWikiLinks('[[A9. Walkway|the walkway]] and [[Stonescales|STONESCALE SPIRITS]]', encounters),
+    '[the walkway](#eb-encounter-9) and STONESCALE SPIRITS',
+  )
+  assert.equal(preprocessWikiLinks('Trigger ![[reaction-w.png|15]] A creature moves', encounters), 'Trigger  A creature moves')
+})
