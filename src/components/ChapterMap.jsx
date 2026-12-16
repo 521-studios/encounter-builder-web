@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
-import { ReactFlow, Background, Controls, MiniMap, Handle, Position, useNodesState, useInternalNode, useReactFlow, EdgeLabelRenderer } from '@xyflow/react'
+import { ReactFlow, Background, Controls, MiniMap, Handle, Position, useNodesState, useInternalNode, useReactFlow, useNodesInitialized, EdgeLabelRenderer } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { buildChapterGraph, boundaryPoint, sideText, seedPositions, reseedBends, reseedNodes, insertWaypoint, withBends, layoutSnapshot } from '../chapterGraph.js'
 import { ROOM_TYPE_LABELS } from '../model.js'
@@ -20,6 +20,8 @@ const ROOM_FILL = {
   empty: '#e6e6e6',
 }
 const EDGE_COLOR = '#8a8f98'
+// xgxb: the zoom at which a room card's 13px name reads as ~10px or more on screen.
+const READABLE_ZOOM = 0.75
 
 // Handles sit at the node's exact centre (hidden) so passages run centre-to-centre
 // and the opaque card hides the stub; edges attach at the card edge via geometry below.
@@ -30,7 +32,9 @@ function RoomNode({ data }) {
     <div
       className="map-room"
       data-dead-end={data.dead || undefined}
-      style={{ background: ROOM_FILL[data.roomType] || ROOM_FILL.empty, borderColor: data.dead ? '#c0392b' : '#556' }}
+      // xgxb: no red outline — most dungeon rooms are dead ends, so red stopped meaning
+      // anything; the type line still says "dead-end".
+      style={{ background: ROOM_FILL[data.roomType] || ROOM_FILL.empty }}
       title={data.name}
     >
       <Handle type="target" position={Position.Top} style={CENTRED_HANDLE} />
@@ -53,6 +57,27 @@ function ExitNode() {
     </div>
   )
 }
+// xgxb: fit the whole chapter on open, unless that shrinks rooms to unreadable chips;
+// then open on the first room at a readable zoom and let the GM pan (or press fit).
+function OpenReadable() {
+  const rf = useReactFlow()
+  const ready = useNodesInitialized()
+  const done = useRef(false)
+  useEffect(() => {
+    if (!ready || done.current) return
+    done.current = true
+    Promise.resolve(rf.fitView()).then(() => {
+      if (rf.getZoom() >= READABLE_ZOOM) return
+      const first = rf.getNodes().find((n) => n.type === 'room')
+      if (!first) return
+      const w = first.measured?.width ?? 132
+      const h = first.measured?.height ?? 40
+      rf.setCenter(first.position.x + w / 2, first.position.y + h / 2, { zoom: READABLE_ZOOM })
+    })
+  }, [ready, rf])
+  return null
+}
+
 // muz0.2: the chapter's battle-map image, drawn as a fixed node at the flow origin
 // (natural pixel size) underneath the rooms, so it pans/zooms with the graph and the
 // GM can drag rooms onto their real spots. Not draggable/selectable; never saved.
@@ -344,15 +369,15 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
                 onNodesChange={onNodesChange}
                 onNodeDragStop={onNodeDragStop}
                 onNodeClick={onNodeClick}
-                fitView
                 minZoom={0.1}
                 zoomOnDoubleClick={false} // double-click adds/removes passage bends
                 nodesConnectable={false}
                 proOptions={{ hideAttribution: false }}
               >
+                <OpenReadable />
                 <Background gap={20} color="#2a3033" />
                 <Controls showInteractive={false} />
-                <MiniMap pannable zoomable nodeColor={(n) => (n.type === 'mapImage' ? 'transparent' : n.type === 'exit' ? '#8a8f98' : ROOM_FILL[n.data?.roomType] || ROOM_FILL.empty)} />
+                <MiniMap pannable zoomable bgColor="var(--panel)" maskColor="rgba(0, 0, 0, 0.55)" nodeColor={(n) => (n.type === 'mapImage' ? 'transparent' : n.type === 'exit' ? '#8a8f98' : ROOM_FILL[n.data?.roomType] || ROOM_FILL.empty)} />
               </ReactFlow>
             </div>
             {imageNode && (
@@ -365,9 +390,13 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
             )}
             <p className="map-legend muted">
               <strong>→</strong> one-way exit · <strong>—</strong> two-way · <span className="map-legend-dash">– –</span> secret door (🔒 = the side it's hidden from) ·{' '}
-              ○ exit leaving the chapter · red outline = dead-end. Drag to pan, scroll to zoom, drag a room to rearrange, click a room to open it. Double-click (touch: long-press) a passage to bend it;
-              drag a bend to move it, double-click or long-press it to remove.
+              ○ exit leaving the chapter
             </p>
+            <details className="map-help muted">
+              <summary>How to use the map</summary>
+              Drag to pan, scroll to zoom, drag a room to rearrange, click a room to open it. Double-click (touch: long-press) a passage to bend it;
+              drag a bend to move it, double-click or long-press it to remove.
+            </details>
           </>
         ))}
     </section>
