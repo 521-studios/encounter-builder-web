@@ -121,7 +121,8 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
         if (!alive) return
         const k = keyed(e)
         setEnc(k)
-        setTab(k.content.length ? 'encounter' : 'config') // m8z4: a room with content opens on it
+        // m8z4: a room with content opens on it; the quick (no-sign-in) tool always does (fgzf).
+        setTab(k.content.length || isAnon() ? 'encounter' : 'config')
         syncedRef.current = { name: e.name, chapter_id: e.chapter_id || '', status: e.status }
       })
       .catch((e) => alive && setError(errorMessage(e)))
@@ -386,6 +387,21 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
       setError(errorMessage(e))
     }
   }
+
+  // Party level/size: on Config when signed in; on the Encounter tab in the quick tool (fgzf).
+  const partyFields = (
+    <PartyFields
+      value={{ party_level: enc.party_level ?? null, party_size: enc.party_size ?? null }}
+      inherited={resolveParty({
+        // Layers below the encounter: its chapter, then campaign settings.
+        chapter: chapters.find((c) => c.id === enc.chapter_id) || null,
+        campaign: campaignSettings || null,
+      })}
+      inheritedError={partyContextError}
+      disabled={released}
+      onChange={(next) => patch({ party_level: next.party_level, party_size: next.party_size })}
+    />
+  )
 
   return (
     <section className="editor">
@@ -697,17 +713,7 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
               />
             </label>
 
-            <PartyFields
-              value={{ party_level: enc.party_level ?? null, party_size: enc.party_size ?? null }}
-              inherited={resolveParty({
-                // Layers below the encounter: its chapter, then campaign settings.
-                chapter: chapters.find((c) => c.id === enc.chapter_id) || null,
-                campaign: campaignSettings || null,
-              })}
-              inheritedError={partyContextError}
-              disabled={released}
-              onChange={(next) => patch({ party_level: next.party_level, party_size: next.party_size })}
-            />
+            {!isAnon() && partyFields}
             <label className="field">
               <span>Notes</span>
               <textarea value={enc.notes || ''} disabled={released} onChange={(e) => patch({ notes: e.target.value })} />
@@ -717,6 +723,7 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
 
         {tab === 'encounter' && (
           <div role="tabpanel" id="encpanel-encounter" aria-labelledby="enctab-encounter">
+            {isAnon() && partyFields}
             {showBudget && (
               <TreasureBudget budget={budget} partyLevel={effectiveParty.level} partySize={effectiveParty.size} />
             )}

@@ -4,6 +4,8 @@ import { getUser, getAccessToken, login, logout, completeLogin, onUserChange } f
 import { setTokenProvider } from './api/token.js'
 import { fetchGames } from './api/letsroll.js'
 import { chapters as chaptersApi } from './api/chapters.js'
+import { encounters as encountersApi } from './api/encounters.js'
+import { emptyContentItem } from './model.js'
 import { parseLocation, urlFor } from './router.js'
 import { setAnon, isAnon } from './api/anon.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
@@ -121,7 +123,14 @@ export default function App() {
       await restoreFromSearch(window.location.search)
     } else {
       setCampaign(LOCAL_CAMPAIGN) // skip the campaign picker — quick tool has one
-      setView({ kind: 'empty' })
+      // fgzf: the quick tool lands IN an encounter (the last one, or a new one with
+      // the creature search open), not on an empty shell.
+      const encs = await encountersApi.list(LOCAL_CAMPAIGN.id).catch(() => [])
+      const enc = encs.at(-1) ||
+        (await encountersApi
+          .create(LOCAL_CAMPAIGN.id, { name: 'Untitled encounter', currency: {}, content: [emptyContentItem('monster')] })
+          .catch(() => null))
+      setView(enc ? { kind: 'encounter', enc } : { kind: 'empty' })
     }
     setStatus('authed')
   }, [restoreFromSearch])
