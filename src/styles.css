@@ -140,8 +140,13 @@ button.encounter { flex: 1; text-align: left; }
 /* Autosave status indicator (replaces the old Save button). */
 .save-state { color: var(--muted); font-size: 0.85rem; }
 .save-state--error { color: var(--danger); }
-.editor-head { display: flex; align-items: center; gap: 0.5rem; }
+.editor-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .title-input { flex: 1; font-size: 1.1rem; }
+/* 78uh: the header wraps at every width, so Print/Delete/Close never sit off the
+   right edge on a tablet or half-width window. The title keeps a usable minimum and
+   gives way first; minmax(0,1fr) stops the grid track growing to its content. */
+.editor-head .title-input, .detail-head .title-input { flex: 1 1 16rem; min-width: 0; }
+.editor .editor-header, .chapter-detail .detail-header { grid-template-columns: minmax(0, 1fr); }
 
 /* Sticky title bars: the encounter + chapter top lines pin to the top of the
    scrolling .main pane while the body scrolls under them. `.main` has NO top padding
@@ -262,7 +267,8 @@ button.encounter { flex: 1; text-align: left; }
 .chapter-map .react-flow__controls-button:hover { background: color-mix(in srgb, var(--fg) 12%, var(--panel)); }
 
 /* Tabbed detail sections (chapter Config / Summary / Map). */
-.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); }
+/* 78uh: tabs wrap rather than scroll sideways, so none hides with no cue. */
+.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--border); }
 .tab {
   background: none;
   border: none;
@@ -279,8 +285,8 @@ button.encounter { flex: 1; text-align: left; }
 /* Encounter editor: the tabs share their row with the Release control, pinned far right.
    The tabs grow so their baseline underline spans the row; the release group aligns to
    that baseline. */
-.editor-tabrow { display: flex; align-items: flex-end; gap: 0.75rem; }
-.editor-tabrow .tabs { flex: 1; }
+.editor-tabrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+.editor-tabrow .tabs { flex: 1 1 auto; min-width: 0; } /* 78uh: the save state wraps below before the tabs do */
 .editor-release { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 0.3rem; white-space: nowrap; }
 
 /* Unified Challenges list: each item is a row = drag handle + its type-specific editor. */
@@ -493,11 +499,7 @@ button.encounter.selected {
   /* m5we: on a phone a loaded item gets the screen; its Close brings the sidebar back.
      Keyed on the loaded header (which carries Close), so a loading/error view keeps it. */
   .two-pane:has(.main .editor-head, .main .detail-head) .sidebar { display: none; }
-  .editor .editor-header, .chapter-detail .detail-header { grid-template-columns: minmax(0, 1fr); }
-  .editor-head, .detail-head { flex-wrap: wrap; }
-  .editor-head .title-input, .detail-head .title-input { flex-basis: 100%; min-width: 0; }
-  .tabs { overflow-x: auto; overflow-y: hidden; }
-  .editor-tabrow { flex-wrap: wrap; }
+  .editor-head .title-input, .detail-head .title-input { flex-basis: 100%; }
 }
 
 /* Chapter tree (sidebar): chapters expand to their natural-sorted encounters. */
@@ -588,7 +590,7 @@ button.chapter-name:hover { color: var(--gold); }
 
 /* Campaign/chapter detail pages + expected-party override fields (Slice 3). */
 .detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-.detail-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.detail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .detail-head h2 { margin: 0; }
 .party-fields .line { gap: 1rem; align-items: flex-start; }
 .party-fields .field input { width: 5rem; }
