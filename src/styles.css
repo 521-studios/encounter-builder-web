@@ -204,6 +204,7 @@ button.encounter { flex: 1; text-align: left; }
 /* Isolate the panel's width so a wide tab (the map) scrolls inside its own box and
    can't stretch the pane — which was pushing the sticky header off to the right. */
 .tab-panel { min-width: 0; }
+#encpanel-config { display: grid; gap: 0.75rem; } /* m8z4: labels no longer touch the control above */
 
 /* Chapter connectivity map (React Flow canvas). */
 .chapter-map { display: grid; gap: 0.5rem; min-width: 0; }

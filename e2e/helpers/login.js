@@ -54,12 +54,12 @@ export async function createEncounter(page, name, group) {
   await page.getByLabel('encounter name').fill(name)
   await put
   await expect(page.getByTestId('save-state')).toHaveText('Saved')
-  // The editor opens on Config; most specs build content next, so land on Encounter.
+  // A new (empty) room opens on Config; most specs build content next, so land on Encounter.
   await openTab(page, 'Encounter')
 }
 
 // Switch the open encounter editor to a tab (Config / Encounter / Exits / Room).
-// The editor always opens on Config, including after a re-open or reload.
+// A room with content opens on Encounter, an empty one on Config (m8z4), so specs pick explicitly.
 export async function openTab(page, label) {
   const tab = page.getByRole('tab', { name: label, exact: true })
   await tab.click()

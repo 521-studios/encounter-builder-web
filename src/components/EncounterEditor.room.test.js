@@ -104,3 +104,23 @@ test('EncounterEditor: the Room tab links to connected rooms and out to its chap
   assert.deepEqual(opened, ['e2', 'e3'])
   assert.deepEqual(openedChapters, ['ch2'])
 })
+
+// m8z4: a room with content opens on the Encounter tab; an empty room on Config.
+for (const [label, content, want] of [
+  ['with content', [{ id: 'b1', type: 'markdown', title: 'Intro', body: 'x' }], 'Encounter'],
+  ['empty', [], 'Config'],
+]) {
+  test(`EncounterEditor: a room ${label} opens on ${want}`, async () => {
+    setAnon(false)
+    globalThis.fetch = async (url) => {
+      const u = String(url)
+      if (u.endsWith('/encounters/e1')) return res({ ...enc, content })
+      if (u.endsWith('/encounters')) return res([enc])
+      if (u.endsWith('/chapters')) return res(chapters)
+      if (u.endsWith('/settings')) return res({ party_level: 1, party_size: 4 })
+      return res({})
+    }
+    render(<EncounterEditor campaignId="c1" encounterId="e1" onClose={() => {}} />)
+    await waitFor(() => assert.equal(screen.getByRole('tab', { selected: true }).textContent, want))
+  })
+}

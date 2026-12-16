@@ -119,7 +119,9 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
       .get(campaignId, encounterId)
       .then((e) => {
         if (!alive) return
-        setEnc(keyed(e))
+        const k = keyed(e)
+        setEnc(k)
+        setTab(k.content.length ? 'encounter' : 'config') // m8z4: a room with content opens on it
         syncedRef.current = { name: e.name, chapter_id: e.chapter_id || '', status: e.status }
       })
       .catch((e) => alive && setError(errorMessage(e)))
