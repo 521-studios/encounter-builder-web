@@ -48,6 +48,7 @@ npm test        # node --test — pure logic AND React component/hook tests (no 
 npm test -- src/foo.test.js   # one file, same limits (prefer this to bare node --test)
 .reviewers/bin/mutant.sh <src> <sed-expr> <test>...  # one mutant: scratch copy, 2G scope, 120 s; OOM/timeout = killed
 npm run build   # dist/ (needs VITE_OIDC_AUTHORITY)
+tofu fmt -check -recursive terraform  # on ares the IaC CLI is tofu; terraform isn't installed
 ```
 
 ## Edge
