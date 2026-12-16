@@ -118,8 +118,9 @@ export default function App() {
   const enterAnon = useCallback(async (rehydrate) => {
     setAnon(true)
     try { localStorage.setItem(ANON_ACTIVE_KEY, '1') } catch { /* storage unavailable — non-fatal */ }
-    const { campaignId } = parseLocation(window.location.search)
-    if (rehydrate && campaignId) {
+    const { campaignId, view: linked } = parseLocation(window.location.search)
+    // Restore a deep link to a specific item; a bare ?campaign= lands like a fresh entry.
+    if (rehydrate && campaignId && linked.kind !== 'empty') {
       await restoreFromSearch(window.location.search)
     } else {
       setCampaign(LOCAL_CAMPAIGN) // skip the campaign picker — quick tool has one

@@ -10,6 +10,9 @@
 // onChange:  (next) => void with the updated { party_level, party_size }.
 import { sourceLabel } from '../party.js'
 
+// The app default needs no "inherited from" (there may be no campaign at all, fgzf).
+const inheritHint = (source) => (source === 'default' ? 'default' : `inherited from ${sourceLabel(source)}`)
+
 export default function PartyFields({ value, inherited, onChange, disabled, inheritedError }) {
   const set = (field, raw) => {
     const n = raw === '' ? null : Number(raw)
@@ -39,7 +42,7 @@ export default function PartyFields({ value, inherited, onChange, disabled, inhe
           />
           <span className="party-inherit-hint muted">
             {value?.party_level == null
-              ? `inherited from ${sourceLabel(inherited.levelSource)}`
+              ? inheritHint(inherited.levelSource)
               : 'override'}
           </span>
         </label>
@@ -57,7 +60,7 @@ export default function PartyFields({ value, inherited, onChange, disabled, inhe
           />
           <span className="party-inherit-hint muted">
             {value?.party_size == null
-              ? `inherited from ${sourceLabel(inherited.sizeSource)}`
+              ? inheritHint(inherited.sizeSource)
               : 'override'}
           </span>
         </label>

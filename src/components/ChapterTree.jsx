@@ -3,7 +3,8 @@ import { errorMessage } from '../api/errors.js'
 import { encounters as encountersApi } from '../api/encounters.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { groupEncountersByChapter, nextChapterOrder, ensureUnsortedGroup, UNSORTED } from '../chapters.js'
-import { toEncounterInput, canonicalStatus, statusRollup, isDone } from '../model.js'
+import { toEncounterInput, canonicalStatus, statusRollup, isDone, emptyContentItem } from '../model.js'
+import { isAnon } from '../api/anon.js'
 
 // The sidebar chapter tree: chapters (in order) each expand to their encounters
 // (natural-sorted). Direct manipulation — click a chapter's NAME to open its
@@ -56,6 +57,7 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
     try {
       const input = { name: 'Untitled encounter', currency: {} }
       if (chapterId) input.chapter_id = chapterId
+      if (isAnon()) input.content = [emptyContentItem('monster')] // quick tool: creature search open (fgzf)
       const enc = await encountersApi.create(campaignId, input)
       await load()
       onEdit(enc)
