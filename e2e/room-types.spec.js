@@ -12,9 +12,9 @@ test('room types: knowledge room suppresses the band, carries reward slots, pers
   const name = `Knowledge ${Date.now()}`
   await createEncounter(page, name)
 
-  // Default is Combat → a difficulty band badge shows. Switch to Knowledge.
+  // Default is Combat; with nothing to fight it shows no band yet (p0rv). Switch to Knowledge.
   await openBudget(page)
-  await expect(page.getByTestId('encounter-threat')).toBeVisible()
+  await expect(page.getByTestId('room-type')).toHaveText('Combat')
   await openTab(page, 'Config')
   await page.getByLabel('room type').selectOption('knowledge')
 

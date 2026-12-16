@@ -15,7 +15,8 @@ test('encounter budget panel: difficulty band, treasure value, and over/under th
 
   await openBudget(page)
   const budget = page.getByTestId('treasure-budget')
-  await expect(budget.locator('.treasure-chart thead th')).toHaveCount(5) // label + 4 bands
+  // p0rv: no band or Table 5-3 chart until there's something to fight.
+  await expect(budget.locator('.treasure-chart')).toHaveCount(0)
 
   // Pin the effective party to level 1, 4 PCs (deterministic regardless of the
   // campaign default) via the encounter's own override.
@@ -41,6 +42,7 @@ test('encounter budget panel: difficulty band, treasure value, and over/under th
   // Difficulty resolves to Extreme once the creature entry loads; treasure (0 gp)
   // is under the Extreme target (35 gp at level 1) and the Extreme cell marks ▲.
   await expect(page.getByTestId('encounter-threat')).toHaveText('Extreme')
+  await expect(budget.locator('.treasure-chart thead th')).toHaveCount(5) // label + 4 bands
   // Book-style difficulty badge on the title: band + party level ("Extreme 1").
   await expect(page.getByTestId('difficulty-badge')).toHaveText('Extreme, party level 1')
   await expect(page.getByTestId('treasure-delta')).toContainText('under the Extreme target')
