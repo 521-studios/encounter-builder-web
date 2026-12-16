@@ -89,6 +89,13 @@ test('EncounterPrintSheet header shows the room type (not a difficulty band) for
   assert.doesNotMatch(screen.getByTestId('print-difficulty').textContent, /level 1/)
 })
 
+// egmm: an untyped (Combat) room with nothing to fight shows no difficulty at all.
+test('EncounterPrintSheet omits the difficulty for a Combat room with no challenges', () => {
+  render(<EncounterPrintSheet enc={baseEnc} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+  assert.equal(screen.queryByTestId('print-difficulty'), null)
+  assert.match(document.body.textContent, /Treasure 60 gp/)
+})
+
 test('EncounterPrintSheet renders XP awards, rewards, skill checks, and exits read-only', () => {
   const enc = {
     ...baseEnc,
