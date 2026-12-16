@@ -207,7 +207,9 @@ test('toEncounterInput folds text_blocks into content markdown items (trimmed ti
       description: 'stale', // superseded by text_blocks → must not leak
     }),
   )
-  const md = input.content.filter((c) => c.type === 'markdown').map((c) => c.markdown)
+  const text = input.content.filter((c) => c.type === 'markdown' || c.type === 'box_text')
+  assert.deepEqual(text.map((c) => c.type), ['box_text', 'markdown', 'markdown']) // 0pjt: read-aloud → box text
+  const md = text.map((c) => c.markdown)
   assert.deepEqual(md, [
     { title: 'Read-aloud', body: 'The bridge sags.' },
     { title: '', body: '' },
@@ -909,4 +911,20 @@ test('ugom.2: an image item starts blank and its input drops the read-only url',
     content: [{ id: 'i1', type: 'image', image: { key: 'maps/g/encounters/e/a.png', url: '/maps/g/encounters/e/a.png', caption: ' The altar ', alt: ' an altar ' } }],
   }).content
   assert.deepEqual(out, [{ id: 'i1', type: 'image', image: { key: 'maps/g/encounters/e/a.png', caption: 'The altar', alt: 'an altar' } }])
+})
+
+test('migrateContent turns read-aloud text blocks into box text (0pjt)', () => {
+  const content = migrateContent({
+    text_blocks: [
+      { title: 'Read-aloud', body: 'The door creaks.' },
+      { title: '', body: '> A cold wind blows.\n>\n> Torches gutter.' },
+      { title: 'Boxed Text', body: 'Hi' },
+      { title: 'Notes', body: 'The ogre is asleep.\n> quoted line' },
+      { title: 'Reading the runes', body: 'DC 15' },
+    ],
+  })
+  assert.deepEqual(content.map((c) => c.type), ['box_text', 'box_text', 'box_text', 'markdown', 'markdown'])
+  assert.deepEqual(content[0].markdown, { title: 'Read-aloud', body: 'The door creaks.' })
+  assert.equal(content[1].markdown.body, 'A cold wind blows.\n\nTorches gutter.')
+  assert.equal(content[3].markdown.body, 'The ogre is asleep.\n> quoted line')
 })
