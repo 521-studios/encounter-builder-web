@@ -125,6 +125,8 @@ textarea { width: 100%; min-height: 4rem; }
 }
 
 button.danger { color: var(--danger); }
+/* ilm8: the destructive action sits apart at the foot of a Config panel. */
+.delete-zone { margin-top: 2rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
 
 /* Create-and-open buttons ("+ encounter" per chapter, and the bottom tree row). */
 .add-encounter { font-size: 0.85rem; margin: 0.35rem 0 0.1rem; }

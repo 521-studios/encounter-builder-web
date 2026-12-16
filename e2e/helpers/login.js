@@ -115,6 +115,7 @@ export async function openEncounter(page, name, tab = 'Encounter') {
 export async function deleteEncounter(page, name) {
   await page.locator('button.encounter', { hasText: name }).first().click()
   await expect(page.locator('.editor')).toBeVisible()
+  await openTab(page, 'Config') // ilm8: Delete is at the foot of Config
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: `Delete ${name}` }).click()
   await expect(page.locator('button.encounter', { hasText: name })).toHaveCount(0)
@@ -125,6 +126,7 @@ export async function deleteChapter(page, name) {
   await page.getByRole('button', { name: `Open chapter ${name}` }).click()
   const detail = page.getByTestId('chapter-detail')
   await expect(detail).toBeVisible()
+  await detail.getByRole('tab', { name: 'Config' }).click() // ilm8: Delete is at the foot of Config
   page.once('dialog', (d) => d.accept())
   await detail.getByRole('button', { name: `Delete chapter ${name}` }).click()
   await expect(page.getByRole('button', { name: `Open chapter ${name}` })).toHaveCount(0)

@@ -532,7 +532,6 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
             </select>
           )}
           <button type="button" className="link" onClick={() => setPrinting(true)}>Print / PDF</button>
-          <button type="button" className="link danger" aria-label={`Delete ${enc.name || 'Untitled encounter'}`} onClick={del}>Delete</button>
           <button type="button" className="link" onClick={onClose}>Close</button>
         </div>
 
@@ -749,6 +748,10 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
                 </button>
               </p>
             )}
+            {/* ilm8: Delete lives at the bottom of Config, away from Close. */}
+            <p className="delete-zone">
+              <button type="button" className="link danger" aria-label={`Delete ${enc.name || 'Untitled encounter'}`} onClick={del}>Delete encounter</button>
+            </p>
           </div>
         )}
 
