@@ -11,18 +11,19 @@ test('xp awards: add non-combat XP, it counts toward total (not the band), and p
   const name = `Awards ${Date.now()}`
   await createEncounter(page, name)
 
-  // No monsters → 0 combat XP, Trivial band. Add a 30 XP ally award.
+  // No monsters → no combat band (p0rv). Add a 30 XP ally award.
   await addContent(page, 'XP award')
   const award = page.getByTestId('xp-award')
   await expect(award).toHaveCount(1)
   await award.getByLabel('XP amount').fill('30')
   await award.getByLabel('award reason').fill('gained Augrael as an ally')
 
-  // The budget surfaces the award as advancement XP, but the band stays Trivial
+  // The budget surfaces the award as XP, and it doesn't create a combat band
   // (award XP does not shift combat difficulty).
   await openBudget(page)
-  await expect(page.getByTestId('award-xp')).toHaveText('+ 30 non-combat = 30 XP total')
-  await expect(page.getByTestId('encounter-threat')).toHaveText('Trivial')
+  const summary = page.locator('.budget-summary')
+  await expect(summary).toContainText('Combat (30 XP)')
+  await expect(page.getByTestId('encounter-threat')).toHaveCount(0)
 
   await expect(page.getByTestId('save-state')).toHaveText('Saved')
 
@@ -35,12 +36,12 @@ test('xp awards: add non-combat XP, it counts toward total (not the band), and p
   await expect(awards2.getByLabel('XP amount')).toHaveValue('30')
   await expect(awards2.getByLabel('award reason')).toHaveValue('gained Augrael as an ally')
   await openBudget(page)
-  await expect(page.getByTestId('award-xp')).toHaveText('+ 30 non-combat = 30 XP total')
+  await expect(summary).toContainText('Combat (30 XP)')
 
   // Removing the award clears it from the budget.
   await removeRow(page, awards2)
   await expect(page.getByTestId('xp-award')).toHaveCount(0)
-  await expect(page.getByTestId('award-xp')).toHaveCount(0)
+  await expect(summary).not.toContainText('XP')
   await expect(page.getByTestId('save-state')).toHaveText('Saved')
 
   expect(apiErrors).toEqual([])
