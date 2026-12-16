@@ -194,7 +194,6 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
             onChange={(e) => commit({ ...value, name: e.target.value })}
           />
           <span className="save-state muted" data-testid="chapter-saved">{SAVE_LABEL[saveState]}</span>
-          <button type="button" className="link danger" aria-label={`Delete chapter ${value.name.trim() || 'Untitled chapter'}`} onClick={del}>Delete chapter</button>
           <button type="button" className="link" onClick={onClose}>Close</button>
         </div>
         {nameMissing && <p className="error" role="alert">Name is required.</p>}
@@ -234,6 +233,10 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
             inheritedError={settingsError}
             onChange={(next) => commit({ ...value, ...next })}
           />
+          {/* ilm8: Delete lives at the bottom of Config, away from Close. */}
+          <p className="delete-zone">
+            <button type="button" className="link danger" aria-label={`Delete chapter ${value.name.trim() || 'Untitled chapter'}`} onClick={del}>Delete chapter</button>
+          </p>
         </div>
       )}
 
