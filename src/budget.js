@@ -205,6 +205,8 @@ export function rollupEncounters(encounters, entryOf, partyFor) {
       xp: encXp,
       threat,
       roomType: enc.room_type || 'combat',
+      // egmm: a room with no creature/hazard/affliction has no difficulty to show.
+      challenges: contentMonsters(enc).length + contentHazards(enc).length + contentAfflictions(enc).length > 0,
       targetCp,
       incomplete: unpriced.length > 0 || unknown.length > 0,
     })

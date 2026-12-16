@@ -44,10 +44,10 @@ const baseEnc = {
 
 test('EncounterPrintSheet renders the title, difficulty, and budget summary line', () => {
   render(
-    <EncounterPrintSheet enc={baseEnc} budget={budget} effectiveParty={effectiveParty} onClose={noop} />,
+    <EncounterPrintSheet enc={{ ...baseEnc, monsters: [{ ref: { game_id: 'M:1' }, count: 1 }] }} budget={budget} effectiveParty={effectiveParty} onClose={noop} />,
   )
   assert.match(document.body.textContent, /The Flooded Wing/)
-  assert.match(screen.getByTestId('print-difficulty').textContent, /Moderate · level 1/)
+  assert.match(screen.getByTestId('print-difficulty').textContent, /Moderate, party level 1/)
   assert.match(document.body.textContent, /Treasure 60 gp/) // formatGp(6000cp)
   assert.match(document.body.textContent, /80 XP/)
   assert.match(document.body.textContent, /4 PCs/)
@@ -87,6 +87,13 @@ test('EncounterPrintSheet header shows the room type (not a difficulty band) for
   )
   assert.match(screen.getByTestId('print-difficulty').textContent, /Social/) // roomTypeLabel branch
   assert.doesNotMatch(screen.getByTestId('print-difficulty').textContent, /level 1/)
+})
+
+// egmm: an untyped (Combat) room with nothing to fight shows no difficulty at all.
+test('EncounterPrintSheet omits the difficulty for a Combat room with no challenges', () => {
+  render(<EncounterPrintSheet enc={baseEnc} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+  assert.equal(screen.queryByTestId('print-difficulty'), null)
+  assert.match(document.body.textContent, /Treasure 60 gp/)
 })
 
 test('EncounterPrintSheet renders XP awards, rewards, skill checks, and exits read-only', () => {

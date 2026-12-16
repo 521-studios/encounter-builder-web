@@ -449,9 +449,9 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
                   : '')
               }
             >
-              {BAND_LABELS[budget.threat]} {effectiveParty.level}
+              {BAND_LABELS[budget.threat]}, party level {effectiveParty.level}
             </span>
-          ) : (
+          ) : isCombatRoom(budget.roomType) ? null /* egmm: nothing to fight, no badge */ : (
             <span
               className="difficulty-badge difficulty-badge--noncombat"
               data-testid="difficulty-badge"

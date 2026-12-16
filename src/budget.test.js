@@ -529,3 +529,19 @@ test('partly-destroyed treasure is fetched and valued at its moving qty', () => 
   const { cp } = treasureValueCp(enc.content.map((c) => c.treasure), {}, entryOf)
   assert.equal(cp, 40) // 2 × 2 sp; the wholly destroyed line adds nothing
 })
+
+// egmm: rooms with no creature/hazard/affliction are flagged so the summary shows the
+// room type, not "Trivial".
+test('rollupEncounters flags rooms with no challenges', () => {
+  const entryOf = () => null
+  const partyFor = () => ({ level: 1, size: 4 })
+  const { rows } = rollupEncounters(
+    [
+      { id: 'e1', name: 'Story', content: [{ id: 'b', type: 'markdown', markdown: { title: '', body: 'x' } }], currency: {} },
+      { id: 'e2', name: 'Fight', content: [{ id: 'm', type: 'monster', monster: { ref: { game_id: 'M:1' }, count: 1 } }], currency: {} },
+    ],
+    entryOf,
+    partyFor,
+  )
+  assert.deepEqual(rows.map((r) => r.challenges), [false, true])
+})
