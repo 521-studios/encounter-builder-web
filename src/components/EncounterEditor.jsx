@@ -433,7 +433,7 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
                   : '')
               }
             >
-              {BAND_LABELS[budget.threat]} {effectiveParty.level}
+              {BAND_LABELS[budget.threat]}, party level {effectiveParty.level}
             </span>
           ) : (
             <span

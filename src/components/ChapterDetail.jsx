@@ -244,7 +244,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
             title="Chapter treasure"
             rowLabel="Encounter"
             secondaryLabel="Type / difficulty"
-            secondaryOf={(r) => (isCombatRoom(r.roomType) ? BAND_LABELS[r.threat] : roomTypeLabel(r.roomType))}
+            secondaryOf={(r) => (isCombatRoom(r.roomType) && r.challenges ? BAND_LABELS[r.threat] : roomTypeLabel(r.roomType))}
             emptyLabel="No encounters in this chapter yet."
             loadError={encountersError}
             onReload={() => setReloadKey((k) => k + 1)}
