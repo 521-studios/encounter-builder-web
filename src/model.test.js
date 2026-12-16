@@ -921,9 +921,10 @@ test('migrateContent turns read-aloud text blocks into box text (0pjt)', () => {
       { title: 'Boxed Text', body: 'Hi' },
       { title: 'Notes', body: 'The ogre is asleep.\n> quoted line' },
       { title: 'Reading the runes', body: 'DC 15' },
+      { title: '', body: '    > code, not a quote' },
     ],
   })
-  assert.deepEqual(content.map((c) => c.type), ['box_text', 'box_text', 'box_text', 'markdown', 'markdown'])
+  assert.deepEqual(content.map((c) => c.type), ['box_text', 'box_text', 'box_text', 'markdown', 'markdown', 'markdown'])
   assert.deepEqual(content[0].markdown, { title: 'Read-aloud', body: 'The door creaks.' })
   assert.equal(content[1].markdown.body, 'A cold wind blows.\n\nTorches gutter.')
   assert.equal(content[3].markdown.body, 'The ogre is asleep.\n> quoted line')

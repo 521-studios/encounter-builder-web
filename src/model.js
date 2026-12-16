@@ -413,8 +413,8 @@ export function emptyContentItem(type) {
 export function readAloudBlock(b) {
   if (/\bread[- ]?aloud\b|\bbox(ed)? text\b/i.test(b.title || '')) return b
   const lines = (b.body || '').split('\n').filter((l) => l.trim())
-  if (!lines.length || !lines.every((l) => /^\s*>/.test(l))) return null
-  return { ...b, body: (b.body || '').replace(/^[ \t]*> ?/gm, '') }
+  if (!lines.length || !lines.every((l) => /^ {0,3}>/.test(l))) return null
+  return { ...b, body: (b.body || '').replace(/^ {0,3}> ?/gm, '') }
 }
 
 // Build the ordered content list from a raw encounter: its `content` if present, else
