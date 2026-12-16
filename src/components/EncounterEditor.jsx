@@ -756,7 +756,7 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
           <div role="tabpanel" id="encpanel-encounter" aria-labelledby="enctab-encounter">
             {isAnon() && partyFields}
             {showBudget && (
-              <TreasureBudget budget={budget} partyLevel={effectiveParty.level} partySize={effectiveParty.size} />
+              <TreasureBudget budget={budget} partyLevel={effectiveParty.level} partySize={effectiveParty.size} hasChallenges={hasChallenges} />
             )}
             <EncounterContent
               content={content}

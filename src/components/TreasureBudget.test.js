@@ -105,3 +105,10 @@ test('TreasureBudget surfaces a load failure with Retry', () => {
   assert.match(screen.getByTestId('budget-error').textContent, /failed to load/)
   assert.ok(screen.getByRole('button', { name: /Retry/ }))
 })
+
+// p0rv: a Combat room with nothing to fight shows no difficulty band (matches the badge).
+test('TreasureBudget drops the difficulty for a Combat room with no challenges', () => {
+  render(<TreasureBudget budget={budget({ cp: 0, xp: 0 })} partyLevel={5} partySize={4} hasChallenges={false} />)
+  assert.equal(screen.queryByTestId('encounter-threat'), null)
+  assert.equal(screen.getByTestId('room-type').textContent, 'Combat')
+})
