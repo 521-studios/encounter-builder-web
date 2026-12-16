@@ -901,3 +901,12 @@ test('creatures lists each creature by kill key; gearLeftBehind mirrors the API 
   assert.equal(gearLeftBehind({ qty: 1, from_creature: 'm1:3' }, content, kills), false) // dangling
   assert.equal(gearLeftBehind({ qty: 1 }, content, kills), false)
 })
+
+test('ugom.2: an image item starts blank and its input drops the read-only url', () => {
+  assert.deepEqual(emptyContentItem('image').image, { key: '', caption: '', alt: '' })
+  const out = toEncounterInput({
+    name: 'E',
+    content: [{ id: 'i1', type: 'image', image: { key: 'maps/g/encounters/e/a.png', url: '/maps/g/encounters/e/a.png', caption: ' The altar ', alt: ' an altar ' } }],
+  }).content
+  assert.deepEqual(out, [{ id: 'i1', type: 'image', image: { key: 'maps/g/encounters/e/a.png', caption: 'The altar', alt: 'an altar' } }])
+})

@@ -239,3 +239,18 @@ test('EncounterPrintSheet renders content in the GM’s list order (not regroupe
   assert.ok(text.indexOf('FIRST read-aloud') < text.indexOf('Perception DC 15'), 'prose before check')
   assert.ok(text.indexOf('Perception DC 15') < text.indexOf('LAST note'), 'check before later prose')
 })
+
+test('EncounterPrintSheet prints an image item with its caption, and skips one not picked yet', () => {
+  const enc = {
+    ...baseEnc,
+    content: [
+      { id: 'i1', type: 'image', image: { key: 'k', url: '/maps/g/encounters/e/a.png', caption: 'The altar', alt: 'an altar' } },
+      { id: 'i2', type: 'image', image: { key: '', caption: 'unpicked' } },
+    ],
+  }
+  render(<EncounterPrintSheet enc={enc} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+  assert.equal(screen.getAllByTestId('print-image').length, 1)
+  assert.equal(screen.getByAltText('an altar').getAttribute('src'), '/maps/g/encounters/e/a.png')
+  assert.match(document.body.textContent, /The altar/)
+  assert.doesNotMatch(document.body.textContent, /unpicked/)
+})
