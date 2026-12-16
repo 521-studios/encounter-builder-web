@@ -364,7 +364,7 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .CreatureSearch__input, .CreatureSearch__results, .CreatureSearch__status { order: -1; }
 .ItemSearch__input, .CreatureSearch__input { margin-bottom: 6px; }
 .ItemSearch__filters, .CreatureSearch__filters { margin-bottom: 0; }
-.line.treasure-line, .line.monster-line { align-items: flex-start; }
+.line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line { align-items: flex-start; }
 .line input[type="number"] { width: 5rem; }
 .check { display: inline-flex; align-items: center; gap: 0.3rem; }
 
@@ -849,7 +849,7 @@ button.chapter-name:hover { color: var(--gold); }
 /* Creature equipment loadout (0o77). */
 .loadout { margin: 0.5rem 0 0.5rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; border-left: 2px solid var(--border); padding-left: 0.75rem; }
 .loadout-line { display: flex; flex-direction: column; gap: 0.25rem; }
-.loadout-search { display: flex; align-items: center; gap: 0.5rem; }
+.loadout-search { display: flex; align-items: flex-start; gap: 0.5rem; } /* qe3d: "remove" beside the box, not the filters */
 .loadout-controls { display: flex; align-items: center; gap: 0.6rem; }
 .loadout-controls input[type=number] { width: 3.5rem; }
 .loadout-actions { display: flex; gap: 0.75rem; }
