@@ -81,7 +81,9 @@ export default function MonsterView({ monster, onChange, disabled }) {
     ovRef.current = ov
     ;(async () => {
       try {
-        const b = await pfsrd2.entryFull(baseGameId)
+        // jxr8: a custom creature has no catalog id; its stat block is ref.json.
+        const b = baseGameId ? await pfsrd2.entryFull(baseGameId) : ref.json
+        if (!b) throw new Error('no stat block')
         if (!alive) return
         setBase(b)
         let current = b
@@ -206,7 +208,8 @@ export default function MonsterView({ monster, onChange, disabled }) {
 
   return (
     <div className="monster-view">
-      {!disabled && (
+      {/* Templates and overrides rebuild the ref from a catalog base, which a custom creature lacks. */}
+      {!disabled && baseGameId && (
         <>
           <TemplatePicker
             templates={templates}

@@ -16,7 +16,8 @@ export default function MonsterLine({ monster, itemId, entryOf, disabled, kills,
   const set = (fields) => onChange({ ...monster, ...fields })
   const gameId = gameIdOf(monster) // pristine game_id, or a templated ref's base.game_id
 
-  if (!gameId) {
+  // jxr8: a custom creature (a stat block in ref.json, no catalog id) is chosen too.
+  if (!gameId && !monster.ref?.json) {
     return (
       <div className="line monster-line">
         {disabled ? (
@@ -58,7 +59,7 @@ export default function MonsterLine({ monster, itemId, entryOf, disabled, kills,
     <CreatureCard
       entity={monster}
       bookName={bookName}
-      fallbackTitle={gameId}
+      fallbackTitle={gameId || 'custom creature'}
       label="monster"
       disabled={disabled}
       onChange={onChange}
