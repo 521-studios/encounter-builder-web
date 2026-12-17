@@ -124,3 +124,21 @@ for (const [label, content, want] of [
     await waitFor(() => assert.equal(screen.getByRole('tab', { selected: true }).textContent, want))
   })
 }
+
+// gql1.3: a social encounter has no computed band, so the book's printed threat is
+// the one it shows.
+test("EncounterEditor: a social room shows the book's printed threat", async () => {
+  setAnon(false)
+  const social = { ...enc, room_type: 'social', printed_threat: 'severe' }
+  globalThis.fetch = async (url) => {
+    const u = String(url)
+    if (u.endsWith('/encounters/e1')) return res(social)
+    if (u.endsWith('/encounters')) return res([social])
+    if (u.endsWith('/chapters')) return res(chapters)
+    if (u.endsWith('/settings')) return res({ party_level: 1, party_size: 4 })
+    return res({})
+  }
+  render(<EncounterEditor campaignId="c1" encounterId="e1" onClose={() => {}} />)
+  assert.equal((await screen.findByTestId('printed-threat')).textContent, 'Book: Severe')
+  assert.equal(screen.getByLabelText('printed threat').value, 'severe')
+})
