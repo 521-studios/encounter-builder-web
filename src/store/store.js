@@ -56,7 +56,11 @@ const apiBackend = {
     update: async (cid, id, input, opts = {}) => {
       const saved = await request('PUT', `${encBase(cid)}/${enc(id)}`, { body: input, ...opts })
       if (!ctxOf(cid).runId) return saved
-      return request('PUT', `${playBase(cid)}/${enc(id)}`, { body: input, ...opts })
+      // gql1.8: the module's save may add gear lines (a new loadout item), so the run
+      // gets the module's content as saved, with this edit's own rows (their play state).
+      const mine = new Map((input.content || []).map((c) => [c.id, c]))
+      const content = saved?.content ? saved.content.map((c) => mine.get(c.id) ?? c) : input.content
+      return request('PUT', `${playBase(cid)}/${enc(id)}`, { body: { ...input, content }, ...opts })
     },
     // A run deletes through /runs so its own release receipt doesn't block it; only
     // another run's release does. A module deletes on the module.
