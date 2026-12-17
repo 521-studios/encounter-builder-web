@@ -582,6 +582,8 @@ export function contentInput(enc) {
         break
     }
     if (c.source && out.length > before) out[before].source = c.source // gql1.1
+    // gql1.4: gear follows its creature, so only a non-gear row carries its own tag.
+    if (c.only_in?.length && out.length > before && !c.treasure?.from_creature) out[before].only_in = c.only_in
   }
   return out
 }
@@ -650,6 +652,10 @@ export function toEncounterInput(enc) {
     preconditions: (enc.preconditions || []).map(preconditionInput),
     repeats: (enc.repeats || '').trim(),
     printed_threat: enc.printed_threat || '', // gql1.3
+    // gql1.4: variants and bundles are authored; variant is the run's pick (play state).
+    variants: (enc.variants || []).map(({ id, name, kind, default: d }) => ({ id, name: (name || '').trim(), kind, ...(d ? { default: true } : {}) })),
+    treasure_bundles: Math.max(0, Math.round(Number(enc.treasure_bundles) || 0)),
+    variant: enc.variant || '',
   }
   // Party overrides use the shared clear-encoding: set when overridden, omitted
   // when nil so the full-replace PUT clears back to inherit (encounter -> chapter
@@ -902,4 +908,54 @@ export function emptyTreasure() {
 export function clearSaveErrorOnSave(saveError, saved) {
   if (!saveError || !saved || saved.id == null || saveError.id == null) return saveError
   return String(saveError.id) === String(saved.id) ? null : saveError
+}
+
+// gql1.4 encounter variants (encounter-lifecycle-bridge.md "Encounter variants"),
+// mirroring the API's model.Active: one content list, filtered by the active variant.
+export const VARIANT_KINDS = { subtier: 'Subtier', party: 'Party size', condition: 'Condition' }
+
+// The variant being played: the pick if it still exists, else the default; '' = none.
+export function activeVariant(enc) {
+  const vs = enc?.variants || []
+  return (vs.find((v) => v.id === enc.variant) || vs.find((v) => v.default) || { id: '' }).id
+}
+
+// inVariant reports whether content row c plays in variant v. Gear follows its
+// carrier (from_creature "<item id>:<n>"); a dangling carrier keeps the gear.
+export function inVariant(content, c, v) {
+  if (!v) return true
+  const tagged = (x) => !x.only_in?.length || x.only_in.includes(v)
+  const from = c.treasure?.from_creature
+  if (from) {
+    const owner = content.find((x) => x.id === from.slice(0, from.lastIndexOf(':')))
+    return !owner || tagged(owner)
+  }
+  return tagged(c)
+}
+
+// The encounter as its active variant plays it: that variant's rows, and kills
+// only for their creatures, so an old variant's kill never releases gear. For
+// reading (budget, package); never save it.
+export function activeEncounter(enc) {
+  const v = activeVariant(enc)
+  if (!v || !enc) return enc
+  const content = (enc.content || []).filter((c) => inVariant(enc.content, c, v))
+  const keep = new Set(content.filter((c) => c.monster).map((c) => c.id))
+  const kills = Object.fromEntries(Object.entries(enc.kills || {}).filter(([k]) => keep.has(k.slice(0, k.lastIndexOf(':')))))
+  return { ...enc, content, kills }
+}
+
+// newVariant is a fresh variant row; the first one an encounter gets is its default.
+export function newVariant(existing = []) {
+  return { id: crypto.randomUUID(), name: '', kind: 'subtier', ...(existing.length ? {} : { default: true }) }
+}
+
+// removeVariant returns the patch that drops variant id: its tag comes off every
+// row (a row left untagged plays in all variants), a pick of it is cleared, and
+// the default passes to the first remaining variant.
+export function removeVariant(enc, id) {
+  let variants = (enc.variants || []).filter((v) => v.id !== id)
+  if (variants.length && !variants.some((v) => v.default)) variants = variants.map((v, i) => (i ? v : { ...v, default: true }))
+  const content = (enc.content || []).map((c) => (c.only_in?.includes(id) ? { ...c, only_in: c.only_in.filter((x) => x !== id) } : c))
+  return { variants, content, ...(enc.variant === id ? { variant: '' } : {}) }
 }

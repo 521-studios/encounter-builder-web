@@ -980,3 +980,11 @@ button.chapter-name:hover { color: var(--gold); }
 .run-link select { max-width: 24rem; }
 /* a heading focused for screen readers (matg "Which run?") is not a control */
 h2[tabindex="-1"]:focus { outline: none; }
+
+/* gql1.4 encounter variants */
+.variants { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; margin: 0.75rem 0; }
+.variant-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0.25rem 0; }
+.row-variants { display: flex; gap: 0.25rem; align-items: center; flex-wrap: wrap; margin-top: 0.25rem; }
+.row-variants .chip { min-height: 44px; padding: 0 0.6rem; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--fg); }
+.row-variants .chip[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.challenge-row--off { opacity: 0.5; }

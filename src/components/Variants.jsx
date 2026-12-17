@@ -1,0 +1,80 @@
+import { VARIANT_KINDS, activeVariant, newVariant, removeVariant } from '../model.js'
+
+// gql1.4: an encounter's printed scalings (PFS subtier, party size, condition).
+// One content list; each row says which variants it plays in (none = all).
+
+// VariantsEditor is the Config tab's list of variants plus the PFS bundle count.
+export function VariantsEditor({ enc, disabled, patch }) {
+  const variants = enc.variants || []
+  const set = (i, fields) => patch({ variants: variants.map((v, j) => (j === i ? { ...v, ...fields } : fields.default ? { ...v, default: false } : v)) })
+  return (
+    <fieldset className="variants" data-testid="variants">
+      <legend>Variants</legend>
+      <p className="muted">Subtiers, party sizes or conditions the book prints. Tag each row with the variants it appears in.</p>
+      {variants.map((v, i) => (
+        <div key={v.id} className="variant-row">
+          <input aria-label={`variant ${i + 1} name`} placeholder="e.g. Subtier 3-4" value={v.name} disabled={disabled} onChange={(e) => set(i, { name: e.target.value })} />
+          <select aria-label={`variant ${i + 1} kind`} value={v.kind} disabled={disabled} onChange={(e) => set(i, { kind: e.target.value })}>
+            {Object.entries(VARIANT_KINDS).map(([k, label]) => (
+              <option key={k} value={k}>{label}</option>
+            ))}
+          </select>
+          <label>
+            <input type="radio" name={`variant-default-${enc.id}`} checked={!!v.default} disabled={disabled} onChange={() => set(i, { default: true })} /> Default
+          </label>
+          {!disabled && (
+            <button type="button" className="link danger" aria-label={`Remove variant ${v.name || i + 1}`} onClick={() => patch(removeVariant(enc, v.id))}>
+              Remove
+            </button>
+          )}
+        </div>
+      ))}
+      {!disabled && (
+        <button type="button" className="link" data-testid="add-variant" onClick={() => patch({ variants: [...variants, newVariant(variants)] })}>
+          + Variant
+        </button>
+      )}
+      <label className="field">
+        <span>Treasure bundles</span>
+        <input type="number" min="0" aria-label="treasure bundles" value={enc.treasure_bundles || ''} disabled={disabled} onChange={(e) => patch({ treasure_bundles: e.target.value })} />
+      </label>
+    </fieldset>
+  )
+}
+
+const label = (v) => v.name || 'Unnamed variant'
+
+// VariantPicker chooses the variant being played: saved per run; in a module it
+// previews (the budget follows it) and isn't saved.
+export function VariantPicker({ enc, disabled, onPick }) {
+  const variants = enc.variants || []
+  if (!variants.length) return null
+  return (
+    <label className="field variant-picker">
+      <span>Playing</span>
+      <select aria-label="variant" value={activeVariant(enc)} disabled={disabled} onChange={(e) => onPick(e.target.value)}>
+        {variants.map((v) => (
+          <option key={v.id} value={v.id}>{label(v)}{v.default ? ' (default)' : ''}</option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+// RowVariants tags one content row with the variants it plays in; none pressed =
+// every variant. Gear follows its creature, so it shows no tags.
+export function RowVariants({ variants, onlyIn = [], disabled, onChange }) {
+  if (!variants?.length) return null
+  const toggle = (id) => onChange(onlyIn.includes(id) ? onlyIn.filter((x) => x !== id) : [...onlyIn, id])
+  return (
+    <div className="row-variants" role="group" aria-label="appears in variants">
+      <span className="muted" aria-hidden="true">In:</span>
+      {variants.map((v) => (
+        <button key={v.id} type="button" className="chip" aria-pressed={onlyIn.includes(v.id)} disabled={disabled} onClick={() => toggle(v.id)}>
+          {label(v)}
+        </button>
+      ))}
+      {!onlyIn.length && <span className="muted">all</span>}
+    </div>
+  )
+}

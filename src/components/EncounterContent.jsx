@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName } from '../model.js'
+import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant } from '../model.js'
+import { RowVariants } from './Variants.jsx'
 import MonsterLine from './MonsterLine.jsx'
 import HazardLine from './HazardLine.jsx'
 import AfflictionLine from './AfflictionLine.jsx'
@@ -30,6 +31,8 @@ export default function EncounterContent({
   onKill,
   uploadImage,
   play = true,
+  variants,
+  active = '',
 }) {
   const dialogRef = useRef(null)
   const [dragId, setDragId] = useState(null)
@@ -137,8 +140,9 @@ export default function EncounterContent({
         <div
           key={c.id}
           id={`content-item-${c.id}`}
-          className="challenge-row"
+          className={`challenge-row${inVariant(content, c, active) ? '' : ' challenge-row--off'}`}
           data-type={c.type}
+          data-off-variant={inVariant(content, c, active) ? undefined : true}
           data-dragging={dragId === c.id || undefined}
           onDragOver={released ? undefined : (e) => e.preventDefault()}
           onDrop={
@@ -179,7 +183,10 @@ export default function EncounterContent({
               ⠿
             </span>
           )}
-          <div className="challenge-body">{editorFor(c)}</div>
+          <div className="challenge-body">
+            {editorFor(c)}
+            {!c.treasure?.from_creature && <RowVariants variants={variants} onlyIn={c.only_in} disabled={released} onChange={(only_in) => onSetItem(c.id, { only_in })} />}
+          </div>
           <PageCite source={c.source} label={pageLabel(c)} disabled={released} onChange={(source) => onSetItem(c.id, { source })} />
         </div>
       ))}
