@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { settings as settingsApi } from '../api/settings.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
+import { ClueRollup } from './Clues.jsx'
 import { errorMessage } from '../api/errors.js'
 import { flushState, subscribeFlush, setKey, SAVE_LABEL } from '../store/store.js'
 import { PARTY_DEFAULT, partyFields, resolveParty } from '../party.js'
@@ -100,6 +101,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
       {campaign.kind === 'module' && <ModuleBook module={campaign} onChange={onCampaignChange} />}
       {campaign.kind === 'run' && <RunLink run={campaign} onChange={onCampaignChange} />}
 
+      {campaign.kind === 'run' && <ClueRollup encounters={allEncounters} />}
       <TreasureRollup
         rollup={summary}
         title="Summary"

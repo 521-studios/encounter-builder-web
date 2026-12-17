@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant, REWARD_TYPES, FOUGHT } from '../model.js'
 import { RowVariants, TagChips } from './Variants.jsx'
 import { ResolutionEditor } from './Resolutions.jsx'
+import { ClueEditor, ClueCard } from './Clues.jsx'
 import MonsterLine from './MonsterLine.jsx'
 import HazardLine from './HazardLine.jsx'
 import AfflictionLine from './AfflictionLine.jsx'
@@ -35,6 +36,9 @@ export default function EncounterContent({
   variants,
   active = '',
   ticked = [],
+  found = [], // gql1.10: the run's found clue ids
+  onFound = () => {},
+  selfId,
 }) {
   const dialogRef = useRef(null)
   const [dragId, setDragId] = useState(null)
@@ -153,6 +157,9 @@ export default function EncounterContent({
         // At the table the outcome is ticked under "How it ended", with its note.
         if (play) return <p className="muted" data-testid="resolution-readonly">Outcome: {c.resolution?.name || 'Unnamed resolution'}</p>
         return <ResolutionEditor resolution={c.resolution} disabled={released} onChange={(resolution) => onSetItem(c.id, { resolution })} onRemove={() => onRemove(c.id)} />
+      case 'clue':
+        if (play) return <ClueCard clue={c.clue} siblings={siblings} selfId={selfId} found={found.includes(c.id)} disabled={released} onFound={(on) => onFound(on ? [...found, c.id] : found.filter((x) => x !== c.id))} />
+        return <ClueEditor clue={c.clue} siblings={siblings} selfId={selfId} disabled={released} onChange={(clue) => onSetItem(c.id, { clue })} onRemove={() => onRemove(c.id)} />
       case 'image':
         return <ImageEditor image={c.image} disabled={released} upload={uploadImage} onChange={(image) => onSetItem(c.id, { image })} onRemove={() => onRemove(c.id)} />
       default:

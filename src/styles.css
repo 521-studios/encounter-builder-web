@@ -383,7 +383,10 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .content-add-section-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 
 /* Reward-section content editors (each a card with the standard corner ×). */
-.content-pool, .content-coin, .content-xp, .content-reward, .content-resolution { position: relative; padding-right: 1.5rem; }
+.content-pool, .content-coin, .content-xp, .content-reward, .content-resolution, .content-clue { position: relative; padding-right: 1.5rem; }
+.content-clue { display: grid; gap: 0.35rem; }
+.content-clue p { margin: 0; }
+.clue-rollup ul { margin: 0.25rem 0 0.75rem; padding-left: 1.25rem; }
 .content-resolution { display: grid; gap: 0.35rem; }
 .resolution-ticks { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
 .resolution-ticks .check { min-height: 44px; display: flex; align-items: center; gap: 0.4rem; }
