@@ -8,7 +8,7 @@
   --border: #333;         /* hairline */
   --border-strong: #555;  /* inputs / interactive edges */
   --fg: #e0e0e0;
-  --muted: #8b8b8b;
+  --muted: #949494;       /* 3vuc: 4.73:1 on --card (was #8b8b8b, 4.21:1) */
   --accent: #f79639;      /* the library's interactive orange */
   --gold: #e8c882;        /* the library's entity-name gold */
   --danger: #e5736b;
@@ -203,6 +203,7 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .save-state { color: var(--muted); font-size: 0.85rem; }
 .save-state--error { color: var(--danger); }
 .editor-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.head-actions { display: inline-flex; gap: 0.75rem; white-space: nowrap; }
 .title-input { flex: 1; font-size: 1.1rem; }
 /* 78uh: the header wraps at every width, so Print/Delete/Close never sit off the
    right edge on a tablet or half-width window. The title keeps a usable minimum and
@@ -993,4 +994,19 @@ h2[tabindex="-1"]:focus { outline: none; }
 .row-variants .chip::before { content: ''; position: absolute; inset: 9px 0.1rem; border: 1px solid var(--border); border-radius: 999px; pointer-events: none; }
 .row-variants .chip[aria-pressed='true'] { color: var(--accent); font-weight: 600; }
 .row-variants .chip[aria-pressed='true']::before { border-color: var(--accent); }
-.challenge-row--off { opacity: 0.5; }
+/* r5g7: an off-variant row is marked by a dashed outline on the app ground, not opacity:
+   muted meta on --card is 4.21:1 even undimmed; on --bg it's 5.1:1 (names 10.8:1). */
+.challenge-row--off .challenge-body > :not(.off-variant-cue) { background: var(--bg); border: 1px dashed var(--border-strong); }
+
+/* d4p0: imported read-aloud is a markdown blockquote; the box already marks it, so drop
+   the browser's 40px side margins that squeezed it to ~170px on a phone. */
+.description-preview blockquote { margin: 0.5rem 0; padding-left: 0.75rem; border-left: 2px solid var(--border-strong); }
+.text-block--box .description-preview blockquote { padding-left: 0; border-left: 0; }
+
+/* z0ql: on a phone the encounter header scrolls away instead of pinning ~340px of an
+   844px screen; the four tabs fit one line and Close stays with Print. */
+@media (max-width: 40rem) {
+  .editor .editor-header { position: static; }
+  .editor-head { gap: 0.4rem; }
+  .tab { padding: 0.4rem 0.55rem; min-height: 44px; }
+}

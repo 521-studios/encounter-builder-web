@@ -561,8 +561,11 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
               {!['prepared', 'executing', 'complete', 'skipped'].includes(status) && <option value={status}>{status}</option>}
             </select>
           )}
-          <button type="button" className="link" onClick={() => setPrinting(true)}>Print / PDF</button>
-          <button type="button" className="link" onClick={onClose}>Close</button>
+          {/* z0ql: Print and Close wrap as one, so Close never sits alone on a line. */}
+          <span className="head-actions">
+            <button type="button" className="link" onClick={() => setPrinting(true)}>Print / PDF</button>
+            <button type="button" className="link" onClick={onClose}>Close</button>
+          </span>
         </div>
 
         {released && <p className="muted">Released — read-only.</p>}
