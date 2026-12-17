@@ -29,13 +29,15 @@ export function ClueEditor({ clue = {}, siblings = [], selfId, disabled, onChang
       <span className="content-item-label">Clue</span>
       <input aria-label="clue name" placeholder="e.g. Ralso's journal" value={clue.name || ''} disabled={disabled} onChange={(e) => set({ name: e.target.value })} />
       <textarea aria-label="clue text" placeholder="What it reveals, and where it leads" value={clue.text || ''} disabled={disabled} onChange={(e) => set({ text: e.target.value })} />
-      <div className="line">
-        <input aria-label="clue check skill" placeholder="Found by (skill), optional" value={check.skill || ''} disabled={disabled} onChange={(e) => setCheck({ skill: e.target.value })} />
-        <input aria-label="clue check DC" type="number" placeholder="DC" value={check.dc || ''} disabled={disabled} onChange={(e) => setCheck({ dc: Number(e.target.value) || 0 })} />
+      <div className="line clue-check">
+        <span>Found by</span>
+        <input aria-label="clue check skill" placeholder="skill (optional)" value={check.skill || ''} disabled={disabled} onChange={(e) => setCheck({ skill: e.target.value })} />
+        <span>DC</span>
+        <input aria-label="clue check DC" type="number" value={check.dc || ''} disabled={disabled} onChange={(e) => setCheck({ dc: Number(e.target.value) || 0 })} />
       </div>
       <div className="row-variants" role="group" aria-label="clue needs first">
         <span className="muted">Needs first:</span>
-        {!after.length && <span className="muted">nothing ·</span>}
+        {!after.length && <span className="muted">none</span>}
         {after.map((id) => (
           <button key={id} type="button" className="chip" aria-pressed="true" disabled={disabled} onClick={() => set({ after: after.filter((x) => x !== id) })}>
             {siblings.find((s) => s.id === id)?.name || 'Deleted encounter'} ✕
