@@ -17,12 +17,17 @@ export default function CampaignSwitcher({ campaign, onSwitch, onSettings }) {
           {campaign.name}
         </button>
       </h2>
+      {campaign.kind && (
+        <span className="muted campaign-kind" data-testid="campaign-kind">
+          {campaign.kind === 'module' ? 'Module' : `Run${campaign.moduleName && campaign.moduleName !== campaign.name ? ` of ${campaign.moduleName}` : ''}`}
+        </span>
+      )}
       <button
         type="button"
         className="link campaign-switch"
         data-testid="campaign-switcher"
         onClick={onSwitch}
-        aria-label={`Switch campaign (current: ${campaign.name})`}
+        aria-label={`Switch module or run (current: ${campaign.name})`}
       >
         Switch <span aria-hidden="true">▾</span>
       </button>

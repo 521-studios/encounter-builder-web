@@ -8,7 +8,7 @@ test('selecting a campaign opens the two-pane shell; the switcher returns to the
   const apiErrors = trackApiErrors(page)
   await login(page, baseURL)
 
-  const campaigns = page.locator('button.campaign')
+  const campaigns = page.locator('button.campaign.module')
   await expect(campaigns.first()).toBeVisible()
   const campaignName = (await campaigns.first().innerText()).trim()
   await campaigns.first().click()

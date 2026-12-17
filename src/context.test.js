@@ -1,0 +1,41 @@
+import { test, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { resolveContext, isPlay } from './context.js'
+import { setTokenProvider } from './api/token.js'
+
+const realFetch = globalThis.fetch
+afterEach(() => {
+  globalThis.fetch = realFetch
+})
+
+const routes = {
+  '/api/app/runs': [{ id: 'R1', module_id: 'M1', name: 'Tuesday group', lets_roll_game_id: '42', party_id: '42' }],
+  '/api/app/runs/R1': { id: 'R1', module_id: 'M1', name: 'Tuesday group', lets_roll_game_id: '42', party_id: '42' },
+  '/api/app/modules/M1': { id: 'M1', name: 'Extinction Curse' },
+}
+function stub() {
+  setTokenProvider(async () => 't')
+  globalThis.fetch = async (url) => {
+    const body = routes[url]
+    return { ok: Boolean(body), status: body ? 200 : 404, text: async () => JSON.stringify(body ?? { error: 'not found' }) }
+  }
+}
+
+test("lets-roll's ?campaign=<game> resolves to the run linked to that game", async () => {
+  stub()
+  const ctx = await resolveContext('game:42')
+  assert.equal(ctx.id, 'run:R1')
+  assert.equal(ctx.moduleId, 'M1')
+  assert.equal(ctx.moduleName, 'Extinction Curse')
+  assert.equal(ctx.letsRollGameId, '42')
+  assert.equal(isPlay(ctx), true)
+})
+
+test('unknown ids resolve to null (the landing page), a module is not play', async () => {
+  stub()
+  assert.equal(await resolveContext('game:7'), null)
+  assert.equal(await resolveContext('run:nope'), null)
+  const m = await resolveContext('module:M1')
+  assert.equal(m.kind, 'module')
+  assert.equal(isPlay(m), false)
+})

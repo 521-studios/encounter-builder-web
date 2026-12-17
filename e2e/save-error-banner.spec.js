@@ -13,7 +13,7 @@ test('a background save that fails after the editor closes surfaces an app-level
   await openTab(page, 'Config') // Notes is a plain autosaved field
 
   // From here every encounter PUT fails — the flush-on-leave save will reject.
-  await page.route('**/api/app/campaigns/*/encounters/*', (route) =>
+  await page.route('**/api/app/*/*/encounters/*', (route) =>
     route.request().method() === 'PUT'
       ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"boom"}' })
       : route.continue(),
@@ -31,7 +31,7 @@ test('a background save that fails after the editor closes surfaces an app-level
   await expect(banner).toHaveCount(0)
 
   // Cleanup — stop failing PUTs first (delete uses DELETE, not PUT).
-  await page.unroute('**/api/app/campaigns/*/encounters/*')
+  await page.unroute('**/api/app/*/*/encounters/*')
   await deleteEncounter(page, name)
 })
 
@@ -51,7 +51,7 @@ test('the app banner auto-clears when the same record saves successfully (id-key
   // Fail encounter PUTs while `failing` is true (toggled from Node — the route
   // handler runs in Node, so the closure var is live).
   let failing = true
-  await page.route('**/api/app/campaigns/*/encounters/*', (route) =>
+  await page.route('**/api/app/*/*/encounters/*', (route) =>
     route.request().method() === 'PUT' && failing
       ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"boom"}' })
       : route.continue(),
@@ -71,6 +71,6 @@ test('the app banner auto-clears when the same record saves successfully (id-key
   await expect(page.getByTestId('save-state')).toHaveText('Saved')
   await expect(banner).toHaveCount(0)
 
-  await page.unroute('**/api/app/campaigns/*/encounters/*')
+  await page.unroute('**/api/app/*/*/encounters/*')
   await deleteEncounter(page, name)
 })

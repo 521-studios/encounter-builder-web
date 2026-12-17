@@ -2,9 +2,12 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import EncounterEditor from './EncounterEditor.jsx'
-import { resetStore } from '../store/store.js'
+import { resetStore, registerContext } from '../store/store.js'
 import { setAnon } from '../api/anon.js'
 import { resetPartyTreasure } from '../partyTreasure.js'
+
+// Play state (kills, release, push) lives on a run.
+registerContext('c1', { moduleId: 'c1', runId: 'c1' })
 
 // 6m14: Release and its receipt show only when the API reports party-treasure, and a
 // failed push offers Retry, which hits /release/retry and shows the new receipt.
@@ -73,7 +76,7 @@ test('EncounterEditor: a failed push shows the error and Retry replaces it with 
   assert.match(receipt.textContent, /Not sent to the party pool: release returned 503/)
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
   await waitFor(() => assert.match(screen.getByTestId('release-receipt').textContent, /Sent to the party pool: 2 items \(ledger e1\)/))
-  assert.ok(calls.includes('POST /api/app/campaigns/c1/encounters/e1/release/retry'))
+  assert.ok(calls.includes('POST /api/app/runs/c1/encounters/e1/release/retry'))
   assert.equal(screen.queryByRole('button', { name: 'Retry' }), null)
 })
 

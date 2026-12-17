@@ -31,9 +31,10 @@ export async function login(page, baseURL, { settleTimeout = 15_000 } = {}) {
   await expect(page.getByRole('button', { name: /sign out/i })).toBeVisible()
 }
 
-// Select the first campaign and wait for the chapter tree to render.
+// Open the test GM's first run (oxgu.2: a run carries play state, so release, kills
+// and push work there) and wait for the chapter tree to render.
 export async function openFirstCampaign(page) {
-  await page.locator('button.campaign').first().click()
+  await page.locator('button.campaign.run').first().click()
   await expect(page.getByTestId('chapter-tree')).toBeVisible()
 }
 

@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { store, resetStore } from './store.js'
+import { store, resetStore, registerContext } from './store.js'
 import { resetLocalStore } from './localStore.js'
 import { setAnon } from '../api/anon.js'
 
@@ -23,6 +23,7 @@ function stubFetch(handler) {
   }
   return calls
 }
+registerContext('r1', { moduleId: 'm1', runId: 'r1' }) // play actions need a run
 const res = (obj, status = 200) => ({ ok: status < 400, status, text: async () => (obj == null ? '' : JSON.stringify(obj)) })
 
 test('api backend: get is read-through — second get is served from cache (one fetch)', async () => {
@@ -73,22 +74,22 @@ test('api backend: release writes through — the cache reflects the released st
     if (o.method === 'POST') return res({ id: 'e1', name: 'A', status: 'released' })
     return res({ id: 'e1', name: 'A', status: 'draft' }) // GET
   })
-  await store.encounters.get('c1', 'e1') // caches draft (GET #1)
-  const released = await store.encounters.release('c1', 'e1') // POST /release
+  await store.encounters.get('r1', 'e1') // caches draft (GET #1)
+  const released = await store.encounters.release('r1', 'e1') // POST /release
   assert.equal(released.status, 'released')
-  const cached = await store.encounters.get('c1', 'e1') // from cache
+  const cached = await store.encounters.get('r1', 'e1') // from cache
   assert.equal(cached.status, 'released')
   assert.equal(calls.filter((c) => c.method === 'GET').length, 1, 'release updated the cache — no re-fetch')
 })
 
 test('api backend: release threads force=true onto the query string (rvd4 gate override)', async () => {
   const calls = stubFetch(() => res({ id: 'e1', name: 'A', status: 'released' }))
-  await store.encounters.release('c1', 'e1', { force: true })
+  await store.encounters.release('r1', 'e1', { force: true })
   const post = calls.find((c) => c.method === 'POST')
   assert.ok(post.url.endsWith('/e1/release?force=true'), `forced release URL = ${post.url}`)
 
   calls.length = 0
-  await store.encounters.release('c1', 'e1') // default: no force → no query string
+  await store.encounters.release('r1', 'e1') // default: no force → no query string
   const plain = calls.find((c) => c.method === 'POST')
   assert.ok(plain.url.endsWith('/e1/release'), `plain release URL = ${plain.url}`)
 })
@@ -156,4 +157,40 @@ test('settings: get is read-through, put writes through', async () => {
   const got = await store.settings.get('c1') // from cache
   assert.deepEqual(got, { party_level: 5 })
   assert.equal(calls.filter((c) => c.method === 'GET').length, 1)
+})
+
+// oxgu.2: a run reads its merged encounters from /runs, saves content to the module
+// then play state to the run, and sends release/push/kills to the run; chapters,
+// settings, create and delete always go to the module.
+test('run context: paths split between the module and the run', async () => {
+  registerContext('run:R1', { moduleId: 'M1', runId: 'R1' })
+  const calls = stubFetch((url, o) => res(o.method === 'GET' && url.endsWith('/encounters') ? [] : { id: 'e1', name: 'x' }))
+  const path = (c) => `${c.method} ${new URL(c.url, 'http://x').pathname}`
+  await store.encounters.list('run:R1')
+  await store.encounters.update('run:R1', 'e1', { name: 'x' })
+  await store.encounters.create('run:R1', { name: 'y' })
+  await store.encounters.release('run:R1', 'e1', {})
+  await store.encounters.markKill('run:R1', 'e1', 'k', true)
+  await store.encounters.remove('run:R1', 'e1')
+  await store.chapters.list('run:R1')
+  await store.settings.get('run:R1')
+  assert.deepEqual(calls.map(path), [
+    'GET /api/app/runs/R1/encounters',
+    'PUT /api/app/modules/M1/encounters/e1',
+    'PUT /api/app/runs/R1/encounters/e1',
+    'POST /api/app/modules/M1/encounters',
+    'POST /api/app/runs/R1/encounters/e1/release',
+    'POST /api/app/runs/R1/encounters/e1/kills',
+    'DELETE /api/app/modules/M1/encounters/e1',
+    'GET /api/app/modules/M1/chapters',
+    'GET /api/app/modules/M1/settings',
+  ])
+})
+
+test('module context: one PUT to the module; play actions refuse without a run', async () => {
+  registerContext('module:M2', { moduleId: 'M2' })
+  const calls = stubFetch(() => res({ id: 'e1' }))
+  await store.encounters.update('module:M2', 'e1', { name: 'x' })
+  assert.deepEqual(calls.map((c) => `${c.method} ${new URL(c.url, 'http://x').pathname}`), ['PUT /api/app/modules/M2/encounters/e1'])
+  await assert.rejects(store.encounters.release('module:M2', 'e1', {}), /needs a run/)
 })

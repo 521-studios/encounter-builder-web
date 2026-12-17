@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { encounters } from './encounters.js'
+import { registerContext } from '../store/store.js'
+
+registerContext('g1', { moduleId: 'g1', runId: 'g1' }) // a run: reads and play actions go to /runs
 
 function fakeFetch(res) {
   const calls = []
@@ -15,10 +18,10 @@ function fakeFetch(res) {
 const ok = (body) => ({ ok: true, status: 200, text: async () => JSON.stringify(body) })
 const tok = async () => 'jwt'
 
-test('list GETs the campaign-scoped collection path', async () => {
+test('list GETs the run-scoped collection path', async () => {
   const fetchImpl = fakeFetch(ok([]))
   await encounters.list('g1', { tokenProvider: tok, fetchImpl })
-  assert.match(fetchImpl.calls[0].url, /\/api\/app\/campaigns\/g1\/encounters$/)
+  assert.match(fetchImpl.calls[0].url, /\/api\/app\/runs\/g1\/encounters$/)
   assert.equal(fetchImpl.calls[0].opts.method, 'GET')
   assert.equal(fetchImpl.calls[0].opts.headers['X-Access-Token'], 'jwt')
 })
@@ -63,5 +66,5 @@ test('pushCombat POSTs to the /push-combat subpath', async () => {
 test('path components are URL-encoded', async () => {
   const fetchImpl = fakeFetch(ok({}))
   await encounters.get('g 1', 'e/1', { tokenProvider: tok, fetchImpl })
-  assert.match(fetchImpl.calls[0].url, /\/campaigns\/g%201\/encounters\/e%2F1$/)
+  assert.match(fetchImpl.calls[0].url, /\/modules\/g%201\/encounters\/e%2F1$/)
 })

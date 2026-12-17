@@ -55,6 +55,16 @@ export async function request(method, path, { body, tokenProvider = getToken, fe
   return res.status === 204 ? null : parseBody(res)
 }
 
+const enc = encodeURIComponent
 export const api = {
   me: (opts) => request('GET', '/api/app/me', opts),
+  // oxgu.2: a module is authored content; a run is one group's play-through of it.
+  modules: (opts) => request('GET', '/api/app/modules', opts),
+  module: (id, opts) => request('GET', `/api/app/modules/${enc(id)}`, opts),
+  createModule: (name, opts) => request('POST', '/api/app/modules', { body: { name }, ...opts }),
+  runs: (opts) => request('GET', '/api/app/runs', opts),
+  run: (id, opts) => request('GET', `/api/app/runs/${enc(id)}`, opts),
+  createRun: (moduleId, name, opts) => request('POST', '/api/app/runs', { body: { module_id: moduleId, name }, ...opts }),
+  // patch: any of { name, lets_roll_game_id, party_id }; "" unlinks.
+  updateRun: (id, patch, opts) => request('PUT', `/api/app/runs/${enc(id)}`, { body: patch, ...opts }),
 }

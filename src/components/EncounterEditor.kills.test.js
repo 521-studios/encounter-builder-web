@@ -2,8 +2,11 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import EncounterEditor from './EncounterEditor.jsx'
-import { resetStore } from '../store/store.js'
+import { resetStore, registerContext } from '../store/store.js'
 import { setAnon } from '../api/anon.js'
+
+// Play state (kills, release, push) lives on a run.
+registerContext('c1', { moduleId: 'c1', runId: 'c1' })
 
 // we5k.2.4: the killed toggle flips at once, keeps the server's answer, and
 // reverts when the post fails.

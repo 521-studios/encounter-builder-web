@@ -17,7 +17,7 @@
 const STORAGE_KEY = 'eb:anon:v1'
 
 // The quick tool has no campaign/chapter ceremony: one synthetic campaign holds
-// a flat list of encounters. am_gm:true so CampaignList surfaces it.
+// a flat list of encounters. am_gm kept from when lets-roll games listed it.
 export const LOCAL_CAMPAIGN = { id: 'local', name: 'My Encounters', gm_user_id: 'local', am_gm: true }
 
 const uuid = () => crypto.randomUUID()

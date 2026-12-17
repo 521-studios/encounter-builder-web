@@ -9,7 +9,7 @@ test('GM builds and releases an encounter end-to-end', async ({ page, baseURL })
 
   await login(page, baseURL)
 
-  const campaigns = page.locator('button.campaign')
+  const campaigns = page.locator('button.campaign.run')
   await expect(campaigns.first()).toBeVisible()
   await campaigns.first().click()
   await expect(page.locator('[data-testid="chapter-tree"]')).toBeVisible()

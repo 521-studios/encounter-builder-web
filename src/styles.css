@@ -885,3 +885,12 @@ button.chapter-name:hover { color: var(--gold); }
 .closeout-notes { margin: 0.5rem 0; }
 .closeout-notes textarea { width: 100%; min-height: 3.5rem; }
 .combat-push { margin: 0.25rem 0; }
+
+/* oxgu.2: the modules landing page */
+.new-module { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.new-module input { flex: 1; min-width: 0; }
+.module-row { display: flex; gap: 0.5rem; align-items: stretch; }
+.module-row button.campaign { flex: 1; }
+.modules h2 + .campaign-list, .modules .campaign-list + h2 { margin-top: 0.5rem; }
+.run-meta { font-size: 0.85rem; }
+.campaign-kind { font-size: 0.8rem; }

@@ -40,6 +40,7 @@ import RemoveButton from './RemoveButton.jsx'
 import RoomView from './RoomView.jsx'
 import { uploadEncounterImage } from '../api/mapUpload.js'
 import { isAnon } from '../api/anon.js'
+import { isPlay } from '../context.js'
 
 const ENCOUNTER_TABS = [
   { id: 'config', label: 'Config' },
@@ -51,15 +52,19 @@ const ENCOUNTER_TABS = [
 // The low/on/high flag shown beside the actual treasure value in the header chip.
 const TREASURE_FLAG_LABELS = { low: 'low', on: 'on budget', high: 'high' }
 
-export default function EncounterEditor({ campaignId, encounterId, onClose, onSaved, onDeleted, onSaveError, onSaveOk, onOpenEncounter, onOpenChapter }) {
+export default function EncounterEditor({ campaignId, context, encounterId, onClose, onSaved, onDeleted, onSaveError, onSaveOk, onOpenEncounter, onOpenChapter }) {
   const [tab, setTab] = useState('config')
   const [enc, setEnc] = useState(null) // null = loading
   const [error, setError] = useState(null)
   const [releasing, setReleasing] = useState(false)
   const [releaseGaps, setReleaseGaps] = useState(null) // rvd4: unfinished items blocking release, or null
   const [retrying, setRetrying] = useState(false)
-  const partyTreasure = usePartyTreasure() // 6m14: Release + receipt only when party-treasure is wired up
-  const combatPush = useCombatPush() // we5k.2.3: "Run in lets-roll" only when the API can push
+  // oxgu.2: a module is authored content only, so play state (status, kills,
+  // release, push) shows in a run (or the no-sign-in builder). A run releases only
+  // once it has a party and pushes only once it's linked to a lets-roll game.
+  const play = isPlay(context)
+  const partyTreasure = usePartyTreasure() && play && (context?.kind !== 'run' || Boolean(context.partyId)) // 6m14
+  const combatPush = useCombatPush() && Boolean(context?.letsRollGameId) // we5k.2.3
   const [pushing, setPushing] = useState(false)
   const gapsRef = useRef(null) // the gaps panel — focused when it appears so keyboard/SR users land on it
   const [printing, setPrinting] = useState(false) // full-screen print/PDF sheet overlay
@@ -513,7 +518,7 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
           </button>
           {released ? (
             <span className="status">released</span>
-          ) : (
+          ) : !play ? null : (
             // we5k.2.1 lifecycle; persists on change like every other field.
             // Non-combat rooms go prepared → complete, so executing is only
             // offered for a combat room (or kept if it's already there).
@@ -566,7 +571,7 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
             {config.letsRollUrl && (
               <>
                 {' · '}
-                <a href={`${config.letsRollUrl.replace(/\/$/, '')}/games/${campaignId}`} target="_blank" rel="noreferrer">
+                <a href={`${config.letsRollUrl.replace(/\/$/, '')}/games/${context?.letsRollGameId}`} target="_blank" rel="noreferrer">
                   open the game
                 </a>
               </>
@@ -772,7 +777,8 @@ export default function EncounterEditor({ campaignId, encounterId, onClose, onSa
               onRemove={removeContentItem}
               onReorder={reorderContent}
               kills={enc.kills}
-              onKill={status === 'prepared' ? undefined : markKill}
+              onKill={status === 'prepared' || !play ? undefined : markKill}
+              play={play}
               uploadImage={isAnon() ? undefined : (file) => uploadEncounterImage(campaignId, encounterId, file)}
             />
           </div>
