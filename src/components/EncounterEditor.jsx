@@ -38,6 +38,7 @@ import EncounterPrintSheet from './EncounterPrintSheet.jsx'
 import TreasurePackage from './TreasurePackage.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import RoomView from './RoomView.jsx'
+import PageCite from './PageCite.jsx'
 import { uploadEncounterImage } from '../api/mapUpload.js'
 import { isAnon } from '../api/anon.js'
 import { isPlay } from '../context.js'
@@ -450,6 +451,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
             disabled={released}
             onChange={(e) => patch({ name: e.target.value })}
           />
+          <PageCite source={enc.source} label="encounter" disabled={released} onChange={(source) => patch({ source })} />
           {gates.length > 0 && (
             <span className="gated-badge" data-testid="gated-badge">
               Gated: after{' '}

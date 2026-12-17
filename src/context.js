@@ -8,7 +8,7 @@ import { registerContext } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 
 export function moduleContext(m) {
-  const ctx = { id: `module:${m.id}`, kind: 'module', name: m.name, moduleId: m.id }
+  const ctx = { id: `module:${m.id}`, kind: 'module', name: m.name, moduleId: m.id, source: m.source || null }
   registerContext(ctx.id, ctx)
   return ctx
 }

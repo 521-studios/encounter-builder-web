@@ -15,6 +15,7 @@ import ChapterMap from './ChapterMap.jsx'
 import { isAnon } from '../api/anon.js'
 import { uploadMapImage } from '../api/mapUpload.js'
 import MapImageUpload from './MapImageUpload.jsx'
+import PageCite from './PageCite.jsx'
 
 // The map fields of a chapter PUT. Both are touch-only-when-supplied on the API, and
 // every map save sends BOTH current values: the store keeps only the latest pending
@@ -59,6 +60,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
     name: chapter.name || '',
     party_level: chapter.party_level ?? null,
     party_size: chapter.party_size ?? null,
+    source: chapter.source || null,
   })
   const [campaignSettings, setCampaignSettings] = useState(null) // null while loading
   const [settingsError, setSettingsError] = useState(false) // campaign settings load failed
@@ -127,7 +129,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
       chaptersApi.edit(
         campaignId,
         chapter.id,
-        { name: next.name.trim(), order: chapter.order, ...partyFields(next) },
+        { name: next.name.trim(), order: chapter.order, ...partyFields(next), source: next.source },
         {
           onSaved: (updated) => onSaved && onSaved(updated),
           onError: () => onSaveError && onSaveError(`chapter “${next.name.trim() || 'Untitled chapter'}”`, chapter.id),
@@ -193,6 +195,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
             autoFocus
             onChange={(e) => commit({ ...value, name: e.target.value })}
           />
+          <PageCite source={value.source} label="chapter" onChange={(source) => commit({ ...value, source })} />
           <span className="save-state muted" data-testid="chapter-saved">{SAVE_LABEL[saveState]}</span>
           <button type="button" className="link" onClick={onClose}>Close</button>
         </div>

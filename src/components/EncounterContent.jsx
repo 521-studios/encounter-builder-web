@@ -6,6 +6,7 @@ import AfflictionLine from './AfflictionLine.jsx'
 import SkillCheckEditor from './SkillCheckEditor.jsx'
 import MarkdownBlock from './MarkdownBlock.jsx'
 import TreasureLine from './TreasureLine.jsx'
+import PageCite from './PageCite.jsx'
 import { PoolHeaderEditor, CoinEditor, XPAwardEditor, RewardEditor, ImageEditor } from './ContentEditors.jsx'
 
 // The unified "Encounter" content list: one ordered, drag-reorderable sequence of
@@ -143,6 +144,7 @@ export default function EncounterContent({
             </span>
           )}
           <div className="challenge-body">{editorFor(c)}</div>
+          <PageCite source={c.source} label={CONTENT_TYPE_LABELS[c.type] || c.type} disabled={released} onChange={(source) => onSetItem(c.id, { source })} />
         </div>
       ))}
 

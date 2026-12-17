@@ -945,3 +945,13 @@ test('usesRoomTools: a bare one-off uses none; any dungeon field turns them on (
     assert.equal(usesRoomTools(f), true, JSON.stringify(f))
   }
 })
+
+test('gql1.1: the save body carries the encounter source (null clears) and each row source', async () => {
+  const { toEncounterInput } = await import('./model.js')
+  const enc = { name: 'A1', source: { page: 12 }, content: [{ id: 'x', type: 'xp_award', xp_award: { amount: 30 }, source: { page: 13 } }, { id: 'y', type: 'xp_award', xp_award: { amount: 10 } }] }
+  const input = toEncounterInput(enc)
+  assert.deepEqual(input.source, { page: 12 })
+  assert.deepEqual(input.content[0].source, { page: 13 })
+  assert.equal('source' in input.content[1], false)
+  assert.equal(toEncounterInput({ name: 'B' }).source, null)
+})
