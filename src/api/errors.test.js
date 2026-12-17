@@ -17,3 +17,8 @@ test('errorMessage handles plain Errors and non-errors', () => {
   assert.equal(errorMessage(new Error('boom')), 'boom')
   assert.equal(errorMessage('nope'), 'nope')
 })
+
+test('errorMessage shows an auth error description, not its RFC 6750 code', () => {
+  const e = new ApiError(403, { error: 'insufficient_scope', error_description: 'this API token needs the eb.write scope', scope: 'eb.write' })
+  assert.equal(errorMessage(e), 'this API token needs the eb.write scope')
+})
