@@ -4,7 +4,7 @@
 // without fetching; the TreasureBudget component wires the real fetched entries.
 import { itemPriceCp, creatureLevel, coinsToCp } from '@521studios/pfsrd2-display'
 import { creatureXp, encounterThreat, treasureBudget } from './pf2eRules.js'
-import { treasureMoving, isCustomTreasure, isCombatRoom, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry } from './model.js'
+import { treasureMoving, isCustomTreasure, isCombatRoom, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry, activeEncounter } from './model.js'
 
 // refGameId: the game_id a monster/treasure ref resolves to — a pristine ref, or
 // a derived (templated/runed) ref's base.game_id.
@@ -183,7 +183,8 @@ export function rollupEncounters(encounters, entryOf, partyFor) {
   let totalCp = 0
   let totalTargetCp = 0
   let totalXp = 0
-  for (const enc of encounters || []) {
+  for (const full of encounters || []) {
+    const enc = activeEncounter(full) // gql1.4: one variant's rows, not every subtier's
     const { level, size } = partyFor(enc)
     const { cp, unpriced } = treasureValueCp(contentTreasure(enc), contentCurrency(enc), entryOf)
     const { xp: mXp, unknown: mUnknown } = encounterXp(contentMonsters(enc), level, entryOf)

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName } from '../model.js'
+import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant } from '../model.js'
+import { RowVariants } from './Variants.jsx'
 import MonsterLine from './MonsterLine.jsx'
 import HazardLine from './HazardLine.jsx'
 import AfflictionLine from './AfflictionLine.jsx'
@@ -30,6 +31,8 @@ export default function EncounterContent({
   onKill,
   uploadImage,
   play = true,
+  variants,
+  active = '',
 }) {
   const dialogRef = useRef(null)
   const [dragId, setDragId] = useState(null)
@@ -41,6 +44,12 @@ export default function EncounterContent({
       else n.delete(id)
       return n
     })
+
+  // gql1.4: a run hides other variants' rows (one toggle brings them back,
+  // dimmed); a module, where they're authored, always shows them dimmed.
+  const [showOff, setShowOff] = useState(false)
+  const off = content.filter((c) => !inVariant(content, c, active))
+  const shown = play && !showOff ? content.filter((c) => inVariant(content, c, active)) : content
 
   const creatures = listCreatures(content, (c) => creatureName(c, entryOf)) // 77l2 gear sources
 
@@ -133,12 +142,13 @@ export default function EncounterContent({
 
   return (
     <div className="challenge-list" data-testid="encounter-content">
-      {content.map((c, i) => (
+      {shown.map((c, i) => (
         <div
           key={c.id}
           id={`content-item-${c.id}`}
-          className="challenge-row"
+          className={`challenge-row${inVariant(content, c, active) ? '' : ' challenge-row--off'}`}
           data-type={c.type}
+          data-off-variant={inVariant(content, c, active) ? undefined : true}
           data-dragging={dragId === c.id || undefined}
           onDragOver={released ? undefined : (e) => e.preventDefault()}
           onDrop={
@@ -162,7 +172,7 @@ export default function EncounterContent({
               title="Drag, or focus and press ↑/↓, to reorder"
               onKeyDown={(e) => {
                 if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return // leave browser/AT shortcuts alone
-                const to = content[e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1]
+                const to = shown[e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1]
                 if (!to) return
                 e.preventDefault()
                 onReorder(c.id, to.id)
@@ -179,11 +189,21 @@ export default function EncounterContent({
               ⠿
             </span>
           )}
-          <div className="challenge-body">{editorFor(c)}</div>
+          <div className="challenge-body">
+            {editorFor(c)}
+            {!play && !c.treasure?.from_creature && <RowVariants variants={variants} onlyIn={c.only_in} disabled={released} onChange={(only_in) => onSetItem(c.id, { only_in })} />}
+          </div>
           <PageCite source={c.source} label={pageLabel(c)} disabled={released} onChange={(source) => onSetItem(c.id, { source })} />
         </div>
       ))}
 
+      {play && off.length > 0 && (
+        <p>
+          <button type="button" className="link" data-testid="toggle-other-variants" aria-expanded={showOff} onClick={() => setShowOff((s) => !s)}>
+            {showOff ? 'Hide other variants' : `Show other variants (${off.length})`}
+          </button>
+        </p>
+      )}
       {!released && (
         <>
           <button type="button" className="add-challenge" data-testid="add-content" onClick={() => dialogRef.current?.showModal()}>

@@ -980,3 +980,17 @@ button.chapter-name:hover { color: var(--gold); }
 .run-link select { max-width: 24rem; }
 /* a heading focused for screen readers (matg "Which run?") is not a control */
 h2[tabindex="-1"]:focus { outline: none; }
+
+/* gql1.4 encounter variants */
+.variants { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; margin: 0.75rem 0; }
+.variant-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0.25rem 0; }
+.variants-add { text-align: left; margin: 0.25rem 0; }
+.variant-picker { justify-items: start; }
+.variant-picker select { width: auto; max-width: 100%; }
+.row-variants { display: flex; gap: 0 0.15rem; align-items: center; flex-wrap: wrap; font-size: 0.85rem; }
+/* 44px hit area, ~26px visible pill: the padding is transparent, the pill is a background inset. */
+.row-variants .chip { min-height: 44px; padding: 9px 0.55rem; border: 0; background: none; color: var(--muted); font-size: inherit; position: relative; }
+.row-variants .chip::before { content: ''; position: absolute; inset: 9px 0.1rem; border: 1px solid var(--border); border-radius: 999px; pointer-events: none; }
+.row-variants .chip[aria-pressed='true'] { color: var(--accent); font-weight: 600; }
+.row-variants .chip[aria-pressed='true']::before { border-color: var(--accent); }
+.challenge-row--off { opacity: 0.5; }

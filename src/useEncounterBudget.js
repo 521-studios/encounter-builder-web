@@ -1,16 +1,19 @@
 import { useEntries } from './useEntries.js'
 import { treasureValueCp, encounterXp, hazardXp, afflictionXp, awardXp, gameIdsInEncounter } from './budget.js'
 import { encounterThreat, BASE_PARTY } from './pf2eRules.js'
-import { contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency } from './model.js'
+import { contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, activeEncounter } from './model.js'
 
 // useEncounterBudget computes an encounter's treasure value (copper) + difficulty
 // (XP → threat band) against a party level/size, fetching the referenced entries
 // via the shared useEntries hook. Used by the difficulty badge on the title and
 // the full budget panel, so the entries are fetched once. Incompleteness is
 // reported as uniform counts (unpricedCount / unknownCount / failedCount).
-export function useEncounterBudget(encounter, partyLevel, partySize) {
-  const ids = gameIdsInEncounter(encounter)
+export function useEncounterBudget(full, partyLevel, partySize) {
+  // Entries for every row (other variants' rows still render); totals for the
+  // active variant only (gql1.4).
+  const ids = gameIdsInEncounter(full)
   const { entryOf, loading, failedCount, onRetry } = useEntries(ids)
+  const encounter = activeEncounter(full)
 
   const { cp, unpriced } = treasureValueCp(contentTreasure(encounter), contentCurrency(encounter), entryOf)
   const { xp: mXp, unknown: mUnknown } = encounterXp(contentMonsters(encounter), partyLevel, entryOf)

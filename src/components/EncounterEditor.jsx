@@ -21,6 +21,8 @@ import {
   adoptAddedLines as adoptAddedLines_,
   CONTENT_TYPE_LABELS,
   canonicalStatus,
+  activeEncounter,
+  activeVariant,
 } from '../model.js'
 import { resolveParty } from '../party.js'
 import { usePartyTreasure, useCombatPush, receipt } from '../partyTreasure.js'
@@ -30,6 +32,7 @@ import { BAND_LABELS, BASE_PARTY, treasureBudget } from '../pf2eRules.js'
 import { treasureStanding } from '../budget.js'
 import { formatGp } from '@521studios/pfsrd2-display'
 import { useEncounterBudget } from '../useEncounterBudget.js'
+import { VariantsEditor, VariantPicker } from './Variants.jsx'
 import { useSkills, abilityLabel } from '../useSkills.js'
 import EncounterContent from './EncounterContent.jsx'
 import SkillInput from './SkillInput.jsx'
@@ -577,10 +580,10 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
         )}
         {partyTreasure && !released && (status === 'complete' || status === 'skipped') && (
           <TreasurePackage
-            content={content}
+            content={activeEncounter(enc).content}
             entryOf={budget.entryOf}
-            kills={enc.kills}
-            onChange={(next) => patch({ content: next })}
+            kills={activeEncounter(enc).kills}
+            onChange={(next) => patch({ content: content.map((c) => next.find((x) => x.id === c.id) ?? c) })}
             onRelease={() => release()}
             releasing={releasing}
             saving={saveState === 'saving'}
@@ -773,6 +776,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
               </select>
             </label>
 
+            <VariantsEditor enc={enc} disabled={released} patch={patch} />
+
             {!isAnon() && partyFields}
             <label className="field">
               <span>Notes</span>
@@ -795,6 +800,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
         {tab === 'encounter' && (
           <div role="tabpanel" id="encpanel-encounter" aria-labelledby="enctab-encounter">
             {isAnon() && partyFields}
+            <VariantPicker enc={enc} play={play} disabled={released} onPick={(variant) => patch({ variant })} />
             {showBudget && (
               <TreasureBudget budget={budget} partyLevel={effectiveParty.level} partySize={effectiveParty.size} hasChallenges={hasChallenges} />
             )}
@@ -811,6 +817,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
               kills={enc.kills}
               onKill={status === 'prepared' || !play ? undefined : markKill}
               play={play}
+              variants={enc.variants}
+              active={activeVariant(enc)}
               uploadImage={isAnon() ? undefined : (file) => uploadEncounterImage(campaignId, encounterId, file)}
             />
           </div>
