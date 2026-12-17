@@ -394,7 +394,7 @@ export function challengesInput(enc) {
 // after a pool item (until the next pool) belong to it, so there is no per-line pool id.
 export const CONTENT_SECTIONS = [
   { label: 'Text', types: ['markdown', 'box_text', 'image'] },
-  { label: 'Challenges', types: ['monster', 'hazard', 'affliction', 'skill_check'] },
+  { label: 'Challenges', types: ['monster', 'hazard', 'affliction', 'skill_check', 'resolution'] },
   { label: 'Rewards', types: ['pool', 'treasure', 'coin', 'xp_award', 'reward'] },
 ]
 export const CONTENT_TYPE_LABELS = {
@@ -410,6 +410,7 @@ export const CONTENT_TYPE_LABELS = {
   coin: 'Coin',
   xp_award: 'XP award',
   reward: 'Reward',
+  resolution: 'Resolution',
 }
 
 export function emptyContentItem(type) {
@@ -436,6 +437,8 @@ export function emptyContentItem(type) {
       return { id, type, reward: { kind: 'information', label: '', description: '' } }
     case 'image':
       return { id, type, image: { key: '', caption: '', alt: '' } }
+    case 'resolution': // n4ol: an alternative outcome
+      return { id, type, resolution: { name: '', note: '', replaces_combat_xp: false } }
     default:
       return { id, type }
   }
@@ -578,12 +581,18 @@ export function contentInput(enc) {
       case 'image': // ugom.2; url is read-only (the API derives it from the key)
         out.push({ id: c.id, type: c.type, image: { key: c.image?.key || '', caption: (c.image?.caption || '').trim(), alt: (c.image?.alt || '').trim() } })
         break
+      case 'resolution': {
+        const r = c.resolution || {}
+        out.push({ id: c.id, type: c.type, resolution: { name: (r.name || '').trim(), note: (r.note || '').trim(), ...(r.replaces_combat_xp ? { replaces_combat_xp: true } : {}) } })
+        break
+      }
       default:
         break
     }
     if (c.source && out.length > before) out[before].source = c.source // gql1.1
     // gql1.4: gear follows its creature, so only a non-gear row carries its own tag.
     if (c.only_in?.length && out.length > before && !c.treasure?.from_creature) out[before].only_in = c.only_in
+    if (c.if_resolved?.length && out.length > before && REWARD_TYPES.has(c.type)) out[before].if_resolved = c.if_resolved // n4ol
   }
   return out
 }
@@ -656,6 +665,7 @@ export function toEncounterInput(enc) {
     variants: (enc.variants || []).map(({ id, name, kind, default: d }) => ({ id, name: (name || '').trim(), kind, ...(d ? { default: true } : {}) })),
     treasure_bundles: Math.max(0, Math.round(Number(enc.treasure_bundles) || 0)),
     variant: enc.variant || '',
+    resolutions: enc.resolutions || [], // n4ol: the run's ticks (play state)
   }
   // Party overrides use the shared clear-encoding: set when overridden, omitted
   // when nil so the full-replace PUT clears back to inherit (encounter -> chapter
@@ -937,8 +947,14 @@ export function inVariant(content, c, v) {
 // only for their creatures, so an old variant's kill never releases gear. For
 // reading (budget, package); never save it.
 export function activeEncounter(enc) {
+  if (!enc) return enc
+  // n4ol: then rewards not earned under the ticked resolutions drop out (pending).
+  return { ...variantEncounter(enc), content: variantEncounter(enc).content?.filter((c) => !pendingReward(enc, c)) }
+}
+
+function variantEncounter(enc) {
   const v = activeVariant(enc)
-  if (!v || !enc) return enc
+  if (!v) return enc
   const content = (enc.content || []).filter((c) => inVariant(enc.content, c, v))
   const keep = new Set(content.filter((c) => c.monster).map((c) => c.id))
   const kills = Object.fromEntries(Object.entries(enc.kills || {}).filter(([k]) => keep.has(k.slice(0, k.lastIndexOf(':')))))
@@ -958,4 +974,41 @@ export function removeVariant(enc, id) {
   if (variants.length && !variants.some((v) => v.default)) variants = variants.map((v, i) => (i ? v : { ...v, default: true }))
   const content = (enc.content || []).map((c) => (c.only_in?.includes(id) ? { ...c, only_in: c.only_in.filter((x) => x !== id) } : c))
   return { variants, content, ...(enc.variant === id ? { variant: '' } : {}) }
+}
+
+// n4ol alternative resolutions (encounter-lifecycle-bridge.md "Alternative
+// resolutions"): `resolution` rows are outcomes; a reward row's if_resolved names
+// the outcomes it's earned under; a run ticks any (resolutions), none = fought.
+export const REWARD_TYPES = new Set(['treasure', 'coin', 'xp_award', 'reward'])
+
+// pendingReward: a tagged reward none of whose resolutions is ticked. Shown, not
+// counted, never released.
+export function pendingReward(enc, c) {
+  return Boolean(c.if_resolved?.length) && !c.if_resolved.some((id) => (enc.resolutions || []).includes(id))
+}
+
+// The encounter's resolution rows in its active variant.
+export function resolutionRows(enc) {
+  return (variantEncounter(enc || {}).content || []).filter((c) => c.type === 'resolution')
+}
+
+// combatXpReplaced: a ticked resolution says its story award stands instead of
+// the combat XP.
+export function combatXpReplaced(enc) {
+  return resolutionRows(enc).some((c) => c.resolution?.replaces_combat_xp && (enc.resolutions || []).includes(c.id))
+}
+
+// withoutResolution is the patch that removes resolution row id: its tag comes off
+// every reward and a tick of it is cleared.
+export function withoutResolution(enc, content, id) {
+  return {
+    content: content.filter((c) => c.id !== id).map((c) => (c.if_resolved?.includes(id) ? { ...c, if_resolved: c.if_resolved.filter((x) => x !== id) } : c)),
+    ...((enc.resolutions || []).includes(id) ? { resolutions: enc.resolutions.filter((x) => x !== id) } : {}),
+  }
+}
+
+// pendingRewards: the active variant's treasure and coin rows not yet earned (n4ol),
+// for the close-out package to show without counting.
+export function pendingRewards(enc) {
+  return (variantEncounter(enc || {}).content || []).filter((c) => (c.type === 'treasure' || c.type === 'coin') && pendingReward(enc, c))
 }

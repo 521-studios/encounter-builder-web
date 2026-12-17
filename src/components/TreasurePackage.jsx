@@ -26,7 +26,7 @@ function missingWhy(state, note) {
 // here — it's the last step of close-out.
 // Gear from a creature that wasn't killed (77l2) stays behind by default and needs
 // no note; the GM can still type a different moving qty, which then needs one.
-export default function TreasurePackage({ content, entryOf, kills, onChange, onRelease, releasing, saving }) {
+export default function TreasurePackage({ content, entryOf, kills, onChange, onRelease, releasing, saving, pending = [] }) {
   const creatureLabel = Object.fromEntries(listCreatures(content, (c) => creatureName(c, entryOf)).map((c) => [c.key, c.label]))
   const setItem = (id, fields) =>
     onChange(content.map((c) => (c.id === id ? { ...c, ...fields } : c)))
@@ -133,6 +133,12 @@ export default function TreasurePackage({ content, entryOf, kills, onChange, onR
     <section className="treasure-package" aria-label="Treasure package" data-testid="treasure-package">
       <h3>Treasure package</h3>
       {rows.length ? <ul className="package-list">{rows}</ul> : <p className="muted">No treasure in this encounter.</p>}
+      {pending.length > 0 && (
+        <p className="muted" data-testid="package-pending">
+          Pending, not released until its outcome is ticked:{' '}
+          {pending.map((c) => (c.type === 'coin' ? `${formatGp(coinCp(c.coin))} coin` : treasureName(c.treasure, entryOf))).join(', ')}
+        </p>
+      )}
       <p className="muted" data-testid="package-coins">
         Coins: {formatGp(movingCp)} moving{excludedCp > 0 && ` · ${formatGp(excludedCp)} excluded`}
       </p>

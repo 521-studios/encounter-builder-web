@@ -23,6 +23,8 @@ import {
   canonicalStatus,
   activeEncounter,
   activeVariant,
+  withoutResolution,
+  pendingRewards,
 } from '../model.js'
 import { resolveParty } from '../party.js'
 import { usePartyTreasure, useCombatPush, receipt } from '../partyTreasure.js'
@@ -33,6 +35,7 @@ import { treasureStanding } from '../budget.js'
 import { formatGp } from '@521studios/pfsrd2-display'
 import { useEncounterBudget } from '../useEncounterBudget.js'
 import { VariantsEditor, VariantPicker } from './Variants.jsx'
+import { ResolutionTicks } from './Resolutions.jsx'
 import { useSkills, abilityLabel } from '../useSkills.js'
 import EncounterContent from './EncounterContent.jsx'
 import SkillInput from './SkillInput.jsx'
@@ -257,7 +260,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
   const liveContent = () => encRef.current?.content || []
   const setContentItem = (id, fields) => patch({ content: liveContent().map((c) => (c.id === id ? { ...c, ...fields } : c)) })
   const addContentItem = (item) => patch({ content: [...liveContent(), item] })
-  const removeContentItem = (id) => patch({ content: liveContent().filter((c) => c.id !== id) })
+  // n4ol: removing an outcome also untags its rewards and clears a tick of it.
+  const removeContentItem = (id) => patch(withoutResolution(enc, liveContent(), id))
   const reorderContent = (fromId, toId) => patch({ content: reorderById(content, fromId, toId) })
 
   // Exits: the room's connectivity edges. Each targets another encounter (a soft
@@ -566,6 +570,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
         </div>
 
         {released && <p className="muted">Released — read-only.</p>}
+        {play && status !== 'prepared' && <ResolutionTicks enc={enc} disabled={released} onChange={(resolutions) => patch({ resolutions })} />}
         {(status === 'complete' || status === 'skipped' || (released && enc.closeout_notes)) && (
           <label className="field closeout-notes">
             <span>Close-out notes</span>
@@ -583,6 +588,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
             content={activeEncounter(enc).content}
             entryOf={budget.entryOf}
             kills={activeEncounter(enc).kills}
+            pending={pendingRewards(enc)}
             onChange={(next) => patch({ content: content.map((c) => next.find((x) => x.id === c.id) ?? c) })}
             onRelease={() => release()}
             releasing={releasing}
@@ -819,6 +825,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
               play={play}
               variants={enc.variants}
               active={activeVariant(enc)}
+              ticked={enc.resolutions}
               uploadImage={isAnon() ? undefined : (file) => uploadEncounterImage(campaignId, encounterId, file)}
             />
           </div>

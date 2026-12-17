@@ -81,14 +81,20 @@ export function VariantPicker({ enc, play, disabled, onPick }) {
 // every variant. Authoring only: a run shows no tags. Gear follows its creature,
 // so it shows none either.
 export function RowVariants({ variants, onlyIn = [], disabled, onChange }) {
-  if (!variants?.length) return null
-  const toggle = (id) => onChange(onlyIn.includes(id) ? onlyIn.filter((x) => x !== id) : [...onlyIn, id])
+  return <TagChips label="appears in variants" prefix="In:" none="all" options={variants} selected={onlyIn} disabled={disabled} onChange={onChange} />
+}
+
+// TagChips is a row of toggle chips over options [{id, name}]; none pressed =
+// `none` (variants: every variant; n4ol resolutions: always earned).
+export function TagChips({ label: groupLabel, prefix, none, options, selected = [], disabled, onChange }) {
+  if (!options?.length) return null
+  const toggle = (id) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id])
   return (
-    <div className="row-variants" role="group" aria-label="appears in variants">
-      <span className="muted" aria-hidden="true">In:</span>
-      {!onlyIn.length && <span className="muted">all ·</span>}
-      {variants.map((v) => (
-        <button key={v.id} type="button" className="chip" aria-pressed={onlyIn.includes(v.id)} disabled={disabled} onClick={() => toggle(v.id)}>
+    <div className="row-variants" role="group" aria-label={groupLabel}>
+      <span className="muted" aria-hidden="true">{prefix}</span>
+      {!selected.length && <span className="muted">{none} ·</span>}
+      {options.map((v) => (
+        <button key={v.id} type="button" className="chip" aria-pressed={selected.includes(v.id)} disabled={disabled} onClick={() => toggle(v.id)}>
           {label(v)}
         </button>
       ))}

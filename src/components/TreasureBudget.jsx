@@ -8,7 +8,7 @@ import { isCombatRoom, roomTypeLabel } from '../model.js'
 // loot marked over/under its target. Fetching lives in the hook so the difficulty
 // badge on the title can share it.
 export default function TreasureBudget({ budget, partyLevel, partySize, hasChallenges = true }) {
-  const { cp, xp, awardXp = 0, totalXp = xp, roomType = 'combat', threat, canonicalThreat, xpPer4, loading, unpricedCount, unknownCount, failedCount, onRetry } = budget
+  const { cp, xp, awardXp = 0, totalXp = xp, combatXpReplaced = false, roomType = 'combat', threat, canonicalThreat, xpPer4, loading, unpricedCount, unknownCount, failedCount, onRetry } = budget
 
   // Non-combat rooms (hazard/haunt/social/knowledge/…) have no meaningful combat
   // difficulty band or treasure target — the panel drops the band, the Table 5-3
@@ -44,8 +44,10 @@ export default function TreasureBudget({ budget, partyLevel, partySize, hasChall
             {totalXp > 0 ? ` (${totalXp} XP)` : ''}
           </>
         )}
-        {combat && awardXp > 0 && (
-          <span data-testid="award-xp"> + {awardXp} non-combat = {totalXp} XP total</span>
+        {combat && combatXpReplaced ? (
+          <span data-testid="award-xp"> · resolved without the fight: {totalXp} XP instead</span>
+        ) : (
+          combat && awardXp > 0 && <span data-testid="award-xp"> + {awardXp} non-combat = {totalXp} XP total</span>
         )}
         {' · '}Treasure <strong data-testid="treasure-value">{formatGp(cp)}</strong>
         {incomplete && cp > 0 ? ' (floor)' : ''}
