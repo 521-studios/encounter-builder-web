@@ -224,11 +224,12 @@ export default function App() {
   // URL first, don't get a spurious push when restore re-syncs the state.
   useEffect(() => {
     if (status !== 'authed') return
-    const target = urlFor(campaign?.id, view)
+    // matg: while the list asks which run, keep ?campaign=<game> so a reload asks again.
+    const target = urlFor(campaign?.id || (linkedGame && `game:${linkedGame}`), view)
     if (target !== window.location.pathname + window.location.search) {
       window.history.pushState({}, '', target)
     }
-  }, [campaign, view, status])
+  }, [campaign, view, status, linkedGame])
 
   // Back/forward: re-derive the view from the (already-updated) URL.
   useEffect(() => {

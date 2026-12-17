@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { moduleContext, runContext } from '../context.js'
@@ -13,6 +13,7 @@ export default function ModuleList({ onOpen, gameId = '' }) {
   const [error, setError] = useState(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  const askRef = useRef(null) // "Which run?" takes focus, so a screen reader hears why the GM is here
 
   useEffect(() => {
     let alive = true
@@ -38,21 +39,25 @@ export default function ModuleList({ onOpen, gameId = '' }) {
   const create = act(async () => moduleContext(await api.createModule(name.trim())))
   const runIt = act(async (m) => runContext(await api.createRun(m.id), m.name))
 
+  const linked = gameId ? (data?.runs || []).filter((r) => String(r.lets_roll_game_id) === gameId) : []
+  const asking = linked.length > 1
+  useEffect(() => {
+    if (asking) askRef.current?.focus()
+  }, [asking])
+
   if (!data && !error) return <p>Loading your modules…</p>
   const { modules = [], runs = [] } = data || {}
   const moduleName = (id) => modules.find((m) => m.id === id)?.name || ''
   // Two runs of one module both default to its name; their start dates tell them apart.
   const shared = (r) => runs.filter((x) => x.name === r.name).length > 1
   const started = (r) => (r.created_at ? ` · started ${new Date(r.created_at).toLocaleDateString()}` : '')
-  // ponytail: API order; put the game's main run first once GET /runs flags it.
-  const linked = gameId ? runs.filter((r) => String(r.lets_roll_game_id) === gameId) : []
   const runRow = (r) => (
     <li key={r.id}>
       <button className="campaign run" onClick={() => onOpen(runContext(r, moduleName(r.module_id)))}>
         {r.name}
         <span className="muted run-meta">
           {r.name !== moduleName(r.module_id) && moduleName(r.module_id) ? ` · ${moduleName(r.module_id)}` : ''}
-          {shared(r) || linked.length > 1 ? started(r) : ''}
+          {shared(r) || asking ? started(r) : ''}
           {r.lets_roll_game_id ? ' · in Let’s Roll' : ''}
         </span>
       </button>
@@ -61,6 +66,14 @@ export default function ModuleList({ onOpen, gameId = '' }) {
 
   return (
     <section className="campaigns modules">
+      {asking && (
+        <>
+          <h2 ref={askRef} tabIndex={-1}>Which run?</h2>
+          <p className="muted">This Let’s Roll game is linked to {linked.length} of your runs.</p>
+          <ul className="campaign-list">{linked.map(runRow)}</ul>
+        </>
+      )}
+
       <h2>Your modules</h2>
       <form
         className="new-module"
@@ -84,14 +97,6 @@ export default function ModuleList({ onOpen, gameId = '' }) {
             </li>
           ))}
         </ul>
-      )}
-
-      {linked.length > 1 && (
-        <>
-          <h2>Which run?</h2>
-          <p className="muted">This Let’s Roll game is linked to {linked.length} of your runs.</p>
-          <ul className="campaign-list">{linked.map(runRow)}</ul>
-        </>
       )}
 
       {runs.length > 0 && (
