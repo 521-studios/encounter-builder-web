@@ -9,7 +9,7 @@ import { parseLocation, urlFor } from './router.js'
 import { setAnon, isAnon } from './api/anon.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import ModuleList from './components/ModuleList.jsx'
-import { resolveContext } from './context.js'
+import { resolveContext, isPlay } from './context.js'
 import CampaignSwitcher from './components/CampaignSwitcher.jsx'
 import ChapterTree from './components/ChapterTree.jsx'
 import EncounterEditor from './components/EncounterEditor.jsx'
@@ -253,6 +253,7 @@ export default function App() {
             />
             <ChapterTree
               campaignId={campaign.id}
+              play={isPlay(campaign)}
               reloadKey={reloadKey}
               onEdit={(enc) => setView({ kind: 'encounter', enc })}
               onEditChapter={(chapter) => setView({ kind: 'chapter', chapter })}

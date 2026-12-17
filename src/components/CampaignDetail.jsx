@@ -82,10 +82,10 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         <span className="save-state muted" data-testid="settings-saved">{SAVE_LABEL[saveState]}</span>
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
-      {campaign.kind === 'run' && (
-        <p className="muted" data-testid="run-of">A run of {campaign.moduleName || 'a module'}. Content edits here change the module.</p>
-      )}
       <p className="muted">
+        {campaign.kind === 'run' && (
+          <span data-testid="run-of">A run of {campaign.moduleName || 'a module'}. Content edits here change the module. </span>
+        )}
         Defaults for the expected party level and number of PCs. Chapters and
         encounters inherit these unless they set their own.
       </p>
@@ -100,12 +100,12 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
 
       <TreasureRollup
         rollup={summary}
-        title="Campaign summary"
+        title="Summary"
         rowLabel="Chapter"
         secondaryLabel="XP"
         secondaryOf={(r) => `${r.xp} XP`}
         referenceCp={referenceCp}
-        emptyLabel="No encounters in this campaign yet."
+        emptyLabel="No encounters yet."
         loadError={rollupError}
         onReload={() => setReloadKey((k) => k + 1)}
       />

@@ -14,6 +14,13 @@ chapter map (React Flow), release to party-treasure, print sheet, and an anon
 no-sign-in builder. All reads/writes go through one store (`src/store/store.js`)
 with an optimistic autosave flush layer. Open work lives in beads (bd_521Studios).
 
+Modules and runs (oxgu.2): the signed-in app works in a module (authored content,
+`?module=`) or a run (one group's play-through, `?run=`); `src/context.js` builds
+both and registers their API paths with the store. A run saves content to
+`/modules/{id}` then play state to `/runs/{id}`, since a run refuses authored edits.
+Linking a run to a Let's Roll game is opt-in, on its settings page.
+Let's Roll's `?campaign=<game_id>` link opens the run linked to that game.
+
 E2E (`npm run e2e`) runs against deployed staging and needs `EB_EMAIL` /
 `EB_PASSWORD` (the staging GM login) in env; CI reads them from repo secrets.
 

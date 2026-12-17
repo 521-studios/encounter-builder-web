@@ -891,6 +891,7 @@ button.chapter-name:hover { color: var(--gold); }
 .new-module input { flex: 1; min-width: 0; }
 .module-row { display: flex; gap: 0.5rem; align-items: stretch; }
 .module-row button.campaign { flex: 1; }
-.modules h2 + .campaign-list, .modules .campaign-list + h2 { margin-top: 0.5rem; }
+.modules .campaign-list + h2 { margin-top: 1.75rem; }
 .run-meta { font-size: 0.85rem; }
 .campaign-kind { font-size: 0.8rem; }
+.run-link select { max-width: 24rem; }
