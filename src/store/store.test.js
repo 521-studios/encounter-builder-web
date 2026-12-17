@@ -194,3 +194,20 @@ test('module context: one PUT to the module; play actions refuse without a run',
   assert.deepEqual(calls.map((c) => `${c.method} ${new URL(c.url, 'http://x').pathname}`), ['PUT /api/app/modules/M2/encounters/e1'])
   await assert.rejects(store.encounters.release('module:M2', 'e1', {}), /needs a run/)
 })
+
+// gql1.8: the module's save adds a gear line for a new loadout item. The run must be
+// sent the module's content as saved (this edit's own rows kept, for their play
+// state), or the run sees an authored change it didn't make and answers 400.
+test('run context: the run save carries the gear lines the module save added', async () => {
+  registerContext('run:R3', { moduleId: 'M3', runId: 'R3' })
+  const m = { id: 'm', type: 'monster', monster: { ref: { game_id: 'g' }, loadout: [{ ref: { game_id: 'potion' }, qty: 1 }] } }
+  const p = { id: 'p', type: 'pool', pool: { name: 'loot' } }
+  const t = { id: 't', type: 'treasure', treasure: { ref: { game_id: 'sword' }, qty: 1, state: 'looted' } }
+  const gear = { id: 'g1', type: 'treasure', treasure: { ref: { game_id: 'potion' }, qty: 1, from_creature: 'm:1' } }
+  const tAuthored = { ...t, treasure: { ref: { game_id: 'sword' }, qty: 1 } } // the module drops play state
+  const calls = stubFetch((url, o) => res(url.includes('/modules/') ? { id: 'e1', content: [m, gear, p, tAuthored] } : JSON.parse(o.body)))
+  await store.encounters.update('run:R3', 'e1', { name: 'x', content: [m, p, t] })
+  const runBody = JSON.parse(calls[1].body)
+  assert.deepEqual(runBody.content.map((c) => c.id), ['m', 'g1', 'p', 't'], 'the gear line, where the module put it')
+  assert.equal(runBody.content[3].treasure.state, 'looted', "this edit's own rows keep their play state")
+})
