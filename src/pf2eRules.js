@@ -99,13 +99,14 @@ export function budgetFor(band, partySize = BASE_PARTY) {
 }
 
 // encounterThreat: classify a total XP sum into a threat band for the party
-// size — the highest band whose scaled budget the sum reaches (trivial below Low).
-// An empty roster (0 XP) is always Trivial, even for small parties whose scaled
-// Low budget rounds to 0 or below.
+// size — the lowest band whose scaled budget covers the sum, the way the books
+// print it (gql1.3: 50 XP for 4 PCs is Low, not Trivial); past Extreme's budget it
+// stays Extreme. An empty roster (0 XP) is always Trivial, even for small parties
+// whose scaled budgets round to 0 or below.
 export function encounterThreat(xpSum, partySize = BASE_PARTY) {
   if (xpSum <= 0) return 'trivial'
-  for (const band of ['extreme', 'severe', 'moderate', 'low']) {
-    if (xpSum >= budgetFor(band, partySize)) return band
+  for (const band of ['trivial', 'low', 'moderate', 'severe', 'extreme']) {
+    if (xpSum <= budgetFor(band, partySize)) return band
   }
-  return 'trivial'
+  return 'extreme'
 }

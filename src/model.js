@@ -627,6 +627,7 @@ export function toEncounterInput(enc) {
     // d886: blank rows persist like exits. Always sent (the API keeps them when omitted).
     preconditions: (enc.preconditions || []).map(preconditionInput),
     repeats: (enc.repeats || '').trim(),
+    printed_threat: enc.printed_threat || '', // gql1.3
   }
   // Party overrides use the shared clear-encoding: set when overridden, omitted
   // when nil so the full-replace PUT clears back to inherit (encounter -> chapter

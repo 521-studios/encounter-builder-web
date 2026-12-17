@@ -71,3 +71,14 @@ test('encounterThreat respects party-size scaling', () => {
   assert.equal(encounterThreat(80, 5), 'low')
   assert.equal(encounterThreat(100, 5), 'moderate')
 })
+
+// gql1.3: the band is the lowest one whose budget covers the XP, as the books print
+// it (PZO9555 I19: 50 XP for 4 PCs is Low).
+test('encounterThreat: XP between budgets reads as the next band up', () => {
+  assert.equal(encounterThreat(50), 'low')
+  assert.equal(encounterThreat(41), 'low')
+  assert.equal(encounterThreat(70), 'moderate')
+  assert.equal(encounterThreat(100), 'severe')
+  assert.equal(encounterThreat(130), 'extreme')
+  assert.equal(encounterThreat(90, 5), 'moderate') // 5 PCs: Low 80, Moderate 100
+})

@@ -487,6 +487,13 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
               {roomTypeLabel(budget.roomType)}
             </span>
           )}
+          {/* gql1.3: the book's threat, beside EB's band when they differ, or alone
+              where EB computes none (social, chase). Never fed into XP. */}
+          {enc.printed_threat && enc.printed_threat !== (isCombatRoom(budget.roomType) && hasChallenges ? budget.threat : null) && (
+            <span className={`difficulty-badge difficulty-badge--${enc.printed_threat}`} data-testid="printed-threat" title="The threat the book prints for this encounter">
+              Book: {BAND_LABELS[enc.printed_threat]}
+            </span>
+          )}
           <button
             type="button"
             className="budget-chip"
@@ -742,6 +749,16 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
               </label>
               </>
             )}
+
+            <label className="field">
+              <span>Printed threat</span>
+              <select aria-label="printed threat" value={enc.printed_threat || ''} disabled={released} onChange={(e) => patch({ printed_threat: e.target.value })}>
+                <option value="">—</option>
+                {Object.entries(BAND_LABELS).map(([k, label]) => (
+                  <option key={k} value={k}>{label}</option>
+                ))}
+              </select>
+            </label>
 
             {!isAnon() && partyFields}
             <label className="field">
