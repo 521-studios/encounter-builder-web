@@ -1,7 +1,10 @@
 // Prefer the API's specific error reason (ApiError/LetsRollError carry the parsed
 // body, e.g. { error: "monster[0]: ref must reference content..." }) over the
 // generic "request failed: 400" message. Falls back for non-API errors.
+// Auth 401/403s put an RFC 6750 code in `error` and the human text in
+// `error_description` (public-api.md §2), so that wins when present.
 export function errorMessage(e) {
-  if (e && e.body && typeof e.body === 'object' && e.body.error) return e.body.error
+  const b = e && e.body
+  if (b && typeof b === 'object' && (b.error_description || b.error)) return b.error_description || b.error
   return (e && e.message) || String(e)
 }
