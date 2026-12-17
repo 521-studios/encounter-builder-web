@@ -545,3 +545,10 @@ test('rollupEncounters flags rooms with no challenges', () => {
   )
   assert.deepEqual(rows.map((r) => r.challenges), [false, true])
 })
+
+test('afflictionXp counts a poison (equipment, level under stat_block) at its level (gql1.2.1)', () => {
+  const poison = { name: 'Spear Frog Poison', type: 'equipment', stat_block: { level: 3, affliction: { stages: [] } } }
+  const { xp, unknown } = afflictionXp([{ ref: { game_id: 'p1' }, count: 1 }], 3, (id) => (id === 'p1' ? poison : null))
+  assert.equal(xp, 40) // party level 3, poison level 3 → like a level-3 creature
+  assert.deepEqual(unknown, [])
+})

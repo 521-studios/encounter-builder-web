@@ -136,6 +136,15 @@ export function withKey(line) {
   return { ...line, _key: crypto.randomUUID() }
 }
 
+// gql1.2.1: pfsrd2 files poisons as equipment, their affliction under stat_block
+// (level and traits beside it). Lift that into the flat curse/disease shape the line
+// and AfflictionStatBlock read: { name, affliction: { affliction_type, level, ... } }.
+export function afflictionEntry(entry) {
+  const sb = entry?.stat_block
+  if (!sb?.affliction) return entry
+  return { ...entry, affliction: { affliction_type: 'poison', level: sb.level, traits: sb.traits, ...sb.affliction, name: entry.name } }
+}
+
 export function stripKey({ _key, ...rest }) {
   return rest
 }

@@ -13,6 +13,7 @@ import {
   SKILL_CHECK_DEGREES,
   SKILL_CHECK_DEGREE_LABELS,
   migrateContent,
+  afflictionEntry,
 } from '../model.js'
 import { BAND_LABELS } from '../pf2eRules.js'
 import { creatureHeader } from '../creatureHeader.js'
@@ -61,7 +62,7 @@ function hazardLevel(gid, entryOf) {
 
 function afflictionLabel(gid, entryOf) {
   const e = entryOf ? entryOf(gid) : null
-  const af = e ? e.affliction || e : null
+  const af = e ? afflictionEntry(e).affliction || e : null
   if (!af) return null
   const kind = capitalize(af.affliction_type || 'affliction')
   return af.level != null ? `${kind} ${af.level}` : af.level_text ? `${kind} ${af.level_text}` : kind

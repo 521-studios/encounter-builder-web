@@ -39,3 +39,12 @@ test('AfflictionLine shows the search picker (no header) when no affliction is c
   assert.equal(screen.queryByTestId('affliction-header'), null)
   assert.ok(container.querySelector('.affliction-search'))
 })
+
+// gql1.2.1: a poison is an equipment entry with its affliction under stat_block.
+test('AfflictionLine reads a poison (equipment) as "Poison N"', () => {
+  const poison = { name: 'Spear Frog Poison', type: 'equipment', stat_block: { level: 1, affliction: { name: 'Spear Frog Poison', saving_throw: { dc: 15, save_type: 'Fort' }, stages: [] } } }
+  const affliction = { ref: { game_id: 'p1' }, count: 1 }
+  const { container } = render(<AfflictionLine affliction={affliction} entryOf={(id) => (id === 'p1' ? poison : null)} onChange={noop} onRemove={noop} />)
+  assert.match(container.textContent, /Spear Frog Poison/)
+  assert.equal(screen.getByTestId('affliction-header-level').textContent, 'Poison 1')
+})

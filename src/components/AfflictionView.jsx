@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AfflictionStatBlock } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
+import { afflictionEntry } from '../model.js'
 
 // Renders an affliction's stat block from its game_id via the shared display library.
 // Afflictions are flat-doc entities (not creature-shaped), so this uses AfflictionStatBlock,
@@ -16,7 +17,7 @@ export default function AfflictionView({ gameId }) {
     setError(null)
     pfsrd2
       .entryFull(gameId)
-      .then((d) => alive && setData(d.entry ? d.entry : d))
+      .then((d) => alive && setData(afflictionEntry(d.entry ? d.entry : d)))
       .catch((e) => alive && setError(errorMessage(e)))
     return () => {
       alive = false
