@@ -6,7 +6,9 @@ import { moduleContext, runContext } from '../context.js'
 // oxgu.2: the signed-in landing page. A module is what you write; a run is one
 // group playing it. Nothing here needs a lets-roll game: linking one is a choice
 // on the run (its settings page).
-export default function ModuleList({ onOpen }) {
+// gameId: lets-roll linked here with ?campaign=<game> and several runs share that
+// game; list those first and let the GM pick.
+export default function ModuleList({ onOpen, gameId = '' }) {
   const [data, setData] = useState(null) // { modules, runs } | null while loading
   const [error, setError] = useState(null)
   const [name, setName] = useState('')
@@ -42,6 +44,20 @@ export default function ModuleList({ onOpen }) {
   // Two runs of one module both default to its name; their start dates tell them apart.
   const shared = (r) => runs.filter((x) => x.name === r.name).length > 1
   const started = (r) => (r.created_at ? ` · started ${new Date(r.created_at).toLocaleDateString()}` : '')
+  // ponytail: API order; put the game's main run first once GET /runs flags it.
+  const linked = gameId ? runs.filter((r) => String(r.lets_roll_game_id) === gameId) : []
+  const runRow = (r) => (
+    <li key={r.id}>
+      <button className="campaign run" onClick={() => onOpen(runContext(r, moduleName(r.module_id)))}>
+        {r.name}
+        <span className="muted run-meta">
+          {r.name !== moduleName(r.module_id) && moduleName(r.module_id) ? ` · ${moduleName(r.module_id)}` : ''}
+          {shared(r) || linked.length > 1 ? started(r) : ''}
+          {r.lets_roll_game_id ? ' · in Let’s Roll' : ''}
+        </span>
+      </button>
+    </li>
+  )
 
   return (
     <section className="campaigns modules">
@@ -70,23 +86,18 @@ export default function ModuleList({ onOpen }) {
         </ul>
       )}
 
+      {linked.length > 1 && (
+        <>
+          <h2>Which run?</h2>
+          <p className="muted">This Let’s Roll game is linked to {linked.length} of your runs.</p>
+          <ul className="campaign-list">{linked.map(runRow)}</ul>
+        </>
+      )}
+
       {runs.length > 0 && (
         <>
           <h2>Your runs</h2>
-          <ul className="campaign-list">
-            {runs.map((r) => (
-              <li key={r.id}>
-                <button className="campaign run" onClick={() => onOpen(runContext(r, moduleName(r.module_id)))}>
-                  {r.name}
-                  <span className="muted run-meta">
-                    {r.name !== moduleName(r.module_id) && moduleName(r.module_id) ? ` · ${moduleName(r.module_id)}` : ''}
-                    {shared(r) ? started(r) : ''}
-                    {r.lets_roll_game_id ? ' · in Let’s Roll' : ''}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <ul className="campaign-list">{runs.map(runRow)}</ul>
         </>
       )}
     </section>

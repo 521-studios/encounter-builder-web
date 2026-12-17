@@ -39,3 +39,14 @@ test('unknown ids resolve to null (the landing page), a module is not play', asy
   assert.equal(m.kind, 'module')
   assert.equal(isPlay(m), false)
 })
+
+test('a game linked to several runs resolves to null, so the landing page asks which', async () => {
+  stub()
+  const one = routes['/api/app/runs']
+  routes['/api/app/runs'] = [...one, { id: 'R2', module_id: 'M1', name: 'Tuesday group', lets_roll_game_id: '42' }]
+  try {
+    assert.equal(await resolveContext('game:42'), null)
+  } finally {
+    routes['/api/app/runs'] = one
+  }
+})
