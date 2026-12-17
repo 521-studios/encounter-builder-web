@@ -347,7 +347,8 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .editor-release { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 0.3rem; white-space: nowrap; }
 
 /* Unified Challenges list: each item is a row = drag handle + its type-specific editor. */
-.challenge-list { display: grid; gap: 0.75rem; }
+/* pzsb: minmax(0, 1fr), not the implicit auto column, so a wide card can't size the column past the screen. */
+.challenge-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
 .challenge-row { display: flex; align-items: flex-start; gap: 0.5rem; }
 .challenge-row[data-dragging] { opacity: 0.5; }
 /* gql1.1: the printed page, beside each row and title */
@@ -381,7 +382,9 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .print-sheet .print-image { margin: 0.5rem 0; break-inside: avoid; }
 .content-pool { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; border-bottom: 1px solid var(--border-strong); padding-bottom: 0.4rem; }
 .content-pool .pool-name { flex: 1; min-width: 10rem; font-weight: 600; }
-.content-pool .pool-gate { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted); }
+.content-pool .pool-gate { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted); max-width: 100%; }
+.content-pool .pool-gate .check-skill { flex: 1 1 8rem; min-width: 0; }
+.content-pool .pool-gate .check-dc { flex: 0 0 4.5rem; min-width: 0; }
 .content-coin, .content-xp { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .content-coin input, .content-xp .award-amount { width: 4.5rem; }
 .content-item-label { font-weight: 600; }

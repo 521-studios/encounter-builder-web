@@ -18,6 +18,19 @@ test('phone width: open encounter fits 390px and hides the sidebar until Close',
   }
   await expect(page.getByRole('button', { name: 'Close' }).first()).toBeInViewport()
 
+  // pzsb: content cards (a creature, a gated pool) fit the column, not the reverse.
+  await page.getByRole('tab', { name: 'Encounter' }).click()
+  const add = async (label) => {
+    await page.getByTestId('add-content').click()
+    await page.locator('dialog.challenge-dialog').getByRole('button', { name: label, exact: true }).click()
+  }
+  await add('Monster')
+  await page.locator('.monster-search [data-testid="creature-search"]').last().fill('goblin warrior')
+  await page.locator('.monster-search [data-testid="search-result"][data-name="Goblin Warrior"]').first().click()
+  await expect(page.getByTestId('monster-header')).toBeVisible()
+  await add('Treasure pool')
+  expect(await pageWidth(), 'content cards scroll sideways').toBeLessThanOrEqual(390)
+
   await page.getByRole('button', { name: 'Close' }).first().click()
   await expect(page.locator('.sidebar')).toBeVisible()
 
