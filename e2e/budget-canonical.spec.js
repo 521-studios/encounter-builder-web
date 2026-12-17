@@ -19,8 +19,9 @@ test('budget shows the canonical 4-PC band + normalized XP for a larger table', 
   await page.locator('.editor').getByLabel('party size').fill('6')
   await openTab(page, 'Encounter')
 
-  // Level-14 dragon vs level 1 is capped at PL+4 = 160 XP: Moderate for 6 PCs, but
-  // Extreme at the 4-PC book standard.
+  // Level-14 dragon vs level 1 is capped at PL+4 = 160 XP: Severe for 6 PCs (the
+  // lowest band whose budget covers it, gql1.3: 160 is past Moderate's 120 and within
+  // Severe's 180), but Extreme at the 4-PC book standard.
   await addContent(page, 'Monster')
   await page.locator('.monster-search [data-testid="creature-search"]').first().fill('adult cinder dragon')
   const dragon = page.locator('.monster-search [data-testid="search-result"][data-name="Adult Cinder Dragon"]')
@@ -29,7 +30,7 @@ test('budget shows the canonical 4-PC band + normalized XP for a larger table', 
   await expect(page.getByTestId('monster-header')).toBeVisible()
 
   await openBudget(page)
-  await expect(page.getByTestId('encounter-threat')).toHaveText('Moderate') // as-configured (6 PCs)
+  await expect(page.getByTestId('encounter-threat')).toHaveText('Severe') // as-configured (6 PCs)
   const canon = page.getByTestId('budget-canonical')
   await expect(canon).toBeVisible()
   await expect(page.getByTestId('canonical-threat')).toHaveText('Extreme') // 4-PC book-standard difficulty
