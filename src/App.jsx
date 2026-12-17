@@ -234,12 +234,13 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop)
   }, [status, restoreFromSearch])
 
+  const impName = imp && (imp.email || `user ${imp.sub}`)
   return (
     <>
     {imp && (
       <div className="impersonating" role="status" data-testid="impersonation-banner">
         <span>
-          Viewing as <strong>{imp.email || `user ${imp.sub}`}</strong> (impersonating).
+          Viewing as <strong>{impName}</strong> (impersonating).
         </span>
         <button onClick={stopImpersonation}>Stop</button>
       </div>
@@ -251,7 +252,12 @@ export default function App() {
           <button className="link" onClick={exitAnon}>Exit</button>
         ) : status === 'authed' ? (
           <span className="who">
-            {accountURL && email ? <a href={accountURL}>{email}</a> : null}
+            {accountURL && email ? (
+              <span className="account">
+                <a href={accountURL}>{email}</a>
+                {imp ? <span className="as"> (as {impName})</span> : null}
+              </span>
+            ) : null}
             <button className="link" onClick={() => logout()}>Sign out</button>
           </span>
         ) : null}
