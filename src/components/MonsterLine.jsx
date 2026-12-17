@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { CreatureSearch } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { gameIdOf } from '../model.js'
@@ -6,6 +7,7 @@ import MonsterView from './MonsterView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard from './CreatureCard.jsx'
 import { overridesOf } from '../instanceOverrides.js'
+import LoadoutView from './LoadoutView.jsx'
 
 // One monster row. Before a monster is chosen, a pfsrd2 search picker fills the ref.
 // Once chosen it reads like the book's creature stat header — name (+count), CREATURE
@@ -83,11 +85,29 @@ export default function MonsterLine({ monster, itemId, entryOf, disabled, kills,
             </div>
           )}
           {entry == null && snapshot == null && <div className="muted monster-header-loading">Loading…</div>}
+          <Equipment loadout={monster.loadout || []} disabled={disabled} onChange={(loadout) => onChange({ ...monster, loadout })} />
           {onKill && <KillToggles name={bookName || gameId} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
         </>
       }
       statView={<MonsterView monster={monster} onChange={onChange} disabled={disabled} />}
     />
+  )
+}
+
+// gql1.8: what each creature of the line carries. EB adds a treasure line per
+// creature (from_creature set) when an item is added here, so gear reaches the loot
+// without a separate step; the GM can still delete or exclude any of those lines.
+function Equipment({ loadout, disabled, onChange }) {
+  const [open, setOpen] = useState(false)
+  const n = loadout.filter(gameIdOf).length
+  if (disabled && !n) return null
+  return (
+    <div className="monster-equipment">
+      <button type="button" className="link" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {open ? 'hide equipment' : `equipment${n ? ` (${n})` : ''}`}
+      </button>
+      {open && <LoadoutView loadout={loadout} disabled={disabled} onChange={onChange} />}
+    </div>
   )
 }
 

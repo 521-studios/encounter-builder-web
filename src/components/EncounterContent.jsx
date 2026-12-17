@@ -59,6 +59,13 @@ export default function EncounterContent({
     dialogRef.current?.close()
   }
 
+  // gql1.8: a creature's gear line whose item the book's treasure already lists (a
+  // line with the same item and no creature). EB never merges on its own; the GM
+  // can fold the gear into that line in one click.
+  const sameItem = (a, b) => JSON.stringify(a.ref) === JSON.stringify(b.ref) && (a.variant || '') === (b.variant || '')
+  const printedTwin = (c) =>
+    c.treasure?.from_creature ? content.find((x) => x.type === 'treasure' && x.treasure && !x.treasure.from_creature && sameItem(x.treasure, c.treasure)) : null
+
   const editorFor = (c) => {
     switch (c.type) {
       case 'monster':
@@ -88,8 +95,29 @@ export default function EncounterContent({
         )
       case 'pool':
         return <PoolHeaderEditor pool={c.pool} disabled={released} onChange={(p) => onSetItem(c.id, { pool: p })} onRemove={() => onRemove(c.id)} />
-      case 'treasure':
-        return <TreasureLine treasure={c.treasure} creatures={creatures} play={play} disabled={released} onChange={(t) => onSetItem(c.id, { treasure: t })} onRemove={() => onRemove(c.id)} />
+      case 'treasure': {
+        const printed = !released && printedTwin(c)
+        return (
+          <>
+            <TreasureLine treasure={c.treasure} creatures={creatures} play={play} disabled={released} onChange={(t) => onSetItem(c.id, { treasure: t })} onRemove={() => onRemove(c.id)} />
+            {printed && (
+              <p className="muted gear-twin" data-testid="gear-twin">
+                May already be in the printed treasure.{' '}
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    onSetItem(printed.id, { treasure: { ...printed.treasure, from_creature: c.treasure.from_creature } })
+                    onRemove(c.id)
+                  }}
+                >
+                  Use that line for this creature’s gear
+                </button>
+              </p>
+            )}
+          </>
+        )
+      }
       case 'coin':
         return <CoinEditor coin={c.coin} disabled={released} onChange={(coin) => onSetItem(c.id, { coin })} onRemove={() => onRemove(c.id)} />
       case 'xp_award':
