@@ -957,3 +957,5 @@ button.chapter-name:hover { color: var(--gold); }
 .run-meta { font-size: 0.85rem; }
 .campaign-kind { font-size: 0.8rem; }
 .run-link select { max-width: 24rem; }
+/* a heading focused for screen readers (matg "Which run?") is not a control */
+h2[tabindex="-1"]:focus { outline: none; }
