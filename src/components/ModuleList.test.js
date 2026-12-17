@@ -36,7 +36,7 @@ test('ModuleList: a user with nothing can name and create a module, which opens'
   fireEvent.change(screen.getByLabelText('new module name'), { target: { value: '  Sunless Vault ' } })
   fireEvent.click(screen.getByRole('button', { name: 'Create module' }))
   await waitFor(() => assert.equal(opened.length, 1))
-  assert.deepEqual(opened[0], { id: 'module:M9', kind: 'module', name: 'Sunless Vault', moduleId: 'M9' })
+  assert.deepEqual(opened[0], { id: 'module:M9', kind: 'module', name: 'Sunless Vault', moduleId: 'M9', source: null })
   assert.ok(calls.includes('POST /api/app/modules {"name":"Sunless Vault"}'))
 })
 

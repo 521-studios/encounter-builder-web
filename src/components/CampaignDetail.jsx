@@ -10,6 +10,7 @@ import { useChapterSummary } from '../useRollup.js'
 import PartyFields from './PartyFields.jsx'
 import TreasureRollup from './TreasureRollup.jsx'
 import RunLink from './RunLink.jsx'
+import { ModuleBook } from './PageCite.jsx'
 
 // Campaign detail: the base of the expected-party inheritance chain. Set the
 // campaign-wide default party level + PC count (persisted on change, no Save
@@ -96,6 +97,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         onChange={commit}
       />
 
+      {campaign.kind === 'module' && <ModuleBook module={campaign} onChange={onCampaignChange} />}
       {campaign.kind === 'run' && <RunLink run={campaign} onChange={onCampaignChange} />}
 
       <TreasureRollup

@@ -62,6 +62,8 @@ export const api = {
   modules: (opts) => request('GET', '/api/app/modules', opts),
   module: (id, opts) => request('GET', `/api/app/modules/${enc(id)}`, opts),
   createModule: (name, opts) => request('POST', '/api/app/modules', { body: { name }, ...opts }),
+  // body: { name, source }; source is omit-keeps, null clears (gql1.1).
+  updateModule: (id, body, opts) => request('PUT', `/api/app/modules/${enc(id)}`, { body, ...opts }),
   runs: (opts) => request('GET', '/api/app/runs', opts),
   run: (id, opts) => request('GET', `/api/app/runs/${enc(id)}`, opts),
   createRun: (moduleId, name, opts) => request('POST', '/api/app/runs', { body: { module_id: moduleId, name }, ...opts }),

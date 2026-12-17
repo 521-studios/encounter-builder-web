@@ -520,6 +520,7 @@ export function contentRewards(enc) {
 export function contentInput(enc) {
   const out = []
   for (const c of enc?.content || []) {
+    const before = out.length
     switch (c.type) {
       case 'monster':
       case 'hazard':
@@ -558,6 +559,7 @@ export function contentInput(enc) {
       default:
         break
     }
+    if (c.source && out.length > before) out[before].source = c.source // gql1.1
   }
   return out
 }
@@ -616,6 +618,7 @@ export function toEncounterInput(enc) {
     // treasure / treasure_pools / xp_awards / rewards / currency — all omitted here so the
     // full-replace PUT clears them (the description→text_blocks migration pattern).
     content: contentInput(enc),
+    source: enc.source || null, // gql1.1; null clears
     room_type: enc.room_type || 'combat',
     // Keep every exit row, INCLUDING blank ones — a "+ exit" placeholder must persist
     // so it survives a navigate-away before the GM fills in the target/label (the map

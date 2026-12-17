@@ -350,6 +350,15 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .challenge-list { display: grid; gap: 0.75rem; }
 .challenge-row { display: flex; align-items: flex-start; gap: 0.5rem; }
 .challenge-row[data-dragging] { opacity: 0.5; }
+/* gql1.1: the printed page, beside each row and title */
+.page-cite { white-space: nowrap; font-size: 0.85rem; align-self: center; }
+.page-cite input { width: 3.5rem; margin-left: 0.25rem; }
+/* Phones: the page field gets its own line under the row's body, not 80px more width. */
+@media (max-width: 40rem) {
+  .challenge-row { flex-wrap: wrap; }
+  .challenge-row > .page-cite { flex-basis: 100%; text-align: right; }
+}
+@media (pointer: coarse) { .page-cite input { min-height: 44px; } }
 .challenge-body { flex: 1; min-width: 0; }
 .drag-handle { cursor: grab; color: var(--muted); user-select: none; padding: 0.35rem 0.2rem; line-height: 1; font-size: 1.15rem; }
 .drag-handle:active { cursor: grabbing; }
@@ -954,3 +963,5 @@ button.chapter-name:hover { color: var(--gold); }
 .run-meta { font-size: 0.85rem; }
 .campaign-kind { font-size: 0.8rem; }
 .run-link select { max-width: 24rem; }
+/* a heading focused for screen readers (matg "Which run?") is not a control */
+h2[tabindex="-1"]:focus { outline: none; }

@@ -6,6 +6,7 @@ import AfflictionLine from './AfflictionLine.jsx'
 import SkillCheckEditor from './SkillCheckEditor.jsx'
 import MarkdownBlock from './MarkdownBlock.jsx'
 import TreasureLine from './TreasureLine.jsx'
+import PageCite from './PageCite.jsx'
 import { PoolHeaderEditor, CoinEditor, XPAwardEditor, RewardEditor, ImageEditor } from './ContentEditors.jsx'
 
 // The unified "Encounter" content list: one ordered, drag-reorderable sequence of
@@ -42,6 +43,14 @@ export default function EncounterContent({
     })
 
   const creatures = listCreatures(content, (c) => creatureName(c, entryOf)) // 77l2 gear sources
+
+  // "Treasure: +1 striking dagger", so a screen reader can tell one row's page field from the next.
+  const pageLabel = (c) => {
+    const t = c.treasure?.ref
+    const name = c.monster ? creatureName(c, entryOf) : t ? t.json?.name || entryOf?.(t.game_id)?.name : c.pool?.name || c.xp_award?.reason || c.reward?.label
+    const type = CONTENT_TYPE_LABELS[c.type] || c.type
+    return name ? `${type}: ${name}` : type
+  }
 
   const add = (type) => {
     const item = emptyContentItem(type)
@@ -143,6 +152,7 @@ export default function EncounterContent({
             </span>
           )}
           <div className="challenge-body">{editorFor(c)}</div>
+          <PageCite source={c.source} label={pageLabel(c)} disabled={released} onChange={(source) => onSetItem(c.id, { source })} />
         </div>
       ))}
 
