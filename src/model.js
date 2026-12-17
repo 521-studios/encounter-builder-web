@@ -145,6 +145,19 @@ export function afflictionEntry(entry) {
   return { ...entry, affliction: { affliction_type: 'poison', level: sb.level, traits: sb.traits, ...sb.affliction, name: entry.name } }
 }
 
+// gql1.8: the API's answer to a save may carry gear lines it added (one per creature
+// for loadout items added since the last save). Returns cur with them inserted where
+// the API put them (before the first pool header), keyed for the editor, or null
+// when there are none.
+export function adoptAddedLines(cur, saved = []) {
+  const have = new Set(cur.map((c) => c.id))
+  const added = saved.filter((c) => c.type === 'treasure' && !have.has(c.id))
+  if (!added.length) return null
+  const at = cur.findIndex((c) => c.type === 'pool')
+  const i = at < 0 ? cur.length : at
+  return [...cur.slice(0, i), ...added.map((c) => ({ ...c, treasure: withKey(c.treasure) })), ...cur.slice(i)]
+}
+
 export function stripKey({ _key, ...rest }) {
   return rest
 }

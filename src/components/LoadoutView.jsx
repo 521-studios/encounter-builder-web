@@ -31,7 +31,7 @@ export default function LoadoutView({ loadout, disabled, onChange, onSendToTreas
                 />
                 {!disabled && (
                   <>
-                    <button type="button" className="link" onClick={() => onSendToTreasure([item])}>→ treasure</button>
+                    {onSendToTreasure && <button type="button" className="link" onClick={() => onSendToTreasure([item])}>→ treasure</button>}
                     <button type="button" className="link" onClick={() => setItem(i, { ...item, ref: { game_id: '' }, variant: '' })}>change item</button>
                     <button type="button" className="link danger" onClick={() => removeItem(i)}>remove</button>
                   </>
@@ -60,7 +60,7 @@ export default function LoadoutView({ loadout, disabled, onChange, onSendToTreas
       {!disabled && (
         <div className="loadout-actions">
           <button type="button" className="link add-loadout" onClick={() => onChange([...loadout, emptyLoadoutItem()])}>+ equipment</button>
-          {equipped.length > 0 && (
+          {onSendToTreasure && equipped.length > 0 && (
             <button type="button" className="link" onClick={() => onSendToTreasure(equipped)}>send all to treasure</button>
           )}
         </div>

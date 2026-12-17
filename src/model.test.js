@@ -955,3 +955,14 @@ test('gql1.1: the save body carries the encounter source (null clears) and each 
   assert.equal('source' in input.content[1], false)
   assert.equal(toEncounterInput({ name: 'B' }).source, null)
 })
+
+test('gql1.8: adoptAddedLines takes the API-added gear lines before the first pool', async () => {
+  const { adoptAddedLines } = await import('./model.js')
+  const cur = [{ id: 'm', type: 'monster' }, { id: 'p', type: 'pool' }, { id: 't', type: 'treasure', treasure: {} }]
+  assert.equal(adoptAddedLines(cur, cur), null)
+  const g = { id: 'g1', type: 'treasure', treasure: { from_creature: 'm:1', ref: { game_id: 'Weapons:1' }, qty: 1 } }
+  const next = adoptAddedLines(cur, [...cur, g])
+  assert.deepEqual(next.map((c) => c.id), ['m', 'g1', 'p', 't'])
+  assert.ok(next[1].treasure._key)
+  assert.equal(next[1].treasure.from_creature, 'm:1')
+})

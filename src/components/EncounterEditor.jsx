@@ -18,6 +18,7 @@ import {
   incomingLinks,
   roomNeighbours,
   keyed,
+  adoptAddedLines as adoptAddedLines_,
   CONTENT_TYPE_LABELS,
   canonicalStatus,
 } from '../model.js'
@@ -197,6 +198,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
   // the write mechanics moved into the store.
   const onFlushSaved = (saved) => {
     setError(null)
+    adoptAddedLines(saved)
     const sig = { name: saved.name, chapter_id: saved.chapter_id || '', status: saved.status }
     const prev = syncedRef.current
     if (prev.name !== sig.name || prev.chapter_id !== sig.chapter_id || prev.status !== sig.status) {
@@ -204,6 +206,14 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
       onSaved && onSaved(saved)
     }
     onSaveOk && onSaveOk(encounterId)
+  }
+  // gql1.8: the API adds a gear line per creature for loadout items added since the
+  // last save, and the answer carries them. Take them into the working copy (where
+  // the API put them: before the first pool header), or the next full-replace save
+  // would delete them.
+  const adoptAddedLines = (saved) => {
+    const next = adoptAddedLines_(encRef.current?.content || [], saved?.content)
+    if (next) patch({ content: next })
   }
   const onFlushError = (e) => {
     setError(errorMessage(e))
@@ -239,9 +249,12 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
 
   // The single ordered "Encounter" content list (every item type). Adding takes a
   // ready-built item so EncounterContent owns its id; all edits persist via patch.
-  const setContentItem = (id, fields) => patch({ content: content.map((c) => (c.id === id ? { ...c, ...fields } : c)) })
-  const addContentItem = (item) => patch({ content: [...content, item] })
-  const removeContentItem = (id) => patch({ content: content.filter((c) => c.id !== id) })
+  // From encRef, not this render's content: two calls in one handler (gql1.8's
+  // "use that line": set one row, remove another) must both land.
+  const liveContent = () => encRef.current?.content || []
+  const setContentItem = (id, fields) => patch({ content: liveContent().map((c) => (c.id === id ? { ...c, ...fields } : c)) })
+  const addContentItem = (item) => patch({ content: [...liveContent(), item] })
+  const removeContentItem = (id) => patch({ content: liveContent().filter((c) => c.id !== id) })
   const reorderContent = (fromId, toId) => patch({ content: reorderById(content, fromId, toId) })
 
   // Exits: the room's connectivity edges. Each targets another encounter (a soft

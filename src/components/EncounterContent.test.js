@@ -94,3 +94,23 @@ test('EncounterContent: a released encounter has no reorder handles', () => {
   mount({ released: true })
   assert.equal(screen.queryAllByRole('button', { name: /reorder/ }).length, 0)
 })
+
+// gql1.8: a creature's gear line whose item the printed treasure already lists offers,
+// never forces, folding into that line.
+test('EncounterContent: a gear line twinned with printed treasure offers to use that line', () => {
+  const sets = []
+  const removed = []
+  const ref = { game_id: 'Weapons:1' }
+  mount({
+    content: [
+      { id: 'pt', type: 'treasure', treasure: { _key: 'a', ref, qty: 1 } },
+      { id: 'g1', type: 'treasure', treasure: { _key: 'b', ref, qty: 1, from_creature: 'm:1' } },
+    ],
+    onSetItem: (id, f) => sets.push([id, f.treasure?.from_creature]),
+    onRemove: (id) => removed.push(id),
+  })
+  assert.equal(screen.getAllByTestId('gear-twin').length, 1)
+  fireEvent.click(screen.getByRole('button', { name: /Use that line/ }))
+  assert.deepEqual(sets, [['pt', 'm:1']])
+  assert.deepEqual(removed, ['g1'])
+})
