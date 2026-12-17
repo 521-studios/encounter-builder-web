@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/fixtures.js'
-import { login, trackApiErrors, openFirstCampaign, createEncounter } from './helpers/login.js'
+import { login, trackApiErrors, openFirstCampaign, createEncounter, createChapter, addContent, openTab } from './helpers/login.js'
 
 // m5we: at phone width the open encounter gets the whole screen (no sideways
 // scroll, header wraps, sidebar hidden); Close brings the sidebar back.
@@ -8,7 +8,16 @@ test('phone width: open encounter fits 390px and hides the sidebar until Close',
   await page.setViewportSize({ width: 390, height: 844 })
   await login(page, baseURL)
   await openFirstCampaign(page)
-  await createEncounter(page, `Phone ${Date.now()}`)
+  // pzsb: a select is as wide as its longest option, so long chapter and room names
+  // (the Config tab's Chapter select, an exit's target) must not widen the page.
+  const ts = Date.now()
+  const chapter = `Phone chapter with a long printed name like Lionlodge's ${ts}`
+  const target = `Phone exit target with a rather long encounter name ${ts}`
+  const name = `Phone ${ts}`
+  await createChapter(page, chapter)
+  await createEncounter(page, target)
+  await page.getByRole('button', { name: 'Close' }).first().click()
+  await createEncounter(page, name)
 
   const pageWidth = () => page.evaluate(() => document.documentElement.scrollWidth)
   await expect(page.locator('.sidebar')).toBeHidden()
@@ -29,7 +38,23 @@ test('phone width: open encounter fits 390px and hides the sidebar until Close',
   await page.locator('.monster-search [data-testid="search-result"][data-name="Goblin Warrior"]').first().click()
   await expect(page.getByTestId('monster-header')).toBeVisible()
   await add('Treasure pool')
+  // A freeform treasure line and a catalog item whose card is wide (Healing Potion).
+  await addContent(page, 'Treasure')
+  await page.getByRole('button', { name: '+ custom item' }).click()
+  await page.getByTestId('custom-treasure').getByLabel('custom item name').fill('peridot bead')
+  await addContent(page, 'Treasure')
+  await page.locator('.item-search [data-testid="item-search"]').last().fill('healing potion')
+  await page.locator('.item-search [data-testid="item-search-result"]', { hasText: 'Healing Potion' }).first().click()
+  await expect(page.locator('.treasure-line-wrap .itemcard')).toBeVisible()
   expect(await pageWidth(), 'content cards scroll sideways').toBeLessThanOrEqual(390)
+
+  await openTab(page, 'Config')
+  expect(await pageWidth(), 'Config scrolls sideways with a long chapter name').toBeLessThanOrEqual(390)
+  await openTab(page, 'Exits')
+  await page.getByRole('button', { name: '+ exit' }).click()
+  await page.getByTestId('exit').getByLabel('exit target').selectOption({ label: target })
+  expect(await pageWidth(), 'Exits scrolls sideways with a long target').toBeLessThanOrEqual(390)
+  await expect(page.getByTestId('save-state')).toHaveText('Saved')
 
   await page.getByRole('button', { name: 'Close' }).first().click()
   await expect(page.locator('.sidebar')).toBeVisible()
