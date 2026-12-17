@@ -37,6 +37,22 @@ test('2jz3: shows each carried item’s activations; a composed item uses ref.js
   assert.match(rows[1].textContent, /Healing Potion \(Lesser\) Activate ◆ \(manipulate\); Effect You regain HP\./)
 })
 
+test('2jz3: an activation with no Effect shows the picked grade, else every grade, else the description', async () => {
+  const { itemEffect } = await import('./ItemAbilities.jsx')
+  const potion = {
+    stat_block: {
+      text: 'A vial of red liquid.',
+      variants: [
+        { name: 'Healing Potion (Minor)', text: 'The potion restores 1d8 Hit Points.' },
+        { name: 'Healing Potion (Lesser)', text: 'The potion restores 2d8+5 Hit Points.' },
+      ],
+    },
+  }
+  assert.equal(itemEffect(potion, 'Healing Potion (Lesser)'), 'The potion restores 2d8+5 Hit Points.')
+  assert.equal(itemEffect(potion, ''), 'Minor: The potion restores 1d8 Hit Points. Lesser: The potion restores 2d8+5 Hit Points.')
+  assert.equal(itemEffect({ stat_block: { text: 'It glows.' } }), 'It glows.')
+})
+
 test('2jz3: nothing shows when no carried item can be activated', () => {
   const { container } = render(<ItemAbilities loadout={[{ ref: { json: { name: 'Club', stat_block: {} }, base: { game_id: 'club' } } }]} api={{ entryFull: async () => ({}) }} />)
   assert.equal(container.textContent, '')

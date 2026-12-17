@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Markdown } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { gameIdOf } from '../model.js'
+import { variantIndex } from '../variants.js'
 
 // 2jz3: what a creature's carried items let it do, under its stat block, because
 // "GMs forget to use items ALL THE TIME" (Devon). The source is the creature's
@@ -21,6 +22,17 @@ const FIELDS = [
 
 export function itemActivations(item) {
   return (item?.stat_block?.statistics?.abilities || []).filter((a) => a.subtype === 'activation')
+}
+
+// An activation with no Effect of its own (a potion's, an elixir's) does what the item
+// says (design, #204): the picked grade's line, else every grade's ("Lesser: The potion
+// restores 2d8+5 Hit Points."), else the item's description.
+export function itemEffect(rec, variant) {
+  const variants = (rec?.stat_block?.variants || []).filter((v) => v.text)
+  const picked = variants[variantIndex(variants, variant)]
+  if (picked) return picked.text
+  if (variants.length) return variants.map((v) => `${v.name.match(/\(([^)]+)\)\s*$/)?.[1] || v.name}: ${v.text}`).join(' ')
+  return rec?.stat_block?.text || ''
 }
 
 export default function ItemAbilities({ loadout, api = pfsrd2 }) {
@@ -44,7 +56,7 @@ export default function ItemAbilities({ loadout, api = pfsrd2 }) {
 
   const rows = items.flatMap((it) => {
     const rec = it.ref?.json?.stat_block ? it.ref.json : fetched[gameIdOf(it)]
-    return itemActivations(rec).map((a, i) => ({ key: `${it._key || gameIdOf(it)}:${i}`, item: rec.name, a }))
+    return itemActivations(rec).map((a, i) => ({ key: `${it._key || gameIdOf(it)}:${i}`, item: rec.name, a: a.effect ? a : { ...a, effect: itemEffect(rec, it.variant) } }))
   })
   if (!rows.length) return null
 

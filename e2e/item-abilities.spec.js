@@ -23,6 +23,7 @@ test('a carried item shows its activation under the creature', async ({ page, ba
   const ability = page.getByTestId('item-ability').first()
   await expect(ability).toContainText('Healing Potion')
   await expect(ability).toContainText('Activate')
+  await expect(ability).toContainText('Hit Points') // design: a potion says what it heals
   await expect(page.getByTestId('save-state')).toHaveText('Saved')
 
   expect(apiErrors, 'no API request should return 4xx/5xx').toEqual([])
