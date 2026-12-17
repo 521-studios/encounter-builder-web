@@ -39,6 +39,9 @@ export default function ModuleList({ onOpen }) {
   if (!data && !error) return <p>Loading your modules…</p>
   const { modules = [], runs = [] } = data || {}
   const moduleName = (id) => modules.find((m) => m.id === id)?.name || ''
+  // Two runs of one module both default to its name; their start dates tell them apart.
+  const shared = (r) => runs.filter((x) => x.name === r.name).length > 1
+  const started = (r) => (r.created_at ? ` · started ${new Date(r.created_at).toLocaleDateString()}` : '')
 
   return (
     <section className="campaigns modules">
@@ -61,7 +64,7 @@ export default function ModuleList({ onOpen }) {
           {modules.map((m) => (
             <li key={m.id} className="module-row">
               <button className="campaign module" onClick={() => onOpen(moduleContext(m))}>{m.name}</button>
-              <button type="button" onClick={() => runIt(m)} disabled={busy} aria-label={`Run ${m.name}`}>Run this module</button>
+              <button type="button" onClick={() => runIt(m)} disabled={busy} aria-label={`Run ${m.name}`}>Run<span className="wide-only"> this module</span></button>
             </li>
           ))}
         </ul>
@@ -77,6 +80,7 @@ export default function ModuleList({ onOpen }) {
                   {r.name}
                   <span className="muted run-meta">
                     {r.name !== moduleName(r.module_id) && moduleName(r.module_id) ? ` · ${moduleName(r.module_id)}` : ''}
+                    {shared(r) ? started(r) : ''}
                     {r.lets_roll_game_id ? ' · in Let’s Roll' : ''}
                   </span>
                 </button>

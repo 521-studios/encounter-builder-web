@@ -53,3 +53,18 @@ test('ModuleList: Run this module creates a run of it and opens the run', async 
   assert.equal(opened[0].moduleName, 'Curse')
   assert.ok(calls.includes('POST /api/app/runs {"module_id":"M1"}'))
 })
+
+test('ModuleList: runs that share a name show when each started', async () => {
+  stub({
+    modules: [{ id: 'M1', name: 'Curse' }],
+    runs: [
+      { id: 'R1', module_id: 'M1', name: 'Curse', created_at: '2026-12-01T12:00:00Z' },
+      { id: 'R2', module_id: 'M1', name: 'Curse', created_at: '2026-12-15T12:00:00Z' },
+    ],
+  })
+  render(<ModuleList onOpen={() => {}} />)
+  await screen.findByText('Your runs')
+  const rows = screen.getAllByRole('button', { name: /^Curse.*started/ })
+  assert.equal(rows.length, 2)
+  assert.notEqual(rows[0].textContent, rows[1].textContent)
+})

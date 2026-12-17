@@ -51,7 +51,7 @@ test('resolveParty treats null and undefined as "inherit", 0 would pass through 
 
 test('sourceLabel maps sources to hints', () => {
   assert.equal(sourceLabel('chapter'), 'chapter')
-  assert.equal(sourceLabel('campaign'), 'campaign')
+  assert.equal(sourceLabel('campaign'), 'module')
   assert.equal(sourceLabel('default'), 'default')
   assert.equal(sourceLabel('encounter'), 'this encounter')
 })
@@ -62,4 +62,10 @@ test('partyFields includes a field only when set (nil = omit, so full-replace cl
   assert.deepEqual(partyFields({ party_level: null, party_size: null }), {})
   assert.deepEqual(partyFields({}), {})
   assert.deepEqual(partyFields(null), {})
+})
+
+test('sourceLabel: the base layer is the module (oxgu.2), or your defaults without sign-in', () => {
+  assert.equal(sourceLabel('campaign'), 'module')
+  assert.equal(sourceLabel('campaign', { anon: true }), 'your defaults')
+  assert.equal(sourceLabel('chapter'), 'chapter')
 })

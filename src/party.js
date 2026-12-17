@@ -36,8 +36,11 @@ export function resolveParty(layers = {}) {
 }
 
 // Human label for an inheritance source, for hints like "inherited from chapter".
-export function sourceLabel(source) {
-  return { encounter: 'this encounter', chapter: 'chapter', campaign: 'campaign', default: 'default' }[source] || source
+// The 'campaign' layer is the settings stored on the module (oxgu.2), in both a
+// module and a run; the no-sign-in builder has no module, only its own defaults.
+export function sourceLabel(source, { anon = false } = {}) {
+  if (source === 'campaign') return anon ? 'your defaults' : 'module'
+  return { encounter: 'this encounter', chapter: 'chapter', default: 'default' }[source] || source
 }
 
 // partyFields builds the party portion of a PUT body from an override value,
