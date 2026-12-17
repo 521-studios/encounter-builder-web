@@ -8,7 +8,7 @@
   --border: #333;         /* hairline */
   --border-strong: #555;  /* inputs / interactive edges */
   --fg: #e0e0e0;
-  --muted: #8b8b8b;
+  --muted: #949494;       /* 3vuc: 4.73:1 on --card (was #8b8b8b, 4.21:1) */
   --accent: #f79639;      /* the library's interactive orange */
   --gold: #e8c882;        /* the library's entity-name gold */
   --danger: #e5736b;
@@ -996,7 +996,7 @@ h2[tabindex="-1"]:focus { outline: none; }
 .row-variants .chip[aria-pressed='true']::before { border-color: var(--accent); }
 /* r5g7: an off-variant row is marked by a dashed outline on the app ground, not opacity:
    muted meta on --card is 4.21:1 even undimmed; on --bg it's 5.1:1 (names 10.8:1). */
-.challenge-row--off .challenge-body > * { background: var(--bg); border: 1px dashed var(--border-strong); }
+.challenge-row--off .challenge-body > :not(.off-variant-cue) { background: var(--bg); border: 1px dashed var(--border-strong); }
 
 /* d4p0: imported read-aloud is a markdown blockquote; the box already marks it, so drop
    the browser's 40px side margins that squeezed it to ~170px on a phone. */
@@ -1008,5 +1008,5 @@ h2[tabindex="-1"]:focus { outline: none; }
 @media (max-width: 40rem) {
   .editor .editor-header { position: static; }
   .editor-head { gap: 0.4rem; }
-  .tab { padding: 0.4rem 0.55rem; }
+  .tab { padding: 0.4rem 0.55rem; min-height: 44px; }
 }

@@ -80,3 +80,14 @@ test('opt-in: no variants shows one add link; bundles only with a subtier; picke
   render(<VariantPicker enc={{ variants }} play onPick={() => {}} />)
   assert.ok(screen.getByText('Playing'))
 })
+
+test('run: an off-variant row says which variants it is for', () => {
+  const variants = [{ id: 'a', name: 'Subtier 1-2', kind: 'subtier', default: true }, { id: 'b', name: 'Subtier 3-4', kind: 'subtier' }]
+  const content = [{ id: 'x', type: 'xp_award', xp_award: { amount: 10, reason: 'r' }, only_in: ['b'] }]
+  render(
+    <EncounterContent content={content} variants={variants} active="a" play entryOf={() => null} released={false} siblings={[]} onOpenEncounter={() => {}}
+      onSetItem={() => {}} onAdd={() => {}} onRemove={() => {}} onReorder={() => {}} />,
+  )
+  fireEvent.click(screen.getByTestId('toggle-other-variants'))
+  assert.equal(screen.getByTestId('off-variant-cue').textContent, 'Only in Subtier 3-4')
+})

@@ -45,6 +45,12 @@ export default function EncounterContent({
       return n
     })
 
+  // A run's off row says which variants it's for (design, #211); gear follows its creature.
+  const onlyInNames = (c) => {
+    const from = c.treasure?.from_creature
+    const owner = from ? content.find((x) => x.id === from.slice(0, from.lastIndexOf(':'))) : c
+    return (variants || []).filter((v) => owner?.only_in?.includes(v.id)).map((v) => v.name || 'Unnamed variant').join(' or ')
+  }
   // gql1.4: a run hides other variants' rows (one toggle brings them back,
   // dimmed); a module, where they're authored, always shows them dimmed.
   const [showOff, setShowOff] = useState(false)
@@ -191,6 +197,9 @@ export default function EncounterContent({
           )}
           <div className="challenge-body">
             {editorFor(c)}
+            {play && !inVariant(content, c, active) && (
+              <p className="muted off-variant-cue" data-testid="off-variant-cue">Only in {onlyInNames(c)}</p>
+            )}
             {!play && !c.treasure?.from_creature && <RowVariants variants={variants} onlyIn={c.only_in} disabled={released} onChange={(only_in) => onSetItem(c.id, { only_in })} />}
           </div>
           <PageCite source={c.source} label={pageLabel(c)} disabled={released} onChange={(source) => onSetItem(c.id, { source })} />
