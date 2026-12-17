@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant, REWARD_TYPES } from '../model.js'
+import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant, REWARD_TYPES, FOUGHT } from '../model.js'
 import { RowVariants, TagChips } from './Variants.jsx'
 import { ResolutionEditor } from './Resolutions.jsx'
 import MonsterLine from './MonsterLine.jsx'
@@ -54,8 +54,11 @@ export default function EncounterContent({
   const shown = play && !showOff ? content.filter((c) => inVariant(content, c, active)) : content
 
   // n4ol: the outcomes a reward can be earned under, and the rewards still pending.
-  const outcomes = content.filter((c) => c.type === 'resolution' && inVariant(content, c, active)).map((c) => ({ id: c.id, name: c.resolution?.name || 'Unnamed resolution' }))
-  const pending = (c) => Boolean(c.if_resolved?.length) && !c.if_resolved.some((id) => ticked.includes(id))
+  // Fought is built in (521-architect #48), offered only once a resolution row exists.
+  const rows = content.filter((c) => c.type === 'resolution' && inVariant(content, c, active)).map((c) => ({ id: c.id, name: c.resolution?.name || 'Unnamed resolution' }))
+  const outcomes = rows.length ? [{ id: FOUGHT, name: 'Fought' }, ...rows] : []
+  const ticks = ticked.length ? ticked : [FOUGHT]
+  const pending = (c) => Boolean(c.if_resolved?.length) && !c.if_resolved.some((id) => ticks.includes(id))
   const outcomeNames = (ids) => outcomes.filter((o) => ids.includes(o.id)).map((o) => o.name).join(' or ')
 
   const creatures = listCreatures(content, (c) => creatureName(c, entryOf)) // 77l2 gear sources
@@ -141,6 +144,8 @@ export default function EncounterContent({
       case 'reward':
         return <RewardEditor reward={c.reward} disabled={released} siblings={siblings} onOpenEncounter={onOpenEncounter} onChange={(r) => onSetItem(c.id, { reward: r })} onRemove={() => onRemove(c.id)} />
       case 'resolution':
+        // At the table the outcome is ticked under "How it ended", with its note.
+        if (play) return <p className="muted" data-testid="resolution-readonly">Outcome: {c.resolution?.name || 'Unnamed resolution'}</p>
         return <ResolutionEditor resolution={c.resolution} disabled={released} onChange={(resolution) => onSetItem(c.id, { resolution })} onRemove={() => onRemove(c.id)} />
       case 'image':
         return <ImageEditor image={c.image} disabled={released} upload={uploadImage} onChange={(image) => onSetItem(c.id, { image })} onRemove={() => onRemove(c.id)} />
@@ -205,7 +210,7 @@ export default function EncounterContent({
               <TagChips label="earned if" prefix="Earned if:" none="always" options={outcomes} selected={c.if_resolved} disabled={released} onChange={(if_resolved) => onSetItem(c.id, { if_resolved })} />
             )}
             {play && REWARD_TYPES.has(c.type) && pending(c) && (
-              <p className="muted pending-reward" data-testid="pending-reward">
+              <p className="pending-reward" data-testid="pending-reward">
                 Pending: earned if {outcomeNames(c.if_resolved) || 'an outcome'}
               </p>
             )}

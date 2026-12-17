@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { activeEncounter, combatXpReplaced, pendingRewards, withoutResolution, toEncounterInput } from './model.js'
+import { activeEncounter, combatXpReplaced, pendingRewards, withoutResolution, toEncounterInput, tickOutcome, FOUGHT } from './model.js'
 import { rollupEncounters } from './budget.js'
 
 // n4ol, mirroring the API (resolutions_test.go) and the architect's XP rule:
@@ -36,4 +36,16 @@ test('removing an outcome untags its rewards and clears its tick; the save carri
   assert.deepEqual(input.resolutions, ['talked'])
   assert.deepEqual(input.content.find((c) => c.id === 'talked').resolution, { name: 'talked', note: '', replaces_combat_xp: true })
   assert.deepEqual(input.content.find((c) => c.id === 'story').if_resolved, ['talked'])
+})
+
+test('fought is built in: earned with no ticks; a replacing tick drops it, re-ticking it drops those', () => {
+  const e = { content: [res('talk', true), res('fled'), coin('loot', 10, [FOUGHT]), coin('bribe', 5, ['talk'])] }
+  assert.deepEqual(pendingRewards(e).map((c) => c.id), ['bribe'])
+  assert.deepEqual(tickOutcome(e, 'fled', true), ['fought', 'fled'])
+  assert.deepEqual(tickOutcome(e, 'talk', true), ['talk'])
+  assert.deepEqual(tickOutcome({ ...e, resolutions: ['talk', 'fled'] }, FOUGHT, true), ['fled', 'fought'])
+  // fled: the GM unticks Fought and the fought-only loot goes pending (architect's case)
+  const fled = { ...e, resolutions: tickOutcome({ ...e, resolutions: ['fought', 'fled'] }, FOUGHT, false) }
+  assert.deepEqual(fled.resolutions, ['fled'])
+  assert.deepEqual(pendingRewards(fled).map((c) => c.id), ['loot', 'bribe'])
 })

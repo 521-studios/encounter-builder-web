@@ -22,8 +22,8 @@ test('module: reward rows get "Earned if" chips over the outcomes', () => {
   mount({ play: false, onSetItem: (id, f) => sets.push([id, f]) })
   const group = screen.getByRole('group', { name: 'earned if' })
   assert.equal(group.querySelector('[aria-pressed="true"]').textContent, 'Talked down')
-  fireEvent.click(group.querySelector('button'))
-  assert.deepEqual(sets, [['x1', { if_resolved: [] }]])
+  fireEvent.click(screen.getByRole('button', { name: 'Fought' })) // built in, first
+  assert.deepEqual(sets, [['x1', { if_resolved: ['r1', 'fought'] }]])
 })
 
 test('run: a reward is pending until its outcome is ticked', () => {
@@ -40,7 +40,17 @@ test('ticks: hidden without outcomes; ticking adds to the list', () => {
   assert.equal(container.textContent, '')
   cleanup()
   const ticks = []
-  render(<ResolutionTicks enc={{ content }} onChange={(r) => ticks.push(r)} />)
+  render(<ResolutionTicks enc={{ content }} xp={40} totalXp={40} onChange={(r) => ticks.push(r)} />)
+  assert.equal(screen.getByRole('checkbox', { name: 'Fought' }).checked, true) // the default
+  assert.equal(screen.getByTestId('resolution-state').textContent, 'Fought: 40 XP.')
   fireEvent.click(screen.getByRole('checkbox', { name: 'Talked down' }))
-  assert.deepEqual(ticks, [['r1']])
+  assert.deepEqual(ticks, [['fought', 'r1']])
+})
+
+test('ticks: a replacing outcome shows its note and says what it earns instead', () => {
+  const c = [{ id: 'r1', type: 'resolution', resolution: { name: 'Talked down', note: 'Diplomacy DC 16', replaces_combat_xp: true } }]
+  render(<ResolutionTicks enc={{ content: c, resolutions: ['r1'] }} xp={40} totalXp={50} onChange={() => {}} />)
+  assert.match(screen.getByRole('checkbox', { name: /Talked down: Diplomacy DC 16/ }).closest('label').textContent, /DC 16/)
+  assert.equal(screen.getByRole('checkbox', { name: 'Fought' }).checked, false)
+  assert.equal(screen.getByTestId('resolution-state').textContent, 'Talked down: 50 XP instead of the fight’s 40.')
 })

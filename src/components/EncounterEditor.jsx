@@ -570,7 +570,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
         </div>
 
         {released && <p className="muted">Released — read-only.</p>}
-        {play && status !== 'prepared' && <ResolutionTicks enc={enc} disabled={released} onChange={(resolutions) => patch({ resolutions })} />}
+        {play && status !== 'prepared' && <ResolutionTicks enc={enc} xp={budget.xp} totalXp={budget.totalXp} disabled={released} onChange={(resolutions) => patch({ resolutions })} />}
         {(status === 'complete' || status === 'skipped' || (released && enc.closeout_notes)) && (
           <label className="field closeout-notes">
             <span>Close-out notes</span>

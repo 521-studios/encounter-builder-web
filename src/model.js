@@ -981,10 +981,35 @@ export function removeVariant(enc, id) {
 // the outcomes it's earned under; a run ticks any (resolutions), none = fought.
 export const REWARD_TYPES = new Set(['treasure', 'coin', 'xp_award', 'reward'])
 
+// FOUGHT is the built-in outcome for the fight (no row; 521-architect #48). No ticks
+// counts as [fought], so a fought-tagged reward is earned by default.
+export const FOUGHT = 'fought'
+export function ticks(enc) {
+  return enc?.resolutions?.length ? enc.resolutions : [FOUGHT]
+}
+
 // pendingReward: a tagged reward none of whose resolutions is ticked. Shown, not
 // counted, never released.
 export function pendingReward(enc, c) {
-  return Boolean(c.if_resolved?.length) && !c.if_resolved.some((id) => (enc.resolutions || []).includes(id))
+  return Boolean(c.if_resolved?.length) && !c.if_resolved.some((id) => ticks(enc).includes(id))
+}
+
+// outcomeOptions: Fought plus the resolution rows, or none while the encounter has
+// no rows (opt-in: nothing shows until the author adds one).
+export function outcomeOptions(enc) {
+  const rows = resolutionRows(enc)
+  if (!rows.length) return []
+  return [{ id: FOUGHT, name: 'Fought' }, ...rows.map((c) => ({ id: c.id, name: c.resolution?.name || 'Unnamed resolution', note: c.resolution?.note, replaces: !!c.resolution?.replaces_combat_xp }))]
+}
+
+// tickOutcome: the GM ticks or unticks an outcome. Ticking one that replaces the combat
+// XP unticks Fought, and ticking Fought unticks those; any other mix is free.
+export function tickOutcome(enc, id, on) {
+  const replacing = new Set(resolutionRows(enc).filter((c) => c.resolution?.replaces_combat_xp).map((c) => c.id))
+  let next = on ? [...ticks(enc).filter((x) => x !== id), id] : ticks(enc).filter((x) => x !== id)
+  if (on && replacing.has(id)) next = next.filter((x) => x !== FOUGHT)
+  if (on && id === FOUGHT) next = next.filter((x) => !replacing.has(x))
+  return next
 }
 
 // The encounter's resolution rows in its active variant.
