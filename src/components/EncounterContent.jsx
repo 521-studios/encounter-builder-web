@@ -39,6 +39,8 @@ export default function EncounterContent({
   found = [], // gql1.10: the run's found clue ids
   onFound = () => {},
   selfId,
+  chapters = [], // gql1.10: for the clue's needs-first picker
+  chapterId,
 }) {
   const dialogRef = useRef(null)
   const [dragId, setDragId] = useState(null)
@@ -159,7 +161,7 @@ export default function EncounterContent({
         return <ResolutionEditor resolution={c.resolution} disabled={released} onChange={(resolution) => onSetItem(c.id, { resolution })} onRemove={() => onRemove(c.id)} />
       case 'clue':
         if (play) return <ClueCard clue={c.clue} siblings={siblings} selfId={selfId} found={found.includes(c.id)} disabled={released} onFound={(on) => onFound(on ? [...found, c.id] : found.filter((x) => x !== c.id))} />
-        return <ClueEditor clue={c.clue} siblings={siblings} selfId={selfId} disabled={released} onChange={(clue) => onSetItem(c.id, { clue })} onRemove={() => onRemove(c.id)} />
+        return <ClueEditor clue={c.clue} siblings={siblings} chapters={chapters} chapterId={chapterId} selfId={selfId} disabled={released} onChange={(clue) => onSetItem(c.id, { clue })} onRemove={() => onRemove(c.id)} />
       case 'image':
         return <ImageEditor image={c.image} disabled={released} upload={uploadImage} onChange={(image) => onSetItem(c.id, { image })} onRemove={() => onRemove(c.id)} />
       default:

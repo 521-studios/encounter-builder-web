@@ -384,7 +384,8 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 
 /* Reward-section content editors (each a card with the standard corner ×). */
 .content-pool, .content-coin, .content-xp, .content-reward, .content-resolution, .content-clue { position: relative; padding-right: 1.5rem; }
-.content-clue { display: grid; gap: 0.35rem; }
+.content-clue { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
+.content-clue input, .content-clue textarea, .content-clue select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .content-clue p { margin: 0; }
 .clue-check { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 .clue-check input[aria-label='clue check skill'] { flex: 1 1 8rem; min-width: 0; }

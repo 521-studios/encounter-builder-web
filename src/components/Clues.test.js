@@ -51,3 +51,14 @@ test('save shape: clue payload and the run’s found', () => {
   assert.deepEqual(input.content[0].clue, { name: "Ralso's journal", text: 'Names Pratchett', check: { skill: 'Perception', dc: 18 }, after: ['e24', 'self'] })
   assert.deepEqual(input.found, ['k1'])
 })
+
+test('module: the needs-first picker groups the module by chapter, own chapter first, rooms in order', () => {
+  const chapters = [{ id: 'c1', name: 'Chapter 1' }, { id: 'c4', name: 'Chapter 4: The Murder Hotel' }]
+  const sibs = [{ id: 'b7', name: 'B7', chapter_id: 'c1' }, { id: 'e10', name: 'E10', chapter_id: 'c4' }, { id: 'e2', name: 'E2', chapter_id: 'c4' }, { id: 'x', name: 'Loose' }]
+  render(
+    <EncounterContent content={[{ id: 'k', type: 'clue', clue: { name: 'n' } }]} entryOf={() => null} released={false} siblings={sibs} chapters={chapters} chapterId="c4" selfId="self" play={false}
+      onOpenEncounter={() => {}} onSetItem={() => {}} onAdd={() => {}} onRemove={() => {}} onReorder={() => {}} />,
+  )
+  const groups = [...screen.getByLabelText('add an encounter this clue needs first').querySelectorAll('optgroup')]
+  assert.deepEqual(groups.map((g) => `${g.label}: ${[...g.children].map((o) => o.textContent).join(' ')}`), ['Chapter 4: The Murder Hotel: E2 E10', 'Chapter 1: B7', 'Unsorted: Loose'])
+})

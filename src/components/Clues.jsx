@@ -1,4 +1,5 @@
 import RemoveButton from './RemoveButton.jsx'
+import { groupEncountersByChapter } from '../chapters.js'
 
 // gql1.10 clues (521-architect, encounter-lifecycle-bridge.md "Clues"): a clue row in
 // the scene where it's found. `after` names encounters that must happen first (soft,
@@ -14,7 +15,7 @@ export function clueTrigger(clue, siblings, selfId) {
 }
 
 // ClueEditor authors a clue in a module.
-export function ClueEditor({ clue = {}, siblings = [], selfId, disabled, onChange, onRemove }) {
+export function ClueEditor({ clue = {}, siblings = [], chapters = [], chapterId, selfId, disabled, onChange, onRemove }) {
   const set = (fields) => onChange({ ...clue, ...fields })
   const check = clue.check || {}
   const setCheck = (fields) => {
@@ -23,6 +24,9 @@ export function ClueEditor({ clue = {}, siblings = [], selfId, disabled, onChang
   }
   const after = (clue.after || []).filter((id) => id !== selfId)
   const others = siblings.filter((s) => s.id !== selfId && !after.includes(s.id))
+  // The whole module, by chapter in book order then room order, the clue's own chapter first.
+  const groups = groupEncountersByChapter(chapters, others).filter((g) => g.encounters.length)
+  groups.sort((a, b) => (b.chapter?.id === chapterId) - (a.chapter?.id === chapterId))
   return (
     <div className="content-clue" data-testid="clue">
       {!disabled && <RemoveButton className="remove-x-abs" label="clue" onRemove={onRemove} />}
@@ -46,7 +50,11 @@ export function ClueEditor({ clue = {}, siblings = [], selfId, disabled, onChang
         {!disabled && others.length > 0 && (
           <select aria-label="add an encounter this clue needs first" value="" onChange={(e) => e.target.value && set({ after: [...after, e.target.value] })}>
             <option value="">+ encounter…</option>
-            {others.map((s) => <option key={s.id} value={s.id}>{s.name || 'Untitled encounter'}</option>)}
+            {groups.map((g) => (
+              <optgroup key={g.chapter?.id || 'unsorted'} label={g.chapter?.name || 'Unsorted'}>
+                {g.encounters.map((s) => <option key={s.id} value={s.id}>{s.name || 'Untitled encounter'}</option>)}
+              </optgroup>
+            ))}
           </select>
         )}
       </div>
