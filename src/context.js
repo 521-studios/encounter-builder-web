@@ -34,6 +34,8 @@ export const isPlay = (ctx) => !ctx || ctx.kind !== 'module'
 
 // Resolve a URL key back to a context, or null when it names nothing the caller can
 // open. 'game:<id>' is lets-roll's deep link: the caller's run linked to that game.
+// Several runs can link to one game (oxgu.3.1); then it's null and the landing page
+// asks which (ModuleList's gameId).
 export async function resolveContext(key) {
   if (key === 'local' || isAnon()) return key === 'local' ? LOCAL_CAMPAIGN : null
   const [kind, ...rest] = key.split(':')
@@ -46,8 +48,8 @@ export async function resolveContext(key) {
       return runContext(r, m?.name)
     }
     if (kind === 'game') {
-      const r = (await api.runs()).find((x) => String(x.lets_roll_game_id) === id)
-      return r ? resolveContext(`run:${r.id}`) : null
+      const rs = (await api.runs()).filter((x) => String(x.lets_roll_game_id) === id)
+      return rs.length === 1 ? resolveContext(`run:${rs[0].id}`) : null
     }
   } catch (e) {
     if (e?.status === 404) return null

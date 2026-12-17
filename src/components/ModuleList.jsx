@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { moduleContext, runContext } from '../context.js'
@@ -6,11 +6,14 @@ import { moduleContext, runContext } from '../context.js'
 // oxgu.2: the signed-in landing page. A module is what you write; a run is one
 // group playing it. Nothing here needs a lets-roll game: linking one is a choice
 // on the run (its settings page).
-export default function ModuleList({ onOpen }) {
+// gameId: lets-roll linked here with ?campaign=<game> and several runs share that
+// game; list those first and let the GM pick.
+export default function ModuleList({ onOpen, gameId = '' }) {
   const [data, setData] = useState(null) // { modules, runs } | null while loading
   const [error, setError] = useState(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  const askRef = useRef(null) // "Which run?" takes focus, so a screen reader hears why the GM is here
 
   useEffect(() => {
     let alive = true
@@ -36,15 +39,41 @@ export default function ModuleList({ onOpen }) {
   const create = act(async () => moduleContext(await api.createModule(name.trim())))
   const runIt = act(async (m) => runContext(await api.createRun(m.id), m.name))
 
+  const linked = gameId ? (data?.runs || []).filter((r) => String(r.lets_roll_game_id) === gameId) : []
+  const asking = linked.length > 1
+  useEffect(() => {
+    if (asking) askRef.current?.focus()
+  }, [asking])
+
   if (!data && !error) return <p>Loading your modules…</p>
   const { modules = [], runs = [] } = data || {}
   const moduleName = (id) => modules.find((m) => m.id === id)?.name || ''
   // Two runs of one module both default to its name; their start dates tell them apart.
   const shared = (r) => runs.filter((x) => x.name === r.name).length > 1
   const started = (r) => (r.created_at ? ` · started ${new Date(r.created_at).toLocaleDateString()}` : '')
+  const runRow = (r) => (
+    <li key={r.id}>
+      <button className="campaign run" onClick={() => onOpen(runContext(r, moduleName(r.module_id)))}>
+        {r.name}
+        <span className="muted run-meta">
+          {r.name !== moduleName(r.module_id) && moduleName(r.module_id) ? ` · ${moduleName(r.module_id)}` : ''}
+          {shared(r) || asking ? started(r) : ''}
+          {r.lets_roll_game_id ? ' · in Let’s Roll' : ''}
+        </span>
+      </button>
+    </li>
+  )
 
   return (
     <section className="campaigns modules">
+      {asking && (
+        <>
+          <h2 ref={askRef} tabIndex={-1}>Which run?</h2>
+          <p className="muted">This Let’s Roll game is linked to {linked.length} of your runs.</p>
+          <ul className="campaign-list">{linked.map(runRow)}</ul>
+        </>
+      )}
+
       <h2>Your modules</h2>
       <form
         className="new-module"
@@ -73,20 +102,7 @@ export default function ModuleList({ onOpen }) {
       {runs.length > 0 && (
         <>
           <h2>Your runs</h2>
-          <ul className="campaign-list">
-            {runs.map((r) => (
-              <li key={r.id}>
-                <button className="campaign run" onClick={() => onOpen(runContext(r, moduleName(r.module_id)))}>
-                  {r.name}
-                  <span className="muted run-meta">
-                    {r.name !== moduleName(r.module_id) && moduleName(r.module_id) ? ` · ${moduleName(r.module_id)}` : ''}
-                    {shared(r) ? started(r) : ''}
-                    {r.lets_roll_game_id ? ' · in Let’s Roll' : ''}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <ul className="campaign-list">{runs.map(runRow)}</ul>
         </>
       )}
     </section>

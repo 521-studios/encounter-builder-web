@@ -68,3 +68,24 @@ test('ModuleList: runs that share a name show when each started', async () => {
   assert.equal(rows.length, 2)
   assert.notEqual(rows[0].textContent, rows[1].textContent)
 })
+
+test('ModuleList: a lets-roll game linked to several runs asks which, first and focused (matg)', async () => {
+  stub({
+    modules: [{ id: 'M1', name: 'Curse' }],
+    runs: [
+      { id: 'R1', module_id: 'M1', name: 'Tuesday', lets_roll_game_id: '42', created_at: '2026-01-02T00:00:00Z' },
+      { id: 'R2', module_id: 'M1', name: 'Friday', lets_roll_game_id: '42', created_at: '2026-03-04T00:00:00Z' },
+      { id: 'R3', module_id: 'M1', name: 'Other', lets_roll_game_id: '7' },
+    ],
+  })
+  const opened = []
+  render(<ModuleList gameId="42" onOpen={(c) => opened.push(c)} />)
+  const ask = await screen.findByRole('heading', { name: 'Which run?' })
+  const headings = screen.getAllByRole('heading').map((h) => h.textContent)
+  assert.deepEqual(headings, ['Which run?', 'Your modules', 'Your runs'])
+  await waitFor(() => assert.equal(document.activeElement, ask))
+  const choices = ask.parentElement.querySelectorAll('ul')[0].querySelectorAll('button')
+  assert.deepEqual([...choices].map((b) => b.textContent.split(' ·')[0]), ['Tuesday', 'Friday'])
+  fireEvent.click(choices[1])
+  assert.equal(opened[0].id, 'run:R2')
+})

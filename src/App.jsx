@@ -48,6 +48,7 @@ export default function App() {
   const [status, setStatus] = useState('loading') // loading | anon | authed
   const [error, setError] = useState(null)
   const [campaign, setCampaign] = useState(null)
+  const [linkedGame, setLinkedGame] = useState('') // matg: ?campaign=<game> with several runs
   // What the main pane shows: an encounter editor, the campaign/chapter detail
   // pages, or nothing. { kind: 'empty' | 'encounter' | 'campaign' | 'chapter', … }
   const [view, setView] = useState({ kind: 'empty' })
@@ -93,10 +94,13 @@ export default function App() {
       setView({ kind: 'empty' })
     }
     const { campaignId, view: target } = parseLocation(search)
+    setLinkedGame('')
     if (!campaignId) return toCampaignList()
     try {
       // oxgu.2: a module, a run, or lets-roll's ?campaign=<game> link (that game's run).
       const c = await resolveContext(campaignId)
+      // A game linked to several runs lands on the list, which asks which one.
+      if (!c && campaignId.startsWith('game:')) setLinkedGame(campaignId.slice(5))
       if (!c) return toCampaignList()
 
       // Resolve the view (including any awaited fetch) BEFORE committing state, so
@@ -220,11 +224,12 @@ export default function App() {
   // URL first, don't get a spurious push when restore re-syncs the state.
   useEffect(() => {
     if (status !== 'authed') return
-    const target = urlFor(campaign?.id, view)
+    // matg: while the list asks which run, keep ?campaign=<game> so a reload asks again.
+    const target = urlFor(campaign?.id || (linkedGame && `game:${linkedGame}`), view)
     if (target !== window.location.pathname + window.location.search) {
       window.history.pushState({}, '', target)
     }
-  }, [campaign, view, status])
+  }, [campaign, view, status, linkedGame])
 
   // Back/forward: re-derive the view from the (already-updated) URL.
   useEffect(() => {
@@ -283,7 +288,9 @@ export default function App() {
       )}
       {status === 'authed' && !campaign && (
         <ModuleList
+          gameId={linkedGame}
           onOpen={(c) => {
+            setLinkedGame('')
             setCampaign(c)
             backToEmpty()
           }}
