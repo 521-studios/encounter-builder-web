@@ -70,10 +70,64 @@ button.primary:hover { filter: brightness(1.05); }
 
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
 }
+.who {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  min-width: 0;
+}
+.who button { white-space: nowrap; }
+.who a {
+  color: var(--fg);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Narrow: the email and Sign out go on their own line under the title. */
+@media (max-width: 480px) {
+  .who { flex-basis: 100%; justify-content: space-between; }
+}
+
+/* Impersonation (impersonation.md): fixed, not dismissable, and unlike any app
+   content: the only light ground in the app, with a hazard stripe. Same as PT's. */
+.impersonating {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  background: var(--gold);
+  color: #1a1a1a;
+  border-bottom: 4px solid transparent;
+  border-image: repeating-linear-gradient(45deg, #1a1a1a 0 8px, var(--gold) 8px 16px) 4;
+}
+.impersonating button {
+  background: #1a1a1a;
+  color: var(--gold);
+  border: none;
+  border-radius: var(--radius);
+  padding: 0.25rem 0.9rem;
+  min-height: 24px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* Phones and touch: a 44px target, as PT gets from its global button rule. */
+@media (max-width: 40rem), (pointer: coarse) {
+  .impersonating button { min-height: 44px; }
+}
+.impersonating button:focus-visible {
+  outline-color: #1a1a1a; /* the global --accent ring is 1.39:1 on --gold */
+  outline-offset: 2px;
+}
+.impersonating strong { overflow-wrap: anywhere; }
 
 button.link {
   border: none;
