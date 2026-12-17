@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { clearSaveErrorOnSave } from './model.js'
-import { getUser, getAccessToken, login, logout, completeLogin, onUserChange } from './auth/oidc.js'
+import {
+  getUser,
+  getAccessToken,
+  login,
+  logout,
+  completeLogin,
+  onUserChange,
+  impersonation,
+  getImpersonation,
+  stopImpersonation,
+  userinfoEmail,
+} from './auth/oidc.js'
+import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
 import { chapters as chaptersApi } from './api/chapters.js'
 import { encounters as encountersApi } from './api/encounters.js'
@@ -18,6 +30,14 @@ import ChapterDetail from './components/ChapterDetail.jsx'
 
 // The API clients pull the bearer from the live OIDC session.
 setTokenProvider(getAccessToken)
+
+// auth-service's /account (public-api.md §3), reached from the email in the header;
+// impersonation starts there. lets-roll, the prod issuer until its cut-over, has
+// none: there the authority is also the lets-roll host.
+const accountURL =
+  config.authority && config.authority !== config.letsRollUrl
+    ? `${config.authority}/account?${new URLSearchParams({ client_id: config.clientId, return_to: `${window.location.origin}/` })}`
+    : null
 
 // Remembers that the user is in the no-sign-in ("quick") builder, so a reload
 // drops them back into it (their work lives in localStorage) instead of the
@@ -42,6 +62,8 @@ export default function App() {
   // what lets same-record recovery auto-clear without a DIFFERENT record's save wiping
   // record X's still-unsaved warning (views are mutually exclusive).
   const [saveError, setSaveError] = useState(null)
+  const [email, setEmail] = useState(null) // mine, for the account link
+  const [imp, setImp] = useState(null) // { sub, email } while impersonating
   const booted = useRef(false)
   const backToEmpty = () => setView({ kind: 'empty' })
   const onSaved = (saved) => {
@@ -164,7 +186,17 @@ export default function App() {
         }
         window.history.replaceState({}, '', '/') // drop code/state from the URL
       }
+      // Back from /account with an impersonation ticket: keep it, drop it from the URL.
+      const rest = impersonation.take(window.location.hash)
+      if (rest !== null) window.history.replaceState({}, '', window.location.pathname + window.location.search + rest)
+      if (impersonation.takeEnded()) setError('The impersonation session has ended.')
       const user = await getUser()
+      if (user && accountURL) userinfoEmail(user.access_token).then(setEmail, () => {})
+      const s = user ? await getImpersonation().catch((e) => setError(`Impersonation failed: ${e.message || e}`)) : null
+      if (s) {
+        setImp({ sub: s.sub, email: null })
+        userinfoEmail(s.token).then((e) => setImp((i) => i && { ...i, email: e }), () => {})
+      }
       if (!user) {
         // Auto-re-enter the quick builder if that's where the user was; else the
         // sign-in screen (which also offers the no-sign-in path).
@@ -203,13 +235,25 @@ export default function App() {
   }, [status, restoreFromSearch])
 
   return (
+    <>
+    {imp && (
+      <div className="impersonating" role="status" data-testid="impersonation-banner">
+        <span>
+          Viewing as <strong>{imp.email || `user ${imp.sub}`}</strong> (impersonating).
+        </span>
+        <button onClick={stopImpersonation}>Stop</button>
+      </div>
+    )}
     <main className="app">
       <header className="topbar">
         <h1>Encounter Builder</h1>
         {status === 'authed' && isAnon() ? (
           <button className="link" onClick={exitAnon}>Exit</button>
         ) : status === 'authed' ? (
-          <button className="link" onClick={() => logout()}>Sign out</button>
+          <span className="who">
+            {accountURL && email ? <a href={accountURL}>{email}</a> : null}
+            <button className="link" onClick={() => logout()}>Sign out</button>
+          </span>
         ) : null}
       </header>
 
@@ -325,5 +369,6 @@ export default function App() {
       )}
       {error && <p className="error" role="alert">{error}</p>}
     </main>
+    </>
   )
 }

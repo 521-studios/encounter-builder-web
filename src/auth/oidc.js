@@ -9,6 +9,7 @@
 // working session across a long encounter-building sitting.
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
+import { createImpersonation } from './impersonation.js'
 
 if (!config.authority) {
   // Fail loud: a missing authority silently breaks login otherwise.
@@ -65,7 +66,43 @@ export async function getUser() {
   return user && !user.expired ? user : null
 }
 
+export const impersonation = createImpersonation({
+  storage: window.sessionStorage,
+  fetchImpl: (...a) => fetch(...a),
+  tokenEndpoint: () => userManager.metadataService.getTokenEndpoint(),
+  clientId: config.clientId,
+})
+
+// The impersonated session ({token, sub, act}) or null. When auth-service has
+// ended it, reload so the whole app drops back to the impersonator's own view.
+export async function getImpersonation() {
+  if (!impersonation.active()) return null
+  const user = await getUser()
+  try {
+    return await impersonation.session(user?.access_token)
+  } catch (e) {
+    if (e.ended) window.location.reload()
+    throw e
+  }
+}
+
+export function stopImpersonation() {
+  impersonation.stop()
+  window.location.reload()
+}
+
+// An email for the header and banner. /userinfo answers an impersonated token as the target.
+export async function userinfoEmail(token) {
+  const res = await fetch(await userManager.metadataService.getUserInfoEndpoint(), {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  return res.ok ? (await res.json()).email : null
+}
+
+// While impersonating, every API call carries the impersonated token, never the
+// impersonator's own (a failed exchange fails the call rather than acting as them).
 export async function getAccessToken() {
+  if (impersonation.active()) return (await getImpersonation())?.token ?? null
   const user = await getUser()
   return user ? user.access_token : null
 }

@@ -1,0 +1,94 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { claims, ticketFrom, createImpersonation } from './impersonation.js'
+
+const jwt = (payload) => `h.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.s`
+
+function memStorage() {
+  const m = new Map()
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }
+}
+
+function setup(responses) {
+  const calls = []
+  let t = 1_000_000
+  const imp = createImpersonation({
+    storage: memStorage(),
+    clientId: 'encounter-builder-web',
+    tokenEndpoint: async () => 'https://auth/oauth/token',
+    now: () => t,
+    fetchImpl: async (url, init) => {
+      calls.push(Object.fromEntries(init.body))
+      const [status, body] = responses.shift()
+      return { ok: status === 200, status, json: async () => body }
+    },
+  })
+  return { imp, calls, advance: (ms) => (t += ms) }
+}
+
+test('claims and ticketFrom', () => {
+  assert.deepEqual(claims(jwt({ sub: '7', act: { sub: '1' } })), { sub: '7', act: { sub: '1' } })
+  assert.equal(claims('nope'), null)
+  assert.equal(ticketFrom('#impersonation_ticket=abc&x=1'), 'abc')
+  assert.equal(ticketFrom(''), null)
+})
+
+test('take strips only the ticket from the hash', () => {
+  const { imp } = setup([])
+  assert.equal(imp.take('#x=1'), null)
+  assert.equal(imp.active(), false)
+  assert.equal(imp.take('#impersonation_ticket=T&x=1'), '#x=1')
+  assert.equal(imp.take('#impersonation_ticket=T'), '')
+  assert.equal(imp.active(), true)
+})
+
+test('exchanges once, reuses until near expiry, then exchanges again', async () => {
+  const exp = (s) => Math.floor((1_000_000 + s * 1000) / 1000)
+  const tok1 = jwt({ sub: '7', act: { sub: '1' }, exp: exp(900) })
+  const tok2 = jwt({ sub: '7', act: { sub: '1' }, exp: exp(1800) })
+  const { imp, calls, advance } = setup([
+    [200, { access_token: tok1 }],
+    [200, { access_token: tok2 }],
+  ])
+  imp.take('#impersonation_ticket=T')
+  const [a, b] = await Promise.all([imp.session('GM'), imp.session('GM')])
+  assert.equal(calls.length, 1, 'concurrent callers share one exchange')
+  assert.equal(a.token, tok1)
+  assert.equal(b.token, tok1)
+  assert.equal(a.sub, '7')
+  assert.equal(a.act, '1')
+  assert.deepEqual(calls[0], {
+    grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+    client_id: 'encounter-builder-web',
+    subject_token: 'T',
+    subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
+    actor_token: 'GM',
+    actor_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+    audience: 'encounter-builder-web',
+  })
+  advance(880_000) // 20 s left: inside the 30 s margin
+  assert.equal((await imp.session('GM')).token, tok2)
+  assert.equal(calls.length, 2)
+})
+
+test('an ended session is dropped and reported once; other failures keep it', async () => {
+  const { imp } = setup([
+    [500, {}],
+    [400, { error: 'invalid_grant', error_description: 'impersonation session has ended' }],
+  ])
+  imp.take('#impersonation_ticket=T')
+  await assert.rejects(imp.session('GM'), (e) => !e.ended)
+  assert.equal(imp.active(), true)
+  await assert.rejects(imp.session('GM'), /has ended/)
+  assert.equal(imp.active(), false)
+  assert.equal(imp.takeEnded(), true)
+  assert.equal(imp.takeEnded(), false)
+  assert.equal(await imp.session('GM'), null)
+})
+
+test('stop clears it', () => {
+  const { imp } = setup([])
+  imp.take('#impersonation_ticket=T')
+  imp.stop()
+  assert.equal(imp.active(), false)
+})
