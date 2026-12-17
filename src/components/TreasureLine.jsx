@@ -10,7 +10,9 @@ import RemoveButton from './RemoveButton.jsx'
 // post-encounter state.
 // creatures (77l2): the encounter's individual creatures; a gear line names the
 // one carrying it (from_creature), so it moves only if that creature is killed.
-export default function TreasureLine({ treasure, creatures, disabled, onChange, onRemove }) {
+// play=false (a module: authored content only) hides the post-encounter state, which
+// is a run's play state and a module would drop.
+export default function TreasureLine({ treasure, creatures, play = true, disabled, onChange, onRemove }) {
   const set = (fields) => onChange({ ...treasure, ...fields })
   const gameId = gameIdOf(treasure) // pristine game_id, or a templated ref's base.game_id
   const custom = isCustomTreasure(treasure) // freeform item (name + gp), not in the catalog
@@ -65,16 +67,18 @@ export default function TreasureLine({ treasure, creatures, disabled, onChange, 
           <option key={s} value={s}>{s}</option>
         ))}
       </select>
-      <select
-        aria-label="state"
-        value={treasure.state}
-        disabled={disabled}
-        onChange={(e) => set({ state: e.target.value })}
-      >
-        {TREASURE_STATES.map((s) => (
-          <option key={s} value={s}>{s}</option>
-        ))}
-      </select>
+      {play && (
+        <select
+          aria-label="state"
+          value={treasure.state}
+          disabled={disabled}
+          onChange={(e) => set({ state: e.target.value })}
+        >
+          {TREASURE_STATES.map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
+        </select>
+      )}
       <label className="check">
         <input
           type="checkbox"

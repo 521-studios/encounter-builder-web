@@ -1,0 +1,57 @@
+// oxgu.2: what the app is working in. A module is authored content; a run is one
+// group's play-through of a module (status, kills, releases). The context's `id` is
+// the opaque key every component passes to the store as `campaignId`, and the URL
+// carries it (router.js). Building one registers its paths with the store.
+import { api } from './api/client.js'
+import { isAnon } from './api/anon.js'
+import { registerContext } from './store/store.js'
+import { LOCAL_CAMPAIGN } from './store/localStore.js'
+
+export function moduleContext(m) {
+  const ctx = { id: `module:${m.id}`, kind: 'module', name: m.name, moduleId: m.id }
+  registerContext(ctx.id, ctx)
+  return ctx
+}
+
+export function runContext(r, moduleName = '') {
+  const ctx = {
+    id: `run:${r.id}`,
+    kind: 'run',
+    name: r.name,
+    moduleId: r.module_id,
+    runId: r.id,
+    moduleName,
+    letsRollGameId: r.lets_roll_game_id || '',
+    partyId: r.party_id || '',
+  }
+  registerContext(ctx.id, ctx)
+  return ctx
+}
+
+// Whether play-state controls (status, kills, release, push) belong here: a run, or
+// the no-sign-in builder (whose one local campaign is both).
+export const isPlay = (ctx) => !ctx || ctx.kind !== 'module'
+
+// Resolve a URL key back to a context, or null when it names nothing the caller can
+// open. 'game:<id>' is lets-roll's deep link: the caller's run linked to that game.
+export async function resolveContext(key) {
+  if (key === 'local' || isAnon()) return key === 'local' ? LOCAL_CAMPAIGN : null
+  const [kind, ...rest] = key.split(':')
+  const id = rest.join(':')
+  try {
+    if (kind === 'module') return moduleContext(await api.module(id))
+    if (kind === 'run') {
+      const r = await api.run(id)
+      const m = await api.module(r.module_id).catch(() => null)
+      return runContext(r, m?.name)
+    }
+    if (kind === 'game') {
+      const r = (await api.runs()).find((x) => String(x.lets_roll_game_id) === id)
+      return r ? resolveContext(`run:${r.id}`) : null
+    }
+  } catch (e) {
+    if (e?.status === 404) return null
+    throw e
+  }
+  return null
+}

@@ -8,7 +8,7 @@ export { expect }
 // POST responses; deletes replay its X-Access-Token (a bodiless DELETE needs no
 // OAC payload hash). A spec's own UI delete still runs as part of what it tests,
 // and a row already gone just 404s here, which is ignored.
-const CREATE = /\/api\/app\/campaigns\/[^/]+\/(encounters|chapters)\/?$/
+const CREATE = /\/api\/app\/modules(\/[^/]+\/(encounters|chapters))?\/?$/
 
 export const test = base.extend({
   page: async ({ page }, use) => {

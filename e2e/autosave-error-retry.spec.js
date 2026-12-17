@@ -14,7 +14,7 @@ test('a failed autosave shows "Save failed" and the next edit retries to "Saved"
 
   // Fail exactly the NEXT encounter PUT, then let subsequent ones through.
   let failNext = true
-  await page.route('**/api/app/campaigns/*/encounters/*', (route) => {
+  await page.route('**/api/app/*/*/encounters/*', (route) => {
     if (route.request().method() === 'PUT' && failNext) {
       failNext = false
       return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"boom"}' })
@@ -32,7 +32,7 @@ test('a failed autosave shows "Save failed" and the next edit retries to "Saved"
   await expect(page.getByTestId('save-state')).toHaveText('Saved')
   await expect(page.locator('.editor .error[role="alert"]')).toHaveCount(0)
 
-  await page.unroute('**/api/app/campaigns/*/encounters/*')
+  await page.unroute('**/api/app/*/*/encounters/*')
   await page.getByRole('button', { name: /^Close/ }).click()
   await deleteEncounter(page, name)
 })

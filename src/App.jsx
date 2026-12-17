@@ -2,14 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { clearSaveErrorOnSave } from './model.js'
 import { getUser, getAccessToken, login, logout, completeLogin, onUserChange } from './auth/oidc.js'
 import { setTokenProvider } from './api/token.js'
-import { fetchGames } from './api/letsroll.js'
 import { chapters as chaptersApi } from './api/chapters.js'
 import { encounters as encountersApi } from './api/encounters.js'
 import { emptyContentItem } from './model.js'
 import { parseLocation, urlFor } from './router.js'
 import { setAnon, isAnon } from './api/anon.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
-import CampaignList from './components/CampaignList.jsx'
+import ModuleList from './components/ModuleList.jsx'
+import { resolveContext, isPlay } from './context.js'
 import CampaignSwitcher from './components/CampaignSwitcher.jsx'
 import ChapterTree from './components/ChapterTree.jsx'
 import EncounterEditor from './components/EncounterEditor.jsx'
@@ -58,11 +58,11 @@ export default function App() {
   const onSaveOk = (id) => setSaveError((prev) => clearSaveErrorOnSave(prev, { id }))
 
   // Restore the campaign + main view from the query string (deep-link, reload, and
-  // back/forward). The campaign object comes from the games list; a chapter view
+  // back/forward). The context (module or run) is fetched by its id; a chapter view
   // needs its full record (ChapterDetail reads name/party/order), so we fetch the
   // campaign's chapters and match by id. An encounter view needs only the id. A
   // failure that can't resolve the campaign at all (stale/unknown campaign, or a
-  // failed games fetch) degrades to the campaign list; a failure to resolve a chapter
+  // failed fetch) degrades to the campaign list; a failure to resolve a chapter
   // within a loaded campaign keeps the campaign and shows its empty pane. Stable
   // (only setters + module imports), so effects can depend on it.
   const restoreFromSearch = useCallback(async (search) => {
@@ -73,9 +73,8 @@ export default function App() {
     const { campaignId, view: target } = parseLocation(search)
     if (!campaignId) return toCampaignList()
     try {
-      const games = await fetchGames()
-      // lets-roll game ids are numeric; the URL param is a string — compare as strings.
-      const c = games.find((g) => String(g.id) === campaignId && g.am_gm)
+      // oxgu.2: a module, a run, or lets-roll's ?campaign=<game> link (that game's run).
+      const c = await resolveContext(campaignId)
       if (!c) return toCampaignList()
 
       // Resolve the view (including any awaited fetch) BEFORE committing state, so
@@ -104,7 +103,7 @@ export default function App() {
       setCampaign(c)
       setView(nextView)
     } catch (e) {
-      // Stale link / games fetch failed: degrade to the campaign list (which surfaces
+      // Stale link / context fetch failed: degrade to the campaign list (which surfaces
       // its own load error), logging so the failure isn't silent.
       console.error('Encounter Builder: could not restore navigation from the URL:', e)
       toCampaignList()
@@ -233,8 +232,8 @@ export default function App() {
         </div>
       )}
       {status === 'authed' && !campaign && (
-        <CampaignList
-          onSelect={(c) => {
+        <ModuleList
+          onOpen={(c) => {
             setCampaign(c)
             backToEmpty()
           }}
@@ -254,6 +253,7 @@ export default function App() {
             />
             <ChapterTree
               campaignId={campaign.id}
+              play={isPlay(campaign)}
               reloadKey={reloadKey}
               onEdit={(enc) => setView({ kind: 'encounter', enc })}
               onEditChapter={(chapter) => setView({ kind: 'chapter', chapter })}
@@ -269,6 +269,7 @@ export default function App() {
                 // encounter's dirty flag and drop its last edit.
                 key={view.enc.id}
                 campaignId={campaign.id}
+                context={campaign}
                 encounterId={view.enc.id}
                 onClose={() => {
                   backToEmpty()
@@ -288,6 +289,7 @@ export default function App() {
             {view.kind === 'campaign' && (
               <CampaignDetail
                 campaign={campaign}
+                onCampaignChange={setCampaign}
                 onClose={backToEmpty}
                 onSaved={onSaved}
                 onSaveError={onSaveError}

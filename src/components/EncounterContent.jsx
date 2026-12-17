@@ -28,6 +28,7 @@ export default function EncounterContent({
   kills,
   onKill,
   uploadImage,
+  play = true,
 }) {
   const dialogRef = useRef(null)
   const [dragId, setDragId] = useState(null)
@@ -79,7 +80,7 @@ export default function EncounterContent({
       case 'pool':
         return <PoolHeaderEditor pool={c.pool} disabled={released} onChange={(p) => onSetItem(c.id, { pool: p })} onRemove={() => onRemove(c.id)} />
       case 'treasure':
-        return <TreasureLine treasure={c.treasure} creatures={creatures} disabled={released} onChange={(t) => onSetItem(c.id, { treasure: t })} onRemove={() => onRemove(c.id)} />
+        return <TreasureLine treasure={c.treasure} creatures={creatures} play={play} disabled={released} onChange={(t) => onSetItem(c.id, { treasure: t })} onRemove={() => onRemove(c.id)} />
       case 'coin':
         return <CoinEditor coin={c.coin} disabled={released} onChange={(coin) => onSetItem(c.id, { coin })} onRemove={() => onRemove(c.id)} />
       case 'xp_award':

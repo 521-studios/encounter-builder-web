@@ -9,9 +9,10 @@
 //            back to (from resolveParty over the layers below this one).
 // onChange:  (next) => void with the updated { party_level, party_size }.
 import { sourceLabel } from '../party.js'
+import { isAnon } from '../api/anon.js'
 
 // The app default needs no "inherited from" (there may be no campaign at all, fgzf).
-const inheritHint = (source) => (source === 'default' ? 'default' : `inherited from ${sourceLabel(source)}`)
+const inheritHint = (source) => (source === 'default' ? 'default' : `inherited from ${sourceLabel(source, { anon: isAnon() })}`)
 
 export default function PartyFields({ value, inherited, onChange, disabled, inheritedError }) {
   const set = (field, raw) => {

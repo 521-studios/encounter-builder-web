@@ -19,34 +19,62 @@ import { localStore } from './localStore.js'
 import { buildInput } from '../model.js'
 
 const enc = encodeURIComponent
-const encBase = (cid) => `/api/app/campaigns/${enc(cid)}/encounters`
-const chBase = (cid) => `/api/app/campaigns/${enc(cid)}/chapters`
-const setBase = (cid) => `/api/app/campaigns/${enc(cid)}/settings`
+
+// oxgu.2: the SPA works in a context, a module (authoring) or a run (one group's
+// play-through of a module). Components still pass a single opaque id (`cid`); the
+// App registers what it stands for here, and the paths are derived from that.
+// Authored content (encounter create/delete, chapters, settings, map uploads) always
+// lives on the module; a run reads its encounters merged with play state.
+const contexts = new Map() // cid -> { moduleId, runId? }
+export function registerContext(cid, { moduleId, runId } = {}) {
+  contexts.set(String(cid), { moduleId, runId })
+}
+// An id nobody registered is read as a bare module id.
+const ctxOf = (cid) => contexts.get(String(cid)) || { moduleId: String(cid) }
+export const modBase = (cid) => `/api/app/modules/${enc(ctxOf(cid).moduleId)}`
+const runBase = (cid) => {
+  const { runId } = ctxOf(cid)
+  if (!runId) throw new Error('this needs a run; a module has no play state')
+  return `/api/app/runs/${enc(runId)}`
+}
+// Reads: a run's merged view when there is one, else the module's.
+const readBase = (cid) => (ctxOf(cid).runId ? `${runBase(cid)}/encounters` : `${modBase(cid)}/encounters`)
+const encBase = (cid) => `${modBase(cid)}/encounters`
+const chBase = (cid) => `${modBase(cid)}/chapters`
+const setBase = (cid) => `${modBase(cid)}/settings`
+const playBase = (cid) => `${runBase(cid)}/encounters`
 
 // The API backend: the request()-based CRUD (the authed path, verbatim). Async.
 const apiBackend = {
   encounters: {
-    list: (cid, opts = {}) => request('GET', encBase(cid), opts),
-    get: (cid, id, opts = {}) => request('GET', `${encBase(cid)}/${enc(id)}`, opts),
+    list: (cid, opts = {}) => request('GET', readBase(cid), opts),
+    get: (cid, id, opts = {}) => request('GET', `${readBase(cid)}/${enc(id)}`, opts),
     create: (cid, input, opts = {}) => request('POST', encBase(cid), { body: input, ...opts }),
-    update: (cid, id, input, opts = {}) => request('PUT', `${encBase(cid)}/${enc(id)}`, { body: input, ...opts }),
+    // A run writes play state only (an authored change is a 400), so an edit made in
+    // a run saves the content to the module first, then the play state to the run.
+    // The module ignores play fields; the run then sees no authored change.
+    update: async (cid, id, input, opts = {}) => {
+      const saved = await request('PUT', `${encBase(cid)}/${enc(id)}`, { body: input, ...opts })
+      if (!ctxOf(cid).runId) return saved
+      return request('PUT', `${playBase(cid)}/${enc(id)}`, { body: input, ...opts })
+    },
     remove: (cid, id, opts = {}) => request('DELETE', `${encBase(cid)}/${enc(id)}`, opts),
     release: (cid, id, opts = {}) => {
       // force=true releases past the draft→done completeness gate (rvd4); the API
       // reads it off the query string, not the body.
       const { force, ...rest } = opts
-      return request('POST', `${encBase(cid)}/${enc(id)}/release${force ? '?force=true' : ''}`, rest)
+      return request('POST', `${playBase(cid)}/${enc(id)}/release${force ? '?force=true' : ''}`, rest)
     },
     // Re-push a released encounter's loot to party-treasure (same client_ulid, so
     // a push that did land is replayed, not duplicated). API-only: anon has no
     // party-treasure, and the editor hides the control there.
-    retryRelease: (cid, id, opts = {}) => request('POST', `${encBase(cid)}/${enc(id)}/release/retry`, opts),
+    retryRelease: (cid, id, opts = {}) => request('POST', `${playBase(cid)}/${enc(id)}/release/retry`, opts),
     // we5k.2.3: push the encounter's monsters into the lets-roll game (an upsert,
     // so a re-push syncs). API-only; the editor hides it when not wired up.
-    pushCombat: (cid, id, opts = {}) => request('POST', `${encBase(cid)}/${enc(id)}/push-combat`, opts),
+    pushCombat: (cid, id, opts = {}) => request('POST', `${playBase(cid)}/${enc(id)}/push-combat`, opts),
     // we5k.2.4: the GM marks one creature killed or alive (server-stamped).
     markKill: (cid, id, key, killed, opts = {}) =>
-      request('POST', `${encBase(cid)}/${enc(id)}/kills`, { body: { eb_monster_key: key, killed }, ...opts }),
+      request('POST', `${playBase(cid)}/${enc(id)}/kills`, { body: { eb_monster_key: key, killed }, ...opts }),
   },
   chapters: {
     list: (cid, opts = {}) => request('GET', chBase(cid), opts),

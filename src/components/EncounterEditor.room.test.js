@@ -71,7 +71,7 @@ test('EncounterEditor: a room image upload that lands after an edit keeps the ed
     const file = new File([new Uint8Array(4)], 'r.png', { type: 'image/png' })
     fireEvent.change(screen.getByLabelText(/Upload room image/), { target: { files: [file] } })
     await waitFor(() => assert.equal(presigned.length, 1))
-    assert.match(presigned[0], /\/campaigns\/c1\/encounters\/e1\/map-image\/upload-url$/)
+    assert.match(presigned[0], /\/modules\/c1\/encounters\/e1\/map-image\/upload-url$/)
     // While the file is still going up, the GM renames the encounter.
     fireEvent.change(screen.getByLabelText('encounter name'), { target: { value: 'Renamed' } })
     release()

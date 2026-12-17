@@ -9,12 +9,13 @@ import { treasureTotalForLevel } from '../pf2eRules.js'
 import { useChapterSummary } from '../useRollup.js'
 import PartyFields from './PartyFields.jsx'
 import TreasureRollup from './TreasureRollup.jsx'
+import RunLink from './RunLink.jsx'
 
 // Campaign detail: the base of the expected-party inheritance chain. Set the
 // campaign-wide default party level + PC count (persisted on change, no Save
 // button); chapters and encounters inherit these unless they override. Empty
 // fields fall back to the app default.
-export default function CampaignDetail({ campaign, onClose, onSaved, onSaveError }) {
+export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError }) {
   const [value, setValue] = useState(null) // { party_level, party_size } | null while loading
   const [allChapters, setAllChapters] = useState([]) // for per-encounter inheritance in the rollup
   const [allEncounters, setAllEncounters] = useState([]) // every encounter (campaign-wide rollup)
@@ -82,7 +83,10 @@ export default function CampaignDetail({ campaign, onClose, onSaved, onSaveError
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
       <p className="muted">
-        Campaign defaults for the expected party level and number of PCs. Chapters and
+        {campaign.kind === 'run' && (
+          <span data-testid="run-of">A run of {campaign.moduleName || 'a module'}. Content edits here change the module. </span>
+        )}
+        Defaults for the expected party level and number of PCs. Chapters and
         encounters inherit these unless they set their own.
       </p>
       {error && <p className="error" role="alert">{error}</p>}
@@ -92,14 +96,16 @@ export default function CampaignDetail({ campaign, onClose, onSaved, onSaveError
         onChange={commit}
       />
 
+      {campaign.kind === 'run' && <RunLink run={campaign} onChange={onCampaignChange} />}
+
       <TreasureRollup
         rollup={summary}
-        title="Campaign summary"
+        title="Summary"
         rowLabel="Chapter"
         secondaryLabel="XP"
         secondaryOf={(r) => `${r.xp} XP`}
         referenceCp={referenceCp}
-        emptyLabel="No encounters in this campaign yet."
+        emptyLabel="No encounters yet."
         loadError={rollupError}
         onReload={() => setReloadKey((k) => k + 1)}
       />

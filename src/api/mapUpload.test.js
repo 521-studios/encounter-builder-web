@@ -25,7 +25,7 @@ function fakes({ s3Status = 204 } = {}) {
 test('uploadMapImage: presigns, POSTs fields then file to S3, returns the write shape', async () => {
   const { calls, opts } = fakes()
   const img = await uploadMapImage('c1', 'ch1', file(), opts)
-  assert.deepEqual(calls.requests, [{ method: 'POST', path: '/api/app/campaigns/c1/chapters/ch1/map-image/upload-url', body: { content_type: 'image/png' } }])
+  assert.deepEqual(calls.requests, [{ method: 'POST', path: '/api/app/modules/c1/chapters/ch1/map-image/upload-url', body: { content_type: 'image/png' } }])
   assert.equal(calls.posts[0].url, 'https://bucket.test')
   assert.deepEqual(calls.posts[0].form.map(([k]) => k), ['key', 'policy', 'file']) // the file must be last
   assert.deepEqual(img, { key: 'maps/c1/ch1/abc.png', url: '/maps/c1/ch1/abc.png', width: 800, height: 600, rotation: 0, scale: 1 })
@@ -34,7 +34,7 @@ test('uploadMapImage: presigns, POSTs fields then file to S3, returns the write 
 test('uploadEncounterImage: presigns against the encounter route', async () => {
   const { calls, opts } = fakes()
   await uploadEncounterImage('c1', 'e/1', file(), opts)
-  assert.equal(calls.requests[0].path, '/api/app/campaigns/c1/encounters/e%2F1/map-image/upload-url')
+  assert.equal(calls.requests[0].path, '/api/app/modules/c1/encounters/e%2F1/map-image/upload-url')
 })
 
 test('uploadMapImage: rejects wrong types and oversize files before any request', async () => {

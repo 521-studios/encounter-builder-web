@@ -21,7 +21,7 @@ test('reload and Back keep you on the open encounter (query-string routing)', as
   await createEncounter(page, name)
 
   // Opening the encounter put its campaign + id in the URL.
-  await expect(page).toHaveURL(/[?&]campaign=[^&]+&encounter=[^&]+/)
+  await expect(page).toHaveURL(/[?&]run=[^&]+&encounter=[^&]+/)
 
   // Reload: the SAME encounter's editor comes back — not the campaign picker.
   await page.reload()
@@ -31,7 +31,7 @@ test('reload and Back keep you on the open encounter (query-string routing)', as
 
   // Switching to the campaign picker clears the campaign from the URL…
   await page.locator('button.campaign-switch').click()
-  await expect(page).not.toHaveURL(/campaign=/)
+  await expect(page).not.toHaveURL(/run=/)
   await expect(page.locator('button.campaign').first()).toBeVisible()
 
   // …and Back (popstate) restores the encounter view from the URL.
@@ -72,7 +72,7 @@ test('reload restores a deep-linked chapter view', async ({ page, baseURL }) => 
 // degrades to the campaign list rather than a broken pane.
 test('a stale deep-link (unknown campaign) degrades to the campaign list', async ({ page, baseURL }) => {
   await login(page, baseURL)
-  await page.goto('/?campaign=99999999&encounter=1')
+  await page.goto('/?run=99999999&encounter=1')
   await expect(page.locator('button.campaign').first()).toBeVisible()
   await expect(page.locator('.two-pane')).toHaveCount(0)
 })
@@ -82,10 +82,10 @@ test('a stale deep-link (unknown campaign) degrades to the campaign list', async
 test('a deep-link to a missing chapter keeps the campaign (empty pane, not the list)', async ({ page, baseURL }) => {
   await login(page, baseURL)
   await openFirstCampaign(page)
-  const campaignId = new URL(page.url()).searchParams.get('campaign')
+  const campaignId = new URL(page.url()).searchParams.get('run')
   expect(campaignId).toBeTruthy()
 
-  await page.goto(`/?campaign=${campaignId}&chapter=99999999`)
+  await page.goto(`/?run=${campaignId}&chapter=99999999`)
   await expect(page.locator('.two-pane')).toBeVisible() // stayed inside the campaign
   await expect(page.getByTestId('empty-main')).toBeVisible()
   await expect(page.getByTestId('chapter-detail')).toHaveCount(0)

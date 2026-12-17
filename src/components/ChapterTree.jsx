@@ -11,7 +11,8 @@ import { isAnon } from '../api/anon.js'
 // detail (rename/delete/party live there); the ▸ caret is the only expand toggle.
 // "+ encounter" / "+ chapter" create an untitled record and open it immediately.
 // Chapterless/dangling encounters render under a synthetic "Unsorted" group.
-export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadKey, selectedId, openChapterId }) {
+// play=false (a module) hides the progress rollup: a module has no play state.
+export default function ChapterTree({ campaignId, play = true, onEdit, onEditChapter, reloadKey, selectedId, openChapterId }) {
   const [chapters, setChapters] = useState(null) // null = loading
   const [encounters, setEncounters] = useState([])
   const [error, setError] = useState(null)
@@ -168,7 +169,7 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
                 className="chapter-caret-btn"
                 aria-expanded={isOpen}
                 aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${g.chapter ? g.chapter.name : 'Unsorted'}`}
-                aria-describedby={g.encounters.length > 0 ? `rollup-${key}` : undefined}
+                aria-describedby={play && g.encounters.length > 0 ? `rollup-${key}` : undefined}
                 onClick={() => toggle(key)}
               >
                 <span className="chapter-caret" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
@@ -185,7 +186,7 @@ export default function ChapterTree({ campaignId, onEdit, onEditChapter, reloadK
                 <span className="chapter-name chapter-name--unsorted">Unsorted</span>
               )}
               {/* Progress rollup (we5k.2.1): always visible, even collapsed. */}
-              {g.encounters.length > 0 && (
+              {play && g.encounters.length > 0 && (
                 <span className="chapter-rollup" id={`rollup-${key}`} data-testid="chapter-rollup">
                   {[
                     `${g.encounters.filter((e) => isDone(e.status)).length}/${g.encounters.length} done`,

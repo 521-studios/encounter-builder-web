@@ -1,0 +1,94 @@
+import { useEffect, useState } from 'react'
+import { api } from '../api/client.js'
+import { errorMessage } from '../api/errors.js'
+import { moduleContext, runContext } from '../context.js'
+
+// oxgu.2: the signed-in landing page. A module is what you write; a run is one
+// group playing it. Nothing here needs a lets-roll game: linking one is a choice
+// on the run (its settings page).
+export default function ModuleList({ onOpen }) {
+  const [data, setData] = useState(null) // { modules, runs } | null while loading
+  const [error, setError] = useState(null)
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    Promise.all([api.modules(), api.runs()])
+      .then(([modules, runs]) => alive && setData({ modules: modules || [], runs: runs || [] }))
+      .catch((e) => alive && setError(errorMessage(e)))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  // Every action opens what it made; a failure stays on this page with its reason.
+  const act = (fn) => async (...args) => {
+    setBusy(true)
+    setError(null)
+    try {
+      onOpen(await fn(...args))
+    } catch (e) {
+      setError(errorMessage(e))
+      setBusy(false)
+    }
+  }
+  const create = act(async () => moduleContext(await api.createModule(name.trim())))
+  const runIt = act(async (m) => runContext(await api.createRun(m.id), m.name))
+
+  if (!data && !error) return <p>Loading your modules…</p>
+  const { modules = [], runs = [] } = data || {}
+  const moduleName = (id) => modules.find((m) => m.id === id)?.name || ''
+  // Two runs of one module both default to its name; their start dates tell them apart.
+  const shared = (r) => runs.filter((x) => x.name === r.name).length > 1
+  const started = (r) => (r.created_at ? ` · started ${new Date(r.created_at).toLocaleDateString()}` : '')
+
+  return (
+    <section className="campaigns modules">
+      <h2>Your modules</h2>
+      <form
+        className="new-module"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name.trim()) create()
+        }}
+      >
+        <input aria-label="new module name" placeholder="Name a new module" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+        <button type="submit" className="primary" disabled={busy || !name.trim()}>Create module</button>
+      </form>
+      {error && <p className="error" role="alert">{error}</p>}
+      {modules.length === 0 ? (
+        <p className="empty">No modules yet. Name one above to start building encounters.</p>
+      ) : (
+        <ul className="campaign-list">
+          {modules.map((m) => (
+            <li key={m.id} className="module-row">
+              <button className="campaign module" onClick={() => onOpen(moduleContext(m))}>{m.name}</button>
+              <button type="button" onClick={() => runIt(m)} disabled={busy} aria-label={`Run ${m.name}`}>Run<span className="wide-only"> this module</span></button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {runs.length > 0 && (
+        <>
+          <h2>Your runs</h2>
+          <ul className="campaign-list">
+            {runs.map((r) => (
+              <li key={r.id}>
+                <button className="campaign run" onClick={() => onOpen(runContext(r, moduleName(r.module_id)))}>
+                  {r.name}
+                  <span className="muted run-meta">
+                    {r.name !== moduleName(r.module_id) && moduleName(r.module_id) ? ` · ${moduleName(r.module_id)}` : ''}
+                    {shared(r) ? started(r) : ''}
+                    {r.lets_roll_game_id ? ' · in Let’s Roll' : ''}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}
