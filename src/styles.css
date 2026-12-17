@@ -119,6 +119,10 @@ button.primary:hover { filter: brightness(1.05); }
   font-weight: 600;
   cursor: pointer;
 }
+/* Phones and touch: a 44px target, as PT gets from its global button rule. */
+@media (max-width: 40rem), (pointer: coarse) {
+  .impersonating button { min-height: 44px; }
+}
 .impersonating button:focus-visible {
   outline-color: #1a1a1a; /* the global --accent ring is 1.39:1 on --gold */
   outline-offset: 2px;
