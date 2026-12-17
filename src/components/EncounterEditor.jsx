@@ -800,7 +800,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
         {tab === 'encounter' && (
           <div role="tabpanel" id="encpanel-encounter" aria-labelledby="enctab-encounter">
             {isAnon() && partyFields}
-            <VariantPicker enc={enc} disabled={released} onPick={(variant) => patch({ variant })} />
+            <VariantPicker enc={enc} play={play} disabled={released} onPick={(variant) => patch({ variant })} />
             {showBudget && (
               <TreasureBudget budget={budget} partyLevel={effectiveParty.level} partySize={effectiveParty.size} hasChallenges={hasChallenges} />
             )}

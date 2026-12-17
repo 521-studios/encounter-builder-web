@@ -45,6 +45,12 @@ export default function EncounterContent({
       return n
     })
 
+  // gql1.4: a run hides other variants' rows (one toggle brings them back,
+  // dimmed); a module, where they're authored, always shows them dimmed.
+  const [showOff, setShowOff] = useState(false)
+  const off = content.filter((c) => !inVariant(content, c, active))
+  const shown = play && !showOff ? content.filter((c) => inVariant(content, c, active)) : content
+
   const creatures = listCreatures(content, (c) => creatureName(c, entryOf)) // 77l2 gear sources
 
   // "Treasure: +1 striking dagger", so a screen reader can tell one row's page field from the next.
@@ -136,7 +142,7 @@ export default function EncounterContent({
 
   return (
     <div className="challenge-list" data-testid="encounter-content">
-      {content.map((c, i) => (
+      {shown.map((c, i) => (
         <div
           key={c.id}
           id={`content-item-${c.id}`}
@@ -166,7 +172,7 @@ export default function EncounterContent({
               title="Drag, or focus and press ↑/↓, to reorder"
               onKeyDown={(e) => {
                 if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return // leave browser/AT shortcuts alone
-                const to = content[e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1]
+                const to = shown[e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1]
                 if (!to) return
                 e.preventDefault()
                 onReorder(c.id, to.id)
@@ -185,12 +191,19 @@ export default function EncounterContent({
           )}
           <div className="challenge-body">
             {editorFor(c)}
-            {!c.treasure?.from_creature && <RowVariants variants={variants} onlyIn={c.only_in} disabled={released} onChange={(only_in) => onSetItem(c.id, { only_in })} />}
+            {!play && !c.treasure?.from_creature && <RowVariants variants={variants} onlyIn={c.only_in} disabled={released} onChange={(only_in) => onSetItem(c.id, { only_in })} />}
           </div>
           <PageCite source={c.source} label={pageLabel(c)} disabled={released} onChange={(source) => onSetItem(c.id, { source })} />
         </div>
       ))}
 
+      {play && off.length > 0 && (
+        <p>
+          <button type="button" className="link" data-testid="toggle-other-variants" aria-expanded={showOff} onClick={() => setShowOff((s) => !s)}>
+            {showOff ? 'Hide other variants' : `Show other variants (${off.length})`}
+          </button>
+        </p>
+      )}
       {!released && (
         <>
           <button type="button" className="add-challenge" data-testid="add-content" onClick={() => dialogRef.current?.showModal()}>

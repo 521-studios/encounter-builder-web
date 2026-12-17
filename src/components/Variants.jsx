@@ -6,6 +6,17 @@ import { VARIANT_KINDS, activeVariant, newVariant, removeVariant } from '../mode
 // VariantsEditor is the Config tab's list of variants plus the PFS bundle count.
 export function VariantsEditor({ enc, disabled, patch }) {
   const variants = enc.variants || []
+  const add = () => patch({ variants: [...variants, newVariant(variants)] })
+  // Opt-in (Devon): nothing new shows until a GM adds a variant.
+  if (!variants.length) {
+    return disabled ? null : (
+      <p className="variants-add">
+        <button type="button" className="link" data-testid="add-variant" onClick={add}>
+          + Variant (subtier, party size or condition)
+        </button>
+      </p>
+    )
+  }
   const set = (i, fields) => patch({ variants: variants.map((v, j) => (j === i ? { ...v, ...fields } : fields.default ? { ...v, default: false } : v)) })
   return (
     <fieldset className="variants" data-testid="variants">
@@ -30,14 +41,19 @@ export function VariantsEditor({ enc, disabled, patch }) {
         </div>
       ))}
       {!disabled && (
-        <button type="button" className="link" data-testid="add-variant" onClick={() => patch({ variants: [...variants, newVariant(variants)] })}>
-          + Variant
-        </button>
+        <p className="variants-add">
+          <button type="button" className="link" data-testid="add-variant" onClick={add}>
+            + Variant
+          </button>
+        </p>
       )}
-      <label className="field">
-        <span>Treasure bundles</span>
-        <input type="number" min="0" aria-label="treasure bundles" value={enc.treasure_bundles || ''} disabled={disabled} onChange={(e) => patch({ treasure_bundles: e.target.value })} />
-      </label>
+      {/* PFS-only, so only once a subtier exists. */}
+      {variants.some((v) => v.kind === 'subtier') && (
+        <label className="field variants-bundles">
+          <span>Treasure bundles</span>
+          <input type="number" min="0" aria-label="treasure bundles" value={enc.treasure_bundles || ''} disabled={disabled} onChange={(e) => patch({ treasure_bundles: e.target.value })} />
+        </label>
+      )}
     </fieldset>
   )
 }
@@ -46,12 +62,12 @@ const label = (v) => v.name || 'Unnamed variant'
 
 // VariantPicker chooses the variant being played: saved per run; in a module it
 // previews (the budget follows it) and isn't saved.
-export function VariantPicker({ enc, disabled, onPick }) {
+export function VariantPicker({ enc, play, disabled, onPick }) {
   const variants = enc.variants || []
   if (!variants.length) return null
   return (
     <label className="field variant-picker">
-      <span>Playing</span>
+      <span>{play ? 'Playing' : 'Preview as'}</span>
       <select aria-label="variant" value={activeVariant(enc)} disabled={disabled} onChange={(e) => onPick(e.target.value)}>
         {variants.map((v) => (
           <option key={v.id} value={v.id}>{label(v)}{v.default ? ' (default)' : ''}</option>
@@ -62,19 +78,20 @@ export function VariantPicker({ enc, disabled, onPick }) {
 }
 
 // RowVariants tags one content row with the variants it plays in; none pressed =
-// every variant. Gear follows its creature, so it shows no tags.
+// every variant. Authoring only: a run shows no tags. Gear follows its creature,
+// so it shows none either.
 export function RowVariants({ variants, onlyIn = [], disabled, onChange }) {
   if (!variants?.length) return null
   const toggle = (id) => onChange(onlyIn.includes(id) ? onlyIn.filter((x) => x !== id) : [...onlyIn, id])
   return (
     <div className="row-variants" role="group" aria-label="appears in variants">
       <span className="muted" aria-hidden="true">In:</span>
+      {!onlyIn.length && <span className="muted">all ·</span>}
       {variants.map((v) => (
         <button key={v.id} type="button" className="chip" aria-pressed={onlyIn.includes(v.id)} disabled={disabled} onClick={() => toggle(v.id)}>
           {label(v)}
         </button>
       ))}
-      {!onlyIn.length && <span className="muted">all</span>}
     </div>
   )
 }
