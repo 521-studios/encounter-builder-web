@@ -82,11 +82,9 @@ button.primary:hover { filter: brightness(1.05); }
   min-width: 0;
 }
 .who button { white-space: nowrap; }
-.who a {
-  color: var(--fg);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
+.who .account { min-width: 0; overflow-wrap: anywhere; }
+.who a { color: var(--fg); }
+.who .as { color: var(--muted); }
 /* Narrow: the email and Sign out go on their own line under the title. */
 @media (max-width: 480px) {
   .who { flex-basis: 100%; justify-content: space-between; }
