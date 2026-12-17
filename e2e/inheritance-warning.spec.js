@@ -12,7 +12,7 @@ test('a chapter detail warns when inherited party values fail to load, and stays
   await createChapter(page, chapterName) // creation reads settings fine (route not yet installed)
 
   // Now fail the campaign SETTINGS GET (leave PUT working, so edits still persist).
-  await page.route('**/api/app/campaigns/*/settings', (route) =>
+  await page.route('**/api/app/modules/*/settings', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
       : route.continue(),
@@ -33,7 +33,7 @@ test('a chapter detail warns when inherited party values fail to load, and stays
   await detail.getByLabel('party level').fill('7')
   await expect(detail.getByTestId('chapter-saved')).toHaveText('Saved')
 
-  await page.unroute('**/api/app/campaigns/*/settings')
+  await page.unroute('**/api/app/modules/*/settings')
   await detail.getByRole('button', { name: 'Close' }).click()
   await deleteChapter(page, chapterName)
 })
