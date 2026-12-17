@@ -1,7 +1,7 @@
 import { useEntries } from './useEntries.js'
 import { treasureValueCp, encounterXp, hazardXp, afflictionXp, awardXp, gameIdsInEncounter } from './budget.js'
 import { encounterThreat, BASE_PARTY } from './pf2eRules.js'
-import { contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, activeEncounter } from './model.js'
+import { contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, activeEncounter, combatXpReplaced } from './model.js'
 
 // useEncounterBudget computes an encounter's treasure value (copper) + difficulty
 // (XP → threat band) against a party level/size, fetching the referenced entries
@@ -47,7 +47,10 @@ export function useEncounterBudget(full, partyLevel, partySize) {
     cp,
     xp,
     awardXp: award,
-    totalXp: xp + award, // advancement XP: combat + non-combat awards
+    // Advancement XP: combat (0 when a ticked resolution replaces it, n4ol) + the
+    // earned awards; the band above stays the fight's.
+    totalXp: (combatXpReplaced(full) ? 0 : xp) + award,
+    combatXpReplaced: combatXpReplaced(full),
     roomType: encounter.room_type || 'combat', // non-combat rooms suppress the band below
     threat,
     canonicalThreat,

@@ -4,7 +4,7 @@
 // without fetching; the TreasureBudget component wires the real fetched entries.
 import { itemPriceCp, creatureLevel, coinsToCp } from '@521studios/pfsrd2-display'
 import { creatureXp, encounterThreat, treasureBudget } from './pf2eRules.js'
-import { treasureMoving, isCustomTreasure, isCombatRoom, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry, activeEncounter } from './model.js'
+import { treasureMoving, isCustomTreasure, isCombatRoom, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry, activeEncounter, combatXpReplaced } from './model.js'
 
 // refGameId: the game_id a monster/treasure ref resolves to — a pristine ref, or
 // a derived (templated/runed) ref's base.game_id.
@@ -198,7 +198,7 @@ export function rollupEncounters(encounters, entryOf, partyFor) {
     const threat = combat ? encounterThreat(xp, size) : null // creatures + hazards, no awards
     const targetGp = combat ? treasureBudget(level, threat, size) : null // null for Trivial / non-combat
     const targetCp = targetGp == null ? 0 : targetGp * 100
-    const encXp = xp + awardXp(enc) // advancement XP includes non-combat awards
+    const encXp = (combatXpReplaced(full) ? 0 : xp) + awardXp(enc) // advancement XP: earned awards; n4ol may replace combat XP
     rows.push({
       id: enc.id,
       name: enc.name,

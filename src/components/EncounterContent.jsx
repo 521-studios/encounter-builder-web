@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant } from '../model.js'
-import { RowVariants } from './Variants.jsx'
+import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant, REWARD_TYPES, FOUGHT } from '../model.js'
+import { RowVariants, TagChips } from './Variants.jsx'
+import { ResolutionEditor } from './Resolutions.jsx'
 import MonsterLine from './MonsterLine.jsx'
 import HazardLine from './HazardLine.jsx'
 import AfflictionLine from './AfflictionLine.jsx'
@@ -33,6 +34,7 @@ export default function EncounterContent({
   play = true,
   variants,
   active = '',
+  ticked = [],
 }) {
   const dialogRef = useRef(null)
   const [dragId, setDragId] = useState(null)
@@ -56,6 +58,14 @@ export default function EncounterContent({
   const [showOff, setShowOff] = useState(false)
   const off = content.filter((c) => !inVariant(content, c, active))
   const shown = play && !showOff ? content.filter((c) => inVariant(content, c, active)) : content
+
+  // n4ol: the outcomes a reward can be earned under, and the rewards still pending.
+  // Fought is built in (521-architect #48), offered only once a resolution row exists.
+  const rows = content.filter((c) => c.type === 'resolution' && inVariant(content, c, active)).map((c) => ({ id: c.id, name: c.resolution?.name || 'Unnamed resolution' }))
+  const outcomes = rows.length ? [{ id: FOUGHT, name: 'Fought' }, ...rows] : []
+  const ticks = ticked.length ? ticked : [FOUGHT]
+  const pending = (c) => Boolean(c.if_resolved?.length) && !c.if_resolved.some((id) => ticks.includes(id))
+  const outcomeNames = (ids) => outcomes.filter((o) => ids.includes(o.id)).map((o) => o.name).join(' or ')
 
   const creatures = listCreatures(content, (c) => creatureName(c, entryOf)) // 77l2 gear sources
 
@@ -139,6 +149,10 @@ export default function EncounterContent({
         return <XPAwardEditor award={c.xp_award} disabled={released} onChange={(a) => onSetItem(c.id, { xp_award: a })} onRemove={() => onRemove(c.id)} />
       case 'reward':
         return <RewardEditor reward={c.reward} disabled={released} siblings={siblings} onOpenEncounter={onOpenEncounter} onChange={(r) => onSetItem(c.id, { reward: r })} onRemove={() => onRemove(c.id)} />
+      case 'resolution':
+        // At the table the outcome is ticked under "How it ended", with its note.
+        if (play) return <p className="muted" data-testid="resolution-readonly">Outcome: {c.resolution?.name || 'Unnamed resolution'}</p>
+        return <ResolutionEditor resolution={c.resolution} disabled={released} onChange={(resolution) => onSetItem(c.id, { resolution })} onRemove={() => onRemove(c.id)} />
       case 'image':
         return <ImageEditor image={c.image} disabled={released} upload={uploadImage} onChange={(image) => onSetItem(c.id, { image })} onRemove={() => onRemove(c.id)} />
       default:
@@ -152,7 +166,7 @@ export default function EncounterContent({
         <div
           key={c.id}
           id={`content-item-${c.id}`}
-          className={`challenge-row${inVariant(content, c, active) ? '' : ' challenge-row--off'}`}
+          className={`challenge-row${inVariant(content, c, active) && !(play && pending(c)) ? '' : ' challenge-row--off'}`}
           data-type={c.type}
           data-off-variant={inVariant(content, c, active) ? undefined : true}
           data-dragging={dragId === c.id || undefined}
@@ -201,6 +215,14 @@ export default function EncounterContent({
               <p className="muted off-variant-cue" data-testid="off-variant-cue">Only in {onlyInNames(c)}</p>
             )}
             {!play && !c.treasure?.from_creature && <RowVariants variants={variants} onlyIn={c.only_in} disabled={released} onChange={(only_in) => onSetItem(c.id, { only_in })} />}
+            {!play && REWARD_TYPES.has(c.type) && (
+              <TagChips label="earned if" prefix="Earned if:" none="always" options={outcomes} selected={c.if_resolved} disabled={released} onChange={(if_resolved) => onSetItem(c.id, { if_resolved })} />
+            )}
+            {play && REWARD_TYPES.has(c.type) && pending(c) && (
+              <p className="pending-reward" data-testid="pending-reward">
+                Pending: earned if {outcomeNames(c.if_resolved) || 'an outcome'}
+              </p>
+            )}
           </div>
           <PageCite source={c.source} label={pageLabel(c)} disabled={released} onChange={(source) => onSetItem(c.id, { source })} />
         </div>
