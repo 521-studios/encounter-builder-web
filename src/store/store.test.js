@@ -160,8 +160,8 @@ test('settings: get is read-through, put writes through', async () => {
 })
 
 // oxgu.2: a run reads its merged encounters from /runs, saves content to the module
-// then play state to the run, and sends release/push/kills to the run; chapters,
-// settings, create and delete always go to the module.
+// then play state to the run, and sends release/push/kills/delete to the run;
+// chapters, settings and create always go to the module.
 test('run context: paths split between the module and the run', async () => {
   registerContext('run:R1', { moduleId: 'M1', runId: 'R1' })
   const calls = stubFetch((url, o) => res(o.method === 'GET' && url.endsWith('/encounters') ? [] : { id: 'e1', name: 'x' }))
@@ -181,7 +181,7 @@ test('run context: paths split between the module and the run', async () => {
     'POST /api/app/modules/M1/encounters',
     'POST /api/app/runs/R1/encounters/e1/release',
     'POST /api/app/runs/R1/encounters/e1/kills',
-    'DELETE /api/app/modules/M1/encounters/e1',
+    'DELETE /api/app/runs/R1/encounters/e1',
     'GET /api/app/modules/M1/chapters',
     'GET /api/app/modules/M1/settings',
   ])

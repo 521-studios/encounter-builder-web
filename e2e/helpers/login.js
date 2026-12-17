@@ -59,9 +59,20 @@ export async function createEncounter(page, name, group) {
   await openTab(page, 'Encounter')
 }
 
+// Reveal the room tools (chapter, room type, exits, map) when they're folded away:
+// ztiq hides them for a one-off encounter in a module with no chapters.
+// The reveal sits on the Config tab, so this leaves Config selected.
+export async function showRoomTools(page) {
+  await page.getByRole('tab', { name: 'Config', exact: true }).click()
+  const reveal = page.getByTestId('show-room-tools')
+  if (await reveal.isVisible()) await reveal.click()
+}
+
 // Switch the open encounter editor to a tab (Config / Encounter / Exits / Room).
 // A room with content opens on Encounter, an empty one on Config (m8z4), so specs pick explicitly.
 export async function openTab(page, label) {
+  const tab0 = page.getByRole('tab', { name: label, exact: true })
+  if (label === 'Config' || !(await tab0.isVisible())) await showRoomTools(page)
   const tab = page.getByRole('tab', { name: label, exact: true })
   await tab.click()
   await expect(tab).toHaveAttribute('aria-selected', 'true')

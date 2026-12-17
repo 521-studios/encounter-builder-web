@@ -58,7 +58,10 @@ const apiBackend = {
       if (!ctxOf(cid).runId) return saved
       return request('PUT', `${playBase(cid)}/${enc(id)}`, { body: input, ...opts })
     },
-    remove: (cid, id, opts = {}) => request('DELETE', `${encBase(cid)}/${enc(id)}`, opts),
+    // A run deletes through /runs so its own release receipt doesn't block it; only
+    // another run's release does. A module deletes on the module.
+    remove: (cid, id, opts = {}) =>
+      request('DELETE', `${ctxOf(cid).runId ? playBase(cid) : encBase(cid)}/${enc(id)}`, opts),
     release: (cid, id, opts = {}) => {
       // force=true releases past the draft→done completeness gate (rvd4); the API
       // reads it off the query string, not the body.
