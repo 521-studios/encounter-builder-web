@@ -159,3 +159,14 @@ test('MonsterLine shows hzg8 override lines and an initiative override in place 
   assert.equal(init.textContent, 'Initiative Stealth +9')
   assert.ok(init.classList.contains('overridden'))
 })
+
+// jxr8: a custom creature (stat block in ref.json, no catalog id) renders its header,
+// not the empty search picker.
+test('MonsterLine renders a custom creature from ref.json', () => {
+  const json = { name: 'Ssalarn', stat_block: { creature_type: { level: 2 }, senses: { perception: { value: 8 } } } }
+  const monster = { ref: { json }, count: 1, nickname: '', adjustment: 'none' }
+  const { container } = render(<MonsterLine monster={monster} entryOf={() => null} onChange={noop} onRemove={noop} />)
+  assert.equal(container.querySelector('.monster-search'), null)
+  assert.match(container.textContent, /Ssalarn/)
+  assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 2')
+})
