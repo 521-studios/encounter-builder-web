@@ -8,6 +8,7 @@ import RemoveButton from './RemoveButton.jsx'
 import CreatureCard from './CreatureCard.jsx'
 import { overridesOf } from '../instanceOverrides.js'
 import LoadoutView from './LoadoutView.jsx'
+import ItemAbilities from './ItemAbilities.jsx'
 
 // One monster row. Before a monster is chosen, a pfsrd2 search picker fills the ref.
 // Once chosen it reads like the book's creature stat header — name (+count), CREATURE
@@ -90,6 +91,7 @@ export default function MonsterLine({ monster, itemId, entryOf, disabled, kills,
         </>
       }
       statView={<MonsterView monster={monster} onChange={onChange} disabled={disabled} />}
+      footer={<ItemAbilities loadout={monster.loadout} />}
     />
   )
 }
