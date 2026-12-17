@@ -32,6 +32,7 @@ export function buildItemRef(baseGameId, stack, name, basePriceCp = null) {
     effect_game_id: s.effect.game_id,
     effect_name: s.effect.name,
     grade: s.grade ?? null,
+    ...(s.form ? { form: s.form } : {}), // a material's shield form, re-sent on reload (7r9w)
     // Copper price of this component (a rune grade, or a scroll/wand's rank price),
     // carried so the treasure budget can value the line without re-fetching
     // eligibility on reload (4den/qeai).

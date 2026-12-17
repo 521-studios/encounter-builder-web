@@ -77,11 +77,16 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
             item: current,
             effectGameId: m.effect_game_id,
             grade: m.grade ?? undefined,
+            // A material re-applies with its shield form and price mode, so the API
+            // re-prices the card as it was composed (7r9w).
+            form: m.form ?? undefined,
+            price: m.price_mode === 'replace-base' ? 'replace' : undefined,
           })
           rebuilt.push({
             effect: { game_id: m.effect_game_id, name: m.effect_name || m.effect_game_id },
             applied: res.applied || m.effect_name || m.effect_game_id, // label for the picker tag + patch attribution
             grade: m.grade ?? null,
+            form: m.form ?? null,
             price_cp: typeof m.price_cp === 'number' ? m.price_cp : null, // persisted component price (4den)
             price_mode: m.price_mode || 'add', // how it combines into the total (qeai); eligibility isn't loaded on rebuild
             item: res.item,
@@ -140,12 +145,15 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   }
 
   // How an applied component prices into the treasure total ({price_cp, price_mode}):
-  // a graded precious material replaces the base price (materialPriceCp); a rune adds
+  // a graded precious material (materialPriceCp) adds to the base price, or replaces
+  // it when the GM ticks the picker's replace box (`price: 'replace'`; Devon, 7r9w); a rune adds
   // its grade price to the base; a scroll/wand spell sets the whole price to the
   // holder's rank variant; a staff is tier-priced by its base variant
   // (Greater/Major/True), so its spells add nothing (76bn).
-  function componentPricing(effectGameId, grade, spellRank, gradePrice) {
-    if (gradePrice) return { price_cp: materialPriceCp(gradePrice, base), price_mode: 'replace-base' }
+  function componentPricing(effectGameId, grade, spellRank, gradePrice, price) {
+    if (gradePrice) {
+      return { price_cp: materialPriceCp(gradePrice, base), price_mode: price === 'replace' ? 'replace-base' : 'add' }
+    }
     if (spellRank == null) return { price_cp: gradePriceCp(effectGameId, grade), price_mode: 'add' }
     if (eligibility?.spells?.holder === 'staff') return { price_cp: 0, price_mode: 'add' }
     return { price_cp: holderRankPriceCp(spellRank), price_mode: 'set' }
@@ -178,8 +186,10 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
 
   // spellRank is set only when applying a spell to a holder (scroll/wand/staff); it
   // switches pricing from additive rune grades to the holder's per-rank variant price.
-  // gradePrice is the chosen /eligible grade_prices row for a graded material (76bn).
-  async function applyEffect(effectGameId, effectName, grade, spellRank = null, gradePrice = null) {
+  // gradePrice is the chosen /eligible grade_prices row for a graded material (76bn);
+  // price is the picker's 'add' | 'replace' for it (7r9w).
+  async function applyEffect(effectGameId, effectName, grade, spellRank = null, gradePrice = null, price = undefined) {
+    const form = gradePrice?.form || undefined
     const currentItem = stack.length ? stack[stack.length - 1].item : base
     setBusy(true)
     setApplyError(null)
@@ -190,6 +200,8 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         item: currentItem,
         effectGameId,
         grade,
+        form,
+        price,
       })
       const next = [
         ...stack,
@@ -197,7 +209,8 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
           effect: { game_id: effectGameId, name: effectName },
           applied: res.applied || effectName, // the resolved label (e.g. "Weapon Potency (+1)")
           grade: grade ?? null,
-          ...componentPricing(effectGameId, grade, spellRank, gradePrice), // price_cp + price_mode (4den/qeai/76bn)
+          form: form ?? null,
+          ...componentPricing(effectGameId, grade, spellRank, gradePrice, price), // price_cp + price_mode (4den/qeai/76bn/7r9w)
           item: res.item,
           patches: res.patches,
         },
@@ -255,7 +268,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
           onNameChange={onNameChange}
           stack={stack}
           loading={busy}
-          onApply={(candidate, { grade, gradePrice }) => applyEffect(candidate.game_id, candidate.name, grade, null, gradePrice)}
+          onApply={(candidate, { grade, gradePrice, price }) => applyEffect(candidate.game_id, candidate.name, grade, null, gradePrice, price)}
           // The spell search row carries `level` = the spell's rank, which prices the
           // scroll/wand by its matching rank variant (qeai).
           onApplySpell={(spell) => applyEffect(spell.game_id, spell.name, undefined, spell.level ?? null)}

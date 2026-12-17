@@ -305,7 +305,7 @@ test('a spell in a staff with no tier variants prices the line at the base entry
   assert.equal(refs.at(-1).price_cp, 23000) // base stat_block.price, not unpriced
 })
 
-test('a graded precious material, picked in the REAL ItemSlotPicker, replaces the base price (76bn)', async () => {
+test('a graded precious material, picked in the REAL ItemSlotPicker, adds to the base price by default (76bn, 7r9w)', async () => {
   const refs = []
   const applied = []
   const LONGSWORD = { name: 'Longsword', type: 'weapon', stat_block: { item_category: 'Weapons', bulk: { value: 1, text: '1' }, price: { value: 1, currency: 'gp' } } }
@@ -336,11 +336,45 @@ test('a graded precious material, picked in the REAL ItemSlotPicker, replaces th
   fireEvent.click(screen.getByRole('radio', { name: /Standard/ }))
   fireEvent.click(screen.getByTestId('apply-grade'))
   await waitFor(() => assert.equal(refs.length, 1))
-  assert.equal(applied[0].grade, 'standard') // /apply ignores ?grade for a material
+  assert.equal(applied[0].grade, 'standard') // /apply prices the card for this grade
   const ref = refs.at(-1)
-  assert.deepEqual([ref.modifications[0].grade, ref.modifications[0].price_mode], ['standard', 'replace-base'])
-  assert.equal(ref.price_cp, 96800) // 880 + 88×max(1,1) = 968 gp, replacing the 1 gp base
+  assert.deepEqual([ref.modifications[0].grade, ref.modifications[0].price_mode], ['standard', 'add'])
+  assert.equal(ref.price_cp, 96900) // 1 gp base + 880 + 88×max(1,1) = 969 gp (Devon: add by default)
   assert.equal(document.activeElement, screen.getByTestId('grade-open')) // focus back on the toggle
+})
+
+test('a material applied with the replace box set replaces the base price and re-applies that way (7r9w)', async () => {
+  const refs = []
+  const applied = []
+  const LONGSWORD = { name: 'Longsword', type: 'weapon', stat_block: { item_category: 'Weapons', bulk: { value: 1 }, price: { value: 1, currency: 'gp' } } }
+  const row = { grade: 'low', name: 'Cold Iron Buckler (Low-Grade)', level: 2, price_cp: 3000, form: 'buckler' }
+  const Picker = ({ onApply }) => (
+    <button data-testid="picker" onClick={() => onApply({ game_id: 'm:cold', name: 'Cold Iron' }, { grade: 'low', gradePrice: row, form: 'buckler', price: 'replace' })}>apply</button>
+  )
+  const deps = makeDeps({
+    api: { entryFull: async () => LONGSWORD, applyItemPost: async () => ({}), templatesGet: async () => ({}), suggestSpells: async () => [] },
+    applyItemEffect: async (args) => {
+      applied.push(args)
+      return { item: LONGSWORD, patches: [], applied: 'Cold Iron' }
+    },
+    SlotPicker: Picker,
+  })
+  render(<ItemComposeView treasure={{ ref: { game_id: 'w:longsword' } }} onChange={(t) => refs.push(t.ref)} deps={deps} />)
+  await screen.findByTestId('card')
+  fireEvent.click(screen.getByTestId('customize-item'))
+  fireEvent.click(await screen.findByTestId('picker'))
+  await waitFor(() => assert.equal(refs.length, 1))
+  assert.deepEqual([applied[0].grade, applied[0].form, applied[0].price], ['low', 'buckler', 'replace'])
+  const ref = refs.at(-1)
+  assert.deepEqual([ref.modifications[0].price_mode, ref.modifications[0].form], ['replace-base', 'buckler'])
+  assert.equal(ref.price_cp, 3000) // the shield form's flat price replaces the 1 gp base
+  cleanup()
+
+  // Reload: the stored modification re-applies with the same form and price mode.
+  applied.length = 0
+  render(<ItemComposeView treasure={{ ref }} onChange={() => {}} deps={deps} />)
+  await waitFor(() => assert.equal(applied.length, 1))
+  assert.deepEqual([applied[0].form, applied[0].price], ['buckler', 'replace'])
 })
 
 test('ItemComposeView preserves per-modification price_cp across reload so the total stays composed (4den)', async () => {
