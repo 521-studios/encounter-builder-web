@@ -4,7 +4,7 @@
 // without fetching; the TreasureBudget component wires the real fetched entries.
 import { itemPriceCp, creatureLevel, coinsToCp } from '@521studios/pfsrd2-display'
 import { creatureXp, encounterThreat, treasureBudget } from './pf2eRules.js'
-import { treasureMoving, isCustomTreasure, isCombatRoom, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards } from './model.js'
+import { treasureMoving, isCustomTreasure, isCombatRoom, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry } from './model.js'
 
 // refGameId: the game_id a monster/treasure ref resolves to — a pristine ref, or
 // a derived (templated/runed) ref's base.game_id.
@@ -124,7 +124,7 @@ export function afflictionXp(afflictions, partyLevel, entryOf) {
       unknown.push(a)
       continue
     }
-    const af = entry.affliction || entry // flat under `affliction`
+    const af = afflictionEntry(entry).affliction || entry // flat under `affliction` (a poison's lifted there)
     if (af.level == null) continue // Varies-level → no XP, deliberately
     xp += creatureXp(af.level, partyLevel, 'none') * (a.count || 1)
   }

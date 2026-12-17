@@ -1,6 +1,6 @@
 import { CreatureSearch } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { gameIdOf } from '../model.js'
+import { gameIdOf, afflictionEntry } from '../model.js'
 import AfflictionView from './AfflictionView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard from './CreatureCard.jsx'
@@ -36,8 +36,8 @@ export default function AfflictionLine({ affliction, entryOf, disabled, onChange
     )
   }
 
-  const entry = entryOf ? entryOf(gameId) : null
-  // The full entry is flat under `affliction` (not stat_block).
+  const entry = afflictionEntry(entryOf ? entryOf(gameId) : null)
+  // The full entry is flat under `affliction` (a poison's is lifted there).
   const af = entry ? entry.affliction || entry : null
   const bookName = entry?.name || ''
   const kind = af ? capitalize(af.affliction_type || 'affliction') : null
