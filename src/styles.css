@@ -476,6 +476,9 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .monster-header-source, .monster-header-init, .monster-header-identity, .monster-header-loading { font-size: 0.85em; color: var(--muted); }
 /* hzg8: a GM-set value reads as changed, like a template's highlight. */
 .monster-header-init.overridden { color: var(--accent); }
+/* 2jz3: what carried items let the creature do, under the stat block. */
+.item-abilities { display: grid; gap: 0.3rem; border-top: 1px solid var(--border); padding-top: 0.4rem; font-size: 0.9em; }
+.item-abilities-head { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .instance-overrides { margin: 0.5rem 0; }
 .instance-overrides-fields, .tweak { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
 .instance-overrides-fields input { flex: 1; min-width: 8rem; }

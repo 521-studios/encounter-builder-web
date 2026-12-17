@@ -8,8 +8,8 @@ import RemoveButton from './RemoveButton.jsx'
 // source. Count > 1 shows as "(N)" in the title. The name doubles as the stat-block
 // toggle (caret). Delete is the standard × in the upper-right corner.
 // The caller supplies the type-specific `levelNode`, `lines` (source/init/loading),
-// and `statView` (the expanded stat block).
-export default function CreatureCard({ entity, bookName, fallbackTitle, label, disabled, onChange, onRemove, levelNode, lines, statView }) {
+// and `statView` (the expanded stat block); `footer` shows under it, expanded or not.
+export default function CreatureCard({ entity, bookName, fallbackTitle, label, disabled, onChange, onRemove, levelNode, lines, statView, footer }) {
   const [showBlock, setShowBlock] = useState(false)
   const [editing, setEditing] = useState(false)
   const set = (fields) => onChange({ ...entity, ...fields })
@@ -68,6 +68,7 @@ export default function CreatureCard({ entity, bookName, fallbackTitle, label, d
         )}
       </div>
       {showBlock && statView}
+      {footer}
     </div>
   )
 }
