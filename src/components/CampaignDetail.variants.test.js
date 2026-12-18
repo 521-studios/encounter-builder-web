@@ -49,6 +49,7 @@ test('run: every encounter plays the default, so the select shows it; picking sa
   await waitFor(() => assert.equal(sel.value, 'Subtier 1-2'))
   fireEvent.change(sel, { target: { value: 'Subtier 3-4' } })
   await waitFor(() => assert.equal(screen.getByTestId('variant-all-note').textContent, 'Subtier 3-4: 2 encounters changed.'))
+  assert.equal(screen.getByTestId('settings-saved').textContent, 'Saved')
   assert.deepEqual(puts.filter(([u]) => u.includes('/runs/')).map(([, v]) => v).sort(), ['ahi', 'bhi'])
   assert.equal(sel.value, 'Subtier 3-4')
 })
@@ -62,6 +63,7 @@ test('run: a failed save shows in the note, not "changed"', async () => {
   fireEvent.change(sel, { target: { value: 'Subtier 3-4' } })
   const note = () => screen.getByTestId('variant-all-note')
   await waitFor(() => assert.equal(note().textContent, 'Subtier 3-4: 1 of 2 encounters saved; 1 failed to save.'))
+  assert.equal(screen.getByTestId('settings-saved').textContent, 'Save failed') // not "Saved" beside the failure
   assert.equal(note().className, 'error')
   assert.deepEqual(errors, ['encounter “A2”'])
 })

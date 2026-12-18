@@ -98,7 +98,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         ? { text: `${name}: ${ok} of ${enc(n)} saved; ${failed} failed to save.`, error: true }
         : { text: `${name}: ${enc(n)} changed.` })
     }
-    setVariantNote({ text: `${name}: saving ${enc(n)}…` })
+    setVariantNote({ text: `${name}: saving ${enc(n)}…`, saving: true })
     for (const [e, variant] of changes) {
       encountersApi.edit(campaign.id, e.id, { ...e, variant }, {
         onSaved: (saved) => { ok++; settle(); onSaved && onSaved(saved) },
@@ -146,11 +146,14 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   const base = resolveParty({ campaign: value })
   const referenceCp = treasureTotalForLevel(base.level, base.size) * 100
 
+  // Design (#215): the header never says "Saved" beside a failed "play every encounter as".
+  const headState = variantNote?.error ? 'error' : variantNote?.saving ? 'saving' : saveState
+
   return (
     <section className="detail campaign-detail" data-testid="campaign-detail">
       <div className="detail-head">
         <h2>{campaign.name}</h2>
-        <span className="save-state muted" data-testid="settings-saved">{SAVE_LABEL[saveState]}</span>
+        <span className={`save-state${headState === 'error' ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{SAVE_LABEL[headState]}</span>
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
       <p className="muted">

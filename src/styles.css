@@ -383,7 +383,7 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .content-add-section-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 
 /* Reward-section content editors (each a card with the standard corner ×). */
-.content-pool, .content-coin, .content-xp, .content-reward, .content-resolution, .content-clue { position: relative; padding-right: 1.5rem; }
+.content-pool, .content-coin, .content-xp, .content-reward, .content-resolution, .content-clue { position: relative; padding-right: 2rem; }
 .content-clue { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
 .content-clue input, .content-clue textarea, .content-clue select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .content-clue p { margin: 0; }
@@ -468,7 +468,7 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .picked { font-weight: 600; }
 /* Book-style creature stat header (name + CREATURE level / source / initiative). */
 .monster-header { display: grid; gap: 0.1rem; font-weight: 400; }
-.monster-header-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding-right: 1.4rem; }
+.monster-header-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding-right: 2rem; }
 .monster-header-name { font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; }
 /* The creature's book name, shown as a line above the source when a custom name is set. */
 .monster-header-realname { font-size: 0.85em; color: var(--muted); font-style: italic; }
@@ -478,7 +478,9 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .monster-edit { justify-self: start; font-size: 0.85em; }
 /* Standard delete control: an × in an item's title bar. Inline by default (sits at the
    end of a header row); .remove-x-abs pins it to a block's upper-right corner. */
-.remove-x { background: none; border: none; padding: 0 0.3rem; color: var(--muted); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+/* fiof: at least 24px everywhere (WCAG 2.5.8); inline-flex centres the × in the box. */
+.remove-x { background: none; border: none; padding: 0 0.3rem; color: var(--muted); font-size: 1.3rem; line-height: 1; cursor: pointer;
+  min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center; }
 .remove-x:hover { color: var(--danger); }
 .remove-x-abs { position: absolute; top: 0.3rem; right: 0.3rem; }
 /* The name doubles as the stat-block toggle: a caret + name, styled as text not a button. */
@@ -666,7 +668,9 @@ button.chapter-name:hover { color: var(--gold); }
 .field-label { font-weight: 500; opacity: 0.9; }
 .text-block { position: relative; display: grid; gap: 0.35rem; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.6rem; }
 /* Leave room for the corner × so a title doesn't run under it. */
-.text-block > .text-block-title, .text-block > .text-block-heading { padding-right: 1.5rem; }
+.text-block > .text-block-heading { padding-right: 2rem; }
+/* fiof: the title input's box (not just its text) stops short of the corner ×. */
+.text-block > .text-block-title { margin-right: 2rem; }
 .text-block-title { font-weight: 600; }
 .text-block-heading { margin: 0; font-size: 1rem; }
 .text-block-actions { display: flex; gap: 0.75rem; }
@@ -934,7 +938,7 @@ button.chapter-name:hover { color: var(--gold); }
 
 /* Richer skill checks (xhwl): successes input, alternative-skill rows, per-degree outcomes. */
 .skill-check { position: relative; }
-.skill-check .skill-check-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding-right: 1.5rem; } /* clear the corner ×; qe3d: gaps between fields */
+.skill-check .skill-check-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding-right: 2rem; } /* clear the corner ×; qe3d: gaps between fields */
 .check-successes { width: 3.5rem; }
 .check-successes-field { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted); font-size: 0.85rem; cursor: help; }
 .check-alts { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.3rem 0 0 1rem; }
@@ -1025,4 +1029,18 @@ h2[tabindex="-1"]:focus { outline: none; }
   .editor .editor-header { position: static; }
   .editor-head { gap: 0.4rem; }
   .tab { padding: 0.4rem 0.55rem; min-height: 44px; }
+}
+
+/* On a phone or touch, 44px like every other EB control. The corner × moves into the
+   corner, and every row or block that keeps clear of it reserves the wider box.
+   At the end of the file, after every rule it overrides. */
+@media (max-width: 40rem), (pointer: coarse) {
+  .remove-x { min-width: 44px; min-height: 44px; }
+  .remove-x-abs { top: 0; right: 0; }
+  :is(.line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line) > .remove-x { top: 0; }
+  .line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line,
+  .content-pool, .content-coin, .content-xp, .content-reward, .content-resolution, .content-clue,
+  .monster-header-top, .text-block > .text-block-heading,
+  .skill-check .skill-check-head { padding-right: 44px; }
+  .text-block > .text-block-title { margin-right: 36px; } /* 44px less the block's own padding */
 }

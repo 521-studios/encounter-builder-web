@@ -228,7 +228,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
         <div role="tabpanel" id="chpanel-config" aria-labelledby="chtab-config">
           <p className="muted">
             Expected party for this chapter. Its encounters inherit these unless they set their
-            own; leave a field empty to inherit from the campaign.
+            own; leave a field empty to inherit from the module.
           </p>
           <PartyFields
             value={value}
