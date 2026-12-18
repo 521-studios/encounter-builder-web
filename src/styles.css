@@ -136,7 +136,7 @@ button.link {
 /* 15ia, vjqt: on a phone or touch, a link-style button is a 44px target like every other button;
    inline-flex keeps its text centred in the taller box. */
 @media (max-width: 40rem), (pointer: coarse) {
-  button.link { min-height: 44px; display: inline-flex; align-items: center; }
+  button.link { min-height: 44px; display: inline-flex; align-items: center; max-width: 100%; }
 }
 
 .campaigns h2, .selected h2 { font-size: 1.25rem; }
