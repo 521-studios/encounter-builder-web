@@ -89,9 +89,11 @@ export function treasureStanding(cp, targetGp, incomplete) {
   return incomplete ? { verdict: null, floor: true } : { verdict: 'low', floor: false }
 }
 
-// hazardXp sums the hazards' XP: a Hazard N contributes the same XP as a Creature N
-// (no elite/weak). Level comes from the indexed entry; a hazard whose level can't be
-// read is returned in `unknown`.
+// hazardXp sums the hazards' XP: a complex Hazard N contributes the same XP as a
+// Creature N (no elite/weak); a simple one a fifth of it (Table 10-14: PL-4 2 ... PL+4
+// 32, kyke). Level and complexity come from the indexed entry; one without a
+// complexity (weather hazards) counts at full XP for now (521-design, 2026-12-17). A hazard whose level can't be read
+// is returned in `unknown`.
 export function hazardXp(hazards, partyLevel, entryOf) {
   let xp = 0
   const unknown = []
@@ -105,7 +107,8 @@ export function hazardXp(hazards, partyLevel, entryOf) {
       unknown.push(h)
       continue
     }
-    xp += creatureXp(lvl, partyLevel, 'none') * (h.count || 1)
+    const simple = /^simple$/i.test(hz.complexity || '')
+    xp += (creatureXp(lvl, partyLevel, 'none') / (simple ? 5 : 1)) * (h.count || 1)
   }
   return { xp, unknown }
 }

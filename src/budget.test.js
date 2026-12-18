@@ -168,6 +168,14 @@ test('hazardXp sums hazard XP like creatures (level from the flat hazard doc, ×
   assert.equal(unknown.length, 0)
 })
 
+test('hazardXp: a simple hazard is worth a fifth of a complex one (kyke)', () => {
+  const of = (complexity, level) => (id) => (id === 'H' ? { hazard: { level, complexity } } : null)
+  const xp = (c, lvl) => hazardXp([{ ref: { game_id: 'H' }, count: 1 }], 2, of(c, lvl)).xp
+  assert.deepEqual([-2, -1, 0, 1, 2, 3, 4, 5, 6].map((l) => xp('Simple', l)), [2, 3, 4, 6, 8, 12, 16, 24, 32])
+  assert.equal(xp('Complex', 2), 40)
+  assert.equal(xp(undefined, 2), 40) // no complexity (weather): full
+})
+
 test('hazardXp reports a hazard whose entry/level cannot be read as unknown', () => {
   const { xp, unknown } = hazardXp([{ ref: { game_id: 'Hazards:missing' }, count: 1 }], 2, entryOf)
   assert.equal(xp, 0)
