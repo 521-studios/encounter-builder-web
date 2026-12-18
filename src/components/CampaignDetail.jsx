@@ -13,18 +13,28 @@ import TreasureRollup from './TreasureRollup.jsx'
 import RunLink from './RunLink.jsx'
 import { ModuleBook } from './PageCite.jsx'
 import { RunVariantAll, setAllVariants } from './Variants.jsx'
+import { api } from '../api/client.js'
 
 // Campaign detail: the base of the expected-party inheritance chain. Set the
 // campaign-wide default party level + PC count (persisted on change, no Save
 // button); chapters and encounters inherit these unless they override. Empty
 // fields fall back to the app default.
-export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError }) {
+// b9wd: what Delete removes, said before the GM confirms.
+const DELETE_CONFIRM = {
+  run: (c) =>
+    `Delete the run "${c.name}"? Its play state (kills, progress, release records) goes for good. ` +
+    `Treasure already released stays with the party, combat already sent stays in Let’s Roll, and the module ${c.moduleName ? `"${c.moduleName}" ` : ''}is kept.`,
+  module: (c) => `Delete the module "${c.name}" with all its chapters and encounters? This can't be undone.`,
+}
+
+export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted }) {
   const [value, setValue] = useState(null) // { party_level, party_size } | null while loading
   const [allChapters, setAllChapters] = useState([]) // for per-encounter inheritance in the rollup
   const [allEncounters, setAllEncounters] = useState([]) // every encounter (campaign-wide rollup)
   const [error, setError] = useState(null)
   const [rollupError, setRollupError] = useState(false) // chapters/encounters list failed — rollup can't be trusted
   const [reloadKey, setReloadKey] = useState(0) // bump to re-fetch the rollup's lists on retry
+  const [deleteError, setDeleteError] = useState(null)
 
   // Autosave via the store's flush layer (rtd8b-2). Settings carry no per-record
   // id, so onSaved stamps campaign.id explicitly — that's the id onSaveError keys
@@ -102,6 +112,22 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     setAllEncounters((es) => es.map((e) => ({ ...e, variant: changes.find(([c]) => c.id === e.id)?.[1] ?? e.variant })))
   }
 
+  async function del() {
+    if (!window.confirm(DELETE_CONFIRM[campaign.kind](campaign))) return
+    setDeleteError(null)
+    try {
+      if (campaign.kind === 'run') await api.deleteRun(campaign.runId)
+      else await api.deleteModule(campaign.moduleId)
+      onDeleted && onDeleted()
+    } catch (e) {
+      setDeleteError(
+        e?.status === 409 && campaign.kind === 'module'
+          ? 'This module still has runs. Delete them first (each run’s settings), then the module.'
+          : errorMessage(e),
+      )
+    }
+  }
+
   if (error && !value) return <p className="error" role="alert">{error}</p>
   if (!value) return <p>Loading…</p>
 
@@ -151,6 +177,15 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         loadError={rollupError}
         onReload={() => setReloadKey((k) => k + 1)}
       />
+      {DELETE_CONFIRM[campaign.kind] && (
+        // ilm8: Delete lives at the bottom, away from Close.
+        <p className="delete-zone">
+          <button type="button" className="link danger" aria-label={`Delete ${campaign.kind} ${campaign.name}`} onClick={del}>
+            Delete {campaign.kind}
+          </button>
+        </p>
+      )}
+      {deleteError && <p className="error" role="alert" data-testid="delete-error">{deleteError}</p>}
     </section>
   )
 }

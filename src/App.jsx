@@ -350,6 +350,10 @@ export default function App() {
                 onClose={backToEmpty}
                 onSaved={onSaved}
                 onSaveError={onSaveError}
+                onDeleted={() => {
+                  setCampaign(null)
+                  backToEmpty()
+                }}
               />
             )}
             {view.kind === 'chapter' && (
