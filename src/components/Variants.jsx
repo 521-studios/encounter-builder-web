@@ -77,6 +77,38 @@ export function VariantPicker({ enc, play, disabled, onPick }) {
   )
 }
 
+// gql1.4.1: a run sets every encounter to one variant by name (PFS picks a subtier
+// once per table). Encounters with no variant of that name, and released ones, keep
+// theirs. onSet(name) does the writes; the select only offers names some encounter has.
+export function RunVariantAll({ encounters, onSet }) {
+  const names = [...new Set(encounters.flatMap((e) => (e.variants || []).map(label)))]
+  if (!names.length) return null
+  // When every encounter with variants plays the same name, show it (Design, #215).
+  const playing = [...new Set(encounters.filter((e) => e.variants?.length).map((e) => {
+    const v = e.variants.find((x) => x.id === activeVariant(e))
+    return v ? label(v) : '' // none picked and no default: nothing shared
+  }))]
+  const current = playing.length === 1 ? playing[0] : ''
+  return (
+    <label className="field variant-picker run-variant-all">
+      <span>Play every encounter as</span>
+      <select aria-label="variant for every encounter" value={current} onChange={(e) => e.target.value && onSet(e.target.value)}>
+        <option value="">choose…</option>
+        {names.map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
+    </label>
+  )
+}
+
+// setAllVariants returns [encounter, variant id] for each unreleased encounter that
+// has a variant named `name` and isn't already playing it.
+export function setAllVariants(encounters, name) {
+  return encounters.flatMap((e) => {
+    const v = (e.variants || []).find((x) => label(x) === name)
+    return v && e.status !== 'released' && activeVariant(e) !== v.id ? [[e, v.id]] : []
+  })
+}
+
 // RowVariants tags one content row with the variants it plays in; none pressed =
 // every variant. Authoring only: a run shows no tags. Gear follows its creature,
 // so it shows none either.

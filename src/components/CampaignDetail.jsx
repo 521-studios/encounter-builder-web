@@ -12,6 +12,7 @@ import PartyFields from './PartyFields.jsx'
 import TreasureRollup from './TreasureRollup.jsx'
 import RunLink from './RunLink.jsx'
 import { ModuleBook } from './PageCite.jsx'
+import { RunVariantAll, setAllVariants } from './Variants.jsx'
 
 // Campaign detail: the base of the expected-party inheritance chain. Set the
 // campaign-wide default party level + PC count (persisted on change, no Save
@@ -68,6 +69,39 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     })
   }
 
+  // gql1.4.1: each changed encounter saves through the editor's own write path.
+  const [variantNote, setVariantNote] = useState(null)
+  function playAllAs(name) {
+    const changes = setAllVariants(allEncounters, name)
+    const n = changes.length
+    const enc = (k) => `${k} ${k === 1 ? 'encounter' : 'encounters'}`
+    if (!n) return setVariantNote({ text: `${name}: every encounter already plays it.` })
+    // Design (#215): the note reports what saved, not what was asked for.
+    let ok = 0
+    let failed = 0
+    let done = false
+    const settle = () => {
+      if (done || ok + failed < n) return
+      done = true
+      setVariantNote(failed
+        ? { text: `${name}: ${ok} of ${enc(n)} saved; ${failed} failed to save.`, error: true }
+        : { text: `${name}: ${enc(n)} changed.` })
+    }
+    setVariantNote({ text: `${name}: saving ${enc(n)}…` })
+    for (const [e, variant] of changes) {
+      encountersApi.edit(campaign.id, e.id, { ...e, variant }, {
+        onSaved: (saved) => { ok++; settle(); onSaved && onSaved(saved) },
+        onError: () => {
+          failed++
+          settle()
+          onSaveError && onSaveError(`encounter “${e.name || 'Untitled encounter'}”`, e.id)
+        },
+      })
+      encountersApi.flush(campaign.id, e.id)
+    }
+    setAllEncounters((es) => es.map((e) => ({ ...e, variant: changes.find(([c]) => c.id === e.id)?.[1] ?? e.variant })))
+  }
+
   if (error && !value) return <p className="error" role="alert">{error}</p>
   if (!value) return <p>Loading…</p>
 
@@ -101,6 +135,10 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
       {campaign.kind === 'module' && <ModuleBook module={campaign} onChange={onCampaignChange} />}
       {campaign.kind === 'run' && <RunLink run={campaign} onChange={onCampaignChange} />}
 
+      {campaign.kind === 'run' && <RunVariantAll encounters={allEncounters} onSet={playAllAs} />}
+      {variantNote && (
+        <p className={variantNote.error ? 'error' : 'muted'} role="status" data-testid="variant-all-note">{variantNote.text}</p>
+      )}
       {campaign.kind === 'run' && <ClueRollup encounters={allEncounters} />}
       <TreasureRollup
         rollup={summary}

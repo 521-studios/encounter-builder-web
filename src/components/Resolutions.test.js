@@ -35,6 +35,16 @@ test('run: a reward is pending until its outcome is ticked', () => {
   assert.equal(screen.queryByTestId('pending-reward'), null)
 })
 
+test('run: the outcome rows themselves are gone (they are ticked under "How it ended")', () => {
+  const { container } = mount({ play: true })
+  assert.equal(container.querySelector('[data-type="resolution"]'), null)
+  assert.equal(screen.queryByRole('button', { name: 'Resolution', hidden: true }), null) // nor offered to add
+  cleanup()
+  const m = mount({ play: false })
+  assert.ok(m.container.querySelector('[data-type="resolution"]'))
+  assert.ok(screen.getByRole('button', { name: 'Resolution', hidden: true }))
+})
+
 test('ticks: hidden without outcomes; ticking adds to the list', () => {
   const { container } = render(<ResolutionTicks enc={{ content: [] }} onChange={() => {}} />)
   assert.equal(container.textContent, '')

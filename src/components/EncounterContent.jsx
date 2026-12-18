@@ -62,8 +62,9 @@ export default function EncounterContent({
   // gql1.4: a run hides other variants' rows (one toggle brings them back,
   // dimmed); a module, where they're authored, always shows them dimmed.
   const [showOff, setShowOff] = useState(false)
-  const off = content.filter((c) => !inVariant(content, c, active))
-  const shown = play && !showOff ? content.filter((c) => inVariant(content, c, active)) : content
+  const off = content.filter((c) => !inVariant(content, c, active) && !(play && c.type === 'resolution'))
+  // A run ticks outcomes under "How it ended", so it drops their authored rows (#209 design nit).
+  const shown = play ? content.filter((c) => c.type !== 'resolution' && (showOff || inVariant(content, c, active))) : content
 
   // n4ol: the outcomes a reward can be earned under, and the rewards still pending.
   // Fought is built in (521-architect #48), offered only once a resolution row exists.
@@ -156,8 +157,6 @@ export default function EncounterContent({
       case 'reward':
         return <RewardEditor reward={c.reward} disabled={released} siblings={siblings} onOpenEncounter={onOpenEncounter} onChange={(r) => onSetItem(c.id, { reward: r })} onRemove={() => onRemove(c.id)} />
       case 'resolution':
-        // At the table the outcome is ticked under "How it ended", with its note.
-        if (play) return <p className="muted" data-testid="resolution-readonly">Outcome: {c.resolution?.name || 'Unnamed resolution'}</p>
         return <ResolutionEditor resolution={c.resolution} disabled={released} onChange={(resolution) => onSetItem(c.id, { resolution })} onRemove={() => onRemove(c.id)} />
       case 'clue':
         if (play) return <ClueCard clue={c.clue} siblings={siblings} selfId={selfId} found={found.includes(c.id)} disabled={released} onFound={(on) => onFound(on ? [...found, c.id] : found.filter((x) => x !== c.id))} />
@@ -255,7 +254,7 @@ export default function EncounterContent({
               <div key={section.label} className="content-add-section">
                 <span className="content-add-section-label">{section.label}</span>
                 <div className="challenge-type-grid">
-                  {section.types.filter((t) => t !== 'image' || uploadImage).map((t) => (
+                  {section.types.filter((t) => (t !== 'image' || uploadImage) && !(play && t === 'resolution')).map((t) => ( // outcomes are authored in the module
                     <button key={t} type="button" className="challenge-type" onClick={() => add(t)}>
                       {CONTENT_TYPE_LABELS[t]}
                     </button>

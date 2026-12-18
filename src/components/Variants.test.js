@@ -2,7 +2,7 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import EncounterContent from './EncounterContent.jsx'
-import { VariantsEditor, VariantPicker } from './Variants.jsx'
+import { VariantsEditor, VariantPicker, RunVariantAll, setAllVariants } from './Variants.jsx'
 
 afterEach(() => cleanup())
 
@@ -90,4 +90,24 @@ test('run: an off-variant row says which variants it is for', () => {
   )
   fireEvent.click(screen.getByTestId('toggle-other-variants'))
   assert.equal(screen.getByTestId('off-variant-cue').textContent, 'Only in Subtier 3-4')
+})
+
+// gql1.4.1: a run sets every encounter to a variant by name.
+test('run: set every encounter to a variant by name', () => {
+  const encs = [
+    { id: 'e1', variants }, // default lo → hi
+    { id: 'e2', variants: [{ id: 'x', name: 'Subtier 3-4' }], variant: 'x' }, // already on it
+    { id: 'e3', variants: [{ id: 'y', name: 'Subtier 3-4' }], status: 'released' }, // released keeps its pick
+    { id: 'e4' }, // no variants
+  ]
+  assert.deepEqual(setAllVariants(encs, 'Subtier 3-4').map(([e, v]) => [e.id, v]), [['e1', 'hi']])
+  const picked = []
+  render(<RunVariantAll encounters={encs} onSet={(n) => picked.push(n)} />)
+  const sel = screen.getByRole('combobox', { name: 'variant for every encounter' })
+  assert.deepEqual([...sel.options].map((o) => o.value), ['', 'Subtier 1-2', 'Subtier 3-4'])
+  fireEvent.change(sel, { target: { value: 'Subtier 3-4' } })
+  assert.deepEqual(picked, ['Subtier 3-4'])
+  cleanup()
+  const { container } = render(<RunVariantAll encounters={[{ id: 'e4' }]} onSet={() => {}} />)
+  assert.equal(container.textContent, '')
 })
