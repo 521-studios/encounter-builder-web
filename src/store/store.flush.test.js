@@ -224,8 +224,8 @@ test('cancel waits for a save already in flight, so a delete after it cannot rac
     return res(null, 204)
   })
   store.encounters.edit('c1', 'e1', rec({ name: 'Late' }), {})
-  const inflight = store.encounters.flush('c1', 'e1') // the PUT is now on the wire
-  await new Promise((r) => setImmediate(r))
+  const inflight = store.encounters.flush('c1', 'e1')
+  while (!release) await new Promise((r) => setTimeout(r, 1)) // the PUT is on the wire (body hashing is async)
   let settled = false
   const cancelled = store.encounters.cancel('c1', 'e1').then(() => { settled = true })
   await new Promise((r) => setImmediate(r))
