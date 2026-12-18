@@ -12,6 +12,7 @@ import PartyFields from './PartyFields.jsx'
 import TreasureRollup from './TreasureRollup.jsx'
 import RunLink from './RunLink.jsx'
 import { ModuleBook } from './PageCite.jsx'
+import { RunVariantAll, setAllVariants } from './Variants.jsx'
 
 // Campaign detail: the base of the expected-party inheritance chain. Set the
 // campaign-wide default party level + PC count (persisted on change, no Save
@@ -68,6 +69,21 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     })
   }
 
+  // gql1.4.1: each changed encounter saves through the editor's own write path.
+  const [variantNote, setVariantNote] = useState(null)
+  function playAllAs(name) {
+    const changes = setAllVariants(allEncounters, name)
+    for (const [e, variant] of changes) {
+      encountersApi.edit(campaign.id, e.id, { ...e, variant }, {
+        onSaved: onSaved,
+        onError: () => onSaveError && onSaveError(`encounter “${e.name || 'Untitled encounter'}”`, e.id),
+      })
+      encountersApi.flush(campaign.id, e.id)
+    }
+    setAllEncounters((es) => es.map((e) => ({ ...e, variant: changes.find(([c]) => c.id === e.id)?.[1] ?? e.variant })))
+    setVariantNote(`${name}: ${changes.length} ${changes.length === 1 ? 'encounter' : 'encounters'} changed.`)
+  }
+
   if (error && !value) return <p className="error" role="alert">{error}</p>
   if (!value) return <p>Loading…</p>
 
@@ -101,6 +117,8 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
       {campaign.kind === 'module' && <ModuleBook module={campaign} onChange={onCampaignChange} />}
       {campaign.kind === 'run' && <RunLink run={campaign} onChange={onCampaignChange} />}
 
+      {campaign.kind === 'run' && <RunVariantAll encounters={allEncounters} onSet={playAllAs} />}
+      {variantNote && <p className="muted" role="status" data-testid="variant-all-note">{variantNote}</p>}
       {campaign.kind === 'run' && <ClueRollup encounters={allEncounters} />}
       <TreasureRollup
         rollup={summary}
