@@ -12,7 +12,7 @@
     "e2e:install": "playwright install --with-deps chromium"
   },
   "dependencies": {
-    "@521studios/pfsrd2-display": "git+https://github.com/521-studios/pfsrd2-display.git#2caa4141f3417366ccd456a36407cbe0ca7ef913",
+    "@521studios/pfsrd2-display": "git+https://github.com/521-studios/pfsrd2-display.git#c4f9cb91cf9be15608b7d2cebe02816297bf89f0",
     "@xyflow/react": "^12.11.3",
     "oidc-client-ts": "^3.1.0",
     "react": "^18.3.1",
