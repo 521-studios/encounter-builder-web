@@ -83,10 +83,16 @@ export function VariantPicker({ enc, play, disabled, onPick }) {
 export function RunVariantAll({ encounters, onSet }) {
   const names = [...new Set(encounters.flatMap((e) => (e.variants || []).map(label)))]
   if (!names.length) return null
+  // When every encounter with variants plays the same name, show it (Design, #215).
+  const playing = [...new Set(encounters.filter((e) => e.variants?.length).map((e) => {
+    const v = e.variants.find((x) => x.id === activeVariant(e))
+    return v ? label(v) : '' // none picked and no default: nothing shared
+  }))]
+  const current = playing.length === 1 ? playing[0] : ''
   return (
-    <label className="field variant-picker">
+    <label className="field variant-picker run-variant-all">
       <span>Play every encounter as</span>
-      <select aria-label="variant for every encounter" value="" onChange={(e) => e.target.value && onSet(e.target.value)}>
+      <select aria-label="variant for every encounter" value={current} onChange={(e) => e.target.value && onSet(e.target.value)}>
         <option value="">choose…</option>
         {names.map((n) => <option key={n} value={n}>{n}</option>)}
       </select>

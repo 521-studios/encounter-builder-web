@@ -499,7 +499,7 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .monster-kills label { display: inline-flex; align-items: center; gap: 0.3rem; }
 /* iefy: the run's tap-at-the-table ticks (killed, clue Found, how it ended) get a 44px target on phones. */
 @media (max-width: 40rem), (pointer: coarse) {
-  .monster-kills label, .content-clue label.check, .resolution-ticks label.check { min-height: 44px; }
+  .monster-kills label, .content-clue label.check, .resolution-ticks label.check, .run-variant-all select { min-height: 44px; }
 }
 .statblock {
   background: var(--card);
