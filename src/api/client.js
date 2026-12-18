@@ -64,9 +64,13 @@ export const api = {
   createModule: (name, opts) => request('POST', '/api/app/modules', { body: { name }, ...opts }),
   // body: { name, source }; source is omit-keeps, null clears (gql1.1).
   updateModule: (id, body, opts) => request('PUT', `/api/app/modules/${enc(id)}`, { body, ...opts }),
+  // b9wd: refused (409) while the module has runs; delete those first.
+  deleteModule: (id, opts) => request('DELETE', `/api/app/modules/${enc(id)}`, opts),
   runs: (opts) => request('GET', '/api/app/runs', opts),
   run: (id, opts) => request('GET', `/api/app/runs/${enc(id)}`, opts),
   createRun: (moduleId, name, opts) => request('POST', '/api/app/runs', { body: { module_id: moduleId, name }, ...opts }),
   // patch: any of { name, lets_roll_game_id, party_id }; "" unlinks.
   updateRun: (id, patch, opts) => request('PUT', `/api/app/runs/${enc(id)}`, { body: patch, ...opts }),
+  // b9wd: the run and its play state; its module stays.
+  deleteRun: (id, opts) => request('DELETE', `/api/app/runs/${enc(id)}`, opts),
 }
