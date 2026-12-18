@@ -214,3 +214,34 @@ test('flush() while a save is in flight waits for it to land (we5k.2.4 markKill)
   assert.equal(puts, 1)
   assert.equal(waited, true)
 })
+
+test('cancel waits for a save already in flight, so a delete after it cannot race the PUT (h1dc)', async () => {
+  let release
+  const order = []
+  stubFetch((url, o) => {
+    order.push(o.method)
+    if (o.method === 'PUT') return new Promise((r) => { release = () => r(res({ ...JSON.parse(o.body), id: 'e1', status: 'draft' })) })
+    return res(null, 204)
+  })
+  store.encounters.edit('c1', 'e1', rec({ name: 'Late' }), {})
+  const inflight = store.encounters.flush('c1', 'e1')
+  while (!release) await new Promise((r) => setTimeout(r, 1)) // the PUT is on the wire (body hashing is async)
+  let settled = false
+  const cancelled = store.encounters.cancel('c1', 'e1').then(() => { settled = true })
+  await new Promise((r) => setImmediate(r))
+  assert.equal(settled, false, 'cancel must not resolve while the PUT is in flight')
+  release()
+  await cancelled
+  await inflight
+  await store.encounters.remove('c1', 'e1')
+  assert.deepEqual(order, ['PUT', 'DELETE'])
+})
+
+test('cancel with nothing in flight resolves at once and drops the pending edit', async () => {
+  const calls = echoPut()
+  store.encounters.edit('c1', 'e1', rec({ name: 'Dropped' }), {})
+  await store.encounters.cancel('c1', 'e1')
+  await store.encounters.flush('c1', 'e1')
+  assert.equal(calls.filter((c) => c.method === 'PUT').length, 0)
+  assert.equal(flushState(encKey('c1', 'e1')), 'saved')
+})

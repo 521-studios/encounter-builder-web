@@ -425,8 +425,10 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
 
   async function del() {
     if (!window.confirm(`Delete encounter "${enc.name || 'Untitled encounter'}"? This can't be undone.`)) return
-    encounters.cancel(campaignId, encounterId) // drop the pending flush; the encounter is going away
     try {
+      // Drop the pending flush (the encounter is going away) and let a save already
+      // in flight land first, or its PUT can reach the API after the DELETE (h1dc).
+      await encounters.cancel(campaignId, encounterId)
       await encounters.remove(campaignId, encounterId)
       onDeleted && onDeleted()
     } catch (e) {

@@ -274,6 +274,9 @@ function flushNow(key) {
   }
   return runFlush(key)
 }
+// Returns the save already in flight (or a resolved promise): it can't be called
+// back, so a caller deleting the record awaits it, or its PUT can land after the
+// DELETE and 404 (h1dc).
 function flushCancel(key) {
   const x = metaOf(key)
   if (x.timer) {
@@ -282,6 +285,7 @@ function flushCancel(key) {
   }
   x.dirty = false
   setFlushState(x, 'saved')
+  return x.saving ? x.inflight : Promise.resolve()
 }
 
 export const store = {
@@ -361,7 +365,8 @@ export const store = {
     // Flush a pending edit now (leaving the editor); safe when nothing is pending.
     flush: (cid, id) => flushNow(encKey(cid, id)),
     // Drop a pending debounced flush without persisting — for callers that take
-    // over the write (release) or make it moot (delete).
+    // over the write (release) or make it moot (delete). Resolves once a save
+    // already in flight has finished; a delete awaits it.
     cancel: (cid, id) => flushCancel(encKey(cid, id)),
   },
   // Chapters have no per-record read (only list), so they pass through — list is
