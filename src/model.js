@@ -396,8 +396,10 @@ export const CONTENT_SECTIONS = [
   { label: 'Text', types: ['markdown', 'box_text', 'image'] },
   { label: 'Challenges', types: ['monster', 'hazard', 'affliction', 'skill_check', 'resolution'] },
   { label: 'Rewards', types: ['pool', 'treasure', 'coin', 'xp_award', 'reward'] },
+  { label: 'Investigation', types: ['clue'] }, // gql1.10
 ]
 export const CONTENT_TYPE_LABELS = {
+  clue: 'Clue',
   markdown: 'Markdown section',
   box_text: 'Box text',
   image: 'Image',
@@ -439,6 +441,8 @@ export function emptyContentItem(type) {
       return { id, type, image: { key: '', caption: '', alt: '' } }
     case 'resolution': // n4ol: an alternative outcome
       return { id, type, resolution: { name: '', note: '', replaces_combat_xp: false } }
+    case 'clue': // gql1.10
+      return { id, type, clue: { name: '', text: '' } }
     default:
       return { id, type }
   }
@@ -586,6 +590,12 @@ export function contentInput(enc) {
         out.push({ id: c.id, type: c.type, resolution: { name: (r.name || '').trim(), note: (r.note || '').trim(), ...(r.replaces_combat_xp ? { replaces_combat_xp: true } : {}) } })
         break
       }
+      case 'clue': {
+        const k = c.clue || {}
+        const check = k.check?.skill ? { skill: k.check.skill.trim(), dc: k.check.dc || 0 } : null
+        out.push({ id: c.id, type: c.type, clue: { name: (k.name || '').trim(), ...(k.text?.trim() ? { text: k.text.trim() } : {}), ...(check ? { check } : {}), ...(k.after?.length ? { after: k.after } : {}) } })
+        break
+      }
       default:
         break
     }
@@ -666,6 +676,7 @@ export function toEncounterInput(enc) {
     treasure_bundles: Math.max(0, Math.round(Number(enc.treasure_bundles) || 0)),
     variant: enc.variant || '',
     resolutions: enc.resolutions || [], // n4ol: the run's ticks (play state)
+    found: enc.found || [], // gql1.10: the run's found clues (play state)
   }
   // Party overrides use the shared clear-encoding: set when overridden, omitted
   // when nil so the full-replace PUT clears back to inherit (encounter -> chapter

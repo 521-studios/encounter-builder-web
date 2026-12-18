@@ -815,6 +815,11 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
             )}
             <EncounterContent
               content={content}
+              selfId={enc.id}
+              chapters={chapters}
+              chapterId={enc.chapter_id}
+              found={enc.found || []}
+              onFound={(found) => patch({ found })}
               entryOf={budget.entryOf}
               released={released}
               siblings={siblingEncounters}
