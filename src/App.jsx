@@ -21,7 +21,7 @@ import { parseLocation, urlFor } from './router.js'
 import { setAnon, isAnon } from './api/anon.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import ModuleList from './components/ModuleList.jsx'
-import { resolveContext, isPlay } from './context.js'
+import { resolveContext, isPlay, runContext } from './context.js'
 import CampaignSwitcher from './components/CampaignSwitcher.jsx'
 import ChapterTree from './components/ChapterTree.jsx'
 import EncounterEditor from './components/EncounterEditor.jsx'
@@ -351,8 +351,12 @@ export default function App() {
                 onSaved={onSaved}
                 onSaveError={onSaveError}
                 onDeleted={() => {
-                  setCampaign(null)
+                  setCampaign(null) // back to the module list, which re-fetches: the deleted one is gone
                   backToEmpty()
+                }}
+                onOpenRun={(r) => {
+                  setCampaign(runContext(r, campaign.name)) // b9wd: a run blocking its module's delete
+                  setView({ kind: 'campaign' })
                 }}
               />
             )}

@@ -59,13 +59,73 @@ test('cancel at the confirm deletes nothing', async () => {
   assert.equal(left, false)
 })
 
-test('module: deletes the module; while runs remain the 409 says to delete them first', async () => {
-  const deletes = stub(409)
+function stubModule({ runs = [], deleteStatus = 204, runsAfter } = {}) {
+  const calls = []
+  let deleted = false
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url).replace(/^.*\/api\/app/, '')
+    calls.push(`${init.method || 'GET'} ${u}`)
+    if (init.method === 'DELETE') {
+      deleted = true
+      return res(deleteStatus === 204 ? null : { error: 'boom' }, deleteStatus)
+    }
+    if (u === '/runs') return res(deleted && runsAfter ? runsAfter : runs)
+    if (u.endsWith('/settings')) return res({ party_level: 1, party_size: 4 })
+    return res([])
+  }
+  return calls
+}
+const tue = { id: 'r1', module_id: 'm1', name: 'Tuesday group' }
+const thu = { id: 'r2', module_id: 'm1', name: 'Thursday group' }
+const other = { id: 'r9', module_id: 'm9', name: 'Other module' }
+
+test('module with runs: no confirm; names each run, and a name opens that run', async () => {
+  const calls = stubModule({ runs: [tue, other, thu] })
+  window.confirm = () => assert.fail('no confirm while runs block the delete')
+  const opened = []
+  mount(mod, { onOpenRun: (r) => opened.push(r.id), onDeleted: () => assert.fail('not deleted') })
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete module Abomination Vaults' }))
+  const line = await screen.findByTestId('delete-blocked')
+  assert.equal(line.textContent, 'Runs still use this module: Tuesday group, Thursday group. Delete them first, then the module.')
+  fireEvent.click(screen.getByRole('button', { name: 'Thursday group' }))
+  assert.deepEqual(opened, ['r2'])
+  assert.ok(!calls.some((c) => c.startsWith('DELETE')))
+})
+
+test('module with no runs: confirm, delete, leave', async () => {
+  const calls = stubModule()
   window.confirm = () => true
   let left = false
   mount(mod, { onDeleted: () => (left = true) })
   fireEvent.click(await screen.findByRole('button', { name: 'Delete module Abomination Vaults' }))
-  await waitFor(() => assert.match(screen.getByTestId('delete-error').textContent, /still has runs\. Delete them first/))
-  assert.deepEqual(deletes, ['/modules/m1'])
-  assert.equal(left, false)
+  await waitFor(() => assert.ok(left))
+  assert.ok(calls.includes('DELETE /modules/m1'))
+})
+
+test('a run started after the check: the 409 names it', async () => {
+  stubModule({ deleteStatus: 409, runsAfter: [tue] })
+  window.confirm = () => true
+  mount(mod, { onDeleted: () => assert.fail('not deleted') })
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete module Abomination Vaults' }))
+  await waitFor(() => assert.match(screen.getByTestId('delete-blocked').textContent, /Tuesday group/))
+})
+
+test('a failed delete (500) shows the error and stays on the page', async () => {
+  stub(500)
+  window.confirm = () => true
+  mount(run, { onDeleted: () => assert.fail('must stay') })
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete run Tuesday group' }))
+  await waitFor(() => assert.ok(screen.getByTestId('delete-error').textContent))
+  assert.ok(screen.getByTestId('campaign-detail'))
+})
+
+test('a network failure shows the error and stays on the page', async () => {
+  globalThis.fetch = async (url, init = {}) => {
+    if (init.method === 'DELETE') throw new TypeError('Failed to fetch')
+    return String(url).endsWith('/settings') ? res({ party_level: 1, party_size: 4 }) : res([])
+  }
+  window.confirm = () => true
+  mount(run, { onDeleted: () => assert.fail('must stay') })
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete run Tuesday group' }))
+  await waitFor(() => assert.ok(screen.getByTestId('delete-error').textContent))
 })

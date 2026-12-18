@@ -27,7 +27,7 @@ const DELETE_CONFIRM = {
   module: (c) => `Delete the module "${c.name}" with all its chapters and encounters? This can't be undone.`,
 }
 
-export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted }) {
+export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted, onOpenRun }) {
   const [value, setValue] = useState(null) // { party_level, party_size } | null while loading
   const [allChapters, setAllChapters] = useState([]) // for per-encounter inheritance in the rollup
   const [allEncounters, setAllEncounters] = useState([]) // every encounter (campaign-wide rollup)
@@ -35,6 +35,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   const [rollupError, setRollupError] = useState(false) // chapters/encounters list failed — rollup can't be trusted
   const [reloadKey, setReloadKey] = useState(0) // bump to re-fetch the rollup's lists on retry
   const [deleteError, setDeleteError] = useState(null)
+  const [blockingRuns, setBlockingRuns] = useState(null) // a module's runs, which must go before it can
 
   // Autosave via the store's flush layer (rtd8b-2). Settings carry no per-record
   // id, so onSaved stamps campaign.id explicitly — that's the id onSaveError keys
@@ -112,19 +113,27 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     setAllEncounters((es) => es.map((e) => ({ ...e, variant: changes.find(([c]) => c.id === e.id)?.[1] ?? e.variant })))
   }
 
+  // A module's runs, fresh: a module with runs can't be deleted (no cascade).
+  const runsOfModule = async () => ((await api.runs()) || []).filter((r) => r.module_id === campaign.moduleId)
+
   async function del() {
-    if (!window.confirm(DELETE_CONFIRM[campaign.kind](campaign))) return
     setDeleteError(null)
+    setBlockingRuns(null)
     try {
+      if (campaign.kind === 'module') {
+        // Ask before the confirm, so the GM never confirms a delete bound to fail.
+        const runs = await runsOfModule()
+        if (runs.length) return setBlockingRuns(runs)
+      }
+      if (!window.confirm(DELETE_CONFIRM[campaign.kind](campaign))) return
       if (campaign.kind === 'run') await api.deleteRun(campaign.runId)
       else await api.deleteModule(campaign.moduleId)
       onDeleted && onDeleted()
     } catch (e) {
-      setDeleteError(
-        e?.status === 409 && campaign.kind === 'module'
-          ? 'This module still has runs. Delete them first (each run’s settings), then the module.'
-          : errorMessage(e),
-      )
+      // A run started between the check and the delete: name it too.
+      const runs = e?.status === 409 && campaign.kind === 'module' ? await runsOfModule().catch(() => []) : []
+      if (runs.length) setBlockingRuns(runs)
+      else setDeleteError(errorMessage(e))
     }
   }
 
@@ -186,6 +195,18 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         </p>
       )}
       {deleteError && <p className="error" role="alert" data-testid="delete-error">{deleteError}</p>}
+      {blockingRuns && (
+        <p className="error" role="alert" data-testid="delete-blocked">
+          Runs still use this module:{' '}
+          {blockingRuns.map((r, i) => (
+            <span key={r.id}>
+              {i > 0 && ', '}
+              <button type="button" className="link" onClick={() => onOpenRun && onOpenRun(r)}>{r.name}</button>
+            </span>
+          ))}
+          . Delete them first, then the module.
+        </p>
+      )}
     </section>
   )
 }
