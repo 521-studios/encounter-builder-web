@@ -201,7 +201,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
           {blockingRuns.map((r, i) => (
             <span key={r.id}>
               {i > 0 && ', '}
-              <button type="button" className="link" onClick={() => onOpenRun && onOpenRun(r)}>{r.name}</button>
+              <button type="button" className="link" onClick={() => onOpenRun && onOpenRun(r)}>{r.name || 'Untitled run'}</button>
             </span>
           ))}
           . Delete them first, then the module.

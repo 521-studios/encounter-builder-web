@@ -76,17 +76,18 @@ function stubModule({ runs = [], deleteStatus = 204, runsAfter } = {}) {
   return calls
 }
 const tue = { id: 'r1', module_id: 'm1', name: 'Tuesday group' }
+const unnamed = { id: 'r3', module_id: 'm1', name: '' }
 const thu = { id: 'r2', module_id: 'm1', name: 'Thursday group' }
 const other = { id: 'r9', module_id: 'm9', name: 'Other module' }
 
 test('module with runs: no confirm; names each run, and a name opens that run', async () => {
-  const calls = stubModule({ runs: [tue, other, thu] })
+  const calls = stubModule({ runs: [tue, other, thu, unnamed] })
   window.confirm = () => assert.fail('no confirm while runs block the delete')
   const opened = []
   mount(mod, { onOpenRun: (r) => opened.push(r.id), onDeleted: () => assert.fail('not deleted') })
   fireEvent.click(await screen.findByRole('button', { name: 'Delete module Abomination Vaults' }))
   const line = await screen.findByTestId('delete-blocked')
-  assert.equal(line.textContent, 'Runs still use this module: Tuesday group, Thursday group. Delete them first, then the module.')
+  assert.equal(line.textContent, 'Runs still use this module: Tuesday group, Thursday group, Untitled run. Delete them first, then the module.')
   fireEvent.click(screen.getByRole('button', { name: 'Thursday group' }))
   assert.deepEqual(opened, ['r2'])
   assert.ok(!calls.some((c) => c.startsWith('DELETE')))
