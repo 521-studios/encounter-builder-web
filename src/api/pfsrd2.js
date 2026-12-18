@@ -53,16 +53,15 @@ export const pfsrd2 = {
   // search: curses + diseases, and poisons (gql1.2.1), which pfsrd2 files as
   // equipment with the poison trait, so they need their own query (a traits filter
   // would drop the curses and diseases). Same result shape as suggestMonsters.
-  suggestAfflictions: async (q, filters = {}, opts = {}) => {
-    const query = (types, extra = {}) => {
-      const params = new URLSearchParams({ q, ...extra })
-      for (const t of types) params.append('type', t)
-      if (filters.levelMin) params.set('level_min', filters.levelMin)
-      if (filters.levelMax) params.set('level_max', filters.levelMax)
-      return request('GET', `/api/pfsrd2/search/suggest/unified?${params.toString()}`, opts)
-    }
-    const [af, poisons] = await Promise.all([query(['curses', 'diseases']), query(['equipment'], { traits: 'poison' })])
-    return [...(af || []), ...(poisons || [])]
+  // agle: one call. affliction=1 keeps equipment to poisons (rows with an
+  // affliction block, data-api #110) and leaves curses/diseases whole.
+  suggestAfflictions: (q, filters = {}, opts = {}) => {
+    const params = new URLSearchParams({ q })
+    for (const t of ['curses', 'diseases', 'equipment']) params.append('type', t)
+    params.set('affliction', '1')
+    if (filters.levelMin) params.set('level_min', filters.levelMin)
+    if (filters.levelMax) params.set('level_max', filters.levelMax)
+    return request('GET', `/api/pfsrd2/search/suggest/unified?${params.toString()}`, opts)
   },
   // Co-occurring trait typeahead for the CreatureSearch trait filter: only traits
   // that still narrow the current (type + selected) set.

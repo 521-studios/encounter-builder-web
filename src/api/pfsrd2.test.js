@@ -150,22 +150,18 @@ test('suggestHazards queries suggest/unified for hazards + weatherhazards', asyn
   assert.match(url, /type=weatherhazards/)
   assert.match(url, /q=spike/)
 })
-test('suggestAfflictions queries curses + diseases, and poison equipment apart (gql1.2.1)', async () => {
-  const calls = []
-  const fetchImpl = async (url) => {
-    calls.push(url)
-    const rows = /type=equipment/.test(url) ? [{ game_id: 'p1', name: 'Spear Frog Poison', type: 'equipment', level: 1 }] : [{ game_id: 'Diseases:1', name: 'Blueblisters', level: 3 }]
-    return ok(rows)
-  }
-  const out = await pfsrd2.suggestAfflictions('blue', {}, { tokenProvider: tok, fetchImpl })
+test('suggestAfflictions is one call: curses, diseases and poison equipment by affliction=1 (agle)', async () => {
+  const fetchImpl = fakeFetch(ok([{ game_id: 'Diseases:1', name: 'Blueblisters', level: 3 }, { game_id: 'p1', name: 'Spear Frog Poison', type: 'equipment', level: 1, save_dc: 15, save_type: 'Fort' }]))
+  const out = await pfsrd2.suggestAfflictions('blue', { levelMin: 1, levelMax: 4 }, { tokenProvider: tok, fetchImpl })
   assert.deepEqual(out.map((r) => r.name), ['Blueblisters', 'Spear Frog Poison'])
-  const [af, poison] = calls
-  assert.match(af, /type=curses/)
-  assert.match(af, /type=diseases/)
-  assert.doesNotMatch(af, /traits=/)
-  assert.match(poison, /type=equipment/)
-  assert.match(poison, /traits=poison/)
-  assert.match(poison, /q=blue/)
+  assert.equal(fetchImpl.calls.length, 1)
+  const url = fetchImpl.calls[0].url
+  for (const t of ['curses', 'diseases', 'equipment']) assert.match(url, new RegExp(`type=${t}`))
+  assert.match(url, /affliction=1/)
+  assert.doesNotMatch(url, /traits=/)
+  assert.match(url, /q=blue/)
+  assert.match(url, /level_min=1/)
+  assert.match(url, /level_max=4/)
 })
 
 test('suggestSpells queries suggest/unified for type=spells', async () => {
