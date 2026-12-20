@@ -53,3 +53,9 @@ test('preprocessWikiLinks resolves [[Target|Alias]], marks action glyphs, reads 
   // A transcluded note (e.g. a creature) reads as its name, or a link when it's a room.
   assert.equal(preprocessWikiLinks('![[Web Lurker]] and ![[A9. Walkway]]', encounters), 'Web Lurker and [A9. Walkway](#eb-encounter-9)')
 })
+
+test('i8dn: a book-code prefix on the link still resolves the room, and only a code is stripped', () => {
+  assert.equal(preprocessWikiLinks('Go to [[AV1-A9. Walkway]].', encounters), 'Go to [AV1-A9. Walkway](#eb-encounter-9).')
+  assert.equal(preprocessWikiLinks('[[AV1-A9. Walkway|the walkway]]', encounters), '[the walkway](#eb-encounter-9)')
+  assert.equal(preprocessWikiLinks('[[Half-A9. Walkway]]', encounters), 'Half-A9. Walkway') // no digits: not a code
+})

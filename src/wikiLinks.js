@@ -29,6 +29,9 @@ function embed(raw) {
   return glyph(target.replace(IMAGE, '')) || ''
 }
 const norm = (s) => (s || '').trim().toLowerCase()
+// i8dn: published module links carry a book-code prefix ("AV1-A9. Walkway") that
+// room names don't. Letters then digits then "-", so "Half-Orc Camp" keeps its name.
+const BOOK_PREFIX = /^[a-z]{1,6}\d{1,3}-/i
 const HREF_PREFIX = '#eb-encounter-'
 
 // Rewrite [[Name]] → [Name](#eb-encounter-<id>) when Name matches an encounter
@@ -45,7 +48,7 @@ export function preprocessWikiLinks(text, encounters) {
       const [first, ...rest] = raw.split('|')
       const target = first.replace(/\\$/, '').split('#')[0].trim()
       const label = rest.join('|').trim() || first.replace(/\\$/, '').trim()
-      const id = byName.get(norm(target))
+      const id = byName.get(norm(target)) || byName.get(norm(target.replace(BOOK_PREFIX, '')))
       return id ? `[${label}](${HREF_PREFIX}${id})` : label
     })
 }
