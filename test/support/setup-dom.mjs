@@ -60,8 +60,10 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const short = (v) => (v instanceof window.Node ? (v.outerHTML ?? v.nodeName) : inspect(v, { depth: 2 }))
 for (const name of ['equal', 'notEqual', 'deepEqual', 'notDeepEqual', 'strictEqual', 'notStrictEqual', 'deepStrictEqual', 'notDeepStrictEqual']) {
   const orig = assert[name]
-  const wrapped = function (actual, expected, message) {
-    if (!(actual instanceof window.Node || expected instanceof window.Node)) return orig.call(this, actual, expected, message)
+  // Forward only the arguments given: Node 26 rejects an explicit undefined message (xmrk).
+  const wrapped = function (actual, expected, ...rest) {
+    const [message] = rest
+    if (!(actual instanceof window.Node || expected instanceof window.Node)) return orig.call(this, actual, expected, ...rest)
     const same = /deep/i.test(name) ? isDeepStrictEqual(actual, expected) : Object.is(actual, expected)
     if (same === name.startsWith('not')) {
       if (message instanceof Error) throw message
