@@ -47,7 +47,8 @@ export function preprocessWikiLinks(text, encounters) {
       // Obsidian escapes the pipe as \| inside tables; [[Room#Heading]] targets Room.
       const [first, ...rest] = raw.split('|')
       const target = first.replace(/\\$/, '').split('#')[0].trim()
-      const label = rest.join('|').trim() || first.replace(/\\$/, '').trim()
+      // i8dn: the shown name reads as printed (no book code); an alias stays as written.
+      const label = rest.join('|').trim() || first.replace(/\\$/, '').trim().replace(BOOK_PREFIX, '')
       const id = byName.get(norm(target)) || byName.get(norm(target.replace(BOOK_PREFIX, '')))
       return id ? `[${label}](${HREF_PREFIX}${id})` : label
     })

@@ -55,7 +55,8 @@ test('preprocessWikiLinks resolves [[Target|Alias]], marks action glyphs, reads 
 })
 
 test('i8dn: a book-code prefix on the link still resolves the room, and only a code is stripped', () => {
-  assert.equal(preprocessWikiLinks('Go to [[AV1-A9. Walkway]].', encounters), 'Go to [AV1-A9. Walkway](#eb-encounter-9).')
+  assert.equal(preprocessWikiLinks('Go to [[AV1-A9. Walkway]].', encounters), 'Go to [A9. Walkway](#eb-encounter-9).')
   assert.equal(preprocessWikiLinks('[[AV1-A9. Walkway|the walkway]]', encounters), '[the walkway](#eb-encounter-9)')
   assert.equal(preprocessWikiLinks('[[Half-A9. Walkway]]', encounters), 'Half-A9. Walkway') // no digits: not a code
+  assert.equal(preprocessWikiLinks('[[AV1-Z9. Nowhere]]', encounters), 'Z9. Nowhere') // unresolved still reads as printed
 })
