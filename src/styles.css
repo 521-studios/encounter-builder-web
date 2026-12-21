@@ -469,7 +469,7 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 /* Book-style creature stat header (name + CREATURE level / source / initiative). */
 .monster-header { display: grid; gap: 0.1rem; font-weight: 400; }
 .monster-header-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding-right: 2rem; }
-.monster-header-name { font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; }
+.monster-header-name { font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; min-width: 0; overflow-wrap: anywhere; } /* an unresolved creature shows its raw id, one unbreakable word */
 /* The creature's book name, shown as a line above the source when a custom name is set. */
 .monster-header-realname { font-size: 0.85em; color: var(--muted); font-style: italic; }
 /* Name/count editors (revealed by the lower-left "edit" link). */
