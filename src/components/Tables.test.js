@@ -43,6 +43,7 @@ test('run: mark a physical roll; a rolled creature row is highlighted, takes kil
   const calls = []
   const kills = []
   const { rerender } = mount({ play: true, rolled: {}, onRolled: (r) => calls.push(r) })
+  assert.equal(screen.getByRole('button', { name: 'mark row 4–6 rolled' }).textContent, 'Mark') // an action, not a status
   fireEvent.click(screen.getByRole('button', { name: 'mark row 4–6 rolled' }))
   assert.equal(calls[0].t1[0].value, 4) // a marked row stores its min
   rerender(
@@ -141,7 +142,10 @@ test('module: switching a row to an item swaps its payload; bad rows warn withou
   ])
   assert.deepEqual(rowProblems([{ min: 1, max: 1.4 }, { min: 1.45, max: 3 }]), ['Rows 1 and 1–3 overlap; a roll of 1 lands on the first.']) // judged as saved
   assert.deepEqual(rowProblems([{ min: 1, max: 4 }, { min: 3, max: 1 }]), ['Row 3–1 runs backwards; no roll lands on it.']) // covers nothing, so no overlap
+  assert.deepEqual(rowProblems([{ min: 9, max: 8 }, { min: 8, max: 9 }]), ['Row 9–8 runs backwards; no roll lands on it.']) // nor when it comes first
+  assert.deepEqual(rowProblems([{ min: 3, max: 6 }, { min: 1, max: 4 }]), ['Rows 3–6 and 1–4 overlap; a roll of 3 lands on the first.'])
+  assert.deepEqual(rowProblems([{ min: 1, max: 5 }, { min: 3, max: 9 }], 'd%'), ['Rows 01–05 and 03–09 overlap; a roll of 3 lands on the first.'])
   cleanup()
-  mount({ play: false, content: [{ ...table, table: { ...table.table, rows: [{ min: 1, max: 4 }, { min: 3, max: 6 }] } }] })
-  assert.equal(screen.getByRole('status').textContent, 'Rows 1–4 and 3–6 overlap; a roll of 3 lands on the first.')
+  mount({ play: false, content: [{ ...table, table: { ...table.table, die: 'd%', rows: [{ min: 1, max: 4 }, { min: 3, max: 6 }] } }] })
+  assert.equal(screen.getByRole('status').textContent, 'Rows 01–04 and 03–06 overlap; a roll of 3 lands on the first.')
 })

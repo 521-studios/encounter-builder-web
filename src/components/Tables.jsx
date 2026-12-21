@@ -96,8 +96,8 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
           </li>
         ))}
       </ol>
-      {rowProblems(rows, table.die).map((p) => (
-        <p key={p} className="error" role="status">
+      {rowProblems(rows, table.die).map((p, i) => (
+        <p key={i} className="error" role="status">
           {p}
         </p>
       ))}
