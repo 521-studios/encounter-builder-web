@@ -45,6 +45,7 @@ export function useEntries(ids) {
 
   return {
     entryOf: (g) => cache.current[g] || null,
+    failedOf: (g) => failed.current.has(g), // this id's fetch errored (not merely loading)
     loading: ids.some((g) => !(g in cache.current) && !failed.current.has(g)),
     failedCount: ids.filter((g) => failed.current.has(g)).length,
     onRetry: () => {

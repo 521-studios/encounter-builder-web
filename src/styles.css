@@ -488,6 +488,7 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .monster-expand:hover { color: var(--accent); }
 .monster-header-level { font-weight: 700; white-space: nowrap; color: var(--gold); }
 .monster-header-source, .monster-header-init, .monster-header-identity, .monster-header-loading { font-size: 0.85em; color: var(--muted); }
+.entry-failed-id { overflow-wrap: anywhere; } /* a failed lookup names its raw id, one unbreakable word */
 /* hzg8: a GM-set value reads as changed, like a template's highlight. */
 .monster-header-init.overridden { color: var(--accent); }
 /* 2jz3: what carried items let the creature do, under the stat block. */

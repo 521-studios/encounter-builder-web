@@ -823,6 +823,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
               found={enc.found || []}
               onFound={(found) => patch({ found })}
               entryOf={budget.entryOf}
+              entryFailed={budget.failedOf}
+              onRetryEntries={budget.onRetry}
               released={released}
               siblings={siblingEncounters}
               onOpenEncounter={onOpenEncounter}

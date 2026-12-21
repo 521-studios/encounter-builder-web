@@ -3,14 +3,14 @@ import { pfsrd2 } from '../api/pfsrd2.js'
 import { gameIdOf, afflictionEntry } from '../model.js'
 import AfflictionView from './AfflictionView.jsx'
 import RemoveButton from './RemoveButton.jsx'
-import CreatureCard from './CreatureCard.jsx'
+import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
 
 // One affliction row — the encounter's SEPARATE "add affliction" slot (its own thing,
 // not the monster/hazard search). Before an affliction is chosen, a pfsrd2 search over
 // curses + diseases fills the ref. Once chosen it reads like an affliction header —
 // name (+count) and "Curse N" / "Disease N" (or a level_text like "Varies") — over
 // count / stat block / remove. Reuses the library CreatureSearch and AfflictionView.
-export default function AfflictionLine({ affliction, entryOf, disabled, onChange, onRemove }) {
+export default function AfflictionLine({ affliction, entryOf, entryFailed, onRetry, disabled, onChange, onRemove }) {
   const set = (fields) => onChange({ ...affliction, ...fields })
   const gameId = gameIdOf(affliction)
 
@@ -40,6 +40,7 @@ export default function AfflictionLine({ affliction, entryOf, disabled, onChange
   // The full entry is flat under `affliction` (a poison's is lifted there).
   const af = entry ? entry.affliction || entry : null
   const bookName = entry?.name || ''
+  const failed = entry == null && Boolean(entryFailed?.(gameId))
   const kind = af ? capitalize(af.affliction_type || 'affliction') : null
   const levelLabel = af ? (af.level != null ? `${kind} ${af.level}` : af.level_text ? `${kind} ${af.level_text}` : kind) : null
 
@@ -47,7 +48,7 @@ export default function AfflictionLine({ affliction, entryOf, disabled, onChange
     <CreatureCard
       entity={affliction}
       bookName={bookName}
-      fallbackTitle={gameId}
+      fallbackTitle={entry == null ? pendingTitle('affliction', failed) : gameId}
       label="affliction"
       disabled={disabled}
       onChange={onChange}
@@ -57,7 +58,7 @@ export default function AfflictionLine({ affliction, entryOf, disabled, onChange
           <span className="monster-header-level" data-testid="affliction-header-level">{levelLabel}</span>
         )
       }
-      lines={entry == null && <div className="muted monster-header-loading">Loading…</div>}
+      lines={entry == null && <EntryPending gameId={gameId} failed={failed} onRetry={onRetry} />}
       statView={<AfflictionView gameId={gameId} />}
     />
   )

@@ -3,7 +3,7 @@ import { pfsrd2 } from '../api/pfsrd2.js'
 import { gameIdOf } from '../model.js'
 import HazardView from './HazardView.jsx'
 import RemoveButton from './RemoveButton.jsx'
-import CreatureCard from './CreatureCard.jsx'
+import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
 
 // One hazard row — the encounter's SEPARATE "add hazard" slot (not the monster
 // search). Before a hazard is chosen, a pfsrd2 search over hazards + weather hazards
@@ -11,7 +11,7 @@ import CreatureCard from './CreatureCard.jsx'
 // name (+count for e.g. 2 Web Lurker Nooses) and HAZARD level — over count / stat
 // block / remove. Reuses the library CreatureSearch (a generic typeahead) pointed at
 // the hazard search, and HazardView for the stat block.
-export default function HazardLine({ hazard, entryOf, disabled, onChange, onRemove }) {
+export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disabled, onChange, onRemove }) {
   const set = (fields) => onChange({ ...hazard, ...fields })
   const gameId = gameIdOf(hazard)
 
@@ -41,6 +41,7 @@ export default function HazardLine({ hazard, entryOf, disabled, onChange, onRemo
 
   const entry = entryOf ? entryOf(gameId) : null
   const bookName = entry?.name || ''
+  const failed = entry == null && Boolean(entryFailed?.(gameId))
   // The full entry is flat under `hazard` (not stat_block); level lives there.
   const level = entry ? (entry.hazard || entry).level : undefined
 
@@ -48,7 +49,7 @@ export default function HazardLine({ hazard, entryOf, disabled, onChange, onRemo
     <CreatureCard
       entity={hazard}
       bookName={bookName}
-      fallbackTitle={gameId}
+      fallbackTitle={entry == null ? pendingTitle('hazard', failed) : gameId}
       label="hazard"
       disabled={disabled}
       onChange={onChange}
@@ -58,7 +59,7 @@ export default function HazardLine({ hazard, entryOf, disabled, onChange, onRemo
           <span className="monster-header-level" data-testid="hazard-header-level">HAZARD {level}</span>
         )
       }
-      lines={entry == null && <div className="muted monster-header-loading">Loading…</div>}
+      lines={entry == null && <EntryPending gameId={gameId} failed={failed} onRetry={onRetry} />}
       statView={<HazardView gameId={gameId} />}
     />
   )
