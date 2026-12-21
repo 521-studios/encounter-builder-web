@@ -48,3 +48,10 @@ test('AfflictionLine reads a poison (equipment) as "Poison N"', () => {
   assert.match(container.textContent, /Spear Frog Poison/)
   assert.equal(screen.getByTestId('affliction-header-level').textContent, 'Poison 1')
 })
+
+test('7bru: an affliction line cites its source and page, like a creature line', () => {
+  const sourced = { ...disease, sources: [{ name: 'Player Core 2', page: 292, type: 'source' }] }
+  const affliction = { ref: { game_id: 'x' }, count: 1, nickname: '' }
+  const { container } = render(<AfflictionLine affliction={affliction} entryOf={() => sourced} onChange={noop} onRemove={noop} />)
+  assert.equal(container.querySelector('.monster-header-source').textContent, 'Player Core 2 292')
+})

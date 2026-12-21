@@ -4,6 +4,7 @@ import { gameIdOf } from '../model.js'
 import HazardView from './HazardView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
+import { citation } from '../creatureHeader.js'
 
 // One hazard row — the encounter's SEPARATE "add hazard" slot (not the monster
 // search). Before a hazard is chosen, a pfsrd2 search over hazards + weather hazards
@@ -59,7 +60,13 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
           <span className="monster-header-level" data-testid="hazard-header-level">HAZARD {level}</span>
         )
       }
-      lines={entry == null && <EntryPending gameId={gameId} what={hazard.nickname?.trim() || 'hazard'} failed={failed} onRetry={onRetry} />}
+      lines={
+        entry == null ? (
+          <EntryPending gameId={gameId} what={hazard.nickname?.trim() || 'hazard'} failed={failed} onRetry={onRetry} />
+        ) : (
+          citation(entry.sources) && <div className="monster-header-source">{citation(entry.sources)}</div>
+        )
+      }
       statView={<HazardView gameId={gameId} />}
     />
   )

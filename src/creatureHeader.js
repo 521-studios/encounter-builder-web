@@ -42,11 +42,17 @@ export function creatureHeader(entry, monster = {}) {
   // Mirror the library's shape tolerance (creatureLevel: entry.stat_block || entry),
   // so this works whether the source is a full entry or a bare creature.
   const sb = c.stat_block || c
-  const src = (sb.sources || c.sources || [])[0]
-  const source = src && src.name ? `${src.name}${src.page != null ? ` ${src.page}` : ''}` : null
+  const source = citation(sb.sources || c.sources)
 
   const perc = sb.senses?.perception?.value
   const initiative = typeof perc === 'number' ? `Perception ${perc >= 0 ? '+' : ''}${perc}` : null
 
   return { level, source, initiative }
+}
+
+// The book + page of an element's first source ("Bestiary 102"), or null. 7bru: hazard
+// and affliction lines cite their source like a creature line does.
+export function citation(sources) {
+  const src = (sources || [])[0]
+  return src && src.name ? `${src.name}${src.page != null ? ` ${src.page}` : ''}` : null
 }
