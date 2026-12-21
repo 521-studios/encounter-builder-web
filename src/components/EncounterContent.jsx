@@ -21,6 +21,8 @@ import { PoolHeaderEditor, CoinEditor, XPAwardEditor, RewardEditor, ImageEditor 
 export default function EncounterContent({
   content,
   entryOf,
+  entryFailed,
+  onRetryEntries,
   released,
   siblings,
   onOpenEncounter,
@@ -101,11 +103,11 @@ export default function EncounterContent({
   const editorFor = (c) => {
     switch (c.type) {
       case 'monster':
-        return <MonsterLine monster={c.monster} itemId={c.id} kills={kills} onKill={onKill} entryOf={entryOf} disabled={released} onChange={(m) => onSetItem(c.id, { monster: m })} onRemove={() => onRemove(c.id)} onAddToTreasure={onAddLoadoutToTreasure} />
+        return <MonsterLine monster={c.monster} itemId={c.id} kills={kills} onKill={onKill} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(m) => onSetItem(c.id, { monster: m })} onRemove={() => onRemove(c.id)} onAddToTreasure={onAddLoadoutToTreasure} />
       case 'hazard':
-        return <HazardLine hazard={c.monster} entryOf={entryOf} disabled={released} onChange={(h) => onSetItem(c.id, { monster: h })} onRemove={() => onRemove(c.id)} />
+        return <HazardLine hazard={c.monster} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(h) => onSetItem(c.id, { monster: h })} onRemove={() => onRemove(c.id)} />
       case 'affliction':
-        return <AfflictionLine affliction={c.monster} entryOf={entryOf} disabled={released} onChange={(a) => onSetItem(c.id, { monster: a })} onRemove={() => onRemove(c.id)} />
+        return <AfflictionLine affliction={c.monster} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(a) => onSetItem(c.id, { monster: a })} onRemove={() => onRemove(c.id)} />
       case 'skill_check':
         return <SkillCheckEditor value={c.skill_check} disabled={released} siblings={siblings} onOpenEncounter={onOpenEncounter} onChange={(s) => onSetItem(c.id, { skill_check: s })} onRemove={() => onRemove(c.id)} />
       case 'markdown':

@@ -9,6 +9,26 @@ import RemoveButton from './RemoveButton.jsx'
 // toggle (caret). Delete is the standard × in the upper-right corner.
 // The caller supplies the type-specific `levelNode`, `lines` (source/init/loading),
 // and `statView` (the expanded stat block); `footer` shows under it, expanded or not.
+// A picked line whose catalog entry hasn't arrived: the title says so in words (never
+// the raw game_id), and a failed fetch says which id failed, muted, with a retry.
+export function pendingTitle(noun, failed) {
+  return failed ? `Couldn't load this ${noun}` : `Loading ${noun}…`
+}
+export function EntryPending({ gameId, what, failed, onRetry }) {
+  if (!failed) return null
+  return (
+    <div className="muted monster-header-loading" data-testid="entry-failed">
+      <span className="entry-failed-id">{gameId}</span>
+      {onRetry && (
+        <>
+          {' '}
+          <button type="button" className="link" aria-label={`Retry loading ${what}`} onClick={onRetry}>Retry</button>
+        </>
+      )}
+    </div>
+  )
+}
+
 export default function CreatureCard({ entity, bookName, fallbackTitle, label, disabled, onChange, onRemove, levelNode, lines, statView, footer }) {
   const [showBlock, setShowBlock] = useState(false)
   const [editing, setEditing] = useState(false)

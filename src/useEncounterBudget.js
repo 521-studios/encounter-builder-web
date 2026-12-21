@@ -12,7 +12,7 @@ export function useEncounterBudget(full, partyLevel, partySize) {
   // Entries for every row (other variants' rows still render); totals for the
   // active variant only (gql1.4).
   const ids = gameIdsInEncounter(full)
-  const { entryOf, loading, failedCount, onRetry } = useEntries(ids)
+  const { entryOf, failedOf, loading, failedCount, onRetry } = useEntries(ids)
   const encounter = activeEncounter(full)
 
   const { cp, unpriced } = treasureValueCp(contentTreasure(encounter), contentCurrency(encounter), entryOf)
@@ -44,6 +44,7 @@ export function useEncounterBudget(full, partyLevel, partySize) {
 
   return {
     entryOf, // shared with the monster lines so each creature's entry is fetched once
+    failedOf,
     cp,
     xp,
     awardXp: award,

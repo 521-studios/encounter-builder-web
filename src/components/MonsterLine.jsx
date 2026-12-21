@@ -5,7 +5,7 @@ import { gameIdOf } from '../model.js'
 import { creatureHeader } from '../creatureHeader.js'
 import MonsterView from './MonsterView.jsx'
 import RemoveButton from './RemoveButton.jsx'
-import CreatureCard from './CreatureCard.jsx'
+import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
 import { overridesOf } from '../instanceOverrides.js'
 import LoadoutView from './LoadoutView.jsx'
 import ItemAbilities from './ItemAbilities.jsx'
@@ -15,7 +15,7 @@ import ItemAbilities from './ItemAbilities.jsx'
 // level, source book + page, Perception-based initiative — via the shared CreatureCard.
 // kills/onKill (we5k.2.4): once the encounter is past prepared, each creature of the
 // line gets a "killed" toggle, keyed "<itemId>:<n>" like the lets-roll push.
-export default function MonsterLine({ monster, itemId, entryOf, disabled, kills, onKill, onChange, onRemove }) {
+export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onRetry, disabled, kills, onKill, onChange, onRemove }) {
   const set = (fields) => onChange({ ...monster, ...fields })
   const gameId = gameIdOf(monster) // pristine game_id, or a templated ref's base.game_id
 
@@ -50,6 +50,8 @@ export default function MonsterLine({ monster, itemId, entryOf, disabled, kills,
   // base entry, which gameIdsInEncounter never prefetches for a derived ref.
   const snapshot = monster.ref?.json || null
   const hdr = creatureHeader(entry, monster)
+  const pending = entry == null && snapshot == null
+  const failed = pending && Boolean(entryFailed?.(gameId))
   const bookName = entry?.name || snapshot?.name || snapshot?.stat_block?.name || ''
   // hzg8: GM overrides with no slot in the creature data show as lines; an initiative
   // override replaces the Perception-based line.
@@ -62,7 +64,7 @@ export default function MonsterLine({ monster, itemId, entryOf, disabled, kills,
     <CreatureCard
       entity={monster}
       bookName={bookName}
-      fallbackTitle={gameId || 'custom creature'}
+      fallbackTitle={pending ? pendingTitle('creature', failed) : gameId || 'custom creature'}
       label="monster"
       disabled={disabled}
       onChange={onChange}
@@ -85,7 +87,7 @@ export default function MonsterLine({ monster, itemId, entryOf, disabled, kills,
               Initiative {initOverride || hdr.initiative}
             </div>
           )}
-          {entry == null && snapshot == null && <div className="muted monster-header-loading">Loading…</div>}
+          {pending && <EntryPending gameId={gameId} what={monster.nickname?.trim() || 'creature'} failed={failed} onRetry={onRetry} />}
           <Equipment loadout={monster.loadout || []} disabled={disabled} onChange={(loadout) => onChange({ ...monster, loadout })} />
           {onKill && <KillToggles name={bookName || gameId} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
         </>

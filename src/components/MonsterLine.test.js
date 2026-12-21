@@ -66,10 +66,23 @@ test('MonsterLine reads a templated monster from its ref.json snapshot (no Loadi
   assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 2') // snapshot level
 })
 
-test('MonsterLine still shows Loading… for a pristine ref whose base entry has not loaded', () => {
+test('MonsterLine says it is loading, not the raw id, for a pristine ref whose base entry has not loaded', () => {
   const monster = { ref: { game_id: 'Monsters:99' }, count: 1, nickname: '', adjustment: 'none' }
   const { container } = render(<MonsterLine monster={monster} entryOf={entryOf} onChange={noop} onRemove={noop} />)
-  assert.match(container.textContent, /Loading…/) // no entry, no snapshot → genuinely loading
+  assert.match(container.textContent, /Loading creature…/) // no entry, no snapshot → genuinely loading
+  assert.doesNotMatch(container.textContent, /Monsters:99/)
+})
+
+test('MonsterLine: a failed lookup says so, names the id muted, and retries', () => {
+  let retried = 0
+  const monster = { ref: { game_id: 'Monsters:99' }, count: 1, nickname: '', adjustment: 'none' }
+  const { container } = render(
+    <MonsterLine monster={monster} entryOf={entryOf} entryFailed={(g) => g === 'Monsters:99'} onRetry={() => retried++} onChange={noop} onRemove={noop} />,
+  )
+  assert.match(container.textContent, /Couldn't load this creature/)
+  assert.equal(container.querySelector('.entry-failed-id').textContent, 'Monsters:99')
+  fireEvent.click(screen.getByRole('button', { name: 'Retry loading creature' }))
+  assert.equal(retried, 1)
 })
 
 test('MonsterLine falls back to snapshot.stat_block.name when the snapshot has no top-level name', () => {
@@ -111,7 +124,8 @@ test('MonsterLine: a nickname does not flash as a real-name line while the entry
   const monster = { ref: { game_id: 'Monsters:99' }, count: 1, nickname: 'Chief', adjustment: 'none' }
   const { container } = render(<MonsterLine monster={monster} entryOf={entryOf} onChange={noop} onRemove={noop} />)
   assert.equal(container.querySelector('.monster-header-realname'), null) // no real-name line while loading
-  assert.match(container.textContent, /Loading…/)
+  assert.match(container.textContent, /Chief/) // the stored name stands in while loading
+  assert.doesNotMatch(container.textContent, /Monsters:99/)
 })
 
 test('MonsterLine: the edit link reveals a name field that writes the nickname', () => {
