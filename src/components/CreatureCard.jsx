@@ -14,7 +14,7 @@ import RemoveButton from './RemoveButton.jsx'
 export function pendingTitle(noun, failed) {
   return failed ? `Couldn't load this ${noun}` : `Loading ${noun}…`
 }
-export function EntryPending({ gameId, failed, onRetry }) {
+export function EntryPending({ gameId, what, failed, onRetry }) {
   if (!failed) return null
   return (
     <div className="muted monster-header-loading" data-testid="entry-failed">
@@ -22,7 +22,7 @@ export function EntryPending({ gameId, failed, onRetry }) {
       {onRetry && (
         <>
           {' '}
-          <button type="button" className="link" onClick={onRetry}>Retry</button>
+          <button type="button" className="link" aria-label={`Retry loading ${what}`} onClick={onRetry}>Retry</button>
         </>
       )}
     </div>

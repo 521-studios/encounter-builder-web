@@ -87,7 +87,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
               Initiative {initOverride || hdr.initiative}
             </div>
           )}
-          {pending && <EntryPending gameId={gameId} failed={failed} onRetry={onRetry} />}
+          {pending && <EntryPending gameId={gameId} what={monster.nickname?.trim() || 'creature'} failed={failed} onRetry={onRetry} />}
           <Equipment loadout={monster.loadout || []} disabled={disabled} onChange={(loadout) => onChange({ ...monster, loadout })} />
           {onKill && <KillToggles name={bookName || gameId} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
         </>

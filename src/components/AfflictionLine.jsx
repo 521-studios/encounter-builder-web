@@ -58,7 +58,7 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
           <span className="monster-header-level" data-testid="affliction-header-level">{levelLabel}</span>
         )
       }
-      lines={entry == null && <EntryPending gameId={gameId} failed={failed} onRetry={onRetry} />}
+      lines={entry == null && <EntryPending gameId={gameId} what={affliction.nickname?.trim() || 'affliction'} failed={failed} onRetry={onRetry} />}
       statView={<AfflictionView gameId={gameId} />}
     />
   )

@@ -81,7 +81,7 @@ test('MonsterLine: a failed lookup says so, names the id muted, and retries', ()
   )
   assert.match(container.textContent, /Couldn't load this creature/)
   assert.equal(container.querySelector('.entry-failed-id').textContent, 'Monsters:99')
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Retry loading creature' }))
   assert.equal(retried, 1)
 })
 

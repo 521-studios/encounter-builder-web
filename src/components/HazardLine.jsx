@@ -59,7 +59,7 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
           <span className="monster-header-level" data-testid="hazard-header-level">HAZARD {level}</span>
         )
       }
-      lines={entry == null && <EntryPending gameId={gameId} failed={failed} onRetry={onRetry} />}
+      lines={entry == null && <EntryPending gameId={gameId} what={hazard.nickname?.trim() || 'hazard'} failed={failed} onRetry={onRetry} />}
       statView={<HazardView gameId={gameId} />}
     />
   )
