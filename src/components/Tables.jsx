@@ -33,7 +33,7 @@ const kind = (row) => (row.monster ? 'creature' : row.treasure ? 'item' : 'text'
 // rowProblems names rows the API would refuse (it then won't save the encounter).
 export function rowProblems(rows) {
   const out = []
-  const n = (v) => Number(v) || 0
+  const n = (v) => Math.round(Number(v) || 0) // as contentInput saves them
   ;(rows || []).forEach((r, i) => {
     if (n(r.min) > n(r.max)) out.push(`Row ${i + 1} runs backwards (${r.min}–${r.max}).`)
     for (let j = 0; j < i; j++) if (n(r.min) <= n(rows[j].max) && n(rows[j].min) <= n(r.max)) out.push(`Rows ${j + 1} and ${i + 1} overlap.`)

@@ -95,7 +95,25 @@ test('run: a die EB can\'t roll asks for a physical roll; a roll of a removed ro
   assert.equal(screen.queryByRole('button', { name: /^Roll/ }), null)
   assert.ok(screen.getByText(/Roll d6\+1 and mark the row/))
   assert.ok(screen.getByText(/since removed/))
-  assert.ok(screen.getByRole('button', { name: 'Remove roll of a removed row' }))
+  const confirm = window.confirm
+  window.confirm = () => true
+  const calls = []
+  cleanup()
+  card({ rolls: [{ id: 'old', row: 9 }, { id: 'ok', row: 0 }], onRolls: (r) => calls.push(r) })
+  fireEvent.click(screen.getByRole('button', { name: 'Remove roll of a removed row' }))
+  window.confirm = confirm
+  assert.deepEqual(calls[0], [{ id: 'ok', row: 0 }])
+})
+
+test('module: a cleared from/to stays empty while typing; + row still follows it', () => {
+  const sets = []
+  mount({ play: false, onSetItem: (id, f) => sets.push(f) })
+  fireEvent.change(screen.getByLabelText('row 2 to'), { target: { value: '' } })
+  assert.equal(sets[0].table.rows[1].max, '')
+  cleanup()
+  mount({ play: false, onSetItem: (id, f) => sets.push(f), content: [{ ...table, table: { ...table.table, rows: [{ min: 1, max: '' }] } }] })
+  fireEvent.click(screen.getByRole('button', { name: '+ row' }))
+  assert.deepEqual(sets.at(-1).table.rows.at(-1), { min: 1, max: 1, text: '' })
 })
 
 test('save: rows are rounded and trimmed; an item row sends its treasure; a new table starts with a row', () => {
@@ -115,6 +133,7 @@ test('module: switching a row to an item swaps its payload; bad rows warn withou
   assert.equal(row.monster, undefined)
   assert.ok(row.treasure)
   assert.deepEqual(rowProblems([{ min: 1, max: 4 }, { min: 3, max: 6 }, { min: 9, max: 8 }]), ['Rows 1 and 2 overlap.', 'Row 3 runs backwards (9–8).'])
+  assert.deepEqual(rowProblems([{ min: 1, max: 1.4 }, { min: 1.45, max: 3 }]), ['Rows 1 and 2 overlap.']) // judged as saved
   cleanup()
   mount({ play: false, content: [{ ...table, table: { ...table.table, rows: [{ min: 1, max: 4 }, { min: 3, max: 6 }] } }] })
   assert.equal(screen.getByRole('status').textContent, 'Rows 1 and 2 overlap. Fix it to save.')
