@@ -396,6 +396,8 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .content-table .table-row-edit { display: grid; gap: 0.35rem; }
 .content-table .table-row-edit + .table-row-edit { border-top: 1px solid var(--border); padding-top: 0.75rem; }
 .roll-line { flex-wrap: nowrap; align-items: flex-start; }
+.content-table > button.link { justify-self: start; }
+@media (max-width: 40rem), (pointer: coarse) { .content-table .table-head > button { min-height: 44px; } }
 .roll-line > span { flex: 1 1 0; min-width: 0; }
 .roll-line > button { flex: none; }
 .content-table .table-row-edit input[type="number"] { width: 4.5rem; }
