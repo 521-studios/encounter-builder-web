@@ -29,3 +29,10 @@ test('HazardLine shows the search picker (no header) when no hazard is chosen', 
   assert.equal(screen.queryByTestId('hazard-header'), null)
   assert.ok(container.querySelector('.hazard-search'))
 })
+
+test('7bru: a hazard line cites its source and page, like a creature line', () => {
+  const sourced = { ...entry, sources: [{ name: 'GM Core', page: 104, type: 'source' }] }
+  const hazard = { ref: { game_id: 'Hazards:1' }, count: 1, nickname: '' }
+  const { container } = render(<HazardLine hazard={hazard} entryOf={() => sourced} onChange={noop} onRemove={noop} />)
+  assert.equal(container.querySelector('.monster-header-source').textContent, 'GM Core\u00a0104')
+})

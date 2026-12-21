@@ -4,6 +4,7 @@ import { gameIdOf, afflictionEntry } from '../model.js'
 import AfflictionView from './AfflictionView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
+import { citation } from '../creatureHeader.js'
 
 // One affliction row — the encounter's SEPARATE "add affliction" slot (its own thing,
 // not the monster/hazard search). Before an affliction is chosen, a pfsrd2 search over
@@ -58,7 +59,13 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
           <span className="monster-header-level" data-testid="affliction-header-level">{levelLabel}</span>
         )
       }
-      lines={entry == null && <EntryPending gameId={gameId} what={affliction.nickname?.trim() || 'affliction'} failed={failed} onRetry={onRetry} />}
+      lines={
+        entry == null ? (
+          <EntryPending gameId={gameId} what={affliction.nickname?.trim() || 'affliction'} failed={failed} onRetry={onRetry} />
+        ) : (
+          citation(entry.sources) && <div className="monster-header-source">{citation(entry.sources)}</div>
+        )
+      }
       statView={<AfflictionView gameId={gameId} />}
     />
   )
