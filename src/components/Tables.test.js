@@ -36,7 +36,7 @@ test('run: Roll records the row the die landed on', () => {
   assert.equal(calls.length, 1)
   const [roll] = calls[0].t1
   assert.ok(roll.id && !roll.id.includes('/'))
-  assert.ok([0, 1].includes(roll.row))
+  assert.ok(roll.value >= 1 && roll.value <= 6)
 })
 
 test('run: mark a physical roll; a rolled creature row is highlighted, takes kills, and can be undone', () => {
@@ -44,11 +44,11 @@ test('run: mark a physical roll; a rolled creature row is highlighted, takes kil
   const kills = []
   const { rerender } = mount({ play: true, rolled: {}, onRolled: (r) => calls.push(r) })
   fireEvent.click(screen.getByRole('button', { name: 'mark row 4–6 rolled' }))
-  assert.equal(calls[0].t1[0].row, 1)
+  assert.equal(calls[0].t1[0].value, 4) // a marked row stores its min
   rerender(
     <EncounterContent content={[table]} entryOf={() => null} released={false} siblings={[]} selfId="self" onOpenEncounter={() => {}}
       onSetItem={() => {}} onAdd={() => {}} onRemove={() => {}} onReorder={() => {}}
-      play rolled={{ t1: [{ id: 'r1', row: 1 }] }} onRolled={(r) => calls.push(r)} onKill={(k, on) => kills.push([k, on])} />,
+      play rolled={{ t1: [{ id: 'r1', value: 5 }] }} onRolled={(r) => calls.push(r)} onKill={(k, on) => kills.push([k, on])} />,
   )
   assert.match(screen.getByText(/^Goblins/).closest('tr').className, /rolled/)
   fireEvent.click(screen.getAllByTestId('monster-kills')[0].querySelector('input'))
@@ -61,12 +61,12 @@ test('run: mark a physical roll; a rolled creature row is highlighted, takes kil
 })
 
 test('save: the table and its rows go out; rolls are the run\'s play state', () => {
-  const input = toEncounterInput({ name: 'A1', content: [table], rolled: { t1: [{ id: 'r1', row: 1 }] } })
+  const input = toEncounterInput({ name: 'A1', content: [table], rolled: { t1: [{ id: 'r1', value: 5 }] } })
   const t = input.content[0]
   assert.equal(t.table.die, 'd6')
   assert.deepEqual(t.table.rows[0], { min: 1, max: 3, text: 'Wind gusts' })
   assert.equal(t.table.rows[1].monster.ref.game_id, 'gob')
-  assert.deepEqual(input.rolled, { t1: [{ id: 'r1', row: 1 }] })
+  assert.deepEqual(input.rolled, { t1: [{ id: 'r1', value: 5 }] })
 })
 
 test('module: + row starts after the last row', () => {
@@ -82,7 +82,7 @@ test('run: Roll maps the die to its row; a gap says so and records nothing', () 
   const calls = []
   card({ random: () => 0.99, onRolls: (r) => calls.push(r) }) // d6 → 6 → row 4–6
   fireEvent.click(screen.getByRole('button', { name: 'Roll d6' }))
-  assert.equal(calls[0][0].row, 1)
+  assert.equal(calls[0][0].value, 6)
   cleanup()
   card({ table: { ...table.table, rows: [{ min: 1, max: 2 }, { min: 5, max: 6 }] }, random: () => 0.4, onRolls: (r) => calls.push(r) }) // 3: a gap
   fireEvent.click(screen.getByRole('button', { name: 'Roll d6' }))
@@ -90,19 +90,19 @@ test('run: Roll maps the die to its row; a gap says so and records nothing', () 
   assert.equal(screen.getByRole('status').textContent, 'Rolled 3: no row covers it.')
 })
 
-test('run: a die EB can\'t roll asks for a physical roll; a roll of a removed row stays undoable', () => {
-  card({ table: { ...table.table, die: 'd6+1' }, rolls: [{ id: 'old', row: 9 }] })
+test('run: a die EB can\'t roll asks for a physical roll; a roll no row covers stays undoable', () => {
+  card({ table: { ...table.table, die: 'd6+1' }, rolls: [{ id: 'old', value: 9 }] })
   assert.equal(screen.queryByRole('button', { name: /^Roll/ }), null)
   assert.ok(screen.getByText(/Roll d6\+1 and mark the row/))
-  assert.ok(screen.getByText(/since removed/))
+  assert.ok(screen.getByText('A roll of 9, which no row covers now.'))
   const confirm = window.confirm
   window.confirm = () => true
   const calls = []
   cleanup()
-  card({ rolls: [{ id: 'old', row: 9 }, { id: 'ok', row: 0 }], onRolls: (r) => calls.push(r) })
-  fireEvent.click(screen.getByRole('button', { name: 'Remove roll of a removed row' }))
+  card({ rolls: [{ id: 'old', value: 9 }, { id: 'ok', value: 1 }], onRolls: (r) => calls.push(r) })
+  fireEvent.click(screen.getByRole('button', { name: 'Remove roll of 9' }))
   window.confirm = confirm
-  assert.deepEqual(calls[0], [{ id: 'ok', row: 0 }])
+  assert.deepEqual(calls[0], [{ id: 'ok', value: 1 }])
 })
 
 test('module: a cleared from/to stays empty while typing; + row still follows it', () => {

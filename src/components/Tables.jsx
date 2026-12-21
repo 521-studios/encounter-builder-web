@@ -5,7 +5,8 @@ import TreasureLine from './TreasureLine.jsx'
 import { emptyTreasure } from '../model.js'
 
 // gql1.5 rollable tables (521-architect, encounter-lifecycle-bridge.md "Rollable
-// tables"): a die and its printed rows. A run records rolls ({id, row}); a roll of a
+// tables"): a die and its printed rows. A run records rolls ({id, value}: what the die
+// showed, so editing other rows never retargets one; a marked row stores its min). A roll of a
 // creature or item row joins the encounter as `<table id>/<roll id>` (push, kills,
 // release). Rolling is the GM's: Roll here, or mark the row a physical die landed on.
 
@@ -104,14 +105,13 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
   const rows = table.rows || []
   const die = table.die || ''
   const [note, setNote] = useState('')
-  const add = (row) => {
+  const add = (value) => {
     setNote('')
-    onRolls([...rolls, { id: crypto.randomUUID().slice(0, 8), row }])
+    onRolls([...rolls, { id: crypto.randomUUID().slice(0, 8), value }])
   }
   const roll = () => {
     const n = rollDie(die, random)
-    const i = rowFor(rows, n)
-    if (i >= 0) add(i)
+    if (rowFor(rows, n) >= 0) add(n)
     else setNote(`Rolled ${n}: no row covers it.`)
   }
   return (
@@ -137,12 +137,12 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
         </thead>
         <tbody>
           {rows.map((r, i) => {
-            const hits = rolls.filter((x) => x.row === i).length
+            const hits = rolls.filter((x) => rowFor(rows, x.value) === i).length
             return (
               <tr key={i} className={hits ? 'rolled' : undefined}>
                 <td className="nowrap">{rangeLabel(r, die)}</td>
                 <td>{r.text || (r.monster ? 'A creature' : r.treasure ? 'An item' : '')}{hits > 1 ? ` (×${hits})` : ''}</td>
-                <td>{!disabled && <button type="button" className="link" aria-label={`mark row ${rangeLabel(r, die)} rolled`} onClick={() => add(i)}>Rolled</button>}</td>
+                <td>{!disabled && <button type="button" className="link" aria-label={`mark row ${rangeLabel(r, die)} rolled`} onClick={() => add(Number(r.min) || 0)}>Rolled</button>}</td>
               </tr>
             )
           })}
@@ -152,13 +152,13 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
       {rolls.length > 0 && (
         <ul className="table-rolls" aria-label={`${table.name || 'table'} rolls`}>
           {rolls.map((x) => {
-            const r = rows[x.row]
+            const r = rows[rowFor(rows, x.value)]
             if (!r)
               return (
                 <li key={x.id}>
                   <div className="line">
-                    <span className="muted">A roll of a row since removed from this table.</span>
-                    {!disabled && <RemoveButton label="roll of a removed row" onRemove={() => onRolls(rolls.filter((y) => y.id !== x.id))} />}
+                    <span className="muted">A roll of {x.value}, which no row covers now.</span>
+                    {!disabled && <RemoveButton label={`roll of ${x.value}`} onRemove={() => onRolls(rolls.filter((y) => y.id !== x.id))} />}
                   </div>
                 </li>
               )
