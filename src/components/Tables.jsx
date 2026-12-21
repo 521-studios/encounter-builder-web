@@ -1,0 +1,163 @@
+import { useState } from 'react'
+import RemoveButton from './RemoveButton.jsx'
+import MonsterLine, { KillToggles } from './MonsterLine.jsx'
+import TreasureLine from './TreasureLine.jsx'
+import { emptyTreasure } from '../model.js'
+
+// gql1.5 rollable tables (521-architect, encounter-lifecycle-bridge.md "Rollable
+// tables"): a die and its printed rows. A run records rolls ({id, row}); a roll of a
+// creature or item row joins the encounter as `<table id>/<roll id>` (push, kills,
+// release). Rolling is the GM's: Roll here, or mark the row a physical die landed on.
+
+// rollDie rolls "d6", "2d6" or "d%"; null when the die isn't one of those.
+export function rollDie(die, random = Math.random) {
+  const m = /^\s*(\d*)\s*d\s*(\d+|%)\s*$/i.exec(die || '')
+  if (!m) return null
+  const n = Number(m[1] || 1)
+  const sides = m[2] === '%' ? 100 : Number(m[2])
+  if (!n || !sides) return null
+  let total = 0
+  for (let i = 0; i < n; i++) total += 1 + Math.floor(random() * sides)
+  return total
+}
+
+// rangeLabel prints a row's range as the book does: "3", "2–3", "01–05" on a d%.
+export function rangeLabel(row, die) {
+  const pct = /%/.test(die || '')
+  const f = (v) => (pct ? String(v).padStart(2, '0') : String(v))
+  return row.min === row.max ? f(row.min) : `${f(row.min)}–${f(row.max)}`
+}
+
+export const rowFor = (rows, n) => (rows || []).findIndex((r) => n >= r.min && n <= r.max)
+
+const kind = (row) => (row.monster ? 'creature' : row.treasure ? 'item' : 'text')
+
+// TableEditor authors a table in a module.
+export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry, disabled, onChange, onRemove }) {
+  const rows = table.rows || []
+  const set = (fields) => onChange({ ...table, ...fields })
+  const setRow = (i, fields) => set({ rows: rows.map((r, j) => (j === i ? { ...r, ...fields } : r)) })
+  const setKind = (i, k) =>
+    setRow(i, {
+      monster: k === 'creature' ? { ref: { game_id: '' }, count: 1, adjustment: 'none', nickname: '', loadout: [] } : undefined,
+      treasure: k === 'item' ? emptyTreasure() : undefined,
+    })
+  const addRow = () => {
+    const next = rows.length ? rows[rows.length - 1].max + 1 : 1
+    set({ rows: [...rows, { min: next, max: next, text: '' }] })
+  }
+  return (
+    <div className="content-table" data-testid="table">
+      {!disabled && <RemoveButton className="remove-x-abs" label="table" onRemove={onRemove} />}
+      <span className="content-item-label">Table</span>
+      <div className="line table-head">
+        <input aria-label="table name" placeholder="e.g. Wandering monsters" value={table.name || ''} disabled={disabled} onChange={(e) => set({ name: e.target.value })} />
+        <input aria-label="table die" className="table-die" placeholder="d20" value={table.die || ''} disabled={disabled} onChange={(e) => set({ die: e.target.value })} />
+      </div>
+      <ol className="table-rows">
+        {rows.map((r, i) => (
+          <li key={i} className="table-row-edit">
+            <div className="line">
+              <input aria-label={`row ${i + 1} from`} type="number" value={r.min} disabled={disabled} onChange={(e) => setRow(i, { min: Number(e.target.value) || 0 })} />
+              <span>–</span>
+              <input aria-label={`row ${i + 1} to`} type="number" value={r.max} disabled={disabled} onChange={(e) => setRow(i, { max: Number(e.target.value) || 0 })} />
+              <select aria-label={`row ${i + 1} result`} value={kind(r)} disabled={disabled} onChange={(e) => setKind(i, e.target.value)}>
+                <option value="text">Text only</option>
+                <option value="creature">Places a creature</option>
+                <option value="item">Gives an item</option>
+              </select>
+              {!disabled && <RemoveButton label={`row ${i + 1}`} onRemove={() => set({ rows: rows.filter((_, j) => j !== i) })} />}
+            </div>
+            <textarea aria-label={`row ${i + 1} text`} placeholder="The printed result" value={r.text || ''} disabled={disabled} onChange={(e) => setRow(i, { text: e.target.value })} />
+            {r.monster && (
+              <MonsterLine monster={r.monster} itemId={`${itemId}-row${i}`} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetry} disabled={disabled} onChange={(monster) => setRow(i, { monster })} onRemove={() => setKind(i, 'text')} />
+            )}
+            {r.treasure && <TreasureLine treasure={r.treasure} creatures={[]} play={false} disabled={disabled} onChange={(treasure) => setRow(i, { treasure })} onRemove={() => setKind(i, 'text')} />}
+          </li>
+        ))}
+      </ol>
+      {!disabled && (
+        <button type="button" className="link" onClick={addRow}>
+          + row
+        </button>
+      )}
+    </div>
+  )
+}
+
+// TableCard is a table at the table: the printed rows, Roll, and the rolls so far.
+// Rolled creatures take kills like any other; rolled items go out with the release.
+export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed, onRetry, kills, onKill, disabled, onRolls, random }) {
+  const rows = table.rows || []
+  const die = table.die || ''
+  const [note, setNote] = useState('')
+  const add = (row) => {
+    setNote('')
+    onRolls([...rolls, { id: crypto.randomUUID().slice(0, 8), row }])
+  }
+  const roll = () => {
+    const n = rollDie(die, random)
+    const i = rowFor(rows, n)
+    if (i >= 0) add(i)
+    else setNote(`Rolled ${n}: no row covers it.`)
+  }
+  return (
+    <div className="content-table" data-testid="table-card">
+      <div className="line table-head">
+        <strong>{table.name || 'Unnamed table'}</strong>
+        {!disabled && rollDie(die, () => 0) != null && (
+          <button type="button" onClick={roll}>
+            Roll {die}
+          </button>
+        )}
+      </div>
+      <table className="rolltable">
+        <thead>
+          <tr>
+            <th scope="col">{die || 'Roll'}</th>
+            <th scope="col">Result</th>
+            <th scope="col" aria-label="mark rolled" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => {
+            const hits = rolls.filter((x) => x.row === i).length
+            return (
+              <tr key={i} className={hits ? 'rolled' : undefined}>
+                <td className="nowrap">{rangeLabel(r, die)}</td>
+                <td>{r.text || (r.monster ? 'A creature' : r.treasure ? 'An item' : '')}{hits > 1 ? ` (×${hits})` : ''}</td>
+                <td>{!disabled && <button type="button" className="link" aria-label={`mark row ${rangeLabel(r, die)} rolled`} onClick={() => add(i)}>Rolled</button>}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {note && <p className="muted" role="status">{note}</p>}
+      {rolls.length > 0 && (
+        <ul className="table-rolls" aria-label={`${table.name || 'table'} rolls`}>
+          {rolls.map((x) => {
+            const r = rows[x.row]
+            if (!r) return null
+            return (
+              <li key={x.id}>
+                <div className="line">
+                  <span>Rolled {rangeLabel(r, die)}{r.text ? `: ${r.text}` : ''}</span>
+                  {!disabled && <RemoveButton label={`roll ${rangeLabel(r, die)}`} onRemove={() => onRolls(rolls.filter((y) => y.id !== x.id))} />}
+                </div>
+                {r.monster && (
+                  <>
+                    <MonsterLine monster={r.monster} itemId={`${itemId}/${x.id}`} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetry} disabled onChange={() => {}} />
+                    {onKill && (
+                      <KillToggles name={r.monster.nickname || entryOf?.(r.monster.ref?.game_id)?.name || 'Creature'} itemId={`${itemId}/${x.id}`} count={r.monster.count} kills={kills} disabled={disabled} onKill={onKill} />
+                    )}
+                  </>
+                )}
+                {r.treasure && <TreasureLine treasure={r.treasure} creatures={[]} play disabled onChange={() => {}} />}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}

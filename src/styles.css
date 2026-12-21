@@ -387,6 +387,17 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .content-clue { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
 .content-clue input, .content-clue textarea, .content-clue select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .content-clue p { margin: 0; }
+/* gql1.5 rollable tables: reads like the book's table; a rolled row is highlighted. */
+.content-table { position: relative; padding-right: 2rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
+.content-table input, .content-table textarea, .content-table select { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.content-table .table-die { width: 5rem; }
+.content-table .table-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.content-table .table-row-edit input[type="number"] { width: 4.5rem; }
+.rolltable { border-collapse: collapse; width: 100%; }
+.rolltable th, .rolltable td { text-align: left; padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.rolltable td.nowrap { white-space: nowrap; }
+.rolltable tr.rolled td { background: var(--raised); color: var(--gold); font-weight: 600; }
+.table-rolls { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
 .clue-check { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 .clue-check input[aria-label='clue check skill'] { flex: 1 1 8rem; min-width: 0; }
 .clue-check input[type=number] { width: 4.5rem; }
