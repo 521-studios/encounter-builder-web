@@ -78,7 +78,7 @@ test('module: + row starts after the last row', () => {
 
 const card = (props) => render(<TableCard table={table.table} itemId="t1" rolls={[]} onRolls={() => {}} {...props} />)
 
-test('run: Roll maps the die to its row; a gap says so and records nothing', () => {
+test('run: Roll stores the die value; a gap is stored too and shows no row', () => {
   const calls = []
   card({ random: () => 0.99, onRolls: (r) => calls.push(r) }) // d6 → 6 → row 4–6
   fireEvent.click(screen.getByRole('button', { name: 'Roll d6' }))
@@ -86,15 +86,18 @@ test('run: Roll maps the die to its row; a gap says so and records nothing', () 
   cleanup()
   card({ table: { ...table.table, rows: [{ min: 1, max: 2 }, { min: 5, max: 6 }] }, random: () => 0.4, onRolls: (r) => calls.push(r) }) // 3: a gap
   fireEvent.click(screen.getByRole('button', { name: 'Roll d6' }))
-  assert.equal(calls.length, 1)
-  assert.equal(screen.getByRole('status').textContent, 'Rolled 3: no row covers it.')
+  assert.equal(calls[1][0].value, 3)
+  cleanup()
+  card({ table: { ...table.table, rows: [{ min: 1, max: 2 }, { min: 5, max: 6 }] }, rolls: [{ id: 'g', value: 3 }] })
+  assert.ok(screen.getByText('Rolled 3: no row covers it.'))
+  assert.equal(document.querySelectorAll('tr.rolled').length, 0)
 })
 
 test('run: a die EB can\'t roll asks for a physical roll; a roll no row covers stays undoable', () => {
   card({ table: { ...table.table, die: 'd6+1' }, rolls: [{ id: 'old', value: 9 }] })
   assert.equal(screen.queryByRole('button', { name: /^Roll/ }), null)
   assert.ok(screen.getByText(/Roll d6\+1 and mark the row/))
-  assert.ok(screen.getByText('A roll of 9, which no row covers now.'))
+  assert.ok(screen.getByText('Rolled 9: no row covers it.'))
   const confirm = window.confirm
   window.confirm = () => true
   const calls = []
@@ -132,9 +135,13 @@ test('module: switching a row to an item swaps its payload; bad rows warn withou
   const row = sets[0].table.rows[1]
   assert.equal(row.monster, undefined)
   assert.ok(row.treasure)
-  assert.deepEqual(rowProblems([{ min: 1, max: 4 }, { min: 3, max: 6 }, { min: 9, max: 8 }]), ['Rows 1 and 2 overlap.', 'Row 3 runs backwards (9–8).'])
-  assert.deepEqual(rowProblems([{ min: 1, max: 1.4 }, { min: 1.45, max: 3 }]), ['Rows 1 and 2 overlap.']) // judged as saved
+  assert.deepEqual(rowProblems([{ min: 1, max: 4 }, { min: 3, max: 6 }, { min: 9, max: 8 }]), [
+    'Rows 1–4 and 3–6 overlap; a roll of 3 lands on the first.',
+    'Row 9–8 runs backwards; no roll lands on it.',
+  ])
+  assert.deepEqual(rowProblems([{ min: 1, max: 1.4 }, { min: 1.45, max: 3 }]), ['Rows 1 and 1–3 overlap; a roll of 1 lands on the first.']) // judged as saved
+  assert.deepEqual(rowProblems([{ min: 1, max: 4 }, { min: 3, max: 1 }]), ['Row 3–1 runs backwards; no roll lands on it.']) // covers nothing, so no overlap
   cleanup()
   mount({ play: false, content: [{ ...table, table: { ...table.table, rows: [{ min: 1, max: 4 }, { min: 3, max: 6 }] } }] })
-  assert.equal(screen.getByRole('status').textContent, 'Rows 1 and 2 overlap. Fix it to save.')
+  assert.equal(screen.getByRole('status').textContent, 'Rows 1–4 and 3–6 overlap; a roll of 3 lands on the first.')
 })

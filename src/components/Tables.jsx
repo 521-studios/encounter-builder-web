@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import RemoveButton from './RemoveButton.jsx'
 import MonsterLine, { KillToggles } from './MonsterLine.jsx'
 import TreasureLine from './TreasureLine.jsx'
@@ -31,13 +30,17 @@ export const rowFor = (rows, n) => (rows || []).findIndex((r) => n >= r.min && n
 
 const kind = (row) => (row.monster ? 'creature' : row.treasure ? 'item' : 'text')
 
-// rowProblems names rows the API would refuse (it then won't save the encounter).
-export function rowProblems(rows) {
+// rowProblems warns about rows as typed; they save anyway (a roll takes the first
+// row covering it, as rowFor does).
+export function rowProblems(rows, die) {
   const out = []
   const n = (v) => Math.round(Number(v) || 0) // as contentInput saves them
+  const at = (r) => rangeLabel({ min: n(r.min), max: n(r.max) }, die)
   ;(rows || []).forEach((r, i) => {
-    if (n(r.min) > n(r.max)) out.push(`Row ${i + 1} runs backwards (${r.min}–${r.max}).`)
-    for (let j = 0; j < i; j++) if (n(r.min) <= n(rows[j].max) && n(rows[j].min) <= n(r.max)) out.push(`Rows ${j + 1} and ${i + 1} overlap.`)
+    if (n(r.min) > n(r.max)) return out.push(`Row ${at(r)} runs backwards; no roll lands on it.`)
+    for (let j = 0; j < i; j++)
+      if (n(r.min) <= n(rows[j].max) && n(rows[j].min) <= n(r.max) && n(rows[j].min) <= n(rows[j].max))
+        out.push(`Rows ${at(rows[j])} and ${at(r)} overlap; a roll of ${Math.max(n(r.min), n(rows[j].min))} lands on the first.`)
   })
   return out
 }
@@ -62,8 +65,14 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
       {!disabled && <RemoveButton className="remove-x-abs" label="table" onRemove={onRemove} />}
       <span className="content-item-label">Table</span>
       <div className="line table-head">
-        <input aria-label="table name" placeholder="e.g. Wandering monsters" value={table.name || ''} disabled={disabled} onChange={(e) => set({ name: e.target.value })} />
-        <input aria-label="table die" className="table-die" placeholder="d20" value={table.die || ''} disabled={disabled} onChange={(e) => set({ die: e.target.value })} />
+        <label className="field grow">
+          <span>Table name</span>
+          <input aria-label="table name" placeholder="e.g. Wandering monsters" value={table.name || ''} disabled={disabled} onChange={(e) => set({ name: e.target.value })} />
+        </label>
+        <label className="field table-die">
+          <span>Die</span>
+          <input aria-label="table die" placeholder="d20" value={table.die || ''} disabled={disabled} onChange={(e) => set({ die: e.target.value })} />
+        </label>
       </div>
       <ol className="table-rows">
         {rows.map((r, i) => (
@@ -79,7 +88,7 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
               </select>
               {!disabled && <RemoveButton label={`row ${i + 1}`} onRemove={() => set({ rows: rows.filter((_, j) => j !== i) })} />}
             </div>
-            <textarea aria-label={`row ${i + 1} text`} placeholder="The printed result" value={r.text || ''} disabled={disabled} onChange={(e) => setRow(i, { text: e.target.value })} />
+            <textarea rows={3} aria-label={`row ${i + 1} text`} placeholder="The printed result" value={r.text || ''} disabled={disabled} onChange={(e) => setRow(i, { text: e.target.value })} />
             {r.monster && (
               <MonsterLine monster={r.monster} itemId={`${itemId}-row${i}`} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetry} disabled={disabled} onChange={(monster) => setRow(i, { monster })} onRemove={() => setKind(i, 'text')} />
             )}
@@ -87,9 +96,9 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
           </li>
         ))}
       </ol>
-      {rowProblems(rows).map((p) => (
+      {rowProblems(rows, table.die).map((p) => (
         <p key={p} className="error" role="status">
-          {p} Fix it to save.
+          {p}
         </p>
       ))}
       {!disabled && (
@@ -104,16 +113,8 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
 export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed, onRetry, kills, onKill, disabled, onRolls, random }) {
   const rows = table.rows || []
   const die = table.die || ''
-  const [note, setNote] = useState('')
-  const add = (value) => {
-    setNote('')
-    onRolls([...rolls, { id: crypto.randomUUID().slice(0, 8), value }])
-  }
-  const roll = () => {
-    const n = rollDie(die, random)
-    if (rowFor(rows, n) >= 0) add(n)
-    else setNote(`Rolled ${n}: no row covers it.`)
-  }
+  const add = (value) => onRolls([...rolls, { id: crypto.randomUUID().slice(0, 8), value }])
+  const roll = () => add(rollDie(die, random))
   return (
     <div className="content-table" data-testid="table-card">
       <div className="line table-head">
@@ -142,13 +143,12 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
               <tr key={i} className={hits ? 'rolled' : undefined}>
                 <td className="nowrap">{rangeLabel(r, die)}</td>
                 <td>{r.text || (r.monster ? 'A creature' : r.treasure ? 'An item' : '')}{hits > 1 ? ` (×${hits})` : ''}</td>
-                <td>{!disabled && <button type="button" className="link" aria-label={`mark row ${rangeLabel(r, die)} rolled`} onClick={() => add(Number(r.min) || 0)}>Rolled</button>}</td>
+                <td>{!disabled && <button type="button" className="link" aria-label={`mark row ${rangeLabel(r, die)} rolled`} onClick={() => add(Number(r.min) || 0)}>Mark</button>}</td>
               </tr>
             )
           })}
         </tbody>
       </table>
-      {note && <p className="muted" role="status">{note}</p>}
       {rolls.length > 0 && (
         <ul className="table-rolls" aria-label={`${table.name || 'table'} rolls`}>
           {rolls.map((x) => {
@@ -156,15 +156,15 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
             if (!r)
               return (
                 <li key={x.id}>
-                  <div className="line">
-                    <span className="muted">A roll of {x.value}, which no row covers now.</span>
+                  <div className="line roll-line">
+                    <span className="muted">Rolled {x.value}: no row covers it.</span>
                     {!disabled && <RemoveButton label={`roll of ${x.value}`} onRemove={() => onRolls(rolls.filter((y) => y.id !== x.id))} />}
                   </div>
                 </li>
               )
             return (
               <li key={x.id}>
-                <div className="line">
+                <div className="line roll-line">
                   <span>Rolled {rangeLabel(r, die)}{r.text ? `: ${r.text}` : ''}</span>
                   {!disabled && <RemoveButton label={`roll ${rangeLabel(r, die)}`} onRemove={() => onRolls(rolls.filter((y) => y.id !== x.id))} />}
                 </div>
