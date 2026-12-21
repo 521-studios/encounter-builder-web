@@ -54,5 +54,5 @@ export function creatureHeader(entry, monster = {}) {
 // and affliction lines cite their source like a creature line does.
 export function citation(sources) {
   const src = (sources || [])[0]
-  return src && src.name ? `${src.name}${src.page != null ? ` ${src.page}` : ''}` : null
+  return src && src.name ? `${src.name}${src.page != null ? `\u00a0${src.page}` : ''}` : null // nbsp: the page never wraps alone
 }

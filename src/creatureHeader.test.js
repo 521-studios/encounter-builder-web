@@ -15,7 +15,7 @@ const entry = {
 test('creatureHeader reads level, source (book+page), and Perception-based initiative', () => {
   const h = creatureHeader(entry, { adjustment: 'none' })
   assert.equal(h.level, -1)
-  assert.equal(h.source, 'Bestiary 192')
+  assert.equal(h.source, 'Bestiary\u00a0192')
   assert.equal(h.initiative, 'Perception +5')
 })
 
@@ -43,7 +43,7 @@ test('creatureHeader reads a derived ref.json (applied templates), not the base 
   }
   const h = creatureHeader(entry, monster) // base `entry` is Creature -1; ref.json wins
   assert.equal(h.level, 3)
-  assert.equal(h.source, 'Monster Core 315')
+  assert.equal(h.source, 'Monster Core\u00a0315')
   assert.equal(h.initiative, 'Perception +8')
 })
 
@@ -72,7 +72,7 @@ test('creatureHeader falls back to the base entry when a ref.json snapshot yield
   }
   const h = creatureHeader(entry, monster) // base entry: Goblin Warrior, Cr -1, Bestiary 192, Perception +5
   assert.equal(h.level, -1)
-  assert.equal(h.source, 'Bestiary 192')
+  assert.equal(h.source, 'Bestiary\u00a0192')
   assert.equal(h.initiative, 'Perception +5')
 })
 
@@ -115,7 +115,7 @@ test('creatureHeader tolerates missing pieces (no sources / no perception)', () 
 
 test('creatureHeader falls back to top-level sources when stat_block.sources is absent', () => {
   const e = { sources: [{ name: 'Monster Core', page: 40 }], stat_block: { creature_type: { level: 1 } } }
-  assert.equal(creatureHeader(e).source, 'Monster Core 40')
+  assert.equal(creatureHeader(e).source, 'Monster Core\u00a040')
 })
 
 test('creatureHeader prefers stat_block.sources over top-level sources', () => {
@@ -125,7 +125,7 @@ test('creatureHeader prefers stat_block.sources over top-level sources', () => {
     sources: [{ name: 'Bestiary', page: 100 }],
     stat_block: { creature_type: { level: 1 }, sources: [{ name: 'Monster Core', page: 200 }] },
   }
-  assert.equal(creatureHeader(e).source, 'Monster Core 200')
+  assert.equal(creatureHeader(e).source, 'Monster Core\u00a0200')
 })
 
 test('creatureHeader renders a zero-page and zero-Perception with explicit sign', () => {
@@ -134,6 +134,6 @@ test('creatureHeader renders a zero-page and zero-Perception with explicit sign'
     stat_block: { creature_type: { level: 0 }, senses: { perception: { value: 0 } } },
   }
   const h = creatureHeader(e)
-  assert.equal(h.source, 'Bestiary 0') // page 0 still renders (not dropped as falsy)
+  assert.equal(h.source, 'Bestiary\u00a00') // page 0 still renders (not dropped as falsy)
   assert.equal(h.initiative, 'Perception +0')
 })

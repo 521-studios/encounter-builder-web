@@ -23,7 +23,7 @@ test('MonsterLine renders the book-style creature header (name+count / CREATURE 
   assert.match(container.textContent, /Goblin Warrior \(3\)/)
   assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE -1')
   assert.match(screen.getByTestId('monster-header-init').textContent, /Initiative Perception \+5/)
-  assert.match(container.textContent, /Bestiary 192/) // source book + page
+  assert.match(container.textContent, /Bestiary\u00a0192/) // source book + page
 })
 
 test('MonsterLine omits "(1)" for a single creature and shifts level for elite', () => {
