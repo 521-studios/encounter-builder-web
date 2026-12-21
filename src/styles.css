@@ -1051,7 +1051,7 @@ h2[tabindex="-1"]:focus { outline: none; }
   .remove-x-abs { top: 0; right: 0; }
   :is(.line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line) > .remove-x { top: 0; }
   .line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line,
-  .content-pool, .content-coin, .content-xp, .content-reward, .content-resolution, .content-clue,
+  .content-pool, .content-coin, .content-xp, .content-reward, .content-resolution, .content-clue, .content-table,
   .monster-header-top, .text-block > .text-block-heading,
   .skill-check .skill-check-head { padding-right: 44px; }
   .text-block > .text-block-title { margin-right: 36px; } /* 44px less the block's own padding */

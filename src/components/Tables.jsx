@@ -9,19 +9,17 @@ import { emptyTreasure } from '../model.js'
 // creature or item row joins the encounter as `<table id>/<roll id>` (push, kills,
 // release). Rolling is the GM's: Roll here, or mark the row a physical die landed on.
 
-// rollDie rolls "d6", "2d6" or "d%"; null when the die isn't one of those.
 export function rollDie(die, random = Math.random) {
   const m = /^\s*(\d*)\s*d\s*(\d+|%)\s*$/i.exec(die || '')
   if (!m) return null
   const n = Number(m[1] || 1)
   const sides = m[2] === '%' ? 100 : Number(m[2])
-  if (!n || !sides) return null
+  if (!n || !sides || n > 100 || sides > 1000) return null
   let total = 0
   for (let i = 0; i < n; i++) total += 1 + Math.floor(random() * sides)
   return total
 }
 
-// rangeLabel prints a row's range as the book does: "3", "2–3", "01–05" on a d%.
 export function rangeLabel(row, die) {
   const pct = /%/.test(die || '')
   const f = (v) => (pct ? String(v).padStart(2, '0') : String(v))
@@ -32,7 +30,19 @@ export const rowFor = (rows, n) => (rows || []).findIndex((r) => n >= r.min && n
 
 const kind = (row) => (row.monster ? 'creature' : row.treasure ? 'item' : 'text')
 
-// TableEditor authors a table in a module.
+// rowProblems names rows the API would refuse (it then won't save the encounter).
+export function rowProblems(rows) {
+  const out = []
+  const n = (v) => Number(v) || 0
+  ;(rows || []).forEach((r, i) => {
+    if (n(r.min) > n(r.max)) out.push(`Row ${i + 1} runs backwards (${r.min}–${r.max}).`)
+    for (let j = 0; j < i; j++) if (n(r.min) <= n(rows[j].max) && n(rows[j].min) <= n(r.max)) out.push(`Rows ${j + 1} and ${i + 1} overlap.`)
+  })
+  return out
+}
+
+const num = (v) => (v === '' ? '' : Number(v))
+
 export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry, disabled, onChange, onRemove }) {
   const rows = table.rows || []
   const set = (fields) => onChange({ ...table, ...fields })
@@ -43,7 +53,7 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
       treasure: k === 'item' ? emptyTreasure() : undefined,
     })
   const addRow = () => {
-    const next = rows.length ? rows[rows.length - 1].max + 1 : 1
+    const next = rows.length ? (Number(rows[rows.length - 1].max) || 0) + 1 : 1
     set({ rows: [...rows, { min: next, max: next, text: '' }] })
   }
   return (
@@ -58,9 +68,9 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
         {rows.map((r, i) => (
           <li key={i} className="table-row-edit">
             <div className="line">
-              <input aria-label={`row ${i + 1} from`} type="number" value={r.min} disabled={disabled} onChange={(e) => setRow(i, { min: Number(e.target.value) || 0 })} />
+              <input aria-label={`row ${i + 1} from`} type="number" value={r.min} disabled={disabled} onChange={(e) => setRow(i, { min: num(e.target.value) })} />
               <span>–</span>
-              <input aria-label={`row ${i + 1} to`} type="number" value={r.max} disabled={disabled} onChange={(e) => setRow(i, { max: Number(e.target.value) || 0 })} />
+              <input aria-label={`row ${i + 1} to`} type="number" value={r.max} disabled={disabled} onChange={(e) => setRow(i, { max: num(e.target.value) })} />
               <select aria-label={`row ${i + 1} result`} value={kind(r)} disabled={disabled} onChange={(e) => setKind(i, e.target.value)}>
                 <option value="text">Text only</option>
                 <option value="creature">Places a creature</option>
@@ -76,6 +86,11 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
           </li>
         ))}
       </ol>
+      {rowProblems(rows).map((p) => (
+        <p key={p} className="error" role="status">
+          {p} Fix it to save.
+        </p>
+      ))}
       {!disabled && (
         <button type="button" className="link" onClick={addRow}>
           + row
@@ -85,8 +100,6 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
   )
 }
 
-// TableCard is a table at the table: the printed rows, Roll, and the rolls so far.
-// Rolled creatures take kills like any other; rolled items go out with the release.
 export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed, onRetry, kills, onKill, disabled, onRolls, random }) {
   const rows = table.rows || []
   const die = table.die || ''
@@ -105,11 +118,14 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
     <div className="content-table" data-testid="table-card">
       <div className="line table-head">
         <strong>{table.name || 'Unnamed table'}</strong>
-        {!disabled && rollDie(die, () => 0) != null && (
-          <button type="button" onClick={roll}>
-            Roll {die}
-          </button>
-        )}
+        {!disabled &&
+          (rollDie(die, () => 0) != null ? (
+            <button type="button" onClick={roll}>
+              Roll {die}
+            </button>
+          ) : (
+            <span className="muted">Roll {die || 'your die'} and mark the row it lands on.</span>
+          ))}
       </div>
       <table className="rolltable">
         <thead>
@@ -137,7 +153,15 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
         <ul className="table-rolls" aria-label={`${table.name || 'table'} rolls`}>
           {rolls.map((x) => {
             const r = rows[x.row]
-            if (!r) return null
+            if (!r)
+              return (
+                <li key={x.id}>
+                  <div className="line">
+                    <span className="muted">A roll of a row since removed from this table.</span>
+                    {!disabled && <RemoveButton label="roll of a removed row" onRemove={() => onRolls(rolls.filter((y) => y.id !== x.id))} />}
+                  </div>
+                </li>
+              )
             return (
               <li key={x.id}>
                 <div className="line">

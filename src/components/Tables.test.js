@@ -2,8 +2,8 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import EncounterContent from './EncounterContent.jsx'
-import { rollDie, rangeLabel, rowFor } from './Tables.jsx'
-import { toEncounterInput } from '../model.js'
+import { rollDie, rangeLabel, rowFor, rowProblems, TableCard } from './Tables.jsx'
+import { toEncounterInput, emptyContentItem } from '../model.js'
 
 afterEach(() => cleanup())
 
@@ -21,6 +21,8 @@ test('dice: NdM and d%, book-style ranges', () => {
   assert.equal(rollDie('2d6', () => 0.999), 12)
   assert.equal(rollDie('d%', () => 0.5), 51)
   assert.equal(rollDie('a d6 or two'), null)
+  assert.equal(rollDie('1d6+1'), null)
+  assert.equal(rollDie('300000000d6'), null) // a cap, not a hang
   assert.equal(rangeLabel({ min: 1, max: 5 }, 'd%'), '01–05')
   assert.equal(rangeLabel({ min: 6, max: 6 }, 'd6'), '6')
   assert.equal(rowFor(table.table.rows, 5), 1)
@@ -72,4 +74,48 @@ test('module: + row starts after the last row', () => {
   mount({ play: false, onSetItem: (id, f) => sets.push(f) })
   fireEvent.click(screen.getByRole('button', { name: '+ row' }))
   assert.deepEqual(sets[0].table.rows.at(-1), { min: 7, max: 7, text: '' })
+})
+
+const card = (props) => render(<TableCard table={table.table} itemId="t1" rolls={[]} onRolls={() => {}} {...props} />)
+
+test('run: Roll maps the die to its row; a gap says so and records nothing', () => {
+  const calls = []
+  card({ random: () => 0.99, onRolls: (r) => calls.push(r) }) // d6 → 6 → row 4–6
+  fireEvent.click(screen.getByRole('button', { name: 'Roll d6' }))
+  assert.equal(calls[0][0].row, 1)
+  cleanup()
+  card({ table: { ...table.table, rows: [{ min: 1, max: 2 }, { min: 5, max: 6 }] }, random: () => 0.4, onRolls: (r) => calls.push(r) }) // 3: a gap
+  fireEvent.click(screen.getByRole('button', { name: 'Roll d6' }))
+  assert.equal(calls.length, 1)
+  assert.equal(screen.getByRole('status').textContent, 'Rolled 3: no row covers it.')
+})
+
+test('run: a die EB can\'t roll asks for a physical roll; a roll of a removed row stays undoable', () => {
+  card({ table: { ...table.table, die: 'd6+1' }, rolls: [{ id: 'old', row: 9 }] })
+  assert.equal(screen.queryByRole('button', { name: /^Roll/ }), null)
+  assert.ok(screen.getByText(/Roll d6\+1 and mark the row/))
+  assert.ok(screen.getByText(/since removed/))
+  assert.ok(screen.getByRole('button', { name: 'Remove roll of a removed row' }))
+})
+
+test('save: rows are rounded and trimmed; an item row sends its treasure; a new table starts with a row', () => {
+  const t = { ...table, table: { ...table.table, rows: [{ min: '', max: 2.6, text: '  gusts ' }, { min: 3, max: 3, treasure: { ref: { game_id: 'gem' }, qty: 1 } }] } }
+  const rows = toEncounterInput({ name: 'A1', content: [t] }).content[0].table.rows
+  assert.deepEqual(rows[0], { min: 0, max: 3, text: 'gusts' })
+  assert.equal(rows[1].treasure.ref.game_id, 'gem')
+  assert.equal(rows[1].monster, undefined)
+  assert.deepEqual(emptyContentItem('table').table.rows, [{ min: 1, max: 1, text: '' }])
+})
+
+test('module: switching a row to an item swaps its payload; bad rows warn without blocking', () => {
+  const sets = []
+  mount({ play: false, onSetItem: (id, f) => sets.push(f) })
+  fireEvent.change(screen.getByLabelText('row 2 result'), { target: { value: 'item' } })
+  const row = sets[0].table.rows[1]
+  assert.equal(row.monster, undefined)
+  assert.ok(row.treasure)
+  assert.deepEqual(rowProblems([{ min: 1, max: 4 }, { min: 3, max: 6 }, { min: 9, max: 8 }]), ['Rows 1 and 2 overlap.', 'Row 3 runs backwards (9–8).'])
+  cleanup()
+  mount({ play: false, content: [{ ...table, table: { ...table.table, rows: [{ min: 1, max: 4 }, { min: 3, max: 6 }] } }] })
+  assert.equal(screen.getByRole('status').textContent, 'Rows 1 and 2 overlap. Fix it to save.')
 })
