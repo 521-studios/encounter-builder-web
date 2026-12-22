@@ -136,9 +136,14 @@ button.primary:hover { filter: brightness(1.05); }
 .switch-sub { font-size: 0.85rem; font-weight: 400; }
 .switch-all { display: block; border-top: 1px solid var(--border); border-radius: 0; color: var(--accent); }
 .switch-menu p { margin: 0.5rem 0.6rem; }
+.switch-group { padding: 0.5rem 0.6rem 0.15rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 /* Phones: the bands get thinner; the menu opens full width with 48px rows. */
 @media (max-width: 40rem) {
-  .topbar { padding-block: 0.5rem; }
+  /* Design: one line on a phone, the name left and Sign out right (the email drops;
+     the account menu replaces both later). */
+  .topbar { padding-block: 0.5rem; flex-wrap: nowrap; }
+  .topbar .who { flex-basis: auto; }
+  .topbar .who .account { display: none; }
   .topbar h1 { font-size: 1.05rem; }
   .titlebar { padding-block: 0.4rem; }
   .titlebar-name { font-size: 1.1rem; }

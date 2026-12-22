@@ -82,7 +82,8 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
             aria-label={`${campaign.name}: switch module or run`}
             onClick={() => setOpen((o) => !o)}
           >
-            {campaign.name} <span aria-hidden="true">▼</span>
+            {/* Design: a no-break space keeps the ▼ with the name's last word. */}
+            {campaign.name}{'\u00a0'}<span aria-hidden="true">▼</span>
           </button>
         )}
       </h2>
@@ -102,13 +103,20 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
 }
 
 function SwitchMenu({ list, row, moduleName, runSub, onAll }) {
+  const menu = useRef(null)
+  // Design: with many modules the current run is below the fold; show where you are.
+  useEffect(() => {
+    menu.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [list])
   return (
-    <div className="switch-menu" id="switch-menu" data-testid="switch-menu">
+    <div className="switch-menu" id="switch-menu" data-testid="switch-menu" ref={menu}>
       {!list && <p className="muted">Loading…</p>}
       {list?.error && <p className="error" role="alert">Couldn’t load your modules and runs.</p>}
       {list?.modules && (
         <ul>
+          {list.modules.length > 0 && <li className="switch-group" aria-hidden="true">Modules</li>}
           {list.modules.map((m) => row(`module:${m.id}`, m.name, 'Module', () => moduleContext(m)))}
+          {list.runs.length > 0 && <li className="switch-group" aria-hidden="true">Runs</li>}
           {list.runs.map((r) => row(`run:${r.id}`, r.name, runSub(r), () => runContext(r, moduleName(r.module_id))))}
         </ul>
       )}

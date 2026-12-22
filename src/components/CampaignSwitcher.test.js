@@ -95,3 +95,22 @@ test('a run named like its module says just "Run" in the list', async () => {
   const rows = await screen.findAllByText('AV')
   assert.deepEqual(rows.map((r) => r.closest('button').textContent), ['✓AVModule', 'AVRun'])
 })
+
+test('Design: Modules and Runs headings; the ✓ row scrolls into view; the ▼ keeps to the name', async () => {
+  stub()
+  const scrolled = []
+  const orig = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function () { scrolled.push(this.textContent) }
+  try {
+    const run = { id: 'run:r1', kind: 'run', name: 'Tuesday group', runId: 'r1', moduleId: 'm1', moduleName: 'Abomination Vaults' }
+    render(<CampaignSwitcher campaign={run} onOpen={() => {}} onAll={() => {}} onSettings={() => {}} />)
+    const name = screen.getByTestId('campaign-switcher')
+    assert.match(name.textContent, /Tuesday group\u00a0▼/)
+    fireEvent.click(name)
+    await screen.findByText('Plaguestone')
+    assert.deepEqual([...document.querySelectorAll('.switch-group')].map((g) => g.textContent), ['Modules', 'Runs'])
+    assert.deepEqual(scrolled, ['✓Tuesday groupRun of Abomination Vaults'])
+  } finally {
+    Element.prototype.scrollIntoView = orig
+  }
+})
