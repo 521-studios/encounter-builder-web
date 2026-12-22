@@ -25,12 +25,11 @@ body {
   color: var(--fg);
 }
 
-/* Campaign-picker view stays a comfortable centered column. */
-.app {
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: 2rem 1.5rem;
-}
+/* 6i52: the page uses the width (TEAM.md common patterns). The brand band, title bar
+   and two-pane layout run edge to edge; everything else gets side gutters. */
+.app { margin: 0; padding: 0 0 2rem; }
+.app > * { margin-inline: clamp(1rem, 3vw, 2.5rem); }
+.app > .topbar, .app > .titlebar, .app > .two-pane { margin-inline: 0; }
 
 h1 { font-size: 1.75rem; margin: 0 0 1rem; color: var(--gold); }
 /* Release stage next to the app name (Design). Not in <title>. */
@@ -70,12 +69,82 @@ button.primary:hover { filter: brightness(1.05); }
 }
 .muted { opacity: 0.7; }
 
+/* Brand band: the shared 521 orange, the app's name on the left (TEAM.md). */
 .topbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem clamp(1rem, 3vw, 2.5rem);
+  background: var(--accent);
+  color: #171717;
+}
+.topbar h1 { color: #171717; font-size: 1.35rem; margin: 0; letter-spacing: 0.04em; text-transform: uppercase; }
+/* On the orange the tag is the band's dark ink at full strength (contrast), not muted. */
+.topbar .release-tag { color: #171717; }
+.topbar .who a, .topbar button.link { color: #171717; }
+.topbar button.link:focus-visible, .topbar a:focus-visible { outline-color: #171717; }
+
+/* Title bar: a dark band under the brand band. The module or run name opens the
+   switcher; the Module / Run chip opens its settings. */
+.titlebar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem clamp(1rem, 3vw, 2.5rem);
+  background: #2d2d2d;
+  border-bottom: 1px solid var(--border);
+}
+.titlebar-name { margin: 0; font-size: 1.3rem; color: var(--gold); min-width: 0; overflow-wrap: anywhere; }
+.titlebar-switch { border: none; padding: 0.2rem 0; color: inherit; font: inherit; text-align: left; }
+.titlebar-switch span { color: var(--accent); font-size: 0.75em; }
+.kind-chip { font-size: 0.8rem; font-weight: 600; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--card); border-color: var(--border-strong); }
+.titlebar-of { font-size: 0.9rem; }
+.switch-menu {
+  position: absolute;
+  top: 100%;
+  left: clamp(1rem, 3vw, 2.5rem);
+  z-index: 50;
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 0.35rem;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px #0009;
+}
+.switch-menu ul { list-style: none; margin: 0; padding: 0; }
+.switch-menu li button, .switch-all {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.2rem minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: baseline;
+  text-align: left;
+  border: none;
+  padding: 0.55rem 0.6rem;
+}
+.switch-menu li button:hover, .switch-all:hover { background: var(--card); }
+.switch-menu li button.current { font-weight: 600; color: var(--gold); }
+.switch-name { overflow-wrap: anywhere; }
+.switch-sub { font-size: 0.85rem; font-weight: 400; }
+.switch-all { display: block; border-top: 1px solid var(--border); border-radius: 0; color: var(--accent); }
+.switch-menu p { margin: 0.5rem 0.6rem; }
+/* Phones: the bands get thinner; the menu opens full width with 48px rows. */
+@media (max-width: 40rem) {
+  .topbar { padding-block: 0.5rem; }
+  .topbar h1 { font-size: 1.05rem; }
+  .titlebar { padding-block: 0.4rem; }
+  .titlebar-name { font-size: 1.1rem; }
+  .switch-menu { left: 0; width: 100%; border-radius: 0; }
+  .switch-menu li button, .switch-all { min-height: 48px; align-items: center; }
+}
+@media (pointer: coarse) {
+  .titlebar-switch, .kind-chip { min-height: 44px; }
 }
 .who {
   display: flex;
@@ -145,7 +214,14 @@ button.link {
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']), select { min-height: 44px; }
 }
 
-.campaigns h2, .selected h2 { font-size: 1.25rem; }
+.campaigns h2, .campaigns h3, .selected h2 { font-size: 1.25rem; color: var(--gold); }
+/* 6i52 landing: modules as a card grid, runs beside them; one column on a phone. */
+.campaigns.modules { display: grid; gap: 1.5rem 2.5rem; align-items: start; padding-top: 0.5rem; }
+@media (min-width: 60rem) {
+  .campaigns.modules { grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr); }
+  .campaigns.modules .which-run { grid-column: 1 / -1; }
+}
+.card-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
 
 .campaign-list {
   list-style: none;
@@ -556,13 +632,7 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
   display: flex;
   flex-direction: column;
 }
-.app:has(.two-pane) .topbar {
-  flex-shrink: 0;
-  padding: 0.55rem 1.25rem;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-}
-.app:has(.two-pane) h1 { font-size: 1.15rem; margin: 0; }
+.app:has(.two-pane) .topbar, .app:has(.two-pane) .titlebar { flex-shrink: 0; }
 
 .two-pane {
   flex: 1;
@@ -599,20 +669,6 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
   background: var(--panel);
 }
 
-.campaign-switcher-heading { margin: 0; font: inherit; }
-
-/* The campaign NAME opens its detail; a small "Switch ▾" control below switches. */
-.campaign-name-open {
-  width: 100%;
-  text-align: left;
-  padding: 0.6rem 0.85rem;
-  background: var(--card);
-  border-color: var(--border);
-  color: var(--gold);
-  font-weight: 600;
-  font-size: 1.05rem;
-}
-.campaign-switch { justify-self: start; font-size: 0.85rem; opacity: 0.8; }
 
 button.encounter.selected {
   border-color: var(--accent);
@@ -748,7 +804,6 @@ button.chapter-name:hover { color: var(--gold); }
 .party-fields .line { gap: 1rem; align-items: flex-start; }
 .party-fields .field input { width: 5rem; }
 .party-inherit-hint { font-size: 0.78rem; }
-.campaign-switcher-block { display: grid; gap: 0.3rem; }
 .party-inherit-error { font-size: 0.82rem; margin: 0 0 0.25rem; }
 
 /* Treasure/difficulty budget panel + Table 5-3 chart (Slice 4). */
@@ -1024,13 +1079,16 @@ button.chapter-name:hover { color: var(--gold); }
 .module-row { display: flex; gap: 0.5rem; align-items: stretch; }
 .module-row button.campaign { flex: 1; min-width: 0; }
 .module-row > button:last-child { flex: none; white-space: nowrap; }
+/* A module card: its name opens it, Run starts a run. */
+.card-grid .module-row { flex-direction: column; align-items: flex-start; padding: 0.75rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+.card-grid .module-row button.campaign { border: none; padding: 0.1rem 0; color: var(--gold); font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 480px) {
   .new-module { flex-wrap: wrap; }
   .new-module input { flex-basis: 100%; }
   .new-module button { flex: 1; }
   .module-row .wide-only { display: none; }
 }
-.modules .campaign-list + h2 { margin-top: 1.75rem; }
+
 .run-meta { font-size: 0.85rem; }
 .campaign-kind { font-size: 0.8rem; }
 .run-link select { max-width: 24rem; }

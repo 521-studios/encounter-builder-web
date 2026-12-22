@@ -13,17 +13,18 @@ test('selecting a campaign opens the two-pane shell; the switcher returns to the
   const campaignName = (await campaigns.first().innerText()).trim()
   await campaigns.first().click()
 
-  // Two-pane structure: sidebar with the campaign name (opens its detail) + a
-  // distinct switch control + encounter list, main with the empty prompt.
+  // Two-pane structure under the title bar (name = switcher, chip = settings):
+  // sidebar with the chapter tree, main with the empty prompt.
   await expect(page.locator('.two-pane')).toBeVisible()
-  await expect(page.getByTestId('campaign-settings')).toContainText(campaignName)
+  await expect(page.getByTestId('campaign-switcher')).toContainText(campaignName)
   const switcher = page.getByTestId('campaign-switcher')
   await expect(switcher).toBeVisible()
   await expect(page.locator('.sidebar [data-testid="chapter-tree"]')).toBeVisible()
   await expect(page.getByTestId('empty-main')).toBeVisible()
 
-  // The switch control returns to the campaign picker.
+  // 6i52: the title-bar name opens the switcher; its last row returns to the landing.
   await switcher.click()
+  await page.getByTestId('switch-all').click()
   await expect(page.locator('.campaigns')).toBeVisible()
   await expect(page.locator('.two-pane')).toHaveCount(0)
 

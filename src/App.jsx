@@ -299,6 +299,11 @@ export default function App() {
         </div>
       )}
       {status === 'authed' && !campaign && (
+        <div className="titlebar">
+          <h2 className="titlebar-name">Your modules and runs</h2>
+        </div>
+      )}
+      {status === 'authed' && !campaign && (
         <ModuleList
           gameId={linkedGame}
           onOpen={(c) => {
@@ -310,16 +315,23 @@ export default function App() {
       )}
 
       {status === 'authed' && campaign && (
+        <CampaignSwitcher
+          campaign={campaign}
+          anon={isAnon()}
+          onOpen={(c) => {
+            setCampaign(c)
+            backToEmpty()
+          }}
+          onAll={() => {
+            setCampaign(null)
+            backToEmpty()
+          }}
+          onSettings={() => setView({ kind: 'campaign' })}
+        />
+      )}
+      {status === 'authed' && campaign && (
         <div className="two-pane">
           <aside className="sidebar">
-            <CampaignSwitcher
-              campaign={campaign}
-              onSwitch={() => {
-                setCampaign(null)
-                backToEmpty()
-              }}
-              onSettings={() => setView({ kind: 'campaign' })}
-            />
             <ChapterTree
               campaignId={campaign.id}
               play={isPlay(campaign)}

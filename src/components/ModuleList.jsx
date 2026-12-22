@@ -68,13 +68,16 @@ export default function ModuleList({ onOpen, gameId = '' }) {
     <section className="campaigns modules">
       {asking && (
         <>
-          <h2 ref={askRef} tabIndex={-1}>Which run?</h2>
-          <p className="muted">This Let’s Roll game is linked to {linked.length} of your runs.</p>
-          <ul className="campaign-list">{linked.map(runRow)}</ul>
+          <div className="which-run">
+            <h3 ref={askRef} tabIndex={-1}>Which run?</h3>
+            <p className="muted">This Let’s Roll game is linked to {linked.length} of your runs.</p>
+            <ul className="campaign-list">{linked.map(runRow)}</ul>
+          </div>
         </>
       )}
 
-      <h2>Your modules</h2>
+      <div className="modules-col">
+      <h3>Your modules</h3>
       <form
         className="new-module"
         onSubmit={(e) => {
@@ -89,7 +92,7 @@ export default function ModuleList({ onOpen, gameId = '' }) {
       {modules.length === 0 ? (
         <p className="empty">No modules yet. Name one above to start building encounters.</p>
       ) : (
-        <ul className="campaign-list">
+        <ul className="campaign-list card-grid">
           {modules.map((m) => (
             <li key={m.id} className="module-row">
               <button className="campaign module" onClick={() => onOpen(moduleContext(m))}>{m.name}</button>
@@ -98,12 +101,13 @@ export default function ModuleList({ onOpen, gameId = '' }) {
           ))}
         </ul>
       )}
+      </div>
 
       {runs.length > 0 && (
-        <>
-          <h2>Your runs</h2>
+        <div className="runs-col">
+          <h3>Your runs</h3>
           <ul className="campaign-list">{runs.map(runRow)}</ul>
-        </>
+        </div>
       )}
     </section>
   )

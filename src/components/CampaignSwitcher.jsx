@@ -1,36 +1,102 @@
-// The sidebar's campaign header. Clicking the campaign NAME opens its detail
-// (party defaults + treasure summary) — direct manipulation, no separate
-// "settings" link. A distinct "Switch ▾" control returns to the campaign picker.
-// Rendered as the sidebar's <h2> so the heading outline stays h1 (app) → h2
-// (campaign) → h3 (Encounters).
-export default function CampaignSwitcher({ campaign, onSwitch, onSettings }) {
-  return (
-    <div className="campaign-switcher-block">
-      <h2 className="campaign-switcher-heading">
-        <button
-          type="button"
-          className="campaign-name-open"
-          data-testid="campaign-settings"
-          onClick={onSettings}
-          aria-label={`Open campaign ${campaign.name}`}
-        >
-          {campaign.name}
+import { useEffect, useRef, useState } from 'react'
+import { api } from '../api/client.js'
+import { moduleContext, runContext } from '../context.js'
+
+// 6i52 (TEAM.md common patterns): the title bar under the brand band. The module or
+// run NAME opens the switcher (✓ on the current one, the full list last); the Module /
+// Run chip beside it opens the settings page. The no-sign-in builder has one local
+// campaign and nothing to switch to, so its name opens the settings page instead.
+export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll, onSettings }) {
+  const [open, setOpen] = useState(false)
+  const [list, setList] = useState(null) // { modules, runs } | { error } | null while loading
+  const ref = useRef(null)
+
+  useEffect(() => {
+    if (!open) return
+    let alive = true
+    setList(null)
+    Promise.all([api.modules(), api.runs()]).then(
+      ([modules, runs]) => alive && setList({ modules: modules || [], runs: runs || [] }),
+      () => alive && setList({ error: true }),
+    )
+    const close = (e) => {
+      if (e.type === 'keydown' ? e.key === 'Escape' : !ref.current?.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      alive = false
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [open])
+
+  const kind = campaign.kind === 'module' ? 'Module' : campaign.kind === 'run' ? 'Run' : null
+  const pick = (id, make) => {
+    setOpen(false)
+    if (id !== campaign.id) onOpen(make())
+  }
+  const row = (id, name, sub, make) => {
+    const here = id === campaign.id
+    return (
+      <li key={id}>
+        <button type="button" className={here ? 'current' : ''} aria-current={here || undefined} onClick={() => pick(id, make)}>
+          <span className="switch-check" aria-hidden="true">{here ? '✓' : ''}</span>
+          <span className="switch-name">{name}</span>
+          <span className="muted switch-sub">{sub}</span>
         </button>
+      </li>
+    )
+  }
+  const moduleName = (id) => list?.modules?.find((m) => m.id === id)?.name || ''
+  const runSub = (r) => {
+    const of = moduleName(r.module_id)
+    return `Run${of && of !== r.name ? ` of ${of}` : ''}`
+  }
+
+  return (
+    <div className="titlebar" ref={ref}>
+      <h2 className="titlebar-name">
+        {anon ? (
+          <button type="button" className="titlebar-switch" data-testid="campaign-settings" onClick={onSettings}>
+            {campaign.name}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="titlebar-switch"
+            data-testid="campaign-switcher"
+            aria-expanded={open}
+            aria-label={`${campaign.name}: switch module or run`}
+            onClick={() => setOpen((o) => !o)}
+          >
+            {campaign.name} <span aria-hidden="true">▼</span>
+          </button>
+        )}
       </h2>
-      {campaign.kind && (
-        <span className="muted campaign-kind" data-testid="campaign-kind">
-          {campaign.kind === 'module' ? 'Module' : `Run${campaign.moduleName && campaign.moduleName !== campaign.name ? ` of ${campaign.moduleName}` : ''}`}
-        </span>
+      {kind && (
+        <button type="button" className="kind-chip" data-testid="campaign-settings" onClick={onSettings} aria-label={`${kind} settings`}>
+          <span data-testid="campaign-kind">{kind}</span>
+        </button>
       )}
-      <button
-        type="button"
-        className="link campaign-switch"
-        data-testid="campaign-switcher"
-        onClick={onSwitch}
-        aria-label={`Switch module or run (current: ${campaign.name})`}
-      >
-        Switch <span aria-hidden="true">▾</span>
-      </button>
+      {campaign.kind === 'run' && campaign.moduleName && campaign.moduleName !== campaign.name && (
+        <span className="muted titlebar-of">of {campaign.moduleName}</span>
+      )}
+      {open && (
+        <div className="switch-menu" data-testid="switch-menu">
+          {!list && <p className="muted">Loading…</p>}
+          {list?.error && <p className="error" role="alert">Couldn’t load your modules and runs.</p>}
+          {list?.modules && (
+            <ul>
+              {list.modules.map((m) => row(`module:${m.id}`, m.name, 'Module', () => moduleContext(m)))}
+              {list.runs.map((r) => row(`run:${r.id}`, r.name, runSub(r), () => runContext(r, moduleName(r.module_id))))}
+            </ul>
+          )}
+          <button type="button" className="switch-all" data-testid="switch-all" onClick={() => (setOpen(false), onAll())}>
+            All modules and runs
+          </button>
+        </div>
+      )}
     </div>
   )
 }
