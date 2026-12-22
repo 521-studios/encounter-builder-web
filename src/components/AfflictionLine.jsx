@@ -1,4 +1,5 @@
 import { CreatureSearch } from '@521studios/pfsrd2-display'
+import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { gameIdOf, afflictionEntry, lineEntry, isCustomRef, customBlockEmpty } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
@@ -13,6 +14,7 @@ import { citation } from '../creatureHeader.js'
 // name (+count) and "Curse N" / "Disease N" (or a level_text like "Varies") — over
 // count / stat block / remove. Reuses the library CreatureSearch and AfflictionView.
 export default function AfflictionLine({ affliction, entryOf, entryFailed, onRetry, disabled, onChange, onRemove }) {
+  const search = useEditionSearch(pfsrd2.suggestAfflictions) // fe1z: the module's edition first
   const set = (fields) => onChange({ ...affliction, ...fields })
   const gameId = gameIdOf(affliction)
 
@@ -24,7 +26,7 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
         ) : (
           <div className="affliction-search grow">
             <CreatureSearch
-              search={pfsrd2.suggestAfflictions}
+              search={search}
               levelFilter
               onSelect={(a) => set({ ref: { game_id: a.game_id } })}
               placeholder="search a curse or disease…"
