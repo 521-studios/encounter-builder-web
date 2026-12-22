@@ -85,14 +85,105 @@ export function createSso({ manager, storage, location }) {
         return partial()
       }
     },
-    // A refresh refused with invalid_grant means the session ended (a sign-out in
-    // any 521 app): drop the user, which shows the signed-out view.
-    watchRefresh() {
-      const h = (e) => {
-        if (e?.error === 'invalid_grant') manager.removeUser().catch(() => {})
-      }
-      manager.events.addSilentRenewError(h)
-      return () => manager.events.removeSilentRenewError(h)
+  }
+}
+
+// xhiy: the access token lives 15 min. One with more than that minus 5 s left was
+// refreshed just now (by a tab queued ahead on the lock, or a load right before a
+// visibilitychange), so it isn't refreshed again. Only 5 s: a sign-out in another
+// app a few seconds ago must still show here (521-Auth).
+const FRESH_FOR = 15 * 60 - 5
+
+// One refresh at a time across every tab. Refresh tokens are single use (rotated)
+// and the user lives in localStorage, shared by every tab, so two tabs refreshing
+// together would leave the loser with invalid_grant: a spurious sign-out. The
+// refresh also asks auth-service whether the SSO session still stands, so a
+// sign-out in another app shows here on the next focus or load. Rejects when the
+// refresh failed for any other reason (the user is kept).
+export function createSessionCheck({ manager, locks, now = () => Date.now() / 1000 }) {
+  const check = async () => {
+    const u = await manager.getUser()
+    // No user: nothing to check. Not removeUser: that raises UserUnloaded, which would
+    // throw a quick-mode GM (no OIDC user) back to sign-in. The storage event covers
+    // a user removed in another tab.
+    if (!u) return
+    if (u.expires_at - now() > FRESH_FOR) {
+      manager.events.load(u) // another tab's tokens: move this tab's expiry timer onto them
+      return
+    }
+    // No refresh token: signinSilent would fall back to a hidden-iframe sign-in. Not on
+    // every focus; the token just runs out as it always did.
+    if (!u.refresh_token) return
+    try {
+      await manager.signinSilent() // the refresh_token grant: one POST, no redirect
+    } catch (e) {
+      if (e?.error !== 'invalid_grant') throw e // network, 5xx: keep the user
+      console.info('Session ended (refresh refused: invalid_grant); signing out')
+      await manager.removeUser()
+    }
+  }
+  return () => (locks ? locks.request('oidc-refresh', check) : check())
+}
+
+// Runs the check on load (with a stored user), when the tab comes back into view,
+// and a minute before the token expires (in place of automaticSilentRenew). A user
+// removed in another tab shows as signed out here at once (the storage event).
+// Returns { run, stop }: run checks now (oidc.js runs it when the token expires).
+export function keepSessionFresh({ manager, checkSession, win, doc, userKey, now = () => Date.now() / 1000 }) {
+  let timer
+  let failures = 0
+  const schedule = async () => {
+    win.clearTimeout(timer)
+    const u = await manager.getUser().catch((e) => console.warn('Session: could not read the user', e))
+    if (!u?.expires_at) return
+    // Failing checks back off from 30 s to 5 min, so an offline tab can't spin.
+    const floor = Math.min(30 * 2 ** Math.max(0, failures - 1), 300)
+    timer = win.setTimeout(run, Math.max(floor, u.expires_at - 60 - now()) * 1000)
+  }
+  const run = () =>
+    checkSession()
+      .then(
+        () => (failures = 0),
+        (e) => {
+          failures++
+          console.warn(`Session refresh failed (${failures} in a row); keeping the session and retrying`, e)
+        },
+      )
+      .finally(schedule)
+  const onVisible = () => doc.visibilityState === 'visible' && run()
+  const onStorage = (e) => {
+    if (e.key !== userKey && e.key !== null) return // null: storage was cleared
+    if (e.newValue == null) manager.removeUser().catch((err) => console.warn('Session: could not sign out this tab', err))
+    else schedule() // another tab refreshed: time from its new expiry
+  }
+  doc.addEventListener('visibilitychange', onVisible)
+  win.addEventListener('storage', onStorage)
+  manager.events.addUserLoaded(schedule)
+  manager.getUser().then(
+    (u) => u && run(),
+    (e) => console.warn('Session: could not read the user', e),
+  )
+  return {
+    run,
+    stop() {
+      win.clearTimeout(timer)
+      doc.removeEventListener('visibilitychange', onVisible)
+      win.removeEventListener('storage', onStorage)
+      manager.events.removeUserLoaded(schedule)
     },
   }
+}
+
+// An expired token isn't a sign-out until a refresh fails: a tab waking from sleep
+// sees AccessTokenExpired before its refresh lands. Refresh first (success raises
+// UserLoaded); only with no valid user after it is the GM shown signed out.
+export function expiredHandler({ run, getUser, cb }) {
+  return () =>
+    run()
+      .then(getUser)
+      .then((u) => u || cb(null))
+      .catch((e) => {
+        console.warn('Session: could not re-check an expired token; signing out', e)
+        cb(null)
+      })
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSso, SILENT_KEY, PARTIAL_SIGNOUT, SIGNED_OUT_KEY, takeSignedOut } from './sso.js'
+import { createSso, SILENT_KEY, PARTIAL_SIGNOUT, SIGNED_OUT_KEY, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler } from './sso.js'
 
 const storage = () => {
   const m = new Map()
@@ -70,15 +70,6 @@ test('logout is local where the provider has no end_session', async () => {
   assert.deepEqual(l.assigned, ['/'])
 })
 
-test('a refresh refused with invalid_grant signs the GM out; other renew errors do not', async () => {
-  const manager = fakeManager()
-  createSso({ manager, storage: storage(), location: loc() }).watchRefresh()
-  manager.handlers[0]({ error: 'temporarily_unavailable' })
-  assert.deepEqual(manager.calls, [])
-  manager.handlers[0]({ error: 'invalid_grant' })
-  assert.deepEqual(manager.calls, [['remove']])
-})
-
 test('logout that cannot reach the provider signs out here and says the other apps are not', async () => {
   const unreachable = fakeManager()
   unreachable.metadataService.getEndSessionEndpoint = async () => { throw new Error('network') }
@@ -97,14 +88,6 @@ test('trySilent stays signed out when discovery fails', async () => {
   assert.deepEqual(manager.calls, [])
 })
 
-test('an invalid_grant whose removeUser fails does not throw out of the event handler', async () => {
-  const manager = fakeManager()
-  manager.removeUser = async () => { throw new Error('storage') }
-  createSso({ manager, storage: storage(), location: loc() }).watchRefresh()
-  manager.handlers[0]({ error: 'invalid_grant' })
-  await new Promise((r) => setTimeout(r, 0)) // an unhandled rejection would fail the run
-})
-
 test('the signed-out-everywhere note shows once after an end_session sign-out, never after a local or failed one', async () => {
   const s = storage()
   await createSso({ manager: fakeManager(), storage: s, location: loc() }).logout()
@@ -119,3 +102,205 @@ test('the signed-out-everywhere note shows once after an end_session sign-out, n
   assert.equal(failed.getItem(SIGNED_OUT_KEY), null)
   assert.equal(takeSignedOut(storage()), false) // a cold visit
 })
+
+// xhiy: tabs share one stored user (localStorage) and one single-use refresh token.
+const NOW = 1_000_000
+const tabs = ({ expiresIn = 60, fail } = {}) => {
+  const shared = { user: { expires_at: NOW + expiresIn, refresh_token: 'r0' }, requests: 0, used: new Set() }
+  const tab = () => {
+    const calls = []
+    return {
+      calls,
+      getUser: async () => shared.user && { ...shared.user },
+      removeUser: async () => {
+        calls.push('remove')
+        shared.user = null
+      },
+      events: { load: (u) => calls.push(['load', u.expires_at]) },
+      signinSilent: async () => {
+        shared.requests++
+        const rt = shared.user.refresh_token
+        await new Promise((r) => setTimeout(r, 5)) // the token round trip
+        if (fail) throw fail
+        if (shared.used.has(rt)) throw Object.assign(new Error('used'), { error: 'invalid_grant' })
+        shared.used.add(rt)
+        shared.user = { expires_at: NOW + 900, refresh_token: `r${shared.requests}` }
+      },
+    }
+  }
+  return { shared, tab }
+}
+const webLocks = () => {
+  let tail = Promise.resolve()
+  return { request: (_name, fn) => (tail = tail.then(fn, fn)) }
+}
+const now = () => NOW
+const quiet = (fn) => async () => {
+  const { info, warn } = console
+  console.info = console.warn = () => {}
+  try {
+    await fn()
+  } finally {
+    Object.assign(console, { info, warn })
+  }
+}
+
+test('two tabs checking together make one token request, and neither is signed out', async () => {
+  const { shared, tab } = tabs()
+  const locks = webLocks()
+  const a = tab(), b = tab()
+  await Promise.all([createSessionCheck({ manager: a, locks, now })(), createSessionCheck({ manager: b, locks, now })()])
+  assert.equal(shared.requests, 1)
+  assert.ok(shared.user)
+  assert.ok(![...a.calls, ...b.calls].includes('remove'))
+  // the tab that waited took the other's tokens onto its own expiry timer
+  assert.deepEqual([...a.calls, ...b.calls], [['load', NOW + 900]])
+})
+
+test('without the lock the same two tabs race, and the loser signs out (why the lock is there)', quiet(async () => {
+  const { shared, tab } = tabs()
+  const a = tab(), b = tab()
+  await Promise.all([createSessionCheck({ manager: a, now })(), createSessionCheck({ manager: b, now })()])
+  assert.equal(shared.requests, 2)
+  assert.equal(shared.user, null)
+}))
+
+test('invalid_grant signs out; a network error or 5xx keeps the user and rejects', quiet(async () => {
+  const ended = tabs({ fail: Object.assign(new Error('x'), { error: 'invalid_grant' }) })
+  const t = ended.tab()
+  await createSessionCheck({ manager: t, locks: webLocks(), now })()
+  assert.deepEqual(t.calls, ['remove'])
+  for (const fail of [new Error('Failed to fetch'), Object.assign(new Error('x'), { error: 'server_error' })]) {
+    const down = tabs({ fail })
+    const u = down.tab()
+    await assert.rejects(createSessionCheck({ manager: u, locks: webLocks(), now })())
+    assert.deepEqual(u.calls, [])
+    assert.ok(down.shared.user)
+  }
+}))
+
+test('a check within 5 s of a refresh makes no request; one 10 s after does', async () => {
+  const { shared, tab } = tabs({ expiresIn: 900 - 3 })
+  await createSessionCheck({ manager: tab(), locks: webLocks(), now })()
+  assert.equal(shared.requests, 0)
+  const older = tabs({ expiresIn: 900 - 10 }) // e.g. back from signing out in Let's Roll
+  await createSessionCheck({ manager: older.tab(), locks: webLocks(), now })()
+  assert.equal(older.shared.requests, 1)
+})
+
+test('a user with no refresh token is left alone (no iframe sign-in on focus)', async () => {
+  const { shared, tab } = tabs()
+  shared.user.refresh_token = undefined
+  await createSessionCheck({ manager: tab(), locks: webLocks(), now })()
+  assert.equal(shared.requests, 0)
+})
+
+test('no user (quick mode, or not signed in) is left alone: no sign-out event', async () => {
+  const { shared, tab } = tabs()
+  shared.user = null
+  const t = tab()
+  await createSessionCheck({ manager: t, locks: webLocks(), now })()
+  assert.deepEqual(t.calls, [])
+})
+
+const keeper = ({ user = { expires_at: NOW + 600 }, check = async () => {} } = {}) => {
+  const win = { l: {}, timers: [], cleared: 0 }
+  win.addEventListener = (n, f) => (win.l[n] = f)
+  win.removeEventListener = (n) => delete win.l[n]
+  win.setTimeout = (f, ms) => (win.timers.push(ms), win.timers.length)
+  win.clearTimeout = () => win.cleared++
+  const doc = { l: {}, visibilityState: 'hidden' }
+  doc.addEventListener = (n, f) => (doc.l[n] = f)
+  doc.removeEventListener = (n) => delete doc.l[n]
+  const manager = {
+    user,
+    calls: [],
+    getUser: async () => manager.user,
+    removeUser: async () => manager.calls.push('remove'),
+    events: { addUserLoaded: (h) => (manager.loaded = h), removeUserLoaded: (h) => manager.calls.push(['unloadedOff', h === manager.loaded]) },
+  }
+  let checks = 0
+  const k = keepSessionFresh({ manager, checkSession: async () => (checks++, check()), win, doc, userKey: 'oidc.user:A:eb', now })
+  return { win, doc, manager, checks: () => checks, ...k }
+}
+const tick = () => new Promise((r) => setTimeout(r, 0))
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await tick()
+}
+
+test('the check runs on load with a stored user, and when the tab comes back into view', async () => {
+  const k = keeper()
+  await settle()
+  assert.equal(k.checks(), 1)
+  k.doc.l.visibilitychange()
+  assert.equal(k.checks(), 1) // still hidden
+  k.doc.visibilityState = 'visible'
+  k.doc.l.visibilitychange()
+  await settle()
+  assert.equal(k.checks(), 2)
+  const none = keeper({ user: null })
+  await settle()
+  assert.equal(none.checks(), 0) // no stored user: the once-per-tab prompt=none covers it
+  assert.deepEqual(none.win.timers, []) // and no timer
+})
+
+test('the timer fires a minute before expiry, at least 30 s out', async () => {
+  const k = keeper({ user: { expires_at: NOW + 600 } })
+  await settle()
+  assert.equal(k.win.timers.at(-1), 540_000)
+  const soon = keeper({ user: { expires_at: NOW + 10 } })
+  await settle()
+  assert.equal(soon.win.timers.at(-1), 30_000)
+})
+
+test('failing checks keep rescheduling, backing off to 5 min, and a success resets it', quiet(async () => {
+  let fail = true
+  const k = keeper({ user: { expires_at: NOW - 100 }, check: async () => { if (fail) throw new Error('offline') } })
+  await settle()
+  for (let i = 0; i < 5; i++) await k.run()
+  assert.deepEqual(k.win.timers, [30_000, 60_000, 120_000, 240_000, 300_000, 300_000])
+  fail = false
+  await k.run()
+  assert.equal(k.win.timers.at(-1), 30_000)
+}))
+
+test('a user removed in another tab, or storage cleared, signs this tab out; a refresh there re-times this one', async () => {
+  const k = keeper()
+  await settle()
+  const timers = k.win.timers.length
+  k.win.l.storage({ key: 'other', newValue: null })
+  assert.deepEqual(k.manager.calls, [])
+  k.win.l.storage({ key: 'oidc.user:A:eb', newValue: '{"expires_at":1}' })
+  await settle()
+  assert.equal(k.win.timers.length, timers + 1)
+  k.win.l.storage({ key: 'oidc.user:A:eb', newValue: null })
+  k.win.l.storage({ key: null, newValue: null })
+  await settle()
+  assert.deepEqual(k.manager.calls, ['remove', 'remove'])
+})
+
+test('UserLoaded re-times the timer; stop clears it and every listener', async () => {
+  const k = keeper()
+  await settle()
+  k.manager.user = { expires_at: NOW + 900 }
+  k.manager.loaded()
+  await settle()
+  assert.equal(k.win.timers.at(-1), 840_000)
+  const cleared = k.win.cleared
+  k.stop()
+  assert.equal(k.win.cleared, cleared + 1)
+  assert.equal(k.win.l.storage, undefined)
+  assert.equal(k.doc.l.visibilitychange, undefined)
+  assert.deepEqual(k.manager.calls.at(-1), ['unloadedOff', true])
+})
+
+test('an expired token signs out only if no valid user is left after the refresh', quiet(async () => {
+  const outcome = async (getUser) => {
+    const got = []
+    await expiredHandler({ run: async () => {}, getUser, cb: (u) => got.push(u) })()
+    return got
+  }
+  assert.deepEqual(await outcome(async () => ({ access_token: 't' })), []) // refreshed: stays signed in
+  assert.deepEqual(await outcome(async () => null), [null]) // refused, offline or no refresh token
+  assert.deepEqual(await outcome(async () => { throw new Error('storage') }), [null]) // can't tell: sign out, logged
+}))
