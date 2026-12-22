@@ -165,7 +165,7 @@ export function SubsystemCard({ subsystem = {}, points = 0, disabled, onPoints }
             <li key={i}>
               <strong>{o.name || `Obstacle ${i + 1}`}</strong>
               {set(o.points) ? ` (${o.points} points)` : ''}
-              {(o.checks || []).length > 0 && `: ${o.checks.map((c) => `${c.skill || 'Skill'}${set(c.dc) ? ` DC ${c.dc}` : ''}`).join(' or ')}`}
+              {(o.checks || []).length > 0 && `: ${o.checks.map((c) => `${c.skill || 'Skill'}${Number(c.dc) > 0 ? ` DC ${c.dc}` : ''}`).join(' or ')}`}
               {o.text && <div className="muted">{o.text}</div>}
             </li>
           ))}
@@ -177,6 +177,7 @@ export function SubsystemCard({ subsystem = {}, points = 0, disabled, onPoints }
         <input type="number" step="1" aria-label={`${s.name || 'subsystem'} points`} value={draft ?? points} disabled={disabled}
           onChange={(e) => type(e.target.value)} onBlur={() => setDraft(null)} />
         {!disabled && <button type="button" aria-label="one point more" onClick={() => step(1)}>+</button>}
+        {draft != null && !/^-?\d+$/.test(draft.trim()) && <span className="muted" role="status">Whole numbers only; still {points}.</span>}
       </div>
       {(s.thresholds || []).length > 0 && (
         <table className="rolltable">

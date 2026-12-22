@@ -95,15 +95,24 @@ test('run: typing keeps what is half-typed and saves only whole numbers', () => 
     assert.equal(box.value, v === '-' ? '' : v) // jsdom number inputs drop a lone '-'
   }
   assert.equal(calls.length, 0)
+  assert.equal(screen.getByRole('status').textContent, 'Whole numbers only; still 0.')
   fireEvent.change(box, { target: { value: '-2' } })
   assert.deepEqual(calls, [{ s1: -2 }])
+  assert.equal(screen.queryByRole('status'), null)
+  fireEvent.change(box, { target: { value: '2.5' } })
+  fireEvent.blur(box)
+  assert.equal(box.value, '0') // blur drops the draft back to the saved tally
+  fireEvent.change(box, { target: { value: '2.5' } })
+  fireEvent.click(screen.getByRole('button', { name: 'one point more' }))
+  assert.equal(box.value, '0') // so does a step (the stub never saves, so it's still 0)
+  assert.deepEqual(calls.at(-1), { s1: 1 })
 })
 
 test('run: a typed 0 shows; a nameless subsystem and obstacle text read sensibly', () => {
   const zero = { ...sub, subsystem: { ...sub.subsystem, name: '', obstacles: [{ name: 'Gate', text: 'A locked gate.', points: 0, checks: [{ skill: 'Thievery', dc: 0 }] }] } }
   mount({ play: true, content: [zero] })
   assert.ok(screen.getByText('Unnamed subsystem'))
-  assert.ok(screen.getByText(/\(0 points\): Thievery DC 0/))
+  assert.ok(screen.getByText(/\(0 points\): Thievery$/)) // PF2 has no DC 0: a blank DC saves as 0 and reads as none
   assert.ok(screen.getByText('A locked gate.'))
 })
 
@@ -136,15 +145,15 @@ test('module: edits land on the right obstacle, check and threshold; removes tak
 })
 
 test('module: a threshold with text but no points says it counts as 0', () => {
-  mount({ play: false, content: [{ ...sub, subsystem: { ...sub.subsystem, thresholds: [{ points: '', text: 'caught' }] } }] })
-  assert.ok(screen.getByText('No points set: it counts as 0.'))
+  mount({ play: false, content: [{ ...sub, subsystem: { ...sub.subsystem, thresholds: [{ points: '', text: 'caught' }, { points: 3, text: 'x' }, { points: '', text: '' }] } }] })
+  assert.equal(screen.getAllByText('No points set: it counts as 0.').length, 1) // only the row with text and no points
 })
 
 test('save: rules, obstacle text and points ride; a DC-only check stays; an empty threshold drops', () => {
-  const s = { ...sub, subsystem: { name: 'P', text: ' Run! ', obstacles: [{ name: 'Gate', text: ' locked ', points: 0, checks: [{ skill: '', dc: '15' }, { skill: '', dc: '' }] }],
+  const s = { ...sub, subsystem: { name: 'P', text: ' Run! ', obstacles: [{ name: 'Gate', text: ' locked ', points: 0, checks: [{ skill: '', dc: '15' }, { skill: '', dc: '' }, { skill: 'Perception', dc: '' }] }],
     thresholds: [{ points: '', text: '' }, { points: '', text: 'caught' }] } }
   const out = toEncounterInput({ name: 'A1', content: [s] }).content[0].subsystem
   assert.equal(out.text, 'Run!')
-  assert.deepEqual(out.obstacles, [{ name: 'Gate', text: 'locked', points: 0, checks: [{ skill: '', dc: 15 }] }])
+  assert.deepEqual(out.obstacles, [{ name: 'Gate', text: 'locked', points: 0, checks: [{ skill: '', dc: 15 }, { skill: 'Perception', dc: 0 }] }])
   assert.deepEqual(out.thresholds, [{ points: 0, text: 'caught' }])
 })

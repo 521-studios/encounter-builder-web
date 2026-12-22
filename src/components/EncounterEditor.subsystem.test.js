@@ -38,6 +38,7 @@ test('EncounterEditor: the subsystem tally reads from the run and saves on chang
   render(<EncounterEditor campaignId="c1" encounterId="e1" onClose={() => {}} />)
   fireEvent.click(await screen.findByRole('tab', { name: 'Encounter' }))
   assert.equal((await screen.findByLabelText('Chase points')).value, '2')
+  assert.equal(document.querySelectorAll('#subsystem-kinds option').length, 6) // the kind suggestions, once
   fireEvent.click(screen.getByRole('button', { name: 'one point more' }))
   await waitFor(() => assert.deepEqual(puts.at(-1)?.points, { s1: 3 }), { timeout: 4000 })
   assert.ok(screen.getByText('caught (reached)'))
