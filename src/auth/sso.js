@@ -10,7 +10,21 @@ const NO_SESSION = new Set(['login_required', 'interaction_required', 'consent_r
 const safePath = (p) => (typeof p === 'string' && p.startsWith('/') && !p.startsWith('//') ? p : '/')
 
 export const PARTIAL_SIGNOUT =
-  "Signed out of Encounter Builder, but the sign-in service couldn't be reached, so your other 521 apps may still be signed in. Sign out again later to end them."
+  "Signed out of Encounter Builder only. The sign-in service couldn't be reached, so your other 521 apps may still be signed in: sign out in each of them."
+// Set just before end_session; the sign-in screen shows auth's line once (as PT #67).
+export const SIGNED_OUT_KEY = 'eb.signedOutEverywhere'
+export const SIGNED_OUT_NOTE = "You're signed out of every 521 Studios app in this browser."
+
+// True once after a sign-out everywhere; clears the flag.
+export function takeSignedOut(storage) {
+  try {
+    const v = storage.getItem(SIGNED_OUT_KEY)
+    storage.removeItem(SIGNED_OUT_KEY)
+    return Boolean(v)
+  } catch {
+    return false
+  }
+}
 
 export function createSso({ manager, storage, location }) {
   // Resolves undefined when the provider has no end_session; rejects when discovery fails.
@@ -59,6 +73,7 @@ export function createSso({ manager, storage, location }) {
         location.assign('/')
         return
       }
+      try { storage.setItem(SIGNED_OUT_KEY, '1') } catch { /* non-fatal: no note */ }
       try {
         await manager.signoutRedirect({
           id_token_hint: user?.id_token,
@@ -66,6 +81,7 @@ export function createSso({ manager, storage, location }) {
           extraQueryParams: { client_id: manager.settings.client_id }, // the library drops it beside a hint; sso.md sends both
         })
       } catch {
+        try { storage.removeItem(SIGNED_OUT_KEY) } catch { /* non-fatal */ }
         return partial()
       }
     },

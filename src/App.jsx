@@ -7,12 +7,14 @@ import {
   logout,
   completeLogin,
   trySilentLogin,
+  tookSignedOut,
   onUserChange,
   impersonation,
   getImpersonation,
   stopImpersonation,
   userinfoEmail,
 } from './auth/oidc.js'
+import { SIGNED_OUT_NOTE } from './auth/sso.js'
 import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
 import { chapters as chaptersApi } from './api/chapters.js'
@@ -48,6 +50,7 @@ const ANON_ACTIVE_KEY = 'eb:anon:active'
 export default function App() {
   const [status, setStatus] = useState('loading') // loading | anon | authed
   const [error, setError] = useState(null)
+  const [signedOutNote, setSignedOutNote] = useState(false)
   const [campaign, setCampaign] = useState(null)
   const [linkedGame, setLinkedGame] = useState('') // matg: ?campaign=<game> with several runs
   // What the main pane shows: an encounter editor, the campaign/chapter detail
@@ -206,6 +209,7 @@ export default function App() {
         userinfoEmail(s.token).then((e) => setImp((i) => i && { ...i, email: e }), () => {})
       }
       if (!user) {
+        if (tookSignedOut()) setSignedOutNote(true)
         // Auto-re-enter the quick builder if that's where the user was; else the
         // sign-in screen (which also offers the no-sign-in path).
         let wasAnon = false
@@ -287,6 +291,7 @@ export default function App() {
         <div className="signin">
           <button className="primary" onClick={() => login()}>Sign in</button>
           <button className="link" onClick={() => enterAnon(false)}>Use without signing in</button>
+          {signedOutNote && <p className="signin-note" role="status">{SIGNED_OUT_NOTE}</p>}
           <p className="signin-note">
             No account needed — build an encounter with the full Pathfinder 2e bestiary and stat blocks.
             Your work is saved in this browser.

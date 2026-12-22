@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSso, SILENT_KEY, PARTIAL_SIGNOUT } from './sso.js'
+import { createSso, SILENT_KEY, PARTIAL_SIGNOUT, SIGNED_OUT_KEY, takeSignedOut } from './sso.js'
 
 const storage = () => {
   const m = new Map()
-  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }
 }
 const fakeManager = ({ endSession = 'https://auth/end_session', user = { id_token: 'idt' }, callback } = {}) => {
   const calls = []
@@ -103,4 +103,19 @@ test('an invalid_grant whose removeUser fails does not throw out of the event ha
   createSso({ manager, storage: storage(), location: loc() }).watchRefresh()
   manager.handlers[0]({ error: 'invalid_grant' })
   await new Promise((r) => setTimeout(r, 0)) // an unhandled rejection would fail the run
+})
+
+test('the signed-out-everywhere note shows once after an end_session sign-out, never after a local or failed one', async () => {
+  const s = storage()
+  await createSso({ manager: fakeManager(), storage: s, location: loc() }).logout()
+  assert.equal(takeSignedOut(s), true)
+  assert.equal(takeSignedOut(s), false) // once
+  const local = storage()
+  await createSso({ manager: fakeManager({ endSession: null }), storage: local, location: loc() }).logout()
+  assert.equal(takeSignedOut(local), false)
+  const failed = storage(), refused = fakeManager()
+  refused.signoutRedirect = async () => { throw new Error('x') }
+  await assert.rejects(createSso({ manager: refused, storage: failed, location: loc() }).logout())
+  assert.equal(failed.getItem(SIGNED_OUT_KEY), null)
+  assert.equal(takeSignedOut(storage()), false) // a cold visit
 })
