@@ -3,6 +3,7 @@ import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as l
 import { RowVariants, TagChips } from './Variants.jsx'
 import { ResolutionEditor } from './Resolutions.jsx'
 import { ClueEditor, ClueCard } from './Clues.jsx'
+import { TableEditor, TableCard } from './Tables.jsx'
 import MonsterLine from './MonsterLine.jsx'
 import HazardLine from './HazardLine.jsx'
 import AfflictionLine from './AfflictionLine.jsx'
@@ -40,6 +41,8 @@ export default function EncounterContent({
   ticked = [],
   found = [], // gql1.10: the run's found clue ids
   onFound = () => {},
+  rolled = {}, // gql1.5: the run's rolls per table id
+  onRolled = () => {},
   selfId,
   chapters = [], // gql1.10: for the clue's needs-first picker
   chapterId,
@@ -163,6 +166,13 @@ export default function EncounterContent({
       case 'clue':
         if (play) return <ClueCard clue={c.clue} siblings={siblings} selfId={selfId} found={found.includes(c.id)} disabled={released} onFound={(on) => onFound(on ? [...found, c.id] : found.filter((x) => x !== c.id))} />
         return <ClueEditor clue={c.clue} siblings={siblings} chapters={chapters} chapterId={chapterId} selfId={selfId} disabled={released} onChange={(clue) => onSetItem(c.id, { clue })} onRemove={() => onRemove(c.id)} />
+      case 'table':
+        if (play)
+          return (
+            <TableCard table={c.table} itemId={c.id} rolls={rolled[c.id] || []} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} kills={kills} onKill={onKill} disabled={released}
+              onRolls={(rolls) => { const next = { ...rolled }; if (rolls.length) next[c.id] = rolls; else delete next[c.id]; onRolled(next) }} />
+          )
+        return <TableEditor table={c.table} itemId={c.id} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(table) => onSetItem(c.id, { table })} onRemove={() => onRemove(c.id)} />
       case 'image':
         return <ImageEditor image={c.image} disabled={released} upload={uploadImage} onChange={(image) => onSetItem(c.id, { image })} onRemove={() => onRemove(c.id)} />
       default:

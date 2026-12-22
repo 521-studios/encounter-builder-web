@@ -822,6 +822,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
               chapterId={enc.chapter_id}
               found={enc.found || []}
               onFound={(found) => patch({ found })}
+              rolled={enc.rolled || {}}
+              onRolled={(rolled) => patch({ rolled })}
               entryOf={budget.entryOf}
               entryFailed={budget.failedOf}
               onRetryEntries={budget.onRetry}

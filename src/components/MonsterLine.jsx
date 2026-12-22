@@ -115,7 +115,7 @@ function Equipment({ loadout, disabled, onChange }) {
   )
 }
 
-function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
+export function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
   const n = Math.min(100, Math.max(1, Math.floor(Number(count)) || 1)) // a sane cap: one toggle per creature
   return (
     <div className="monster-kills" data-testid="monster-kills">
