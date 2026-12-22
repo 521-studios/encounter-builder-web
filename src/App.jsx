@@ -252,7 +252,7 @@ export default function App() {
     )}
     <main className="app">
       <header className="topbar">
-        <h1>Encounter Builder</h1>
+        <h1>Encounter Builder&nbsp;<span className="release-tag">(Alpha)</span></h1>
         {status === 'authed' && isAnon() ? (
           <button className="link" onClick={exitAnon}>Exit</button>
         ) : status === 'authed' ? (
