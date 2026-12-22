@@ -137,12 +137,12 @@ button.link {
 }
 /* 15ia, vjqt: on a phone or touch, a link-style button is a 44px target like every other button;
    inline-flex keeps its text centred in the taller box. */
+@media (max-width: 40rem), (pointer: coarse) {
+  button.link { min-height: 44px; display: inline-flex; align-items: center; max-width: 100%; }
+}
 /* b8op: every text field and select is a 44px touch target (was only .page-cite). */
 @media (pointer: coarse) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']), select { min-height: 44px; }
-}
-@media (max-width: 40rem), (pointer: coarse) {
-  button.link { min-height: 44px; display: inline-flex; align-items: center; max-width: 100%; }
 }
 
 .campaigns h2, .selected h2 { font-size: 1.25rem; }
@@ -358,7 +358,7 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
    that baseline. */
 .editor-tabrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
 .editor-tabrow .tabs { flex: 1 1 auto; min-width: 0; } /* 78uh: the save state wraps below before the tabs do */
-.editor-release { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 0.3rem; white-space: nowrap; }
+.editor-release { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding-bottom: 0.3rem; white-space: nowrap; min-width: 0; max-width: 100%; }
 
 /* Unified Challenges list: each item is a row = drag handle + its type-specific editor. */
 /* pzsb: minmax(0, 1fr), not the implicit auto column, so a wide card can't size the column past the screen. */
@@ -1084,4 +1084,5 @@ h2[tabindex="-1"]:focus { outline: none; }
 .custom-block-fields { display: flex; flex-wrap: wrap; gap: .5rem 1rem; border: 0; padding: 0; margin: .5rem 0; }
 .custom-block-fields label { display: flex; align-items: center; gap: .35rem; }
 .custom-block-fields input[type='number'] { width: 5rem; }
-.push-left-out { font-size: .85rem; }
+/* nwki: its own full-width line that wraps, so a phone never scrolls sideways */
+.push-left-out { font-size: .85rem; flex-basis: 100%; white-space: normal; }
