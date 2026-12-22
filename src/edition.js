@@ -15,7 +15,8 @@ export function preferEdition(results, edition) {
   })
 }
 
-// The module's edition applied to a search(q, filters) callback.
+// The module's edition applied to a search(q, filters) callback: creatures, hazards,
+// afflictions and items (wf91).
 export function useEditionSearch(search) {
   const edition = useContext(EditionContext)
   return useMemo(() => (edition ? (...a) => search(...a).then((rs) => preferEdition(rs, edition)) : search), [search, edition])

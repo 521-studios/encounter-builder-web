@@ -177,7 +177,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
           <option value="">Remastered</option>
           <option value="legacy">Legacy</option>
         </select>
-        <span className="muted">Search lists this edition’s creatures, hazards and afflictions first, and picks them.</span>
+        <span className="muted">Search lists this edition’s creatures, hazards, afflictions and items first, and picks them.</span>
       </label>
 
       {campaign.kind === 'module' && <ModuleBook module={campaign} onChange={onCampaignChange} />}

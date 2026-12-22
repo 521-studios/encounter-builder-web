@@ -1,4 +1,5 @@
 import { ItemSearch } from '@521studios/pfsrd2-display'
+import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { gameIdOf, emptyLoadoutItem } from '../model.js'
 import ItemComposeView from './ItemComposeView.jsx'
@@ -9,6 +10,7 @@ import ItemComposeView from './ItemComposeView.jsx'
 // item authoring) verbatim; "→ treasure" hands the item(s) up to the editor, which
 // drops them into the default treasure pool where budget.js prices them.
 export default function LoadoutView({ loadout, disabled, onChange, onSendToTreasure }) {
+  const searchItems = useEditionSearch(pfsrd2.suggestItems) // fe1z/wf91: the module's edition first
   const setItem = (i, item) => onChange(loadout.map((x, j) => (j === i ? item : x)))
   const removeItem = (i) => onChange(loadout.filter((_, j) => j !== i))
   const equipped = loadout.filter(gameIdOf)
@@ -43,7 +45,7 @@ export default function LoadoutView({ loadout, disabled, onChange, onSendToTreas
               <div className="loadout-search">
                 <div className="item-search grow">
                   <ItemSearch
-                    search={pfsrd2.suggestItems}
+                    search={searchItems}
                     suggestTraits={pfsrd2.suggestItemTraits}
                     loadFacets={pfsrd2.loadItemFacets}
                     levelFilter

@@ -4,6 +4,7 @@ import { createElement } from 'react'
 import { render, screen, cleanup, fireEvent, waitFor, renderHook } from '@testing-library/react'
 import { EditionContext, preferEdition, useEditionSearch } from './edition.js'
 import CampaignDetail from './components/CampaignDetail.jsx'
+import TreasureLine from './components/TreasureLine.jsx'
 import { settings as settingsApi } from './api/settings.js'
 import { resetStore, registerContext } from './store/store.js'
 
@@ -62,4 +63,17 @@ test('the module page sets the edition; a party edit after it keeps it (PUT repl
   fireEvent.change(sel, { target: { value: '' } })
   settingsApi.flush('m1')
   await waitFor(() => assert.deepEqual(puts.at(-1), { party_level: 3, party_size: 5 }))
+})
+
+test('wf91: a legacy module’s treasure search picks the legacy item', async () => {
+  const potion = { game_id: 'i-rem', name: 'Healing Potion (Minor)', type: 'equipment', edition: 'remastered', alternate: { game_id: 'i-leg', name: 'Healing Potion (Minor)', type: 'equipment', edition: 'legacy' } }
+  globalThis.fetch = async (url) => res(String(url).includes('/search/suggest/unified') ? [potion] : [])
+  let picked
+  render(
+    createElement(EditionContext.Provider, { value: 'legacy' }, createElement(TreasureLine, { treasure: { ref: { game_id: '' }, qty: 1 }, creatures: [], onChange: (t) => (picked = t), onRemove: () => {} })),
+  )
+  fireEvent.change(screen.getByTestId('item-search'), { target: { value: 'healing' } })
+  const rows = await screen.findAllByTestId('item-search-result', {}, { timeout: 2000 })
+  fireEvent.click(rows[0])
+  assert.equal(picked.ref.game_id, 'i-leg')
 })
