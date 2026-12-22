@@ -22,6 +22,7 @@ import { encounters as encountersApi } from './api/encounters.js'
 import { emptyContentItem } from './model.js'
 import { parseLocation, urlFor } from './router.js'
 import { setAnon, isAnon } from './api/anon.js'
+import RunModuleButton from './components/RunModuleButton.jsx'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import ModuleList from './components/ModuleList.jsx'
 import { resolveContext, isPlay, runContext } from './context.js'
@@ -327,6 +328,17 @@ export default function App() {
             backToEmpty()
           }}
           onSettings={() => setView({ kind: 'campaign' })}
+          actions={
+            campaign.kind === 'module' && (
+              <RunModuleButton
+                module={campaign}
+                onStarted={(run) => {
+                  setCampaign(run)
+                  backToEmpty()
+                }}
+              />
+            )
+          }
         />
       )}
       {status === 'authed' && campaign && (

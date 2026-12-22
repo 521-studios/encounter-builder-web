@@ -104,6 +104,7 @@ button.primary:hover { filter: brightness(1.05); }
 .titlebar-switch span { color: var(--accent); font-size: 0.75em; }
 .kind-chip { font-size: 0.8rem; font-weight: 600; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--card); border-color: var(--border-strong); }
 .titlebar-of { font-size: 0.9rem; }
+.titlebar-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .switch-menu {
   position: absolute;
   top: 100%;

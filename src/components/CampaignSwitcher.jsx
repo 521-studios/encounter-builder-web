@@ -6,7 +6,8 @@ import { moduleContext, runContext } from '../context.js'
 // run NAME opens the switcher (✓ on the current one, the full list last); the Module /
 // Run chip beside it opens the settings page. The no-sign-in builder has one local
 // campaign and nothing to switch to, so its name opens the settings page instead.
-export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll, onSettings }) {
+// actions: app actions, on the right of the bar (TEAM.md).
+export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll, onSettings, actions = null }) {
   const [open, setOpen] = useState(false)
   const [list, setList] = useState(null) // { modules, runs } | { error } | null while loading
   const ref = useRef(null) // the name and its list: a click or focus outside them closes it
@@ -95,6 +96,7 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
       {campaign.kind === 'run' && campaign.moduleName && campaign.moduleName !== campaign.name && (
         <span className="muted titlebar-of">of {campaign.moduleName}</span>
       )}
+      {actions && <div className="titlebar-actions">{actions}</div>}
     </div>
   )
 }
