@@ -85,14 +85,63 @@ export function createSso({ manager, storage, location }) {
         return partial()
       }
     },
-    // A refresh refused with invalid_grant means the session ended (a sign-out in
-    // any 521 app): drop the user, which shows the signed-out view.
-    watchRefresh() {
-      const h = (e) => {
-        if (e?.error === 'invalid_grant') manager.removeUser().catch(() => {})
-      }
-      manager.events.addSilentRenewError(h)
-      return () => manager.events.removeSilentRenewError(h)
-    },
+  }
+}
+
+// xhiy: the access token lives 15 min. A user with more than that minus 30 s left
+// was refreshed by another tab just now, so this tab doesn't refresh again.
+const FRESH_FOR = 15 * 60 - 30
+
+// One refresh at a time across every tab. Refresh tokens are single use (rotated)
+// and the user lives in localStorage, shared by every tab, so two tabs refreshing
+// together would leave the loser with invalid_grant: a spurious sign-out. The
+// refresh also asks auth-service whether the SSO session still stands, so a
+// sign-out in another app shows here on the next focus or load.
+export function createSessionCheck({ manager, locks, now = () => Date.now() / 1000 }) {
+  const check = async () => {
+    const u = await manager.getUser()
+    if (!u) return manager.removeUser() // gone in another tab: show signed out
+    if (u.expires_at - now() > FRESH_FOR) return
+    // No refresh token: signinSilent would fall back to a hidden-iframe sign-in. Not on
+    // every focus; the token just runs out as it always did.
+    if (!u.refresh_token) return
+    try {
+      await manager.signinSilent() // the refresh_token grant: one POST, no redirect
+    } catch (e) {
+      // Only a refused grant (session ended) signs out; a network error or 5xx
+      // keeps the user, and the next trigger tries again.
+      if (e?.error === 'invalid_grant') await manager.removeUser()
+    }
+  }
+  return () => (locks ? locks.request('oidc-refresh', check) : check())
+}
+
+// Runs the check on load (with a stored user), when the tab comes back into view,
+// and a minute before the token expires (in place of automaticSilentRenew). A user
+// removed in another tab shows as signed out here at once (the storage event).
+export function keepSessionFresh({ manager, checkSession, win, doc, userKey, now = () => Date.now() / 1000 }) {
+  let timer
+  const schedule = async () => {
+    win.clearTimeout(timer)
+    const u = await manager.getUser().catch(() => null)
+    // At least 30 s apart, so a check that keeps failing (offline) can't spin.
+    if (u?.expires_at) timer = win.setTimeout(run, Math.max(30, u.expires_at - 60 - now()) * 1000)
+  }
+  const run = () => checkSession().catch(() => {}).finally(schedule)
+  const onVisible = () => doc.visibilityState === 'visible' && run()
+  const onStorage = (e) => {
+    if (e.key !== userKey && e.key !== null) return // null: storage was cleared
+    if (e.newValue == null) manager.removeUser().catch(() => {})
+    else schedule() // another tab refreshed: time from its new expiry
+  }
+  doc.addEventListener('visibilitychange', onVisible)
+  win.addEventListener('storage', onStorage)
+  manager.events.addUserLoaded(schedule)
+  manager.getUser().then((u) => u && run(), () => {})
+  return () => {
+    win.clearTimeout(timer)
+    doc.removeEventListener('visibilitychange', onVisible)
+    win.removeEventListener('storage', onStorage)
+    manager.events.removeUserLoaded(schedule)
   }
 }

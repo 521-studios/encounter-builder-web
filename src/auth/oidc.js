@@ -5,12 +5,12 @@
 // the provider's JWKS: the token the cluster APIs (encounter-builder-api)
 // verify. So the bearer we send to the API is `user.access_token`, not the
 // id_token. Access tokens expire in 15 min and refresh tokens are issued
-// (auth-service always adds offline_access), so automaticSilentRenew keeps a
-// working session across a long encounter-building sitting.
+// (auth-service always adds offline_access); keepSessionFresh (sso.js) refreshes
+// them, one tab at a time, to keep a session across a long sitting.
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
 import { createImpersonation } from './impersonation.js'
-import { createSso, takeSignedOut } from './sso.js'
+import { createSso, takeSignedOut, createSessionCheck, keepSessionFresh } from './sso.js'
 
 if (!config.authority) {
   // Fail loud: a missing authority silently breaks login otherwise.
@@ -27,12 +27,18 @@ const userManager = new UserManager({
   redirect_uri: redirectUri,
   response_type: 'code', // PKCE is applied automatically for the code flow
   scope: 'openid',
-  automaticSilentRenew: true, // uses the refresh token (15-min access token)
+  automaticSilentRenew: false, // keepSessionFresh renews, under a cross-tab lock (xhiy)
   userStore: new WebStorageStateStore({ store: window.localStorage }),
 })
 
 const sso = createSso({ manager: userManager, storage: window.sessionStorage, location: window.location })
-sso.watchRefresh()
+keepSessionFresh({
+  manager: userManager,
+  checkSession: createSessionCheck({ manager: userManager, locks: navigator.locks }),
+  win: window,
+  doc: document,
+  userKey: `oidc.user:${config.authority}:${config.clientId}`, // oidc-client-ts's storage key
+})
 export const trySilentLogin = () => sso.trySilent()
 export const tookSignedOut = () => takeSignedOut(window.sessionStorage)
 
