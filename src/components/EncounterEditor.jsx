@@ -5,6 +5,7 @@ import { flushState, subscribeFlush, encKey } from '../store/store.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { settings as settingsApi } from '../api/settings.js'
 import { EditionContext } from '../edition.js'
+import { WithReadingPanel } from '../readingPanel.jsx'
 import {
   ROOM_TYPES,
   ROOM_TYPE_LABELS,
@@ -457,6 +458,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
 
   return (
     <EditionContext.Provider value={campaignSettings?.edition || null}>
+    <WithReadingPanel>
     <section className="editor">
       <SubsystemKinds />
       {/* Shared skill picker options (Perception + character skills), referenced by the
@@ -981,6 +983,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
         />
       )}
     </section>
+    </WithReadingPanel>
     </EditionContext.Provider>
   )
 }
