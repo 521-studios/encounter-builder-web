@@ -29,8 +29,9 @@ export function EntryPending({ gameId, what, failed, onRetry }) {
   )
 }
 
-export default function CreatureCard({ entity, bookName, fallbackTitle, label, disabled, onChange, onRemove, levelNode, lines, statView, footer }) {
-  const [showBlock, setShowBlock] = useState(false)
+// startOpen: a just-written custom block opens on its fields (gql1.7).
+export default function CreatureCard({ entity, bookName, fallbackTitle, label, disabled, onChange, onRemove, levelNode, lines, statView, footer, startOpen = false }) {
+  const [showBlock, setShowBlock] = useState(startOpen)
   const [editing, setEditing] = useState(false)
   const set = (fields) => onChange({ ...entity, ...fields })
   const count = entity.count || 1

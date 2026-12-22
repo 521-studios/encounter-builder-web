@@ -25,6 +25,7 @@ import {
   activeVariant,
   withoutResolution,
   pendingRewards,
+  customCreaturesLeftOut,
 } from '../model.js'
 import { resolveParty } from '../party.js'
 import { usePartyTreasure, useCombatPush, receipt } from '../partyTreasure.js'
@@ -687,6 +688,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
                   {pushing ? 'Sending…' : enc.combat_push ? 'Update lets-roll' : 'Run in lets-roll'}
                 </button>
               )}
+              {combatPush && combat && (status === 'prepared' || status === 'executing') && <LeftOutOfPush enc={enc} />}
             </div>
           )}
         </div>
@@ -992,5 +994,18 @@ function ReleaseReceipt({ push, onRetry, retrying }) {
         </button>
       )}
     </p>
+  )
+}
+
+// gql1.7: lets-roll refuses a custom creature without a name and HP (and with it the
+// whole push), so the push leaves those out. Say which, before the GM sends.
+function LeftOutOfPush({ enc }) {
+  const left = customCreaturesLeftOut(enc)
+  if (!left.length) return null
+  const names = left.map((c) => String(c.monster.nickname ?? '').trim() || String(c.monster.ref.json.name ?? '').trim() || 'an unnamed creature')
+  return (
+    <span className="muted push-left-out" data-testid="push-left-out">
+      Not sent to lets-roll until it has a name and HP: {names.join(', ')}
+    </span>
   )
 }
