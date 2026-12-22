@@ -40,7 +40,7 @@ const session = keepSessionFresh({
   userKey: `oidc.user:${config.authority}:${config.clientId}`, // oidc-client-ts's storage key
 })
 export const trySilentLogin = () => sso.trySilent()
-export const loadUser = () => loadStoredUser({ manager: userManager, run: session.run })
+export const loadUser = () => loadStoredUser({ manager: userManager, ready: session.ready })
 export const tookSignedOut = () => takeSignedOut(window.sessionStorage)
 
 export function onUserChange(cb) {

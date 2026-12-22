@@ -159,12 +159,14 @@ export function keepSessionFresh({ manager, checkSession, win, doc, userKey, now
   doc.addEventListener('visibilitychange', onVisible)
   win.addEventListener('storage', onStorage)
   manager.events.addUserLoaded(schedule)
-  manager.getUser().then(
+  // The load check: settles when a stored user has been checked (refreshed if due).
+  const ready = manager.getUser().then(
     (u) => u && run(),
     (e) => console.warn('Session: could not read the user', e),
   )
   return {
     run,
+    ready,
     stop() {
       win.clearTimeout(timer)
       doc.removeEventListener('visibilitychange', onVisible)
@@ -188,14 +190,17 @@ export function expiredHandler({ run, getUser, cb }) {
       })
 }
 
-// jgtn (521-Auth): on load, an expired stored user is refreshed under the lock first
-// (the same check keepSessionFresh runs), so the app never treats it as "no user" and
-// starts a prompt=none redirect alongside the refresh. `stored` says a user is still
-// kept (the refresh failed on the network, not invalid_grant): then the app shows
-// sign-in rather than redirecting. Only with nothing stored does prompt=none run.
-export async function loadUser({ manager, run }) {
+// jgtn (521-Auth): on load, an expired stored user waits for keepSessionFresh's load
+// check (`ready`: the refresh, under the cross-tab lock) before the app decides, so the
+// app never treats it as "no user" and starts a prompt=none redirect beside the
+// refresh. One refresh per load, not two. The wait is capped (another tab may hold the
+// lock on a stalled request); then the user is read as it is. `stored`: a user is kept
+// that a refresh could still renew (it failed on the network, not invalid_grant): the
+// app shows sign-in rather than redirecting. Only otherwise does prompt=none run.
+export async function loadUser({ manager, ready, timeoutMs = 10000, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const read = () => manager.getUser().catch(() => null)
-  if ((await read())?.expired) await run()
+  if ((await read())?.expired) await Promise.race([ready, wait(timeoutMs)])
   const u = await read()
-  return { user: u && !u.expired ? u : null, stored: Boolean(u) }
+  if (u && !u.expired) return { user: u, stored: true }
+  return { user: null, stored: Boolean(u?.refresh_token) }
 }
