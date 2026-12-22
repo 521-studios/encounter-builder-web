@@ -1086,3 +1086,5 @@ h2[tabindex="-1"]:focus { outline: none; }
 .custom-block-fields input[type='number'] { width: 5rem; }
 /* nwki: its own full-width line that wraps, so a phone never scrolls sideways */
 .push-left-out { font-size: .85rem; flex-basis: 100%; white-space: normal; }
+.paste-block { display: grid; gap: .35rem; margin: .5rem 0; }
+.paste-block textarea { width: 100%; font-family: monospace; font-size: .85rem; }

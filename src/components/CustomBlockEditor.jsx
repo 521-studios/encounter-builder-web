@@ -1,4 +1,5 @@
-import { customBlock, customField, setCustomField, customBlockEmpty } from '../model.js'
+import { useState } from 'react'
+import { customBlock, customField, setCustomField, customBlockEmpty, parsePastedBlock } from '../model.js'
 
 // The add slot's way out of the search: a fresh custom block of this kind.
 export function WriteOwn({ kind, onPick }) {
@@ -52,7 +53,54 @@ export default function CustomBlockEditor({ kind, json, disabled, onChange, chil
           </label>
         )}
       </fieldset>
+      {!disabled && <PasteBlock kind={kind} noun={noun} onPaste={onChange} />}
       {customBlockEmpty(json, kind) ? <p className="muted">No details yet</p> : children}
+    </div>
+  )
+}
+
+// gql1.7 PR 3: replace the block with a pasted pfsrd2 one. It takes effect as soon as
+// the text is a stat block (no apply button: the encounter autosaves); until then it
+// says what's missing.
+function PasteBlock({ kind, noun, onPaste }) {
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState(null)
+  const [replaced, setReplaced] = useState(null) // the pasted block's name, said once it lands
+  if (!open)
+    return (
+      <>
+        {replaced && (
+          <p className="muted" role="status">
+            Replaced with the pasted {replaced}.
+          </p>
+        )}
+        <button type="button" className="link" onClick={() => (setOpen(true), setReplaced(null))}>
+          paste a stat block (JSON)
+        </button>
+      </>
+    )
+  const paste = (text) => {
+    if (!text.trim()) return setError(null)
+    const r = parsePastedBlock(text, kind)
+    if (r.error) return setError(r.error)
+    onPaste(r.json)
+    setReplaced(r.json.name.trim())
+    setOpen(false)
+    setError(null)
+  }
+  return (
+    <div className="paste-block">
+      <textarea
+        aria-label={`${noun} stat block JSON`}
+        rows={6}
+        autoFocus
+        placeholder="Paste the JSON here. It replaces the fields above."
+        onChange={(e) => paste(e.target.value)}
+      />
+      {error && <p className="error" role="alert">{error}</p>}
+      <button type="button" className="link" onClick={() => (setOpen(false), setError(null))}>
+        cancel
+      </button>
     </div>
   )
 }
