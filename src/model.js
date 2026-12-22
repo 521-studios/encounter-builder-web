@@ -201,6 +201,72 @@ export function lineEntry(line, entryOf) {
   return (entryOf && entryOf(gid)) || null
 }
 
+// gql1.7 PR 2: a GM-written stat block (content-ref.md "Fully custom blocks"): pfsrd2-
+// shaped like catalog data, with no game-id/aonid and sources []. "Custom" is a ref
+// with json and no game_id or base; there is no marker. The editor writes only the
+// fields below (PR 3 pastes whole blocks); every other field is kept on each edit.
+const SECTION = { monster: 'stat_block', hazard: 'hazard', affliction: 'affliction' }
+const CUSTOM_PATHS = {
+  monster: { level: ['stat_block', 'creature_type', 'level'], hp: ['stat_block', 'defense', 'hitpoints', 0, 'hp'] },
+  hazard: { level: ['hazard', 'level'], complexity: ['hazard', 'complexity'] },
+  affliction: { level: ['affliction', 'level'], affliction_type: ['affliction', 'affliction_type'] },
+}
+export function customBlock(kind) {
+  if (kind === 'hazard')
+    return { 'game-obj': 'Hazards', type: 'hazard', name: '', schema_version: 1.0, sources: [], hazard: { type: 'stat_block_section', subtype: 'hazard', name: '' } }
+  if (kind === 'affliction')
+    return {
+      'game-obj': 'Diseases', type: 'affliction', name: '', schema_version: 1.0, sources: [],
+      affliction: { type: 'stat_block_section', subtype: 'affliction', name: '', affliction_type: 'disease' },
+    }
+  return { 'game-obj': 'Monsters', type: 'creature', name: '', schema_version: 1.4, sources: [], stat_block: { type: 'stat_block', name: '' } }
+}
+export function isCustomRef(ref) {
+  return Boolean(ref?.json) && !ref.game_id && !ref.base
+}
+function getIn(o, path) {
+  return path.reduce((v, k) => (v == null ? undefined : v[k]), o)
+}
+// Copy along the path only, so fields the editor doesn't know survive.
+function setIn(o, [k, ...rest], value) {
+  const cur = o ?? (typeof k === 'number' ? [] : {})
+  const next = Array.isArray(cur) ? [...cur] : { ...cur }
+  if (rest.length) next[k] = setIn(cur[k], rest, value)
+  else if (value === undefined) delete next[k]
+  else next[k] = value
+  return next
+}
+export function customField(json, kind, field) {
+  return field === 'name' ? json?.name : getIn(json, CUSTOM_PATHS[kind][field])
+}
+// value undefined removes the field (an emptied number is "not set", not 0).
+export function setCustomField(json, kind, field, value) {
+  if (field === 'name') return { ...json, name: value, [SECTION[kind]]: { ...json?.[SECTION[kind]], name: value } }
+  const out = setIn(json, CUSTOM_PATHS[kind][field], value)
+  if (kind === 'affliction' && field === 'affliction_type') out['game-obj'] = value === 'curse' ? 'Curses' : 'Diseases'
+  return out
+}
+// Design's nit: a block with neither name nor level shows "No details yet".
+export function customBlockEmpty(json, kind) {
+  return !String(customField(json, kind, 'name') ?? '').trim() && customField(json, kind, 'level') == null
+}
+// What the GM calls a left-out creature: its nickname, else its block's name.
+export function leftOutName(line) {
+  const name = (v) => String(v ?? '').trim()
+  return name(line.monster.nickname) || name(customField(line.monster.ref.json, 'monster', 'name')) || 'an unnamed creature'
+}
+// lets-roll (#288, giow) takes a custom creature's name and max HP from its block and
+// refuses the whole push without them, so the API's push leaves such a creature out
+// (ContentRef.CustomIncomplete). These are the lines it leaves out, for naming to the GM.
+export function customCreaturesLeftOut(enc) {
+  return (activeEncounter(enc)?.content || []).filter((c) => {
+    const ref = c.type === 'monster' && c.monster?.ref
+    if (!isCustomRef(ref)) return false
+    const hp = customField(ref.json, 'monster', 'hp')
+    return !String(ref.json.name ?? '').trim() || !Number.isInteger(hp) || hp < 1 || hp > 2147483647
+  })
+}
+
 // A monster/treasure line is persistable once it resolves to a game_id. A freshly-
 // added row ({ ref: { game_id: '' } }) is still being filled and is dropped from
 // the PUT body: it has nothing to save yet, and the API rejects an empty ref.
@@ -225,8 +291,7 @@ export function customTreasureRef(name = '', valueCp = null) {
 export const gpToCp = (str) => (str === '' ? null : Math.round(Number(str) * 100))
 export const cpToGp = (cp) => (cp == null ? '' : cp / 100)
 export function isCustomTreasure(line) {
-  const r = line?.ref
-  return Boolean(r?.json) && !r.game_id && !r.base
+  return isCustomRef(line?.ref)
 }
 // A treasure line references content (kept by the save filter) when it has a
 // catalog game_id, a derived base, or a custom item with ACTUAL content — a name or

@@ -1,6 +1,7 @@
 import { CreatureSearch } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { gameIdOf, afflictionEntry, lineEntry } from '../model.js'
+import { gameIdOf, afflictionEntry, lineEntry, isCustomRef, customBlockEmpty } from '../model.js'
+import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import AfflictionView from './AfflictionView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
@@ -28,6 +29,7 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
               onSelect={(a) => set({ ref: { game_id: a.game_id } })}
               placeholder="search a curse or disease…"
             />
+            <WriteOwn kind="affliction" onPick={(ref) => set({ ref })} />
           </div>
         )}
         {!disabled && (
@@ -38,6 +40,7 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
   }
 
   const entry = afflictionEntry(lineEntry(affliction, entryOf))
+  const custom = isCustomRef(affliction.ref)
   // The full entry is flat under `affliction` (a poison's is lifted there).
   const af = entry ? entry.affliction || entry : null
   const bookName = entry?.name || ''
@@ -66,7 +69,16 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
           citation(entry.sources) && <div className="monster-header-source">{citation(entry.sources)}</div>
         )
       }
-      statView={<AfflictionView gameId={gameId} json={affliction.ref?.json} />}
+      startOpen={custom && customBlockEmpty(affliction.ref.json, 'affliction')}
+      statView={
+        custom ? (
+          <CustomBlockEditor kind="affliction" json={affliction.ref.json} disabled={disabled} onChange={(json) => set({ ref: { ...affliction.ref, json } })}>
+            <AfflictionView json={affliction.ref.json} />
+          </CustomBlockEditor>
+        ) : (
+          <AfflictionView gameId={gameId} />
+        )
+      }
     />
   )
 }

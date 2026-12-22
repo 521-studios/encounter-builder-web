@@ -1076,3 +1076,9 @@ h2[tabindex="-1"]:focus { outline: none; }
   .skill-check .skill-check-head { padding-right: 44px; }
   .text-block > .text-block-title { margin-right: 36px; } /* 44px less the block's own padding */
 }
+
+/* gql1.7: a GM-written stat block's fields */
+.custom-block-fields { display: flex; flex-wrap: wrap; gap: .5rem 1rem; border: 0; padding: 0; margin: .5rem 0; }
+.custom-block-fields label { display: flex; align-items: center; gap: .35rem; }
+.custom-block-fields input[type='number'] { width: 5rem; }
+.push-left-out { font-size: .85rem; }

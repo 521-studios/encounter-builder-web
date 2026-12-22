@@ -1,6 +1,7 @@
 import { CreatureSearch } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { gameIdOf, lineEntry } from '../model.js'
+import { gameIdOf, lineEntry, isCustomRef, customBlockEmpty } from '../model.js'
+import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import HazardView from './HazardView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
@@ -31,6 +32,7 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
               onSelect={(h) => set({ ref: { game_id: h.game_id } })}
               placeholder="search a hazard…"
             />
+            <WriteOwn kind="hazard" onPick={(ref) => set({ ref })} />
           </div>
         )}
         {!disabled && (
@@ -41,6 +43,7 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
   }
 
   const entry = lineEntry(hazard, entryOf)
+  const custom = isCustomRef(hazard.ref)
   const bookName = entry?.name || ''
   const failed = entry == null && Boolean(entryFailed?.(gameId))
   // The full entry is flat under `hazard` (not stat_block); level lives there.
@@ -67,7 +70,16 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
           citation(entry.sources) && <div className="monster-header-source">{citation(entry.sources)}</div>
         )
       }
-      statView={<HazardView gameId={gameId} json={hazard.ref?.json} />}
+      startOpen={custom && customBlockEmpty(hazard.ref.json, 'hazard')}
+      statView={
+        custom ? (
+          <CustomBlockEditor kind="hazard" json={hazard.ref.json} disabled={disabled} onChange={(json) => set({ ref: { ...hazard.ref, json } })}>
+            <HazardView json={hazard.ref.json} />
+          </CustomBlockEditor>
+        ) : (
+          <HazardView gameId={gameId} />
+        )
+      }
     />
   )
 }
