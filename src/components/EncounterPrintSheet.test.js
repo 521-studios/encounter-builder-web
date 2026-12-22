@@ -274,14 +274,20 @@ test('gql1.7: custom hazards and afflictions print from their ref.json, without 
         { ref: { json: { name: 'Rigged Floor', hazard: { name: 'Rigged Floor', level: 3, description: 'Loose boards.' } } }, count: 2 },
         { ref: { json: { hazard: { level: 1 } } }, count: 1 },
       ],
-      afflictions: [{ ref: { json: { name: 'Bog Rot', affliction: { name: 'Bog Rot', affliction_type: 'disease', level: 2 } } }, count: 1 }],
+      afflictions: [
+        { ref: { json: { name: 'Bog Rot', affliction: { name: 'Bog Rot', affliction_type: 'disease', level: 2, stages: [{ name: 'Stage 1', effect: 'sickened 1', duration: '1 day' }] } } }, count: 1 },
+        { ref: { json: { affliction: { affliction_type: 'curse', level: 1 } } }, count: 1 },
+      ],
     }
     render(<EncounterPrintSheet enc={enc} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
     const hz = screen.getAllByTestId('print-hazard')
     assert.equal(hz[0].querySelector('h3').textContent, 'Rigged Floor (2) — HAZARD 3')
     assert.match(hz[0].textContent, /Loose boards\./)
     assert.equal(hz[1].querySelector('h3').textContent, 'Custom hazard — HAZARD 1')
-    assert.equal(screen.getByTestId('print-affliction').querySelector('h3').textContent, 'Bog Rot — Disease 2')
+    const af = screen.getAllByTestId('print-affliction')
+    assert.equal(af[0].querySelector('h3').textContent, 'Bog Rot — Disease 2')
+    assert.match(af[0].textContent, /sickened 1/)
+    assert.equal(af[1].querySelector('h3').textContent, 'Custom affliction — Curse 1')
     assert.deepEqual(fetched, [])
   } finally {
     pfsrd2.entryFull = real

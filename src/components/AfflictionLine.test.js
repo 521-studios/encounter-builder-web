@@ -77,3 +77,21 @@ test('gql1.7: a custom poison block (stat_block.affliction, as the catalog lifts
   const r = render(<AfflictionLine affliction={{ ref: { json: { affliction: { level: 1 } } }, count: 1 }} entryOf={() => null} onChange={() => {}} onRemove={() => {}} />)
   assert.match(r.container.textContent, /custom affliction/)
 })
+
+test('gql1.7: AfflictionView renders a custom block without fetching', async () => {
+  const { default: AfflictionView } = await import('./AfflictionView.jsx')
+  const { pfsrd2 } = await import('../api/pfsrd2.js')
+  const real = pfsrd2.entryFull
+  const fetched = []
+  pfsrd2.entryFull = async (id) => { fetched.push(id); throw new Error('boom') }
+  try {
+    const json = { name: 'Bog Rot', affliction: { name: 'Bog Rot', affliction_type: 'disease', level: 2, stages: [{ name: 'Stage 1', effect: 'sickened 1', duration: '1 day' }] } }
+    const { container } = render(<AfflictionView gameId="" json={json} />)
+    await new Promise((r) => setTimeout(r, 0))
+    assert.match(container.textContent, /sickened 1/)
+    assert.doesNotMatch(container.textContent, /Could not load/)
+    assert.deepEqual(fetched, [])
+  } finally {
+    pfsrd2.entryFull = real
+  }
+})
