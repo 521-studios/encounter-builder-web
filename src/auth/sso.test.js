@@ -116,6 +116,7 @@ const tabs = ({ expiresIn = 60, fail } = {}) => {
         calls.push('remove')
         shared.user = null
       },
+      events: { load: (u) => calls.push(['load', u.expires_at]) },
       signinSilent: async () => {
         shared.requests++
         const rt = shared.user.refresh_token
@@ -134,6 +135,15 @@ const webLocks = () => {
   return { request: (_name, fn) => (tail = tail.then(fn, fn)) }
 }
 const now = () => NOW
+const quiet = (fn) => async () => {
+  const { info, warn } = console
+  console.info = console.warn = () => {}
+  try {
+    await fn()
+  } finally {
+    Object.assign(console, { info, warn })
+  }
+}
 
 test('two tabs checking together make one token request, and neither is signed out', async () => {
   const { shared, tab } = tabs()
@@ -142,18 +152,20 @@ test('two tabs checking together make one token request, and neither is signed o
   await Promise.all([createSessionCheck({ manager: a, locks, now })(), createSessionCheck({ manager: b, locks, now })()])
   assert.equal(shared.requests, 1)
   assert.ok(shared.user)
-  assert.deepEqual([...a.calls, ...b.calls], [])
+  assert.ok(![...a.calls, ...b.calls].includes('remove'))
+  // the tab that waited took the other's tokens onto its own expiry timer
+  assert.deepEqual([...a.calls, ...b.calls], [['load', NOW + 900]])
 })
 
-test('without the lock the same two tabs race, and the loser signs out (why the lock is there)', async () => {
+test('without the lock the same two tabs race, and the loser signs out (why the lock is there)', quiet(async () => {
   const { shared, tab } = tabs()
   const a = tab(), b = tab()
   await Promise.all([createSessionCheck({ manager: a, now })(), createSessionCheck({ manager: b, now })()])
   assert.equal(shared.requests, 2)
   assert.equal(shared.user, null)
-})
+}))
 
-test('invalid_grant signs out; a network error or 5xx keeps the user', async () => {
+test('invalid_grant signs out; a network error or 5xx keeps the user and rejects', quiet(async () => {
   const ended = tabs({ fail: Object.assign(new Error('x'), { error: 'invalid_grant' }) })
   const t = ended.tab()
   await createSessionCheck({ manager: t, locks: webLocks(), now })()
@@ -161,17 +173,17 @@ test('invalid_grant signs out; a network error or 5xx keeps the user', async () 
   for (const fail of [new Error('Failed to fetch'), Object.assign(new Error('x'), { error: 'server_error' })]) {
     const down = tabs({ fail })
     const u = down.tab()
-    await createSessionCheck({ manager: u, locks: webLocks(), now })()
+    await assert.rejects(createSessionCheck({ manager: u, locks: webLocks(), now })())
     assert.deepEqual(u.calls, [])
     assert.ok(down.shared.user)
   }
-})
+}))
 
-test('a check within 30 s of another tab\'s refresh makes no request', async () => {
-  const { shared, tab } = tabs({ expiresIn: 900 - 20 })
+test('a check within 5 s of a refresh makes no request; one 10 s after does', async () => {
+  const { shared, tab } = tabs({ expiresIn: 900 - 3 })
   await createSessionCheck({ manager: tab(), locks: webLocks(), now })()
   assert.equal(shared.requests, 0)
-  const older = tabs({ expiresIn: 900 - 40 })
+  const older = tabs({ expiresIn: 900 - 10 }) // e.g. back from signing out in Let's Roll
   await createSessionCheck({ manager: older.tab(), locks: webLocks(), now })()
   assert.equal(older.shared.requests, 1)
 })
@@ -183,57 +195,101 @@ test('a user with no refresh token is left alone (no iframe sign-in on focus)', 
   assert.equal(shared.requests, 0)
 })
 
-test('a check that finds the user gone shows signed out', async () => {
+test('no user (quick mode, or not signed in) is left alone: no sign-out event', async () => {
   const { shared, tab } = tabs()
   shared.user = null
   const t = tab()
   await createSessionCheck({ manager: t, locks: webLocks(), now })()
-  assert.deepEqual(t.calls, ['remove'])
+  assert.deepEqual(t.calls, [])
 })
 
-const target = () => {
-  const l = {}
-  return {
-    l,
-    addEventListener: (n, f) => (l[n] = f),
-    removeEventListener: (n) => delete l[n],
-    setTimeout: () => 1,
-    clearTimeout: () => {},
-  }
-}
-const keeper = ({ user = { expires_at: NOW + 600 } } = {}) => {
-  const win = target(), doc = { ...target(), visibilityState: 'hidden' }
+const keeper = ({ user = { expires_at: NOW + 600 }, check = async () => {} } = {}) => {
+  const win = { l: {}, timers: [], cleared: 0 }
+  win.addEventListener = (n, f) => (win.l[n] = f)
+  win.removeEventListener = (n) => delete win.l[n]
+  win.setTimeout = (f, ms) => (win.timers.push(ms), win.timers.length)
+  win.clearTimeout = () => win.cleared++
+  const doc = { l: {}, visibilityState: 'hidden' }
   doc.addEventListener = (n, f) => (doc.l[n] = f)
-  const manager = { calls: [], getUser: async () => user, removeUser: async () => manager.calls.push('remove'), events: { addUserLoaded: () => {}, removeUserLoaded: () => {} } }
+  doc.removeEventListener = (n) => delete doc.l[n]
+  const manager = {
+    user,
+    calls: [],
+    getUser: async () => manager.user,
+    removeUser: async () => manager.calls.push('remove'),
+    events: { addUserLoaded: (h) => (manager.loaded = h), removeUserLoaded: (h) => manager.calls.push(['unloadedOff', h === manager.loaded]) },
+  }
   let checks = 0
-  const stop = keepSessionFresh({ manager, checkSession: async () => checks++, win, doc, userKey: 'oidc.user:A:eb', now })
-  return { win, doc, manager, checks: () => checks, stop }
+  const k = keepSessionFresh({ manager, checkSession: async () => (checks++, check()), win, doc, userKey: 'oidc.user:A:eb', now })
+  return { win, doc, manager, checks: () => checks, ...k }
 }
 const tick = () => new Promise((r) => setTimeout(r, 0))
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await tick()
+}
 
 test('the check runs on load with a stored user, and when the tab comes back into view', async () => {
   const k = keeper()
-  await tick()
+  await settle()
   assert.equal(k.checks(), 1)
   k.doc.l.visibilitychange()
   assert.equal(k.checks(), 1) // still hidden
   k.doc.visibilityState = 'visible'
   k.doc.l.visibilitychange()
-  await tick()
+  await settle()
   assert.equal(k.checks(), 2)
   const none = keeper({ user: null })
-  await tick()
+  await settle()
   assert.equal(none.checks(), 0) // no stored user: the once-per-tab prompt=none covers it
+  assert.deepEqual(none.win.timers, []) // and no timer
 })
 
-test('the user removed in another tab shows as signed out here at once', async () => {
+test('the timer fires a minute before expiry, at least 30 s out', async () => {
+  const k = keeper({ user: { expires_at: NOW + 600 } })
+  await settle()
+  assert.equal(k.win.timers.at(-1), 540_000)
+  const soon = keeper({ user: { expires_at: NOW + 10 } })
+  await settle()
+  assert.equal(soon.win.timers.at(-1), 30_000)
+})
+
+test('failing checks keep rescheduling, backing off to 5 min, and a success resets it', quiet(async () => {
+  let fail = true
+  const k = keeper({ user: { expires_at: NOW - 100 }, check: async () => { if (fail) throw new Error('offline') } })
+  await settle()
+  for (let i = 0; i < 5; i++) await k.run()
+  assert.deepEqual(k.win.timers, [30_000, 60_000, 120_000, 240_000, 300_000, 300_000])
+  fail = false
+  await k.run()
+  assert.equal(k.win.timers.at(-1), 30_000)
+}))
+
+test('a user removed in another tab, or storage cleared, signs this tab out; a refresh there re-times this one', async () => {
   const k = keeper()
+  await settle()
+  const timers = k.win.timers.length
   k.win.l.storage({ key: 'other', newValue: null })
-  k.win.l.storage({ key: 'oidc.user:A:eb', newValue: '{"expires_at":1}' })
   assert.deepEqual(k.manager.calls, [])
+  k.win.l.storage({ key: 'oidc.user:A:eb', newValue: '{"expires_at":1}' })
+  await settle()
+  assert.equal(k.win.timers.length, timers + 1)
   k.win.l.storage({ key: 'oidc.user:A:eb', newValue: null })
-  await tick()
-  assert.deepEqual(k.manager.calls, ['remove'])
+  k.win.l.storage({ key: null, newValue: null })
+  await settle()
+  assert.deepEqual(k.manager.calls, ['remove', 'remove'])
+})
+
+test('UserLoaded re-times the timer; stop clears it and every listener', async () => {
+  const k = keeper()
+  await settle()
+  k.manager.user = { expires_at: NOW + 900 }
+  k.manager.loaded()
+  await settle()
+  assert.equal(k.win.timers.at(-1), 840_000)
+  const cleared = k.win.cleared
   k.stop()
+  assert.equal(k.win.cleared, cleared + 1)
   assert.equal(k.win.l.storage, undefined)
+  assert.equal(k.doc.l.visibilitychange, undefined)
+  assert.deepEqual(k.manager.calls.at(-1), ['unloadedOff', true])
 })

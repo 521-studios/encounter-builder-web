@@ -32,7 +32,7 @@ const userManager = new UserManager({
 })
 
 const sso = createSso({ manager: userManager, storage: window.sessionStorage, location: window.location })
-keepSessionFresh({
+const session = keepSessionFresh({
   manager: userManager,
   checkSession: createSessionCheck({ manager: userManager, locks: navigator.locks }),
   win: window,
@@ -47,13 +47,16 @@ export function onUserChange(cb) {
   // unsubscribes (oidc-client-ts removes listeners by identity).
   const onLoaded = (u) => cb(u)
   const onGone = () => cb(null)
+  // An expired token isn't a sign-out until a refresh fails: a tab waking from sleep
+  // sees this before its refresh lands. Refresh first (success raises UserLoaded).
+  const onExpired = () => session.run().then(async () => (await getUser()) || cb(null))
   userManager.events.addUserLoaded(onLoaded)
   userManager.events.addUserUnloaded(onGone)
-  userManager.events.addAccessTokenExpired(onGone)
+  userManager.events.addAccessTokenExpired(onExpired)
   return () => {
     userManager.events.removeUserLoaded(onLoaded)
     userManager.events.removeUserUnloaded(onGone)
-    userManager.events.removeAccessTokenExpired(onGone)
+    userManager.events.removeAccessTokenExpired(onExpired)
   }
 }
 
