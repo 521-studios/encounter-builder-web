@@ -10,7 +10,7 @@
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
 import { createImpersonation } from './impersonation.js'
-import { createSso, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler } from './sso.js'
+import { createSso, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler, loadUser as loadStoredUser } from './sso.js'
 
 if (!config.authority) {
   // Fail loud: a missing authority silently breaks login otherwise.
@@ -40,6 +40,7 @@ const session = keepSessionFresh({
   userKey: `oidc.user:${config.authority}:${config.clientId}`, // oidc-client-ts's storage key
 })
 export const trySilentLogin = () => sso.trySilent()
+export const loadUser = () => loadStoredUser({ manager: userManager, run: session.run })
 export const tookSignedOut = () => takeSignedOut(window.sessionStorage)
 
 export function onUserChange(cb) {

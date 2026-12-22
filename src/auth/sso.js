@@ -187,3 +187,15 @@ export function expiredHandler({ run, getUser, cb }) {
         cb(null)
       })
 }
+
+// jgtn (521-Auth): on load, an expired stored user is refreshed under the lock first
+// (the same check keepSessionFresh runs), so the app never treats it as "no user" and
+// starts a prompt=none redirect alongside the refresh. `stored` says a user is still
+// kept (the refresh failed on the network, not invalid_grant): then the app shows
+// sign-in rather than redirecting. Only with nothing stored does prompt=none run.
+export async function loadUser({ manager, run }) {
+  const read = () => manager.getUser().catch(() => null)
+  if ((await read())?.expired) await run()
+  const u = await read()
+  return { user: u && !u.expired ? u : null, stored: Boolean(u) }
+}

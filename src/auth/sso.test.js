@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSso, SILENT_KEY, PARTIAL_SIGNOUT, SIGNED_OUT_KEY, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler } from './sso.js'
+import { createSso, SILENT_KEY, PARTIAL_SIGNOUT, SIGNED_OUT_KEY, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler, loadUser } from './sso.js'
 
 const storage = () => {
   const m = new Map()
@@ -304,3 +304,21 @@ test('an expired token signs out only if no valid user is left after the refresh
   assert.deepEqual(await outcome(async () => null), [null]) // refused, offline or no refresh token
   assert.deepEqual(await outcome(async () => { throw new Error('storage') }), [null]) // can't tell: sign out, logged
 }))
+
+// jgtn: an expired stored user is refreshed (under the lock) before load decides; the
+// app tries prompt=none only with nothing stored.
+test('loadUser: fresh user as is; expired is refreshed first; a failed refresh keeps it stored; none is none', async () => {
+  const mgr = (seq) => ({ getUser: async () => seq.shift() })
+  let runs = 0
+  const run = async () => runs++
+  const fresh = { expired: false, id: 'a' }
+  assert.deepEqual(await loadUser({ manager: mgr([fresh, fresh]), run }), { user: fresh, stored: true })
+  assert.equal(runs, 0)
+  const renewed = { expired: false, id: 'b' }
+  assert.deepEqual(await loadUser({ manager: mgr([{ expired: true }, renewed]), run }), { user: renewed, stored: true })
+  assert.equal(runs, 1)
+  assert.deepEqual(await loadUser({ manager: mgr([{ expired: true }, { expired: true }]), run }), { user: null, stored: true }) // network: kept
+  assert.deepEqual(await loadUser({ manager: mgr([{ expired: true }, null]), run }), { user: null, stored: false }) // invalid_grant: removed
+  assert.deepEqual(await loadUser({ manager: mgr([null, null]), run }), { user: null, stored: false })
+  assert.equal(runs, 3)
+})

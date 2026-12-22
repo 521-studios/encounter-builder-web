@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { clearSaveErrorOnSave } from './model.js'
 import {
-  getUser,
   getAccessToken,
   login,
   logout,
   completeLogin,
   trySilentLogin,
+  loadUser,
   tookSignedOut,
   onUserChange,
   impersonation,
@@ -201,7 +201,7 @@ export default function App() {
       const rest = impersonation.take(window.location.hash)
       if (rest !== null) window.history.replaceState({}, '', window.location.pathname + window.location.search + rest)
       if (impersonation.takeEnded()) setError('The impersonation session has ended.')
-      const user = await getUser()
+      const { user, stored } = await loadUser() // jgtn: an expired user is refreshed first
       if (user && accountURL) userinfoEmail(user.access_token).then(setEmail, () => {})
       const s = user ? await getImpersonation().catch((e) => setError(`Impersonation failed: ${e.message || e}`)) : null
       if (s) {
@@ -215,7 +215,7 @@ export default function App() {
         let wasAnon = false
         try { wasAnon = localStorage.getItem(ANON_ACTIVE_KEY) === '1' } catch { /* non-fatal */ }
         if (wasAnon) await enterAnon(true)
-        else if (callbackFailed || !(await trySilentLogin().catch((e) => (console.warn('silent sign-in failed', e), false)))) setStatus('anon') // signed in elsewhere? (once per tab)
+        else if (callbackFailed || stored || !(await trySilentLogin().catch((e) => (console.warn('silent sign-in failed', e), false)))) setStatus('anon') // signed in elsewhere? (once per tab)
         return
       }
       // Restore the deep-linked view before revealing the app, so a reload lands back
