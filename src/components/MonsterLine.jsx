@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CreatureSearch } from '@521studios/pfsrd2-display'
+import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { gameIdOf, customField, isCustomRef, customBlockEmpty } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
@@ -17,6 +18,7 @@ import ItemAbilities from './ItemAbilities.jsx'
 // kills/onKill (we5k.2.4): once the encounter is past prepared, each creature of the
 // line gets a "killed" toggle, keyed "<itemId>:<n>" like the lets-roll push.
 export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onRetry, disabled, kills, onKill, onChange, onRemove }) {
+  const search = useEditionSearch(pfsrd2.suggestMonsters) // fe1z: the module's edition first
   const set = (fields) => onChange({ ...monster, ...fields })
   const gameId = gameIdOf(monster) // pristine game_id, or a templated ref's base.game_id
 
@@ -32,7 +34,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
         ) : (
           <div className="monster-search grow">
             <CreatureSearch
-              search={pfsrd2.suggestMonsters}
+              search={search}
               suggestTraits={pfsrd2.suggestMonsterTraits}
               levelFilter
               onSelect={(m) => set({ ref: { game_id: m.game_id } })}

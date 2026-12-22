@@ -1,4 +1,5 @@
 import { ItemSearch } from '@521studios/pfsrd2-display'
+import { useEditionSearch } from '../edition.js'
 import { SALE_CLASSES, TREASURE_STATES, gameIdOf, customTreasureRef, isCustomTreasure, gpToCp, cpToGp } from '../model.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import ItemComposeView from './ItemComposeView.jsx'
@@ -13,6 +14,7 @@ import RemoveButton from './RemoveButton.jsx'
 // play=false (a module: authored content only) hides the post-encounter state, which
 // is a run's play state and a module would drop.
 export default function TreasureLine({ treasure, creatures, play = true, disabled, onChange, onRemove }) {
+  const searchItems = useEditionSearch(pfsrd2.suggestItems) // fe1z/wf91: the module's edition first
   const set = (fields) => onChange({ ...treasure, ...fields })
   const gameId = gameIdOf(treasure) // pristine game_id, or a templated ref's base.game_id
   const custom = isCustomTreasure(treasure) // freeform item (name + gp), not in the catalog
@@ -185,7 +187,7 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
           <>
             <div className="item-search grow">
               <ItemSearch
-                search={pfsrd2.suggestItems}
+                search={searchItems}
                 suggestTraits={pfsrd2.suggestItemTraits}
                 loadFacets={pfsrd2.loadItemFacets}
                 levelFilter

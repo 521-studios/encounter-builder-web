@@ -1,4 +1,5 @@
 import { CreatureSearch } from '@521studios/pfsrd2-display'
+import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { gameIdOf, lineEntry, isCustomRef, customBlockEmpty } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
@@ -14,6 +15,7 @@ import { citation } from '../creatureHeader.js'
 // block / remove. Reuses the library CreatureSearch (a generic typeahead) pointed at
 // the hazard search, and HazardView for the stat block.
 export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disabled, onChange, onRemove }) {
+  const search = useEditionSearch(pfsrd2.suggestHazards) // fe1z: the module's edition first
   const set = (fields) => onChange({ ...hazard, ...fields })
   const gameId = gameIdOf(hazard)
 
@@ -25,7 +27,7 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
         ) : (
           <div className="hazard-search grow">
             <CreatureSearch
-              search={pfsrd2.suggestHazards}
+              search={search}
               levelFilter
               // No nickname seed: a hazard is shown by its real name (entry.name), so
               // re-picking after "change" never carries a stale name forward.

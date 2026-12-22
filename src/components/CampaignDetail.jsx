@@ -28,7 +28,7 @@ const DELETE_CONFIRM = {
 }
 
 export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted, onOpenRun }) {
-  const [value, setValue] = useState(null) // { party_level, party_size } | null while loading
+  const [value, setValue] = useState(null) // { party_level, party_size, edition } | null while loading
   const [allChapters, setAllChapters] = useState([]) // for per-encounter inheritance in the rollup
   const [allEncounters, setAllEncounters] = useState([]) // every encounter (campaign-wide rollup)
   const [error, setError] = useState(null)
@@ -60,7 +60,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     setRollupError(false)
     settingsApi
       .get(campaign.id)
-      .then((s) => alive && setValue({ party_level: s.party_level ?? null, party_size: s.party_size ?? null }))
+      .then((s) => alive && setValue({ party_level: s.party_level ?? null, party_size: s.party_size ?? null, edition: s.edition ?? null }))
       .catch((e) => alive && setError(errorMessage(e)))
     // The rollup needs both lists: chapters drive per-encounter party inheritance,
     // encounters are the loot. If either fails, flag it so the rollup shows an
@@ -74,7 +74,8 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
 
   function commit(next) {
     setValue(next)
-    settingsApi.edit(campaign.id, partyFields(next), {
+    // PUT replaces the settings, so every write carries the edition too (fe1z).
+    settingsApi.edit(campaign.id, { ...partyFields(next), ...(next.edition ? { edition: next.edition } : {}) }, {
       onSaved: (s) => onSaved && onSaved({ ...s, id: campaign.id }),
       onError: () => onSaveError && onSaveError('campaign settings', campaign.id),
     })
@@ -169,6 +170,15 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         inherited={inherited}
         onChange={commit}
       />
+      {/* fe1z: a legacy book's creatures cite Bestiary pages, not Monster Core's. */}
+      <label className="field edition-field">
+        <span>Edition</span>
+        <select aria-label="edition" value={value.edition || ''} onChange={(e) => commit({ ...value, edition: e.target.value || null })}>
+          <option value="">Remastered</option>
+          <option value="legacy">Legacy</option>
+        </select>
+        <span className="muted">Search lists this edition’s creatures, hazards, afflictions and items first, and picks them.</span>
+      </label>
 
       {campaign.kind === 'module' && <ModuleBook module={campaign} onChange={onCampaignChange} />}
       {campaign.kind === 'run' && <RunLink run={campaign} onChange={onCampaignChange} />}
