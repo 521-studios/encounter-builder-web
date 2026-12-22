@@ -130,7 +130,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         if (!gid && !h.ref?.json) return null
         const level = hazardLevel(h, entryOf)
         const count = h.count || 1
-        const name = h.nickname || lineEntry(h, entryOf)?.name || gid
+        const name = h.nickname || lineEntry(h, entryOf)?.name || gid || 'Custom hazard'
         return (
           <div className="print-entry" data-testid="print-hazard" key={key}>
             <h3 className="print-entry-head">
@@ -147,7 +147,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         if (!gid && !a.ref?.json) return null
         const label = afflictionLabel(a, entryOf)
         const count = a.count || 1
-        const name = lineEntry(a, entryOf)?.name || gid
+        const name = lineEntry(a, entryOf)?.name || gid || 'Custom affliction'
         return (
           <div className="print-entry" data-testid="print-affliction" key={key}>
             <h3 className="print-entry-head">

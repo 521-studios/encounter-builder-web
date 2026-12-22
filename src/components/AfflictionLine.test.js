@@ -67,3 +67,13 @@ test('gql1.7: a custom affliction (a block in ref.json, no game_id) reads like a
   const v = render(<AfflictionView gameId="" json={affliction.ref.json} />)
   assert.doesNotMatch(v.container.textContent, /Loading/)
 })
+
+test('gql1.7: a custom poison block (stat_block.affliction, as the catalog lifts it) renders unwrapped, unnamed falls back', async () => {
+  const { default: AfflictionView } = await import('./AfflictionView.jsx')
+  const json = { name: 'Lich Dust', stat_block: { level: 9, affliction: { saving_throw: 'DC 28 Fortitude', onset: '10 minutes' } } }
+  const { container } = render(<AfflictionView gameId="" json={json} />)
+  assert.match(container.textContent, /10 minutes/)
+  cleanup()
+  const r = render(<AfflictionLine affliction={{ ref: { json: { affliction: { level: 1 } } }, count: 1 }} entryOf={() => null} onChange={() => {}} onRemove={() => {}} />)
+  assert.match(r.container.textContent, /custom affliction/)
+})

@@ -47,6 +47,23 @@ test('gql1.7: a custom hazard (a block in ref.json, no game_id) reads like a cat
 
 test('gql1.7: HazardView renders a custom block without fetching', async () => {
   const { default: HazardView } = await import('./HazardView.jsx')
-  const { container } = render(<HazardView gameId="" json={{ name: 'Rigged Floor', hazard: { name: 'Rigged Floor', level: 3, description: 'Loose boards.' } }} />)
-  assert.match(container.textContent, /Loose boards\./)
+  const { pfsrd2 } = await import('../api/pfsrd2.js')
+  const real = pfsrd2.entryFull
+  const fetched = []
+  pfsrd2.entryFull = async (id) => { fetched.push(id); throw new Error('boom') }
+  try {
+    const { container } = render(<HazardView gameId="" json={{ name: 'Rigged Floor', hazard: { name: 'Rigged Floor', level: 3, description: 'Loose boards.' } }} />)
+    await new Promise((r) => setTimeout(r, 0))
+    assert.match(container.textContent, /Loose boards\./)
+    assert.doesNotMatch(container.textContent, /Could not load/)
+    assert.deepEqual(fetched, [])
+  } finally {
+    pfsrd2.entryFull = real
+  }
+})
+
+test('gql1.7: a custom hazard with no name is titled "custom hazard"', () => {
+  const hazard = { ref: { json: { hazard: { level: 1 } } }, count: 1, nickname: '' }
+  const { container } = render(<HazardLine hazard={hazard} entryOf={() => null} onChange={noop} onRemove={noop} />)
+  assert.match(container.textContent, /custom hazard/)
 })

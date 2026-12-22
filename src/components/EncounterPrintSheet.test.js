@@ -261,3 +261,29 @@ test('EncounterPrintSheet prints an image item with its caption, and skips one n
   assert.match(document.body.textContent, /The altar/)
   assert.doesNotMatch(document.body.textContent, /unpicked/)
 })
+
+test('gql1.7: custom hazards and afflictions print from their ref.json, without fetching', async () => {
+  const { pfsrd2 } = await import('../api/pfsrd2.js')
+  const real = pfsrd2.entryFull
+  const fetched = []
+  pfsrd2.entryFull = async (id) => (fetched.push(id), {})
+  try {
+    const enc = {
+      ...baseEnc,
+      hazards: [
+        { ref: { json: { name: 'Rigged Floor', hazard: { name: 'Rigged Floor', level: 3, description: 'Loose boards.' } } }, count: 2 },
+        { ref: { json: { hazard: { level: 1 } } }, count: 1 },
+      ],
+      afflictions: [{ ref: { json: { name: 'Bog Rot', affliction: { name: 'Bog Rot', affliction_type: 'disease', level: 2 } } }, count: 1 }],
+    }
+    render(<EncounterPrintSheet enc={enc} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+    const hz = screen.getAllByTestId('print-hazard')
+    assert.equal(hz[0].querySelector('h3').textContent, 'Rigged Floor (2) — HAZARD 3')
+    assert.match(hz[0].textContent, /Loose boards\./)
+    assert.equal(hz[1].querySelector('h3').textContent, 'Custom hazard — HAZARD 1')
+    assert.equal(screen.getByTestId('print-affliction').querySelector('h3').textContent, 'Bog Rot — Disease 2')
+    assert.deepEqual(fetched, [])
+  } finally {
+    pfsrd2.entryFull = real
+  }
+})
