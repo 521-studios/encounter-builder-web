@@ -1,7 +1,7 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
-import { customBlock, customField, setCustomField, customBlockEmpty, customCreaturesLeftOut, isCustomRef, leftOutName } from './model.js'
+import { customBlock, customField, setCustomField, customBlockEmpty, customCreaturesLeftOut, isCustomRef, leftOutName, parsePastedBlock } from './model.js'
 import AfflictionLine from './components/AfflictionLine.jsx'
 import CustomBlockEditor from './components/CustomBlockEditor.jsx'
 import { LeftOutOfPush } from './components/EncounterEditor.jsx'
@@ -133,4 +133,53 @@ test('LeftOutOfPush names left-out creatures (nickname, then block name), or ren
   cleanup()
   const { container } = render(<LeftOutOfPush enc={{ content: [{ id: 'x', type: 'monster', monster: { ref: { game_id: 'gob' } } }] }} />)
   assert.equal(container.innerHTML, '')
+})
+
+// gql1.7 PR 3: paste a pfsrd2 block.
+test('parsePastedBlock: one JSON object with a name; the API wrapper is unwrapped; the rest is kept', () => {
+  assert.match(parsePastedBlock('{nope').error, /isn't JSON/)
+  assert.match(parsePastedBlock('[1]').error, /JSON object/)
+  assert.match(parsePastedBlock('"Goblin"').error, /JSON object/)
+  assert.match(parsePastedBlock('{"name":"  "}').error, /no name/)
+  const block = { name: 'Bog Hag', 'game-obj': 'Monsters', stat_block: { statistics: { str: 4 } }, extra: [1] }
+  assert.deepEqual(parsePastedBlock(JSON.stringify(block)).json, block)
+  assert.deepEqual(parsePastedBlock(JSON.stringify({ entry: block })).json, block)
+})
+
+test('pasting a stat block replaces the custom block as soon as it parses; a bad paste says why', () => {
+  let got
+  const json = customBlock('hazard')
+  render(<CustomBlockEditor kind="hazard" json={json} onChange={(j) => (got = j)} />)
+  fireEvent.click(screen.getByText('paste a pfsrd2 stat block'))
+  const box = screen.getByLabelText('pfsrd2 hazard stat block JSON')
+  fireEvent.change(box, { target: { value: '{"hazard":{}}' } })
+  assert.equal(screen.getByRole('alert').textContent, 'That block has no name.')
+  assert.equal(got, undefined)
+  fireEvent.change(box, { target: { value: '{"name":"Slick Floor","hazard":{"level":1}}' } })
+  assert.deepEqual(got, { name: 'Slick Floor', hazard: { level: 1 } })
+  assert.equal(screen.queryByLabelText('pfsrd2 hazard stat block JSON'), null) // closed
+  cleanup()
+  render(<CustomBlockEditor kind="hazard" json={json} disabled onChange={noop} />)
+  assert.equal(screen.queryByText('paste a pfsrd2 stat block'), null) // not on a released encounter
+})
+
+test('a pasted full creature shows the library stat block under its fields', () => {
+  const json = {
+    name: 'Bog Hag',
+    'game-obj': 'Monsters',
+    type: 'creature',
+    sources: [],
+    stat_block: {
+      name: 'Bog Hag',
+      creature_type: { level: 3, traits: [] },
+      senses: { perception: { value: 9 } },
+      statistics: { str: 4, dex: 2, con: 3, int: 1, wis: 2, cha: 3 },
+      defense: { hitpoints: [{ hp: 45 }], ac: { value: 18 }, saves: {} },
+      offense: { speed: {} },
+    },
+  }
+  render(<MonsterLine monster={{ ref: { json }, count: 1 }} entryOf={() => null} onChange={noop} onRemove={noop} />)
+  fireEvent.click(screen.getByRole('button', { name: /show stat block/ }))
+  assert.ok(screen.getByLabelText('custom creature name'))
+  assert.match(document.body.textContent, /Perception \+?9/)
 })

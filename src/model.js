@@ -246,6 +246,21 @@ export function setCustomField(json, kind, field, value) {
   if (kind === 'affliction' && field === 'affliction_type') out['game-obj'] = value === 'curse' ? 'Curses' : 'Diseases'
   return out
 }
+// gql1.7 PR 3: a pasted pfsrd2 block (from the data API or pfsrd2-data). Checked only
+// for being one JSON object with a name; anything else in it is kept as pasted. The
+// API's {entry: …} wrapper is unwrapped. Returns { json } or { error } for the GM.
+export function parsePastedBlock(text) {
+  let json
+  try {
+    json = JSON.parse(text)
+  } catch {
+    return { error: "That isn't JSON. Paste a whole pfsrd2 stat block." }
+  }
+  if (json?.entry && typeof json.entry === 'object' && !json.name) json = json.entry
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return { error: 'Paste one stat block (a JSON object).' }
+  if (!String(json.name ?? '').trim()) return { error: 'That block has no name.' }
+  return { json }
+}
 // Design's nit: a block with neither name nor level shows "No details yet".
 export function customBlockEmpty(json, kind) {
   return !String(customField(json, kind, 'name') ?? '').trim() && customField(json, kind, 'level') == null

@@ -1,4 +1,5 @@
-import { customBlock, customField, setCustomField, customBlockEmpty } from '../model.js'
+import { useState } from 'react'
+import { customBlock, customField, setCustomField, customBlockEmpty, parsePastedBlock } from '../model.js'
 
 // The add slot's way out of the search: a fresh custom block of this kind.
 export function WriteOwn({ kind, onPick }) {
@@ -52,7 +53,45 @@ export default function CustomBlockEditor({ kind, json, disabled, onChange, chil
           </label>
         )}
       </fieldset>
+      {!disabled && <PasteBlock noun={noun} onPaste={onChange} />}
       {customBlockEmpty(json, kind) ? <p className="muted">No details yet</p> : children}
+    </div>
+  )
+}
+
+// gql1.7 PR 3: replace the block with a pasted pfsrd2 one. It takes effect as soon as
+// the text is a stat block (no apply button: the encounter autosaves); until then it
+// says what's missing.
+function PasteBlock({ noun, onPaste }) {
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState(null)
+  if (!open)
+    return (
+      <button type="button" className="link" onClick={() => setOpen(true)}>
+        paste a pfsrd2 stat block
+      </button>
+    )
+  const paste = (text) => {
+    if (!text.trim()) return setError(null)
+    const r = parsePastedBlock(text)
+    if (r.error) return setError(r.error)
+    onPaste(r.json)
+    setOpen(false)
+    setError(null)
+  }
+  return (
+    <div className="paste-block">
+      <textarea
+        aria-label={`pfsrd2 ${noun} stat block JSON`}
+        rows={6}
+        autoFocus
+        placeholder="Paste the JSON here. It replaces the fields above."
+        onChange={(e) => paste(e.target.value)}
+      />
+      {error && <p className="error" role="alert">{error}</p>}
+      <button type="button" className="link" onClick={() => (setOpen(false), setError(null))}>
+        cancel
+      </button>
     </div>
   )
 }
