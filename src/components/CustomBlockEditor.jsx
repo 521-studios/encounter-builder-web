@@ -65,17 +65,26 @@ export default function CustomBlockEditor({ kind, json, disabled, onChange, chil
 function PasteBlock({ noun, onPaste }) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState(null)
+  const [replaced, setReplaced] = useState(null) // the pasted block's name, said once it lands
   if (!open)
     return (
-      <button type="button" className="link" onClick={() => setOpen(true)}>
-        paste a pfsrd2 stat block
-      </button>
+      <>
+        {replaced && (
+          <p className="muted" role="status">
+            Replaced with the pasted {replaced}.
+          </p>
+        )}
+        <button type="button" className="link" onClick={() => (setOpen(true), setReplaced(null))}>
+          paste a pfsrd2 stat block
+        </button>
+      </>
     )
   const paste = (text) => {
     if (!text.trim()) return setError(null)
     const r = parsePastedBlock(text)
     if (r.error) return setError(r.error)
     onPaste(r.json)
+    setReplaced(r.json.name.trim())
     setOpen(false)
     setError(null)
   }

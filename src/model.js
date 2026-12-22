@@ -258,7 +258,8 @@ export function parsePastedBlock(text) {
   }
   if (json?.entry && typeof json.entry === 'object' && !json.name) json = json.entry
   if (!json || typeof json !== 'object' || Array.isArray(json)) return { error: 'Paste one stat block (a JSON object).' }
-  if (!String(json.name ?? '').trim()) return { error: 'That block has no name.' }
+  // A string: the name is rendered as text, and an object there would crash the page.
+  if (typeof json.name !== 'string' || !json.name.trim()) return { error: 'That block has no name.' }
   return { json }
 }
 // Design's nit: a block with neither name nor level shows "No details yet".

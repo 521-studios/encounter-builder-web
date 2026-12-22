@@ -141,6 +141,11 @@ test('parsePastedBlock: one JSON object with a name; the API wrapper is unwrappe
   assert.match(parsePastedBlock('[1]').error, /JSON object/)
   assert.match(parsePastedBlock('"Goblin"').error, /JSON object/)
   assert.match(parsePastedBlock('{"name":"  "}').error, /no name/)
+  assert.match(parsePastedBlock('{"name":{"a":1}}').error, /no name/) // would crash as a React child
+  assert.match(parsePastedBlock('{"name":7}').error, /no name/)
+  assert.match(parsePastedBlock('{"entry":"str"}').error, /no name/)
+  assert.match(parsePastedBlock('{"entry":{}}').error, /no name/)
+  assert.deepEqual(parsePastedBlock('{"name":"X","entry":{"name":"Y"}}').json, { name: 'X', entry: { name: 'Y' } }) // named: kept as pasted
   const block = { name: 'Bog Hag', 'game-obj': 'Monsters', stat_block: { statistics: { str: 4 } }, extra: [1] }
   assert.deepEqual(parsePastedBlock(JSON.stringify(block)).json, block)
   assert.deepEqual(parsePastedBlock(JSON.stringify({ entry: block })).json, block)
@@ -158,6 +163,7 @@ test('pasting a stat block replaces the custom block as soon as it parses; a bad
   fireEvent.change(box, { target: { value: '{"name":"Slick Floor","hazard":{"level":1}}' } })
   assert.deepEqual(got, { name: 'Slick Floor', hazard: { level: 1 } })
   assert.equal(screen.queryByLabelText('pfsrd2 hazard stat block JSON'), null) // closed
+  assert.equal(screen.getByRole('status').textContent, 'Replaced with the pasted Slick Floor.')
   cleanup()
   render(<CustomBlockEditor kind="hazard" json={json} disabled onChange={noop} />)
   assert.equal(screen.queryByText('paste a pfsrd2 stat block'), null) // not on a released encounter
@@ -182,4 +188,20 @@ test('a pasted full creature shows the library stat block under its fields', () 
   fireEvent.click(screen.getByRole('button', { name: /show stat block/ }))
   assert.ok(screen.getByLabelText('custom creature name'))
   assert.match(document.body.textContent, /Perception \+?9/)
+})
+
+test('paste: clearing the text clears the error, and cancel closes without changing the block', () => {
+  let calls = 0
+  render(<CustomBlockEditor kind="monster" json={customBlock('monster')} onChange={() => calls++} />)
+  fireEvent.click(screen.getByText('paste a pfsrd2 stat block'))
+  const box = screen.getByLabelText('pfsrd2 creature stat block JSON')
+  fireEvent.change(box, { target: { value: '{oops' } })
+  assert.ok(screen.getByRole('alert'))
+  fireEvent.change(box, { target: { value: '' } })
+  assert.equal(screen.queryByRole('alert'), null)
+  fireEvent.change(box, { target: { value: '{oops' } })
+  fireEvent.click(screen.getByText('cancel'))
+  assert.equal(screen.queryByLabelText('pfsrd2 creature stat block JSON'), null)
+  assert.equal(screen.queryByRole('alert'), null)
+  assert.equal(calls, 0)
 })
