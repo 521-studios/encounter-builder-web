@@ -6,6 +6,7 @@ import {
   login,
   logout,
   completeLogin,
+  trySilentLogin,
   onUserChange,
   impersonation,
   getImpersonation,
@@ -183,12 +184,13 @@ export default function App() {
     booted.current = true
     ;(async () => {
       if (window.location.pathname === '/auth/callback') {
+        let back = '/'
         try {
-          await completeLogin()
+          back = await completeLogin()
         } catch (e) {
           setError(`Sign-in failed: ${e.message || e}`)
         }
-        window.history.replaceState({}, '', '/') // drop code/state from the URL
+        window.history.replaceState({}, '', back) // drop code/state from the URL
       }
       // Back from /account with an impersonation ticket: keep it, drop it from the URL.
       const rest = impersonation.take(window.location.hash)
@@ -207,7 +209,7 @@ export default function App() {
         let wasAnon = false
         try { wasAnon = localStorage.getItem(ANON_ACTIVE_KEY) === '1' } catch { /* non-fatal */ }
         if (wasAnon) await enterAnon(true)
-        else setStatus('anon')
+        else if (!(await trySilentLogin().catch(() => false))) setStatus('anon') // signed in elsewhere? (once per tab)
         return
       }
       // Restore the deep-linked view before revealing the app, so a reload lands back
