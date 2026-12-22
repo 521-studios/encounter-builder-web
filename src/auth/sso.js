@@ -9,8 +9,12 @@ const NO_SESSION = new Set(['login_required', 'interaction_required', 'consent_r
 // Only a same-origin path is restored after a redirect.
 const safePath = (p) => (typeof p === 'string' && p.startsWith('/') && !p.startsWith('//') ? p : '/')
 
+export const PARTIAL_SIGNOUT =
+  "Signed out of Encounter Builder, but the sign-in service couldn't be reached, so your other 521 apps may still be signed in. Sign out again later to end them."
+
 export function createSso({ manager, storage, location }) {
-  const endSession = () => manager.metadataService.getEndSessionEndpoint().catch(() => null)
+  // Resolves undefined when the provider has no end_session; rejects when discovery fails.
+  const endSession = () => manager.metadataService.getEndSessionEndpoint()
   return {
     // Once per tab: a top-level prompt=none redirect. True when it navigated away.
     async trySilent() {
@@ -20,7 +24,7 @@ export function createSso({ manager, storage, location }) {
       } catch {
         return false // no sessionStorage: a loop guard we can't keep, so don't start
       }
-      if (!(await endSession())) return false
+      if (!(await endSession().catch(() => null))) return false // can't reach it: stay signed out
       await manager.signinRedirect({ prompt: 'none', url_state: location.pathname + location.search })
       return true
     },
@@ -34,21 +38,42 @@ export function createSso({ manager, storage, location }) {
       }
     },
     // Signs out of every 521 app in this browser (end_session), or only this one
-    // where the provider can't. Either way the next load won't sign straight back in.
+    // where the provider has no end_session. Either way the next load won't sign
+    // straight back in. Throws PARTIAL_SIGNOUT when EB is signed out but the
+    // provider couldn't be reached, so the GM knows the other apps aren't.
     async logout() {
       try { storage.setItem(SILENT_KEY, '1') } catch { /* non-fatal */ }
-      const user = await manager.getUser()
-      if (await endSession()) {
-        return manager.signoutRedirect({ id_token_hint: user?.id_token, post_logout_redirect_uri: `${location.origin}/` })
+      const user = await manager.getUser().catch(() => null)
+      const partial = async () => {
+        await manager.removeUser().catch(() => {})
+        throw new Error(PARTIAL_SIGNOUT)
       }
-      await manager.removeUser()
-      location.assign('/')
+      let end
+      try {
+        end = await endSession()
+      } catch {
+        return partial()
+      }
+      if (!end) {
+        await manager.removeUser()
+        location.assign('/')
+        return
+      }
+      try {
+        await manager.signoutRedirect({
+          id_token_hint: user?.id_token,
+          post_logout_redirect_uri: `${location.origin}/`,
+          extraQueryParams: { client_id: manager.settings.client_id }, // the library drops it beside a hint; sso.md sends both
+        })
+      } catch {
+        return partial()
+      }
     },
     // A refresh refused with invalid_grant means the session ended (a sign-out in
     // any 521 app): drop the user, which shows the signed-out view.
     watchRefresh() {
       const h = (e) => {
-        if (e?.error === 'invalid_grant') manager.removeUser()
+        if (e?.error === 'invalid_grant') manager.removeUser().catch(() => {})
       }
       manager.events.addSilentRenewError(h)
       return () => manager.events.removeSilentRenewError(h)

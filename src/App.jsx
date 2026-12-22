@@ -182,12 +182,14 @@ export default function App() {
   useEffect(() => {
     if (booted.current) return // once, even under StrictMode (the auth code is single-use)
     booted.current = true
+    let callbackFailed = false
     ;(async () => {
       if (window.location.pathname === '/auth/callback') {
         let back = '/'
         try {
           back = await completeLogin()
         } catch (e) {
+          callbackFailed = true // show this, don't redirect away from it
           setError(`Sign-in failed: ${e.message || e}`)
         }
         window.history.replaceState({}, '', back) // drop code/state from the URL
@@ -209,14 +211,17 @@ export default function App() {
         let wasAnon = false
         try { wasAnon = localStorage.getItem(ANON_ACTIVE_KEY) === '1' } catch { /* non-fatal */ }
         if (wasAnon) await enterAnon(true)
-        else if (!(await trySilentLogin().catch(() => false))) setStatus('anon') // signed in elsewhere? (once per tab)
+        else if (callbackFailed || !(await trySilentLogin().catch((e) => (console.warn('silent sign-in failed', e), false)))) setStatus('anon') // signed in elsewhere? (once per tab)
         return
       }
       // Restore the deep-linked view before revealing the app, so a reload lands back
       // on the same encounter/chapter instead of flashing the campaign list.
       await restoreFromSearch(window.location.search)
       setStatus('authed')
-    })()
+    })().catch((e) => {
+      setError(`Couldn't start: ${e.message || e}`)
+      setStatus('anon')
+    })
     return onUserChange((u) => setStatus(u ? 'authed' : 'anon'))
   }, [restoreFromSearch, enterAnon])
 
@@ -265,7 +270,7 @@ export default function App() {
                 {imp ? <span className="as"> (as {impName})</span> : null}
               </span>
             ) : null}
-            <button className="link" onClick={() => logout()}>Sign out</button>
+            <button className="link" onClick={() => logout().catch((e) => setError(e.message || String(e)))}>Sign out</button>
           </span>
         ) : null}
       </header>

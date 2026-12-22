@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSso, SILENT_KEY } from './sso.js'
+import { createSso, SILENT_KEY, PARTIAL_SIGNOUT } from './sso.js'
 
 const storage = () => {
   const m = new Map()
@@ -18,6 +18,7 @@ const fakeManager = ({ endSession = 'https://auth/end_session', user = { id_toke
     signoutRedirect: async (a) => calls.push(['signout', a]),
     removeUser: async () => calls.push(['remove']),
     getUser: async () => user,
+    settings: { client_id: 'eb-web' },
     events: { addSilentRenewError: (h) => handlers.push(h), removeSilentRenewError: () => {} },
   }
 }
@@ -58,7 +59,7 @@ test('completeLogin lands on the carried path; no session is not an error', asyn
 test('logout ends the session everywhere with the id_token hint, and stops the next silent try', async () => {
   const manager = fakeManager(), s = storage()
   await createSso({ manager, storage: s, location: loc() }).logout()
-  assert.deepEqual(manager.calls, [['signout', { id_token_hint: 'idt', post_logout_redirect_uri: 'https://eb/' }]])
+  assert.deepEqual(manager.calls, [['signout', { id_token_hint: 'idt', post_logout_redirect_uri: 'https://eb/', extraQueryParams: { client_id: 'eb-web' } }]])
   assert.equal(s.getItem(SILENT_KEY), '1')
 })
 
@@ -76,4 +77,30 @@ test('a refresh refused with invalid_grant signs the GM out; other renew errors 
   assert.deepEqual(manager.calls, [])
   manager.handlers[0]({ error: 'invalid_grant' })
   assert.deepEqual(manager.calls, [['remove']])
+})
+
+test('logout that cannot reach the provider signs out here and says the other apps are not', async () => {
+  const unreachable = fakeManager()
+  unreachable.metadataService.getEndSessionEndpoint = async () => { throw new Error('network') }
+  await assert.rejects(createSso({ manager: unreachable, storage: storage(), location: loc() }).logout(), { message: PARTIAL_SIGNOUT })
+  assert.deepEqual(unreachable.calls, [['remove']])
+  const refused = fakeManager()
+  refused.signoutRedirect = async () => { throw new Error('navigate failed') }
+  await assert.rejects(createSso({ manager: refused, storage: storage(), location: loc() }).logout(), { message: PARTIAL_SIGNOUT })
+  assert.deepEqual(refused.calls, [['remove']])
+})
+
+test('trySilent stays signed out when discovery fails', async () => {
+  const manager = fakeManager()
+  manager.metadataService.getEndSessionEndpoint = async () => { throw new Error('network') }
+  assert.equal(await createSso({ manager, storage: storage(), location: loc() }).trySilent(), false)
+  assert.deepEqual(manager.calls, [])
+})
+
+test('an invalid_grant whose removeUser fails does not throw out of the event handler', async () => {
+  const manager = fakeManager()
+  manager.removeUser = async () => { throw new Error('storage') }
+  createSso({ manager, storage: storage(), location: loc() }).watchRefresh()
+  manager.handlers[0]({ error: 'invalid_grant' })
+  await new Promise((r) => setTimeout(r, 0)) // an unhandled rejection would fail the run
 })
