@@ -173,3 +173,17 @@ export function keepSessionFresh({ manager, checkSession, win, doc, userKey, now
     },
   }
 }
+
+// An expired token isn't a sign-out until a refresh fails: a tab waking from sleep
+// sees AccessTokenExpired before its refresh lands. Refresh first (success raises
+// UserLoaded); only with no valid user after it is the GM shown signed out.
+export function expiredHandler({ run, getUser, cb }) {
+  return () =>
+    run()
+      .then(getUser)
+      .then((u) => u || cb(null))
+      .catch((e) => {
+        console.warn('Session: could not re-check an expired token; signing out', e)
+        cb(null)
+      })
+}

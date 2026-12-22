@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSso, SILENT_KEY, PARTIAL_SIGNOUT, SIGNED_OUT_KEY, takeSignedOut, createSessionCheck, keepSessionFresh } from './sso.js'
+import { createSso, SILENT_KEY, PARTIAL_SIGNOUT, SIGNED_OUT_KEY, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler } from './sso.js'
 
 const storage = () => {
   const m = new Map()
@@ -293,3 +293,14 @@ test('UserLoaded re-times the timer; stop clears it and every listener', async (
   assert.equal(k.doc.l.visibilitychange, undefined)
   assert.deepEqual(k.manager.calls.at(-1), ['unloadedOff', true])
 })
+
+test('an expired token signs out only if no valid user is left after the refresh', quiet(async () => {
+  const outcome = async (getUser) => {
+    const got = []
+    await expiredHandler({ run: async () => {}, getUser, cb: (u) => got.push(u) })()
+    return got
+  }
+  assert.deepEqual(await outcome(async () => ({ access_token: 't' })), []) // refreshed: stays signed in
+  assert.deepEqual(await outcome(async () => null), [null]) // refused, offline or no refresh token
+  assert.deepEqual(await outcome(async () => { throw new Error('storage') }), [null]) // can't tell: sign out, logged
+}))

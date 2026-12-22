@@ -10,7 +10,7 @@
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
 import { createImpersonation } from './impersonation.js'
-import { createSso, takeSignedOut, createSessionCheck, keepSessionFresh } from './sso.js'
+import { createSso, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler } from './sso.js'
 
 if (!config.authority) {
   // Fail loud: a missing authority silently breaks login otherwise.
@@ -47,9 +47,7 @@ export function onUserChange(cb) {
   // unsubscribes (oidc-client-ts removes listeners by identity).
   const onLoaded = (u) => cb(u)
   const onGone = () => cb(null)
-  // An expired token isn't a sign-out until a refresh fails: a tab waking from sleep
-  // sees this before its refresh lands. Refresh first (success raises UserLoaded).
-  const onExpired = () => session.run().then(async () => (await getUser()) || cb(null))
+  const onExpired = expiredHandler({ run: session.run, getUser, cb })
   userManager.events.addUserLoaded(onLoaded)
   userManager.events.addUserUnloaded(onGone)
   userManager.events.addAccessTokenExpired(onExpired)
