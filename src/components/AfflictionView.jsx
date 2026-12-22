@@ -7,11 +7,13 @@ import { afflictionEntry } from '../model.js'
 // Renders an affliction's stat block from its game_id via the shared display library.
 // Afflictions are flat-doc entities (not creature-shaped), so this uses AfflictionStatBlock,
 // not CreatureStatBlock. Data-as-props: fetch the full entry, hand it over.
-export default function AfflictionView({ gameId }) {
+// gql1.7: a custom line has no gameId; its block comes in as json and isn't fetched.
+export default function AfflictionView({ gameId, json }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
 
   useEffect(() => {
+    if (!gameId) return
     let alive = true
     setData(null)
     setError(null)
@@ -24,11 +26,12 @@ export default function AfflictionView({ gameId }) {
     }
   }, [gameId])
 
-  if (error) return <p className="error">Could not load affliction: {error}</p>
-  if (!data) return <p className="muted">Loading affliction…</p>
+  const shown = gameId ? data : afflictionEntry(json)
+  if (gameId && error) return <p className="error">Could not load affliction: {error}</p>
+  if (!shown) return <p className="muted">Loading affliction…</p>
   return (
     <div className="afflictioncard">
-      <AfflictionStatBlock data={data} />
+      <AfflictionStatBlock data={shown} />
     </div>
   )
 }

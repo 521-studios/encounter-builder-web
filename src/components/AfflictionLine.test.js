@@ -55,3 +55,15 @@ test('7bru: an affliction line cites its source and page, like a creature line',
   const { container } = render(<AfflictionLine affliction={affliction} entryOf={() => sourced} onChange={noop} onRemove={noop} />)
   assert.equal(container.querySelector('.monster-header-source').textContent, 'Player Core 2\u00a0292')
 })
+
+test('gql1.7: a custom affliction (a block in ref.json, no game_id) reads like a catalog one', async () => {
+  const affliction = { ref: { json: { name: 'Bog Rot', affliction: { affliction_type: 'disease', level: 2, name: 'Bog Rot' } } }, count: 1 }
+  const { container } = render(<AfflictionLine affliction={affliction} entryOf={() => null} onChange={() => {}} onRemove={() => {}} />)
+  assert.equal(container.querySelector('.affliction-search'), null)
+  assert.match(container.textContent, /Bog Rot/)
+  assert.equal(screen.getByTestId('affliction-header-level').textContent, 'Disease 2')
+  const { default: AfflictionView } = await import('./AfflictionView.jsx')
+  cleanup()
+  const v = render(<AfflictionView gameId="" json={affliction.ref.json} />)
+  assert.doesNotMatch(v.container.textContent, /Loading/)
+})

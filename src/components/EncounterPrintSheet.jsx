@@ -14,6 +14,7 @@ import {
   SKILL_CHECK_DEGREE_LABELS,
   migrateContent,
   afflictionEntry,
+  lineEntry,
 } from '../model.js'
 import { BAND_LABELS } from '../pf2eRules.js'
 import { creatureHeader } from '../creatureHeader.js'
@@ -55,13 +56,13 @@ export function treasureName(t, entryOf) {
   return (entryOf && entryOf(gid)?.name) || gid || 'Item'
 }
 
-function hazardLevel(gid, entryOf) {
-  const e = entryOf ? entryOf(gid) : null
+function hazardLevel(h, entryOf) {
+  const e = lineEntry(h, entryOf)
   return e ? (e.hazard || e).level : null
 }
 
-function afflictionLabel(gid, entryOf) {
-  const e = entryOf ? entryOf(gid) : null
+function afflictionLabel(a, entryOf) {
+  const e = lineEntry(a, entryOf)
   const af = e ? afflictionEntry(e).affliction || e : null
   if (!af) return null
   const kind = capitalize(af.affliction_type || 'affliction')
@@ -126,34 +127,34 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       case 'hazard': {
         const h = c.monster || {}
         const gid = gameIdOf(h)
-        if (!gid) return null
-        const level = hazardLevel(gid, entryOf)
+        if (!gid && !h.ref?.json) return null
+        const level = hazardLevel(h, entryOf)
         const count = h.count || 1
-        const name = h.nickname || (entryOf && entryOf(gid)?.name) || gid
+        const name = h.nickname || lineEntry(h, entryOf)?.name || gid
         return (
           <div className="print-entry" data-testid="print-hazard" key={key}>
             <h3 className="print-entry-head">
               {name}{count > 1 ? ` (${count})` : ''}
               {level != null && <span className="print-entry-level"> — HAZARD {level}</span>}
             </h3>
-            <HazardView gameId={gid} />
+            <HazardView gameId={gid} json={h.ref?.json} />
           </div>
         )
       }
       case 'affliction': {
         const a = c.monster || {}
         const gid = gameIdOf(a)
-        if (!gid) return null
-        const label = afflictionLabel(gid, entryOf)
+        if (!gid && !a.ref?.json) return null
+        const label = afflictionLabel(a, entryOf)
         const count = a.count || 1
-        const name = (entryOf && entryOf(gid)?.name) || gid
+        const name = lineEntry(a, entryOf)?.name || gid
         return (
           <div className="print-entry" data-testid="print-affliction" key={key}>
             <h3 className="print-entry-head">
               {name}{count > 1 ? ` (${count})` : ''}
               {label && <span className="print-entry-level"> — {label}</span>}
             </h3>
-            <AfflictionView gameId={gid} />
+            <AfflictionView gameId={gid} json={a.ref?.json} />
           </div>
         )
       }

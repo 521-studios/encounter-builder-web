@@ -36,3 +36,17 @@ test('7bru: a hazard line cites its source and page, like a creature line', () =
   const { container } = render(<HazardLine hazard={hazard} entryOf={() => sourced} onChange={noop} onRemove={noop} />)
   assert.equal(container.querySelector('.monster-header-source').textContent, 'GM Core\u00a0104')
 })
+
+test('gql1.7: a custom hazard (a block in ref.json, no game_id) reads like a catalog one', () => {
+  const hazard = { ref: { json: { name: 'Rigged Floor', hazard: { level: 3, complexity: 'Simple', ac: 18, description: 'Loose boards.' } } }, count: 1, nickname: '' }
+  const { container } = render(<HazardLine hazard={hazard} entryOf={() => null} onChange={noop} onRemove={noop} />)
+  assert.equal(container.querySelector('.hazard-search'), null)
+  assert.match(container.textContent, /Rigged Floor/)
+  assert.equal(screen.getByTestId('hazard-header-level').textContent, 'HAZARD 3')
+})
+
+test('gql1.7: HazardView renders a custom block without fetching', async () => {
+  const { default: HazardView } = await import('./HazardView.jsx')
+  const { container } = render(<HazardView gameId="" json={{ name: 'Rigged Floor', hazard: { name: 'Rigged Floor', level: 3, description: 'Loose boards.' } }} />)
+  assert.match(container.textContent, /Loose boards\./)
+})

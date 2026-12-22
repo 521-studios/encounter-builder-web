@@ -560,3 +560,12 @@ test('afflictionXp counts a poison (equipment, level under stat_block) at its le
   assert.equal(xp, 40) // party level 3, poison level 3 → like a level-3 creature
   assert.deepEqual(unknown, [])
 })
+
+test('gql1.7: a custom hazard or affliction counts from the block in its ref.json', () => {
+  const none = () => null
+  // vs PL 2: a complex level-2 hazard = 40; a simple one a fifth (8); a level-1 disease = 30.
+  assert.equal(hazardXp([{ ref: { json: { name: 'x', hazard: { level: 2, complexity: 'Complex' } } }, count: 1 }], 2, none).xp, 40)
+  assert.equal(hazardXp([{ ref: { json: { name: 'x', hazard: { level: 2, complexity: 'Simple' } } }, count: 1 }], 2, none).xp, 8)
+  assert.equal(afflictionXp([{ ref: { json: { name: 'x', affliction: { level: 1 } } }, count: 1 }], 2, none).xp, 30)
+  assert.equal(hazardXp([{ ref: { json: { name: 'x', hazard: {} } }, count: 1 }], 2, none).unknown.length, 1) // no level yet: unknown, as before
+})
