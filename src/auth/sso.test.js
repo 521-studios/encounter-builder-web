@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSso, SILENT_KEY, PARTIAL_SIGNOUT, SIGNED_OUT_KEY, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler } from './sso.js'
+import { createSso, SILENT_KEY, PARTIAL_SIGNOUT, SIGNED_OUT_KEY, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler, loadUser } from './sso.js'
 
 const storage = () => {
   const m = new Map()
@@ -304,3 +304,48 @@ test('an expired token signs out only if no valid user is left after the refresh
   assert.deepEqual(await outcome(async () => null), [null]) // refused, offline or no refresh token
   assert.deepEqual(await outcome(async () => { throw new Error('storage') }), [null]) // can't tell: sign out, logged
 }))
+
+// jgtn: an expired stored user waits for the load check (the locked refresh) before
+// load decides; the app tries prompt=none only with nothing renewable stored.
+test('loadUser: waits for the load refresh, then reads what it left', async () => {
+  let user = { expired: true, refresh_token: 'rt' }
+  let release
+  const ready = new Promise((r) => (release = r))
+  const manager = { getUser: async () => user }
+  const p = loadUser({ manager, ready, wait: () => new Promise(() => {}) })
+  let settled = false
+  p.then(() => (settled = true))
+  await new Promise((r) => setTimeout(r, 5))
+  assert.equal(settled, false) // still waiting on the refresh
+  user = { expired: false, id: 'b' }
+  release()
+  assert.deepEqual(await p, { user, stored: true })
+})
+
+test('loadUser: fresh as is; a failed refresh keeps it stored; refused, missing, unreadable or unrenewable is not stored', async () => {
+  const done = Promise.resolve()
+  const at = (u) => ({ getUser: async () => u })
+  const fresh = { expired: false }
+  assert.deepEqual(await loadUser({ manager: at(fresh), ready: new Promise(() => {}) }), { user: fresh, stored: true }) // never waits
+  assert.deepEqual(await loadUser({ manager: at({ expired: true, refresh_token: 'rt' }), ready: done }), { user: null, stored: true }) // network: kept
+  assert.deepEqual(await loadUser({ manager: at(null), ready: done }), { user: null, stored: false }) // invalid_grant removed it, or none
+  assert.deepEqual(await loadUser({ manager: { getUser: async () => Promise.reject(new Error('x')) }, ready: done }), { user: null, stored: false })
+  assert.deepEqual(await loadUser({ manager: at({ expired: true }), ready: done }), { user: null, stored: false }) // no refresh token: prompt=none may run
+})
+
+test('loadUser: a refresh stuck behind another tab\'s lock gives up after the cap', async () => {
+  const manager = { getUser: async () => ({ expired: true, refresh_token: 'rt' }) }
+  let waited
+  const r = await loadUser({ manager, ready: new Promise(() => {}), timeoutMs: 7, wait: async (ms) => (waited = ms) })
+  assert.equal(waited, 7)
+  assert.deepEqual(r, { user: null, stored: true })
+})
+
+test('keepSessionFresh: ready settles once the load check has run', async () => {
+  let checks = 0
+  const mgr = { getUser: async () => ({ expires_at: 1, refresh_token: 'rt' }), events: { addUserLoaded() {}, removeUserLoaded() {} } }
+  const s = keepSessionFresh({ manager: mgr, checkSession: async () => checks++, win: { setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, removeEventListener() {} }, doc: { addEventListener() {}, removeEventListener() {} }, userKey: 'k', now: () => 0 })
+  await s.ready
+  assert.equal(checks, 1)
+  s.stop()
+})
