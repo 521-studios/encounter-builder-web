@@ -401,6 +401,11 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .roll-line > span { flex: 1 1 0; min-width: 0; }
 .roll-line > button { flex: none; }
 .content-table .table-row-edit input[type="number"] { width: 4.5rem; }
+.content-subsystem input[type="number"] { width: 4.5rem; }
+.subsystem-degrees { border: 1px solid var(--border); border-radius: 4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.35rem; }
+.subsystem-obstacles { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
+.subsystem-tally { flex-wrap: nowrap; }
+@media (max-width: 40rem), (pointer: coarse) { .subsystem-tally button { min-width: 44px; min-height: 44px; } }
 .rolltable { border-collapse: collapse; width: 100%; }
 .rolltable th, .rolltable td { text-align: left; padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--border); vertical-align: top; }
 .rolltable td.nowrap { white-space: nowrap; }
