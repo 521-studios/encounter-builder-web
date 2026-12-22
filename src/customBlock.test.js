@@ -137,36 +137,57 @@ test('LeftOutOfPush names left-out creatures (nickname, then block name), or ren
 
 // gql1.7 PR 3: paste a pfsrd2 block.
 test('parsePastedBlock: one JSON object with a name; the API wrapper is unwrapped; the rest is kept', () => {
-  assert.match(parsePastedBlock('{nope').error, /isn't JSON/)
-  assert.match(parsePastedBlock('[1]').error, /JSON object/)
-  assert.match(parsePastedBlock('"Goblin"').error, /JSON object/)
-  assert.match(parsePastedBlock('{"name":"  "}').error, /no name/)
-  assert.match(parsePastedBlock('{"name":{"a":1}}').error, /no name/) // would crash as a React child
-  assert.match(parsePastedBlock('{"name":7}').error, /no name/)
-  assert.match(parsePastedBlock('{"entry":"str"}').error, /no name/)
-  assert.match(parsePastedBlock('{"entry":{}}').error, /no name/)
-  assert.deepEqual(parsePastedBlock('{"name":"X","entry":{"name":"Y"}}').json, { name: 'X', entry: { name: 'Y' } }) // named: kept as pasted
+  assert.match(parsePastedBlock('{nope', 'monster').error, /isn't JSON/)
+  assert.match(parsePastedBlock('[1]', 'monster').error, /JSON object/)
+  assert.match(parsePastedBlock('"Goblin"', 'monster').error, /JSON object/)
+  assert.match(parsePastedBlock('{"name":"  "}', 'monster').error, /no name/)
+  assert.match(parsePastedBlock('{"name":{"a":1}}', 'monster').error, /no name/) // would crash as a React child
+  assert.match(parsePastedBlock('{"name":7}', 'monster').error, /no name/)
+  assert.match(parsePastedBlock('{"entry":"str"}', 'monster').error, /no name/)
+  assert.match(parsePastedBlock('{"entry":{}}', 'monster').error, /no name/)
+  assert.deepEqual(parsePastedBlock('{"name":"X","entry":{"name":"Y"}}', 'monster').json, { name: 'X', entry: { name: 'Y' } }) // named: kept as pasted
   const block = { name: 'Bog Hag', 'game-obj': 'Monsters', stat_block: { statistics: { str: 4 } }, extra: [1] }
-  assert.deepEqual(parsePastedBlock(JSON.stringify(block)).json, block)
-  assert.deepEqual(parsePastedBlock(JSON.stringify({ entry: block })).json, block)
+  assert.deepEqual(parsePastedBlock(JSON.stringify(block), 'monster').json, block)
+  assert.deepEqual(parsePastedBlock(JSON.stringify({ entry: block }), 'monster').json, block)
+})
+
+test('parsePastedBlock: a block of another kind is refused, in every direction; one that says no kind fits any slot', () => {
+  const blocks = {
+    monster: [{ type: 'creature' }, { 'game-obj': 'Monsters' }, { stat_block: {} }],
+    hazard: [{ type: 'hazard' }, { 'game-obj': 'Hazards' }, { hazard: {} }],
+    affliction: [{ type: 'affliction' }, { 'game-obj': 'Diseases' }, { 'game-obj': 'Curses' }, { 'game-obj': 'Afflictions' }, { affliction: {} }],
+  }
+  const said = { monster: "That's a creature. Paste it in a creature slot.", hazard: "That's a hazard. Paste it in a hazard slot.", affliction: "That's an affliction. Paste it in an affliction slot." }
+  for (const [is, list] of Object.entries(blocks))
+    for (const b of list)
+      for (const slot of Object.keys(blocks)) {
+        const r = parsePastedBlock(JSON.stringify({ name: 'X', ...b }), slot)
+        if (slot === is) assert.ok(r.json, `${JSON.stringify(b)} in a ${slot} slot`)
+        else assert.equal(r.error, said[is], `${JSON.stringify(b)} in a ${slot} slot`)
+      }
+  for (const slot of Object.keys(blocks)) assert.ok(parsePastedBlock('{"name":"X","level":2}', slot).json)
+  assert.equal(parsePastedBlock('{"name":"X","type":"hazard","stat_block":{}}', 'monster').error, said.hazard) // type wins
 })
 
 test('pasting a stat block replaces the custom block as soon as it parses; a bad paste says why', () => {
   let got
   const json = customBlock('hazard')
   render(<CustomBlockEditor kind="hazard" json={json} onChange={(j) => (got = j)} />)
-  fireEvent.click(screen.getByText('paste a pfsrd2 stat block'))
-  const box = screen.getByLabelText('pfsrd2 hazard stat block JSON')
+  fireEvent.click(screen.getByText('paste a stat block (JSON)'))
+  const box = screen.getByLabelText('hazard stat block JSON')
   fireEvent.change(box, { target: { value: '{"hazard":{}}' } })
   assert.equal(screen.getByRole('alert').textContent, 'That block has no name.')
   assert.equal(got, undefined)
+  fireEvent.change(box, { target: { value: '{"name":"Bog Hag","type":"creature"}' } })
+  assert.equal(screen.getByRole('alert').textContent, "That's a creature. Paste it in a creature slot.")
+  assert.equal(got, undefined)
   fireEvent.change(box, { target: { value: '{"name":"Slick Floor","hazard":{"level":1}}' } })
   assert.deepEqual(got, { name: 'Slick Floor', hazard: { level: 1 } })
-  assert.equal(screen.queryByLabelText('pfsrd2 hazard stat block JSON'), null) // closed
+  assert.equal(screen.queryByLabelText('hazard stat block JSON'), null) // closed
   assert.equal(screen.getByRole('status').textContent, 'Replaced with the pasted Slick Floor.')
   cleanup()
   render(<CustomBlockEditor kind="hazard" json={json} disabled onChange={noop} />)
-  assert.equal(screen.queryByText('paste a pfsrd2 stat block'), null) // not on a released encounter
+  assert.equal(screen.queryByText('paste a stat block (JSON)'), null) // not on a released encounter
 })
 
 test('a pasted full creature shows the library stat block under its fields', () => {
@@ -193,15 +214,15 @@ test('a pasted full creature shows the library stat block under its fields', () 
 test('paste: clearing the text clears the error, and cancel closes without changing the block', () => {
   let calls = 0
   render(<CustomBlockEditor kind="monster" json={customBlock('monster')} onChange={() => calls++} />)
-  fireEvent.click(screen.getByText('paste a pfsrd2 stat block'))
-  const box = screen.getByLabelText('pfsrd2 creature stat block JSON')
+  fireEvent.click(screen.getByText('paste a stat block (JSON)'))
+  const box = screen.getByLabelText('creature stat block JSON')
   fireEvent.change(box, { target: { value: '{oops' } })
   assert.ok(screen.getByRole('alert'))
   fireEvent.change(box, { target: { value: '' } })
   assert.equal(screen.queryByRole('alert'), null)
   fireEvent.change(box, { target: { value: '{oops' } })
   fireEvent.click(screen.getByText('cancel'))
-  assert.equal(screen.queryByLabelText('pfsrd2 creature stat block JSON'), null)
+  assert.equal(screen.queryByLabelText('creature stat block JSON'), null)
   assert.equal(screen.queryByRole('alert'), null)
   assert.equal(calls, 0)
 })

@@ -246,20 +246,32 @@ export function setCustomField(json, kind, field, value) {
   if (kind === 'affliction' && field === 'affliction_type') out['game-obj'] = value === 'curse' ? 'Curses' : 'Diseases'
   return out
 }
-// gql1.7 PR 3: a pasted pfsrd2 block (from the data API or pfsrd2-data). Checked only
-// for being one JSON object with a name; anything else in it is kept as pasted. The
-// API's {entry: …} wrapper is unwrapped. Returns { json } or { error } for the GM.
-export function parsePastedBlock(text) {
+// The slot kind a pasted block is, from its type, else game-obj, else its section;
+// undefined when it says none of them (then any slot takes it).
+const KIND_OF_TYPE = { creature: 'monster', hazard: 'hazard', affliction: 'affliction' }
+const KIND_OF_GAME_OBJ = { Monsters: 'monster', Hazards: 'hazard', Diseases: 'affliction', Curses: 'affliction', Afflictions: 'affliction' }
+function pastedKind(json) {
+  return KIND_OF_TYPE[json.type] || KIND_OF_GAME_OBJ[json['game-obj']] || Object.keys(SECTION).find((k) => json[SECTION[k]] && typeof json[SECTION[k]] === 'object')
+}
+const NOUN = { monster: 'creature', hazard: 'hazard', affliction: 'affliction' }
+// gql1.7 PR 3: a pasted pfsrd2 block (from the data API or pfsrd2-data) for a slot of
+// `kind`. Checked for being one JSON object with a name and, when it says what it is,
+// of the slot's kind (Design: a hazard in a creature slot made a card with only a name);
+// anything else in it is kept as pasted. The API's {entry: …} wrapper is unwrapped.
+// Returns { json } or { error } for the GM.
+export function parsePastedBlock(text, kind) {
   let json
   try {
     json = JSON.parse(text)
   } catch {
-    return { error: "That isn't JSON. Paste a whole pfsrd2 stat block." }
+    return { error: "That isn't JSON. Paste a whole stat block." }
   }
   if (json?.entry && typeof json.entry === 'object' && !json.name) json = json.entry
   if (!json || typeof json !== 'object' || Array.isArray(json)) return { error: 'Paste one stat block (a JSON object).' }
   // A string: the name is rendered as text, and an object there would crash the page.
   if (typeof json.name !== 'string' || !json.name.trim()) return { error: 'That block has no name.' }
+  const got = pastedKind(json)
+  if (got && got !== kind) return { error: `That's ${got === 'affliction' ? 'an' : 'a'} ${NOUN[got]}. Paste it in ${got === 'affliction' ? 'an' : 'a'} ${NOUN[got]} slot.` }
   return { json }
 }
 // Design's nit: a block with neither name nor level shows "No details yet".

@@ -53,7 +53,7 @@ export default function CustomBlockEditor({ kind, json, disabled, onChange, chil
           </label>
         )}
       </fieldset>
-      {!disabled && <PasteBlock noun={noun} onPaste={onChange} />}
+      {!disabled && <PasteBlock kind={kind} noun={noun} onPaste={onChange} />}
       {customBlockEmpty(json, kind) ? <p className="muted">No details yet</p> : children}
     </div>
   )
@@ -62,7 +62,7 @@ export default function CustomBlockEditor({ kind, json, disabled, onChange, chil
 // gql1.7 PR 3: replace the block with a pasted pfsrd2 one. It takes effect as soon as
 // the text is a stat block (no apply button: the encounter autosaves); until then it
 // says what's missing.
-function PasteBlock({ noun, onPaste }) {
+function PasteBlock({ kind, noun, onPaste }) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState(null)
   const [replaced, setReplaced] = useState(null) // the pasted block's name, said once it lands
@@ -75,13 +75,13 @@ function PasteBlock({ noun, onPaste }) {
           </p>
         )}
         <button type="button" className="link" onClick={() => (setOpen(true), setReplaced(null))}>
-          paste a pfsrd2 stat block
+          paste a stat block (JSON)
         </button>
       </>
     )
   const paste = (text) => {
     if (!text.trim()) return setError(null)
-    const r = parsePastedBlock(text)
+    const r = parsePastedBlock(text, kind)
     if (r.error) return setError(r.error)
     onPaste(r.json)
     setReplaced(r.json.name.trim())
@@ -91,7 +91,7 @@ function PasteBlock({ noun, onPaste }) {
   return (
     <div className="paste-block">
       <textarea
-        aria-label={`pfsrd2 ${noun} stat block JSON`}
+        aria-label={`${noun} stat block JSON`}
         rows={6}
         autoFocus
         placeholder="Paste the JSON here. It replaces the fields above."
