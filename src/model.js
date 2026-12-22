@@ -394,7 +394,7 @@ export function challengesInput(enc) {
 // after a pool item (until the next pool) belong to it, so there is no per-line pool id.
 export const CONTENT_SECTIONS = [
   { label: 'Text', types: ['markdown', 'box_text', 'image'] },
-  { label: 'Challenges', types: ['monster', 'hazard', 'affliction', 'skill_check', 'resolution'] },
+  { label: 'Challenges', types: ['monster', 'hazard', 'affliction', 'skill_check', 'subsystem', 'resolution'] }, // subsystem: gql1.6
   { label: 'Rewards', types: ['pool', 'treasure', 'coin', 'xp_award', 'reward'] },
   { label: 'Investigation', types: ['clue'] }, // gql1.10
   { label: 'Tables', types: ['table'] }, // gql1.5
@@ -402,6 +402,7 @@ export const CONTENT_SECTIONS = [
 export const CONTENT_TYPE_LABELS = {
   clue: 'Clue',
   table: 'Rollable table',
+  subsystem: 'Subsystem (chase, VP, influence…)',
   markdown: 'Markdown section',
   box_text: 'Box text',
   image: 'Image',
@@ -447,6 +448,8 @@ export function emptyContentItem(type) {
       return { id, type, clue: { name: '', text: '' } }
     case 'table': // gql1.5
       return { id, type, table: { name: '', die: 'd6', rows: [{ min: 1, max: 1, text: '' }] } }
+    case 'subsystem': // gql1.6
+      return { id, type, subsystem: { name: '', kind: '', obstacles: [], thresholds: [] } }
     default:
       return { id, type }
   }
@@ -611,6 +614,31 @@ export function contentInput(enc) {
         out.push({ id: c.id, type: c.type, table: { name: (t.name || '').trim(), die: (t.die || '').trim(), rows } })
         break
       }
+      case 'subsystem': {
+        const s = c.subsystem || {}
+        const int = (v) => Math.round(Number(v) || 0)
+        const trim = (k, v) => (v?.trim() ? { [k]: v.trim() } : {})
+        const degrees = Object.fromEntries(Object.entries(s.degrees || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, int(v)]))
+        out.push({
+          id: c.id,
+          type: c.type,
+          subsystem: {
+            name: (s.name || '').trim(),
+            ...trim('kind', s.kind),
+            ...trim('text', s.text),
+            ...(Object.keys(degrees).length ? { degrees } : {}),
+            obstacles: (s.obstacles || []).map((o) => ({
+              name: (o.name || '').trim(),
+              ...trim('text', o.text),
+              ...(o.points !== '' && o.points != null ? { points: int(o.points) } : {}),
+              // a check with a skill or a DC is the GM's; only a blank one drops
+              checks: (o.checks || []).filter((k) => k.skill?.trim() || (k.dc !== '' && k.dc != null)).map((k) => ({ skill: (k.skill || '').trim(), dc: int(k.dc) })),
+            })),
+            thresholds: (s.thresholds || []).filter((t) => (t.points !== '' && t.points != null) || t.text?.trim()).map((t) => ({ points: int(t.points), ...trim('text', t.text) })),
+          },
+        })
+        break
+      }
       default:
         break
     }
@@ -693,6 +721,7 @@ export function toEncounterInput(enc) {
     resolutions: enc.resolutions || [], // n4ol: the run's ticks (play state)
     found: enc.found || [], // gql1.10: the run's found clues (play state)
     rolled: enc.rolled || {}, // gql1.5: the run's rolls per table (play state)
+    points: enc.points || {}, // gql1.6: the run's tally per subsystem (play state)
   }
   // Party overrides use the shared clear-encoding: set when overridden, omitted
   // when nil so the full-replace PUT clears back to inherit (encounter -> chapter

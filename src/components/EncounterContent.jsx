@@ -4,6 +4,7 @@ import { RowVariants, TagChips } from './Variants.jsx'
 import { ResolutionEditor } from './Resolutions.jsx'
 import { ClueEditor, ClueCard } from './Clues.jsx'
 import { TableEditor, TableCard } from './Tables.jsx'
+import { SubsystemEditor, SubsystemCard } from './Subsystems.jsx'
 import MonsterLine from './MonsterLine.jsx'
 import HazardLine from './HazardLine.jsx'
 import AfflictionLine from './AfflictionLine.jsx'
@@ -43,6 +44,8 @@ export default function EncounterContent({
   onFound = () => {},
   rolled = {}, // gql1.5: the run's rolls per table id
   onRolled = () => {},
+  points = {}, // gql1.6: the run's tally per subsystem id
+  onPoints = () => {},
   selfId,
   chapters = [], // gql1.10: for the clue's needs-first picker
   chapterId,
@@ -173,6 +176,10 @@ export default function EncounterContent({
               onRolls={(rolls) => { const next = { ...rolled }; if (rolls.length) next[c.id] = rolls; else delete next[c.id]; onRolled(next) }} />
           )
         return <TableEditor table={c.table} itemId={c.id} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(table) => onSetItem(c.id, { table })} onRemove={() => onRemove(c.id)} />
+      case 'subsystem':
+        if (play)
+          return <SubsystemCard subsystem={c.subsystem} points={points[c.id] || 0} disabled={released} onPoints={(n) => onPoints({ ...points, [c.id]: n })} />
+        return <SubsystemEditor subsystem={c.subsystem} disabled={released} onChange={(subsystem) => onSetItem(c.id, { subsystem })} onRemove={() => onRemove(c.id)} />
       case 'image':
         return <ImageEditor image={c.image} disabled={released} upload={uploadImage} onChange={(image) => onSetItem(c.id, { image })} onRemove={() => onRemove(c.id)} />
       default:

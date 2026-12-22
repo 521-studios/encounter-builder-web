@@ -49,6 +49,7 @@ import PageCite from './PageCite.jsx'
 import { uploadEncounterImage } from '../api/mapUpload.js'
 import { isAnon } from '../api/anon.js'
 import { isPlay } from '../context.js'
+import { SubsystemKinds } from './Subsystems.jsx'
 
 const ENCOUNTER_TABS = [
   { id: 'config', label: 'Config' },
@@ -453,6 +454,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
 
   return (
     <section className="editor">
+      <SubsystemKinds />
       {/* Shared skill picker options (Perception + character skills), referenced by the
           skill-check and exit skill inputs via list="skill-options". */}
       <datalist id="skill-options">
@@ -824,6 +826,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
               onFound={(found) => patch({ found })}
               rolled={enc.rolled || {}}
               onRolled={(rolled) => patch({ rolled })}
+              points={enc.points || {}}
+              onPoints={(points) => patch({ points })}
               entryOf={budget.entryOf}
               entryFailed={budget.failedOf}
               onRetryEntries={budget.onRetry}
