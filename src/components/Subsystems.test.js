@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import EncounterContent from './EncounterContent.jsx'
 import { sortedThresholds } from './Subsystems.jsx'
-import { toEncounterInput, emptyContentItem } from '../model.js'
+import { toEncounterInput, emptyContentItem, CONTENT_SECTIONS } from '../model.js'
 
 afterEach(() => cleanup())
 
@@ -61,7 +61,7 @@ test('module: edits reach the row; + obstacle, + check and + threshold add one',
   assert.equal(sets.at(-1).subsystem.degrees.failure, 0)
   fireEvent.change(screen.getByLabelText('Crit success points'), { target: { value: '' } })
   assert.equal('critical_success' in sets.at(-1).subsystem.degrees, false)
-  fireEvent.click(screen.getByRole('button', { name: '+ check' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ check on obstacle 1' }))
   assert.equal(sets.at(-1).subsystem.obstacles[0].checks.length, 3)
   fireEvent.click(screen.getByRole('button', { name: '+ obstacle' }))
   assert.equal(sets.at(-1).subsystem.obstacles.length, 2)
@@ -78,9 +78,73 @@ test('save: trimmed and rounded, empty checks dropped, thresholds as typed; the 
   assert.deepEqual(input.content[0].subsystem, {
     name: 'Phinick',
     degrees: { success: 1 },
-    obstacles: [{ name: 'Crowd', checks: [{ skill: 'Acrobatics', dc: 18 }] }],
+    obstacles: [{ name: 'Crowd', checks: [{ skill: 'Acrobatics', dc: 18 }, { skill: '', dc: 5 }] }], // a DC-only check is the GM's
     thresholds: [{ points: 6, text: 'caught' }, { points: 3 }],
   })
   assert.deepEqual(input.points, { s1: -1 })
   assert.deepEqual(emptyContentItem('subsystem').subsystem, { name: '', kind: '', obstacles: [], thresholds: [] })
+})
+
+test('run: typing keeps what is half-typed and saves only whole numbers', () => {
+  const calls = []
+  mount({ play: true, points: {}, onPoints: (p) => calls.push(p) })
+  const box = screen.getByLabelText('Chasing Phinick points')
+  assert.equal(box.value, '0') // no tally yet reads as 0
+  for (const v of ['', '-', '2.5']) {
+    fireEvent.change(box, { target: { value: v } })
+    assert.equal(box.value, v === '-' ? '' : v) // jsdom number inputs drop a lone '-'
+  }
+  assert.equal(calls.length, 0)
+  fireEvent.change(box, { target: { value: '-2' } })
+  assert.deepEqual(calls, [{ s1: -2 }])
+})
+
+test('run: a typed 0 shows; a nameless subsystem and obstacle text read sensibly', () => {
+  const zero = { ...sub, subsystem: { ...sub.subsystem, name: '', obstacles: [{ name: 'Gate', text: 'A locked gate.', points: 0, checks: [{ skill: 'Thievery', dc: 0 }] }] } }
+  mount({ play: true, content: [zero] })
+  assert.ok(screen.getByText('Unnamed subsystem'))
+  assert.ok(screen.getByText(/\(0 points\): Thievery DC 0/))
+  assert.ok(screen.getByText('A locked gate.'))
+})
+
+test('module: edits land on the right obstacle, check and threshold; removes take the right one', () => {
+  const two = { ...sub, subsystem: { ...sub.subsystem, obstacles: [...sub.subsystem.obstacles, { name: 'Rooftops', checks: [] }] } }
+  const sets = []
+  const confirm = window.confirm
+  window.confirm = () => true
+  mount({ play: false, content: [two], onSetItem: (id, f) => sets.push(f.subsystem) })
+  fireEvent.change(screen.getByLabelText('obstacle 1 check 2 skill'), { target: { value: 'Stealth' } })
+  assert.deepEqual(sets.at(-1).obstacles[0].checks.map((c) => c.skill), ['Acrobatics', 'Stealth'])
+  fireEvent.change(screen.getByLabelText('obstacle 1 check 1 DC'), { target: { value: '19' } })
+  assert.equal(sets.at(-1).obstacles[0].checks[0].dc, 19)
+  fireEvent.change(screen.getByLabelText('obstacle 2 points'), { target: { value: '3' } })
+  assert.equal(sets.at(-1).obstacles[1].points, 3)
+  fireEvent.change(screen.getByLabelText('obstacle 2 text'), { target: { value: 'Slick tiles' } })
+  assert.equal(sets.at(-1).obstacles[1].text, 'Slick tiles')
+  fireEvent.click(screen.getByRole('button', { name: '+ check on obstacle 2' }))
+  assert.deepEqual(sets.at(-1).obstacles.map((o) => o.checks.length), [2, 1])
+  fireEvent.change(screen.getByLabelText('threshold 2 outcome'), { target: { value: 'map dropped' } })
+  assert.equal(sets.at(-1).thresholds[1].text, 'map dropped')
+  fireEvent.click(screen.getByRole('button', { name: 'Remove obstacle 1 check 1' }))
+  assert.deepEqual(sets.at(-1).obstacles[0].checks.map((c) => c.skill), ['Athletics'])
+  fireEvent.click(screen.getByRole('button', { name: 'Remove obstacle 1' }))
+  assert.deepEqual(sets.at(-1).obstacles.map((o) => o.name), ['Rooftops'])
+  fireEvent.click(screen.getByRole('button', { name: 'Remove threshold 1' }))
+  assert.deepEqual(sets.at(-1).thresholds.map((t) => t.points), [4])
+  window.confirm = confirm
+  assert.ok(CONTENT_SECTIONS.find((x) => x.label === 'Challenges').types.includes('subsystem'))
+})
+
+test('module: a threshold with text but no points says it counts as 0', () => {
+  mount({ play: false, content: [{ ...sub, subsystem: { ...sub.subsystem, thresholds: [{ points: '', text: 'caught' }] } }] })
+  assert.ok(screen.getByText('No points set: it counts as 0.'))
+})
+
+test('save: rules, obstacle text and points ride; a DC-only check stays; an empty threshold drops', () => {
+  const s = { ...sub, subsystem: { name: 'P', text: ' Run! ', obstacles: [{ name: 'Gate', text: ' locked ', points: 0, checks: [{ skill: '', dc: '15' }, { skill: '', dc: '' }] }],
+    thresholds: [{ points: '', text: '' }, { points: '', text: 'caught' }] } }
+  const out = toEncounterInput({ name: 'A1', content: [s] }).content[0].subsystem
+  assert.equal(out.text, 'Run!')
+  assert.deepEqual(out.obstacles, [{ name: 'Gate', text: 'locked', points: 0, checks: [{ skill: '', dc: 15 }] }])
+  assert.deepEqual(out.thresholds, [{ points: 0, text: 'caught' }])
 })

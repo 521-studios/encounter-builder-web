@@ -631,9 +631,10 @@ export function contentInput(enc) {
               name: (o.name || '').trim(),
               ...trim('text', o.text),
               ...(o.points !== '' && o.points != null ? { points: int(o.points) } : {}),
-              checks: (o.checks || []).filter((k) => k.skill?.trim()).map((k) => ({ skill: k.skill.trim(), dc: int(k.dc) })),
+              // a check with a skill or a DC is the GM's; only a blank one drops
+              checks: (o.checks || []).filter((k) => k.skill?.trim() || (k.dc !== '' && k.dc != null)).map((k) => ({ skill: (k.skill || '').trim(), dc: int(k.dc) })),
             })),
-            thresholds: (s.thresholds || []).map((t) => ({ points: int(t.points), ...trim('text', t.text) })),
+            thresholds: (s.thresholds || []).filter((t) => (t.points !== '' && t.points != null) || t.text?.trim()).map((t) => ({ points: int(t.points), ...trim('text', t.text) })),
           },
         })
         break
