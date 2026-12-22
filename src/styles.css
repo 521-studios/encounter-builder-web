@@ -98,6 +98,7 @@ button.primary:hover { filter: brightness(1.05); }
   background: #2d2d2d;
   border-bottom: 1px solid var(--border);
 }
+.switch-wrap { display: contents; }
 .titlebar-name { margin: 0; font-size: 1.3rem; color: var(--gold); min-width: 0; overflow-wrap: anywhere; }
 .titlebar-switch { border: none; padding: 0.2rem 0; color: inherit; font: inherit; text-align: left; }
 .titlebar-switch span { color: var(--accent); font-size: 0.75em; }

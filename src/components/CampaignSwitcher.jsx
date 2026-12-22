@@ -9,7 +9,8 @@ import { moduleContext, runContext } from '../context.js'
 export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll, onSettings }) {
   const [open, setOpen] = useState(false)
   const [list, setList] = useState(null) // { modules, runs } | { error } | null while loading
-  const ref = useRef(null)
+  const ref = useRef(null) // the name and its list: a click or focus outside them closes it
+  const trigger = useRef(null)
 
   useEffect(() => {
     if (!open) return
@@ -20,13 +21,19 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
       () => alive && setList({ error: true }),
     )
     const close = (e) => {
-      if (e.type === 'keydown' ? e.key === 'Escape' : !ref.current?.contains(e.target)) setOpen(false)
+      if (e.type === 'keydown') {
+        if (e.key !== 'Escape') return
+        setOpen(false)
+        trigger.current?.focus() // the focused row unmounts with the list
+      } else if (!ref.current?.contains(e.target)) setOpen(false)
     }
     document.addEventListener('mousedown', close)
+    document.addEventListener('focusin', close) // tabbing out of the list closes it
     document.addEventListener('keydown', close)
     return () => {
       alive = false
       document.removeEventListener('mousedown', close)
+      document.removeEventListener('focusin', close)
       document.removeEventListener('keydown', close)
     }
   }, [open])
@@ -34,6 +41,7 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
   const kind = campaign.kind === 'module' ? 'Module' : campaign.kind === 'run' ? 'Run' : null
   const pick = (id, make) => {
     setOpen(false)
+    trigger.current?.focus()
     if (id !== campaign.id) onOpen(make())
   }
   const row = (id, name, sub, make) => {
@@ -55,7 +63,8 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
   }
 
   return (
-    <div className="titlebar" ref={ref}>
+    <div className="titlebar">
+      <div className="switch-wrap" ref={ref}>
       <h2 className="titlebar-name">
         {anon ? (
           <button type="button" className="titlebar-switch" data-testid="campaign-settings" onClick={onSettings}>
@@ -65,8 +74,10 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
           <button
             type="button"
             className="titlebar-switch"
+            ref={trigger}
             data-testid="campaign-switcher"
             aria-expanded={open}
+            aria-controls="switch-menu"
             aria-label={`${campaign.name}: switch module or run`}
             onClick={() => setOpen((o) => !o)}
           >
@@ -74,6 +85,8 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
           </button>
         )}
       </h2>
+      {open && <SwitchMenu list={list} row={row} moduleName={moduleName} runSub={runSub} onAll={() => (setOpen(false), onAll())} />}
+      </div>
       {kind && (
         <button type="button" className="kind-chip" data-testid="campaign-settings" onClick={onSettings} aria-label={`${kind} settings`}>
           <span data-testid="campaign-kind">{kind}</span>
@@ -82,21 +95,24 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
       {campaign.kind === 'run' && campaign.moduleName && campaign.moduleName !== campaign.name && (
         <span className="muted titlebar-of">of {campaign.moduleName}</span>
       )}
-      {open && (
-        <div className="switch-menu" data-testid="switch-menu">
-          {!list && <p className="muted">Loading…</p>}
-          {list?.error && <p className="error" role="alert">Couldn’t load your modules and runs.</p>}
-          {list?.modules && (
-            <ul>
-              {list.modules.map((m) => row(`module:${m.id}`, m.name, 'Module', () => moduleContext(m)))}
-              {list.runs.map((r) => row(`run:${r.id}`, r.name, runSub(r), () => runContext(r, moduleName(r.module_id))))}
-            </ul>
-          )}
-          <button type="button" className="switch-all" data-testid="switch-all" onClick={() => (setOpen(false), onAll())}>
-            All modules and runs
-          </button>
-        </div>
+    </div>
+  )
+}
+
+function SwitchMenu({ list, row, moduleName, runSub, onAll }) {
+  return (
+    <div className="switch-menu" id="switch-menu" data-testid="switch-menu">
+      {!list && <p className="muted">Loading…</p>}
+      {list?.error && <p className="error" role="alert">Couldn’t load your modules and runs.</p>}
+      {list?.modules && (
+        <ul>
+          {list.modules.map((m) => row(`module:${m.id}`, m.name, 'Module', () => moduleContext(m)))}
+          {list.runs.map((r) => row(`run:${r.id}`, r.name, runSub(r), () => runContext(r, moduleName(r.module_id))))}
+        </ul>
       )}
+      <button type="button" className="switch-all" data-testid="switch-all" onClick={onAll}>
+        All modules and runs
+      </button>
     </div>
   )
 }

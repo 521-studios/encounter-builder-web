@@ -65,3 +65,33 @@ test('the no-sign-in builder has nothing to switch to: its name opens the settin
   fireEvent.click(screen.getByTestId('campaign-settings'))
   assert.equal(settings, 1)
 })
+
+test('a run: Run chip and "of <module>"; the open list is expanded and closes on the chip; Escape gives focus back', async () => {
+  stub()
+  let settings = 0
+  const run = { id: 'run:r1', kind: 'run', name: 'Tuesday group', runId: 'r1', moduleId: 'm1', moduleName: 'Abomination Vaults' }
+  render(<CampaignSwitcher campaign={run} onOpen={() => {}} onAll={() => {}} onSettings={() => settings++} />)
+  assert.equal(screen.getByTestId('campaign-kind').textContent, 'Run')
+  assert.equal(screen.getByText('of Abomination Vaults').tagName, 'SPAN')
+  const name = screen.getByTestId('campaign-switcher')
+  fireEvent.click(name)
+  assert.equal(name.getAttribute('aria-expanded'), 'true')
+  await screen.findByText('Plaguestone')
+  fireEvent.mouseDown(screen.getByTestId('campaign-settings')) // outside the name and its list
+  fireEvent.click(screen.getByTestId('campaign-settings'))
+  assert.equal(screen.queryByTestId('switch-menu'), null)
+  assert.equal(settings, 1)
+  fireEvent.click(name)
+  screen.getByTestId('switch-all').focus()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  assert.equal(document.activeElement, name)
+})
+
+test('a run named like its module says just "Run" in the list', async () => {
+  globalThis.fetch = async (url) =>
+    res(String(url).endsWith('/modules') ? [{ id: 'm1', name: 'AV' }] : String(url).endsWith('/runs') ? [{ id: 'r1', name: 'AV', module_id: 'm1' }] : {})
+  render(<CampaignSwitcher campaign={module1} onOpen={() => {}} onAll={() => {}} onSettings={() => {}} />)
+  fireEvent.click(screen.getByTestId('campaign-switcher'))
+  const rows = await screen.findAllByText('AV')
+  assert.deepEqual(rows.map((r) => r.closest('button').textContent), ['✓AVModule', 'AVRun'])
+})

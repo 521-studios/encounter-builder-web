@@ -30,7 +30,8 @@ test('reload and Back keep you on the open encounter (query-string routing)', as
   await expect(page.locator('button.campaign')).toHaveCount(0) // campaign list is NOT shown
 
   // Switching to the campaign picker clears the campaign from the URL…
-  await page.locator('button.campaign-switch').click()
+  await page.getByTestId('campaign-switcher').click() // 6i52: the title-bar name opens the switcher
+  await page.getByTestId('switch-all').click()
   await expect(page).not.toHaveURL(/run=/)
   await expect(page.locator('button.campaign').first()).toBeVisible()
 
