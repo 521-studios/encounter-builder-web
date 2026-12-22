@@ -165,7 +165,10 @@ test('parsePastedBlock: a block of another kind is refused, in every direction; 
         if (slot === is) assert.ok(r.json, `${JSON.stringify(b)} in a ${slot} slot`)
         else assert.equal(r.error, said[is], `${JSON.stringify(b)} in a ${slot} slot`)
       }
-  for (const slot of Object.keys(blocks)) assert.ok(parsePastedBlock('{"name":"X","level":2}', slot).json)
+  for (const slot of Object.keys(blocks)) {
+    assert.ok(parsePastedBlock('{"name":"X","level":2}', slot).json)
+    assert.ok(parsePastedBlock('{"name":"X","type":"constructor","game-obj":"toString"}', slot).json) // not a kind
+  }
   assert.equal(parsePastedBlock('{"name":"X","type":"hazard","stat_block":{}}', 'monster').error, said.hazard) // type wins
 })
 

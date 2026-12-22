@@ -250,8 +250,9 @@ export function setCustomField(json, kind, field, value) {
 // undefined when it says none of them (then any slot takes it).
 const KIND_OF_TYPE = { creature: 'monster', hazard: 'hazard', affliction: 'affliction' }
 const KIND_OF_GAME_OBJ = { Monsters: 'monster', Hazards: 'hazard', Diseases: 'affliction', Curses: 'affliction', Afflictions: 'affliction' }
+const own = (map, key) => (Object.hasOwn(map, key) ? map[key] : undefined) // "type":"constructor" isn't a kind
 function pastedKind(json) {
-  return KIND_OF_TYPE[json.type] || KIND_OF_GAME_OBJ[json['game-obj']] || Object.keys(SECTION).find((k) => json[SECTION[k]] && typeof json[SECTION[k]] === 'object')
+  return own(KIND_OF_TYPE, json.type) || own(KIND_OF_GAME_OBJ, json['game-obj']) || Object.keys(SECTION).find((k) => json[SECTION[k]] && typeof json[SECTION[k]] === 'object')
 }
 const NOUN = { monster: 'creature', hazard: 'hazard', affliction: 'affliction' }
 // gql1.7 PR 3: a pasted pfsrd2 block (from the data API or pfsrd2-data) for a slot of
