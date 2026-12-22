@@ -4,7 +4,7 @@
 // without fetching; the TreasureBudget component wires the real fetched entries.
 import { itemPriceCp, creatureLevel, coinsToCp } from '@521studios/pfsrd2-display'
 import { creatureXp, encounterThreat, treasureBudget } from './pf2eRules.js'
-import { treasureMoving, isCustomTreasure, isCombatRoom, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry, activeEncounter, combatXpReplaced } from './model.js'
+import { lineEntry, treasureMoving, isCustomTreasure, isCombatRoom, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry, activeEncounter, combatXpReplaced } from './model.js'
 
 // refGameId: the game_id a monster/treasure ref resolves to — a pristine ref, or
 // a derived (templated/runed) ref's base.game_id.
@@ -98,8 +98,7 @@ export function hazardXp(hazards, partyLevel, entryOf) {
   let xp = 0
   const unknown = []
   for (const h of hazards || []) {
-    const gid = refGameId(h.ref)
-    const entry = gid ? entryOf(gid) : null
+    const entry = lineEntry(h, entryOf)
     // The full entry is flat under `hazard` (not stat_block); level lives there.
     const hz = entry && (entry.hazard || entry)
     const lvl = hz && hz.level != null ? hz.level : null
@@ -121,8 +120,7 @@ export function afflictionXp(afflictions, partyLevel, entryOf) {
   let xp = 0
   const unknown = []
   for (const a of afflictions || []) {
-    const gid = refGameId(a.ref)
-    const entry = gid ? entryOf(gid) : null
+    const entry = lineEntry(a, entryOf)
     if (!entry) {
       unknown.push(a)
       continue

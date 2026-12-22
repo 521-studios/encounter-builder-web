@@ -1,6 +1,6 @@
 import { CreatureSearch } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { gameIdOf } from '../model.js'
+import { gameIdOf, lineEntry } from '../model.js'
 import HazardView from './HazardView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
@@ -16,7 +16,7 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
   const set = (fields) => onChange({ ...hazard, ...fields })
   const gameId = gameIdOf(hazard)
 
-  if (!gameId) {
+  if (!gameId && !hazard.ref?.json) {
     return (
       <div className="line hazard-line">
         {disabled ? (
@@ -40,7 +40,7 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
     )
   }
 
-  const entry = entryOf ? entryOf(gameId) : null
+  const entry = lineEntry(hazard, entryOf)
   const bookName = entry?.name || ''
   const failed = entry == null && Boolean(entryFailed?.(gameId))
   // The full entry is flat under `hazard` (not stat_block); level lives there.
@@ -50,7 +50,7 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
     <CreatureCard
       entity={hazard}
       bookName={bookName}
-      fallbackTitle={entry == null ? pendingTitle('hazard', failed) : gameId}
+      fallbackTitle={entry == null ? pendingTitle('hazard', failed) : gameId || 'custom hazard'}
       label="hazard"
       disabled={disabled}
       onChange={onChange}
@@ -67,7 +67,7 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
           citation(entry.sources) && <div className="monster-header-source">{citation(entry.sources)}</div>
         )
       }
-      statView={<HazardView gameId={gameId} />}
+      statView={<HazardView gameId={gameId} json={hazard.ref?.json} />}
     />
   )
 }

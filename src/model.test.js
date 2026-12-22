@@ -966,3 +966,14 @@ test('gql1.8: adoptAddedLines takes the API-added gear lines before the first po
   assert.ok(next[1].treasure._key)
   assert.equal(next[1].treasure.from_creature, 'm:1')
 })
+
+test('gql1.7: lineEntry is the catalog entry for a game_id, else the block in ref.json', async () => {
+  const { lineEntry } = await import('./model.js')
+  const cat = { name: 'Catalog' }
+  const of = (id) => (id === 'H:1' ? cat : null)
+  assert.equal(lineEntry({ ref: { game_id: 'H:1', json: { name: 'stale' } } }, of), cat) // a catalog id wins over a stray json
+  assert.equal(lineEntry({ ref: { base: { game_id: 'H:1' }, json: { name: 'derived' } } }, of), cat)
+  assert.deepEqual(lineEntry({ ref: { json: { name: 'Mine' } } }, of), { name: 'Mine' })
+  assert.equal(lineEntry({ ref: { game_id: 'H:2' } }, of), null) // not loaded yet
+  assert.equal(lineEntry({ ref: {} }, of), null)
+})

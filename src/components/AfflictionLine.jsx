@@ -1,6 +1,6 @@
 import { CreatureSearch } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { gameIdOf, afflictionEntry } from '../model.js'
+import { gameIdOf, afflictionEntry, lineEntry } from '../model.js'
 import AfflictionView from './AfflictionView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
@@ -15,7 +15,7 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
   const set = (fields) => onChange({ ...affliction, ...fields })
   const gameId = gameIdOf(affliction)
 
-  if (!gameId) {
+  if (!gameId && !affliction.ref?.json) {
     return (
       <div className="line affliction-line">
         {disabled ? (
@@ -37,7 +37,7 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
     )
   }
 
-  const entry = afflictionEntry(entryOf ? entryOf(gameId) : null)
+  const entry = afflictionEntry(lineEntry(affliction, entryOf))
   // The full entry is flat under `affliction` (a poison's is lifted there).
   const af = entry ? entry.affliction || entry : null
   const bookName = entry?.name || ''
@@ -49,7 +49,7 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
     <CreatureCard
       entity={affliction}
       bookName={bookName}
-      fallbackTitle={entry == null ? pendingTitle('affliction', failed) : gameId}
+      fallbackTitle={entry == null ? pendingTitle('affliction', failed) : gameId || 'custom affliction'}
       label="affliction"
       disabled={disabled}
       onChange={onChange}
@@ -66,7 +66,7 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
           citation(entry.sources) && <div className="monster-header-source">{citation(entry.sources)}</div>
         )
       }
-      statView={<AfflictionView gameId={gameId} />}
+      statView={<AfflictionView gameId={gameId} json={affliction.ref?.json} />}
     />
   )
 }

@@ -193,6 +193,14 @@ export function gameIdOf(line) {
   return line?.ref?.game_id || line?.ref?.base?.game_id || ''
 }
 
+// gql1.7: a line's stat block: the catalog entry for its game_id, or for a custom
+// line (no catalog id) the block it carries in ref.json.
+export function lineEntry(line, entryOf) {
+  const gid = gameIdOf(line)
+  if (!gid) return line?.ref?.json || null
+  return (entryOf && entryOf(gid)) || null
+}
+
 // A monster/treasure line is persistable once it resolves to a game_id. A freshly-
 // added row ({ ref: { game_id: '' } }) is still being filled and is dropped from
 // the PUT body: it has nothing to save yet, and the API rejects an empty ref.
