@@ -17,7 +17,7 @@ const DEGREES = [
 
 const num = (v) => (v === '' ? '' : Number(v))
 const set = (v) => v !== '' && v != null
-const signed = (n) => (n > 0 ? `+${n}` : String(n))
+const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : '0')
 
 // sortedThresholds orders thresholds for display; they're stored as typed.
 export const sortedThresholds = (ts) => [...(ts || [])].sort((a, b) => (Number(a.points) || 0) - (Number(b.points) || 0))
@@ -85,7 +85,7 @@ export function SubsystemEditor({ subsystem = {}, disabled, onChange, onRemove }
               <textarea rows={2} aria-label={`obstacle ${i + 1} text`} placeholder="What it is" value={o.text || ''} disabled={disabled} onChange={(e) => setObs(i, { text: e.target.value })} />
             </label>
             {(o.checks || []).map((c, j) => (
-              <div className="line subsystem-check" key={j}>
+              <div className="line subsystem-check check-row" key={j}>
                 <label className="field grow">
                   <span>Skill</span>
                   <SkillInput aria-label={`obstacle ${i + 1} check ${j + 1} skill`} placeholder="Skill" value={c.skill} disabled={disabled} onChange={(v) => setCheck(i, j, { skill: v })} />
@@ -98,7 +98,7 @@ export function SubsystemEditor({ subsystem = {}, disabled, onChange, onRemove }
               </div>
             ))}
             {!disabled && (
-              <button type="button" className="link" aria-label={`+ check on obstacle ${i + 1}`} onClick={() => setObs(i, { checks: [...(o.checks || []), { skill: '', dc: '' }] })}>
+              <button type="button" className="link add-check" aria-label={`+ check on obstacle ${i + 1}`} onClick={() => setObs(i, { checks: [...(o.checks || []), { skill: '', dc: '' }] })}>
                 + check
               </button>
             )}
@@ -157,16 +157,16 @@ export function SubsystemCard({ subsystem = {}, points = 0, disabled, onPoints }
         <strong>{s.name || 'Unnamed subsystem'}</strong>
         {s.kind && <span className="muted">{s.kind}</span>}
       </div>
-      {s.text && <p>{s.text}</p>}
+      {s.text && <p className="pre-line">{s.text}</p>}
       {degrees.length > 0 && <p className="muted">{degrees.map(([k, label]) => `${label} ${signed(s.degrees[k])}`).join(' · ')}</p>}
       {(s.obstacles || []).length > 0 && (
         <ul className="subsystem-obstacles">
           {s.obstacles.map((o, i) => (
             <li key={i}>
               <strong>{o.name || `Obstacle ${i + 1}`}</strong>
-              {set(o.points) ? ` (${o.points} points)` : ''}
+              {set(o.points) ? ` (${o.points} ${Math.abs(o.points) === 1 ? 'point' : 'points'})` : ''}
               {(o.checks || []).length > 0 && `: ${o.checks.map((c) => `${c.skill || 'Skill'}${Number(c.dc) > 0 ? ` DC ${c.dc}` : ''}`).join(' or ')}`}
-              {o.text && <div className="muted">{o.text}</div>}
+              {o.text && <div className="muted pre-line">{o.text}</div>}
             </li>
           ))}
         </ul>
@@ -189,7 +189,8 @@ export function SubsystemCard({ subsystem = {}, points = 0, disabled, onPoints }
           </thead>
           <tbody>
             {sortedThresholds(s.thresholds).map((t, i) => {
-              const reached = points >= (Number(t.points) || 0)
+              const at = Number(t.points) || 0
+              const reached = at < 0 ? points <= at : points >= at // a negative threshold (reputation's Hated) is reached going down
               return (
                 <tr key={i} className={reached ? 'rolled' : undefined}>
                   <td className="nowrap">{t.points}</td>

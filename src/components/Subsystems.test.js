@@ -38,12 +38,28 @@ test('run: the tally moves by one or as typed, and can go negative', () => {
 
 test('run: the card reads like the book; thresholds sort and mark what the tally reached', () => {
   mount({ play: true, points: { s1: 4 } }) // exactly at a threshold reaches it
-  assert.ok(screen.getByText('Crit success +2 · Success +1 · Crit failure -1'))
+  assert.ok(screen.getByText('Crit success +2 · Success +1 · Crit failure \u22121'))
   assert.ok(screen.getByText(/: Acrobatics DC 18 or Athletics DC 20/))
   const rows = [...document.querySelectorAll('.rolltable tbody tr')]
   assert.deepEqual(rows.map((r) => r.textContent), ['4Phinick drops the map (reached)', '8Phinick is caught'])
   assert.deepEqual(rows.map((r) => r.className), ['rolled', ''])
   assert.deepEqual(sortedThresholds([{ points: 3 }, { points: 1 }, { points: 3 }]).map((t) => t.points), [1, 3, 3])
+})
+
+test('run: a negative threshold is reached going down, a positive one going up', () => {
+  const rep = { id: 's1', type: 'subsystem', subsystem: { kind: 'reputation', name: 'Guild', text: 'One.\n\nTwo.',
+    obstacles: [{ name: 'Gate', points: 1 }], thresholds: [{ points: 15, text: 'Admired' }, { points: 5, text: 'Liked' }, { points: -5, text: 'Disliked' }, { points: -15, text: 'Hated' }] } }
+  const reached = (n) => {
+    cleanup()
+    mount({ play: true, content: [rep], points: { s1: n } })
+    return [...document.querySelectorAll('.rolltable tbody tr.rolled')].map((r) => r.cells[1].textContent)
+  }
+  assert.deepEqual(reached(0), [])
+  assert.deepEqual(reached(-5), ['Disliked (reached)'])
+  assert.deepEqual(reached(-15), ['Hated (reached)', 'Disliked (reached)'])
+  assert.deepEqual(reached(5), ['Liked (reached)'])
+  assert.ok(screen.getByText(/\(1 point\)$/))
+  assert.equal(screen.getByText(/^One\./).className, 'pre-line') // printed rules keep their paragraphs
 })
 
 test('run: a released encounter shows the tally but moves nothing', () => {
