@@ -10,6 +10,7 @@
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
 import { createImpersonation } from './impersonation.js'
+import { createSso, takeSignedOut } from './sso.js'
 
 if (!config.authority) {
   // Fail loud: a missing authority silently breaks login otherwise.
@@ -30,6 +31,11 @@ const userManager = new UserManager({
   userStore: new WebStorageStateStore({ store: window.localStorage }),
 })
 
+const sso = createSso({ manager: userManager, storage: window.sessionStorage, location: window.location })
+sso.watchRefresh()
+export const trySilentLogin = () => sso.trySilent()
+export const tookSignedOut = () => takeSignedOut(window.sessionStorage)
+
 export function onUserChange(cb) {
   // Keep the exact handler references so the returned cleanup actually
   // unsubscribes (oidc-client-ts removes listeners by identity).
@@ -49,16 +55,15 @@ export function login() {
   return userManager.signinRedirect()
 }
 
-// Called on /auth/callback: exchanges the code (+ PKCE verifier) for tokens.
+// Called on /auth/callback: exchanges the code (+ PKCE verifier) for tokens and
+// returns the path to land on.
 export function completeLogin() {
-  return userManager.signinRedirectCallback()
+  return sso.completeLogin()
 }
 
-// Local logout: clear the SPA session and return home. (RP-initiated logout at
-// the provider needs lets-roll end_session support, bead 2l4x.)
 export async function logout() {
-  await userManager.removeUser()
-  window.location.assign('/')
+  impersonation.stop()
+  return sso.logout()
 }
 
 export async function getUser() {

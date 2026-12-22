@@ -6,12 +6,15 @@ import {
   login,
   logout,
   completeLogin,
+  trySilentLogin,
+  tookSignedOut,
   onUserChange,
   impersonation,
   getImpersonation,
   stopImpersonation,
   userinfoEmail,
 } from './auth/oidc.js'
+import { SIGNED_OUT_NOTE } from './auth/sso.js'
 import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
 import { chapters as chaptersApi } from './api/chapters.js'
@@ -47,6 +50,7 @@ const ANON_ACTIVE_KEY = 'eb:anon:active'
 export default function App() {
   const [status, setStatus] = useState('loading') // loading | anon | authed
   const [error, setError] = useState(null)
+  const [signedOutNote, setSignedOutNote] = useState(false)
   const [campaign, setCampaign] = useState(null)
   const [linkedGame, setLinkedGame] = useState('') // matg: ?campaign=<game> with several runs
   // What the main pane shows: an encounter editor, the campaign/chapter detail
@@ -181,14 +185,17 @@ export default function App() {
   useEffect(() => {
     if (booted.current) return // once, even under StrictMode (the auth code is single-use)
     booted.current = true
+    let callbackFailed = false
     ;(async () => {
       if (window.location.pathname === '/auth/callback') {
+        let back = '/'
         try {
-          await completeLogin()
+          back = await completeLogin()
         } catch (e) {
+          callbackFailed = true // show this, don't redirect away from it
           setError(`Sign-in failed: ${e.message || e}`)
         }
-        window.history.replaceState({}, '', '/') // drop code/state from the URL
+        window.history.replaceState({}, '', back) // drop code/state from the URL
       }
       // Back from /account with an impersonation ticket: keep it, drop it from the URL.
       const rest = impersonation.take(window.location.hash)
@@ -202,19 +209,23 @@ export default function App() {
         userinfoEmail(s.token).then((e) => setImp((i) => i && { ...i, email: e }), () => {})
       }
       if (!user) {
+        if (tookSignedOut()) setSignedOutNote(true)
         // Auto-re-enter the quick builder if that's where the user was; else the
         // sign-in screen (which also offers the no-sign-in path).
         let wasAnon = false
         try { wasAnon = localStorage.getItem(ANON_ACTIVE_KEY) === '1' } catch { /* non-fatal */ }
         if (wasAnon) await enterAnon(true)
-        else setStatus('anon')
+        else if (callbackFailed || !(await trySilentLogin().catch((e) => (console.warn('silent sign-in failed', e), false)))) setStatus('anon') // signed in elsewhere? (once per tab)
         return
       }
       // Restore the deep-linked view before revealing the app, so a reload lands back
       // on the same encounter/chapter instead of flashing the campaign list.
       await restoreFromSearch(window.location.search)
       setStatus('authed')
-    })()
+    })().catch((e) => {
+      setError(`Couldn't start: ${e.message || e}`)
+      setStatus('anon')
+    })
     return onUserChange((u) => setStatus(u ? 'authed' : 'anon'))
   }, [restoreFromSearch, enterAnon])
 
@@ -263,7 +274,7 @@ export default function App() {
                 {imp ? <span className="as"> (as {impName})</span> : null}
               </span>
             ) : null}
-            <button className="link" onClick={() => logout()}>Sign out</button>
+            <button className="link" onClick={() => logout().catch((e) => setError(e.message || String(e)))}>Sign out</button>
           </span>
         ) : null}
       </header>
@@ -280,6 +291,7 @@ export default function App() {
         <div className="signin">
           <button className="primary" onClick={() => login()}>Sign in</button>
           <button className="link" onClick={() => enterAnon(false)}>Use without signing in</button>
+          {signedOutNote && <p className="signin-note" role="status">{SIGNED_OUT_NOTE}</p>}
           <p className="signin-note">
             No account needed — build an encounter with the full Pathfinder 2e bestiary and stat blocks.
             Your work is saved in this browser.
