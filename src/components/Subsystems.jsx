@@ -69,7 +69,7 @@ export function SubsystemEditor({ subsystem = {}, disabled, onChange, onRemove }
       <ol className="table-rows">
         {obstacles.map((o, i) => (
           <li key={i} className="table-row-edit">
-            <div className="line">
+            <div className="line subsystem-check">
               <label className="field grow">
                 <span>Obstacle</span>
                 <input aria-label={`obstacle ${i + 1} name`} placeholder="e.g. Crowded market" value={o.name || ''} disabled={disabled} onChange={(e) => setObs(i, { name: e.target.value })} />
