@@ -14,7 +14,7 @@ test('create a module and author an encounter in it, no lets-roll game needed', 
   await page.getByRole('button', { name: 'Create module' }).click()
 
   await expect(page.locator('.two-pane')).toBeVisible()
-  await expect(page.getByTestId('campaign-settings')).toContainText(name)
+  await expect(page.getByTestId('campaign-switcher')).toContainText(name)
   await expect(page.getByTestId('campaign-kind')).toHaveText('Module')
   await expect(page).toHaveURL(/[?&]module=/)
 

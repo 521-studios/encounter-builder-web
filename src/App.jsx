@@ -22,6 +22,7 @@ import { encounters as encountersApi } from './api/encounters.js'
 import { emptyContentItem } from './model.js'
 import { parseLocation, urlFor } from './router.js'
 import { setAnon, isAnon } from './api/anon.js'
+import RunModuleButton from './components/RunModuleButton.jsx'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import ModuleList from './components/ModuleList.jsx'
 import { resolveContext, isPlay, runContext } from './context.js'
@@ -299,6 +300,11 @@ export default function App() {
         </div>
       )}
       {status === 'authed' && !campaign && (
+        <div className="titlebar">
+          <h2 className="titlebar-name">Your modules and runs</h2>
+        </div>
+      )}
+      {status === 'authed' && !campaign && (
         <ModuleList
           gameId={linkedGame}
           onOpen={(c) => {
@@ -310,16 +316,34 @@ export default function App() {
       )}
 
       {status === 'authed' && campaign && (
+        <CampaignSwitcher
+          campaign={campaign}
+          anon={isAnon()}
+          onOpen={(c) => {
+            setCampaign(c)
+            backToEmpty()
+          }}
+          onAll={() => {
+            setCampaign(null)
+            backToEmpty()
+          }}
+          onSettings={() => setView({ kind: 'campaign' })}
+          actions={
+            campaign.kind === 'module' && (
+              <RunModuleButton
+                module={campaign}
+                onStarted={(run) => {
+                  setCampaign(run)
+                  backToEmpty()
+                }}
+              />
+            )
+          }
+        />
+      )}
+      {status === 'authed' && campaign && (
         <div className="two-pane">
           <aside className="sidebar">
-            <CampaignSwitcher
-              campaign={campaign}
-              onSwitch={() => {
-                setCampaign(null)
-                backToEmpty()
-              }}
-              onSettings={() => setView({ kind: 'campaign' })}
-            />
             <ChapterTree
               campaignId={campaign.id}
               play={isPlay(campaign)}
