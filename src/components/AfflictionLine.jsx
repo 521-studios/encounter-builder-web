@@ -1,7 +1,7 @@
 import { CreatureSearch } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { gameIdOf, afflictionEntry, lineEntry, customBlock, isCustomRef, customBlockEmpty } from '../model.js'
-import CustomBlockEditor from './CustomBlockEditor.jsx'
+import { gameIdOf, afflictionEntry, lineEntry, isCustomRef, customBlockEmpty } from '../model.js'
+import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import AfflictionView from './AfflictionView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
@@ -29,9 +29,7 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
               onSelect={(a) => set({ ref: { game_id: a.game_id } })}
               placeholder="search a curse or disease…"
             />
-            <button type="button" className="link write-own" onClick={() => set({ ref: { json: customBlock('affliction') } })}>
-              or write your own
-            </button>
+            <WriteOwn kind="affliction" onPick={(ref) => set({ ref })} />
           </div>
         )}
         {!disabled && (

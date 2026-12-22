@@ -1,4 +1,13 @@
-import { customField, setCustomField, customBlockEmpty } from '../model.js'
+import { customBlock, customField, setCustomField, customBlockEmpty } from '../model.js'
+
+// The add slot's way out of the search: a fresh custom block of this kind.
+export function WriteOwn({ kind, onPick }) {
+  return (
+    <button type="button" className="link write-own" onClick={() => onPick({ json: customBlock(kind) })}>
+      or write your own
+    </button>
+  )
+}
 
 // gql1.7 PR 2: the fields of a GM-written stat block (kind: monster | hazard |
 // affliction). Every change goes straight to onChange (the encounter autosaves); none

@@ -253,6 +253,11 @@ export function customBlockEmpty(json, kind) {
 // lets-roll (#288, giow) takes a custom creature's name and max HP from its block and
 // refuses the whole push without them, so the API's push leaves such a creature out
 // (ContentRef.CustomIncomplete). These are the lines it leaves out, for naming to the GM.
+// What the GM calls a left-out creature: its nickname, else its block's name.
+export function leftOutName(line) {
+  const name = (v) => String(v ?? '').trim()
+  return name(line.monster.nickname) || name(customField(line.monster.ref.json, 'monster', 'name')) || 'an unnamed creature'
+}
 export function customCreaturesLeftOut(enc) {
   return (activeEncounter(enc)?.content || []).filter((c) => {
     const ref = c.type === 'monster' && c.monster?.ref

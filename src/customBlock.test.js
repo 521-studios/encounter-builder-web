@@ -1,7 +1,10 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
-import { customBlock, customField, setCustomField, customBlockEmpty, customCreaturesLeftOut, isCustomRef } from './model.js'
+import { customBlock, customField, setCustomField, customBlockEmpty, customCreaturesLeftOut, isCustomRef, leftOutName } from './model.js'
+import AfflictionLine from './components/AfflictionLine.jsx'
+import CustomBlockEditor from './components/CustomBlockEditor.jsx'
+import { LeftOutOfPush } from './components/EncounterEditor.jsx'
 import MonsterLine from './components/MonsterLine.jsx'
 import HazardLine from './components/HazardLine.jsx'
 
@@ -52,10 +55,14 @@ test('customCreaturesLeftOut mirrors the API: custom creatures without a name or
       line('nohp', { json: setCustomField(customBlock('monster'), 'monster', 'name', 'B') }),
       line('frac', { json: setCustomField(ok, 'monster', 'hp', 2.5) }),
       line('noname', { json: setCustomField(ok, 'monster', 'name', '  ') }),
+      line('zero', { json: setCustomField(ok, 'monster', 'hp', 0) }),
+      line('max', { json: setCustomField(ok, 'monster', 'hp', 2147483647) }),
+      line('big', { json: setCustomField(ok, 'monster', 'hp', 2147483648) }),
+      line('str', { json: setCustomField(ok, 'monster', 'hp', '30') }),
       { id: 'h', type: 'hazard', monster: { ref: { json: customBlock('hazard') } } },
     ],
   }
-  assert.deepEqual(customCreaturesLeftOut(enc).map((c) => c.id), ['nohp', 'frac', 'noname'])
+  assert.deepEqual(customCreaturesLeftOut(enc).map((c) => c.id), ['nohp', 'frac', 'noname', 'zero', 'big', 'str'])
 })
 
 test('MonsterLine: "or write your own" makes a custom block, which opens on its fields', () => {
@@ -77,4 +84,53 @@ test('HazardLine: a released custom hazard shows its fields read-only', () => {
   fireEvent.click(screen.getByRole('button', { name: /show stat block/ }))
   assert.ok(screen.getByLabelText('custom hazard name').matches(':disabled')) // via the fieldset
   assert.equal(screen.getByTestId('hazard-header-level').textContent, 'HAZARD 1')
+})
+
+test('CustomBlockEditor: every field writes its path; an emptied level is unset', () => {
+  const edits = []
+  const field = (kind, json) => {
+    cleanup()
+    render(<CustomBlockEditor kind={kind} json={json} onChange={(j) => edits.push(j)} />)
+  }
+  field('hazard', setCustomField(customBlock('hazard'), 'hazard', 'level', 4))
+  fireEvent.change(screen.getByLabelText('custom hazard name'), { target: { value: 'Pit' } })
+  assert.equal(edits.at(-1).hazard.name, 'Pit')
+  fireEvent.change(screen.getByLabelText('custom hazard level'), { target: { value: '' } })
+  assert.equal(customField(edits.at(-1), 'hazard', 'level'), undefined)
+  fireEvent.change(screen.getByLabelText('custom hazard complexity'), { target: { value: 'Complex' } })
+  assert.equal(edits.at(-1).hazard.complexity, 'Complex')
+  field('affliction', customBlock('affliction'))
+  fireEvent.change(screen.getByLabelText('custom affliction type'), { target: { value: 'curse' } })
+  assert.equal(edits.at(-1)['game-obj'], 'Curses')
+})
+
+test('AfflictionLine and HazardLine: "or write your own" makes a block that opens on its fields', () => {
+  for (const [Line, prop, kind] of [[AfflictionLine, 'affliction', 'affliction'], [HazardLine, 'hazard', 'hazard']]) {
+    cleanup()
+    let got
+    render(<Line {...{ [prop]: { ref: { game_id: '' }, count: 1 } }} entryOf={() => null} onChange={(l) => (got = l)} onRemove={noop} />)
+    fireEvent.click(screen.getByText('or write your own'))
+    assert.deepEqual(got.ref, { json: customBlock(kind) })
+    cleanup()
+    render(<Line {...{ [prop]: got }} entryOf={() => null} onChange={noop} onRemove={noop} />)
+    assert.ok(screen.getByLabelText(`custom ${kind} name`), `${kind} opens on its fields`)
+    assert.match(document.body.textContent, /No details yet/)
+  }
+})
+
+test('LeftOutOfPush names left-out creatures (nickname, then block name), or renders nothing', () => {
+  const named = setCustomField(customBlock('monster'), 'monster', 'name', 'Bog Thing')
+  const enc = {
+    content: [
+      { id: 'a', type: 'monster', monster: { ref: { json: named }, nickname: '' } },
+      { id: 'b', type: 'monster', monster: { ref: { json: named }, nickname: 'Big Boss' } },
+      { id: 'c', type: 'monster', monster: { ref: { json: customBlock('monster') } } },
+    ],
+  }
+  assert.deepEqual(customCreaturesLeftOut(enc).map(leftOutName), ['Bog Thing', 'Big Boss', 'an unnamed creature'])
+  render(<LeftOutOfPush enc={enc} />)
+  assert.match(screen.getByTestId('push-left-out').textContent, /name and HP: Bog Thing, Big Boss, an unnamed creature/)
+  cleanup()
+  const { container } = render(<LeftOutOfPush enc={{ content: [{ id: 'x', type: 'monster', monster: { ref: { game_id: 'gob' } } }] }} />)
+  assert.equal(container.innerHTML, '')
 })

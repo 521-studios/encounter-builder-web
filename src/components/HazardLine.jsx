@@ -1,7 +1,7 @@
 import { CreatureSearch } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { gameIdOf, lineEntry, customBlock, isCustomRef, customBlockEmpty } from '../model.js'
-import CustomBlockEditor from './CustomBlockEditor.jsx'
+import { gameIdOf, lineEntry, isCustomRef, customBlockEmpty } from '../model.js'
+import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import HazardView from './HazardView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
@@ -32,9 +32,7 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
               onSelect={(h) => set({ ref: { game_id: h.game_id } })}
               placeholder="search a hazard…"
             />
-            <button type="button" className="link write-own" onClick={() => set({ ref: { json: customBlock('hazard') } })}>
-              or write your own
-            </button>
+            <WriteOwn kind="hazard" onPick={(ref) => set({ ref })} />
           </div>
         )}
         {!disabled && (

@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { CreatureSearch } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { gameIdOf, customBlock, customField, isCustomRef, customBlockEmpty } from '../model.js'
-import CustomBlockEditor from './CustomBlockEditor.jsx'
+import { gameIdOf, customField, isCustomRef, customBlockEmpty } from '../model.js'
+import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import { creatureHeader } from '../creatureHeader.js'
 import MonsterView from './MonsterView.jsx'
 import RemoveButton from './RemoveButton.jsx'
@@ -38,9 +38,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
               onSelect={(m) => set({ ref: { game_id: m.game_id } })}
               placeholder="search a monster…"
             />
-            <button type="button" className="link write-own" onClick={() => set({ ref: { json: customBlock('monster') } })}>
-              or write your own
-            </button>
+            <WriteOwn kind="monster" onPick={(ref) => set({ ref })} />
           </div>
         )}
         {!disabled && <RemoveButton label="monster" onRemove={onRemove} />}
@@ -54,6 +52,11 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
   // base entry, which gameIdsInEncounter never prefetches for a derived ref.
   const snapshot = monster.ref?.json || null
   const custom = isCustomRef(monster.ref)
+  // The library block needs a whole creature (a pasted one); until then the editor's
+  // fields are the view. Keyed so an edit re-reads ref.json.
+  const customView = custom && snapshot.stat_block?.statistics && (
+    <MonsterView key={customKey(snapshot)} monster={monster} onChange={onChange} disabled={disabled} />
+  )
   const hdr = creatureHeader(entry, monster)
   const pending = entry == null && snapshot == null
   const failed = pending && Boolean(entryFailed?.(gameId))
@@ -101,16 +104,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
       statView={
         custom ? (
           <CustomBlockEditor kind="monster" json={snapshot} disabled={disabled} onChange={(json) => set({ ref: { ...monster.ref, json } })}>
-            {/* The library block needs a full creature (a pasted one); the editor's few
-                fields are the view until then. Keyed so an edit re-reads ref.json. */}
-            {snapshot.stat_block?.statistics && (
-              <MonsterView
-                key={['name', 'level', 'hp'].map((f) => customField(snapshot, 'monster', f)).join('|')}
-                monster={monster}
-                onChange={onChange}
-                disabled={disabled}
-              />
-            )}
+            {customView}
           </CustomBlockEditor>
         ) : (
           <MonsterView monster={monster} onChange={onChange} disabled={disabled} />
@@ -160,3 +154,5 @@ export function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
     </div>
   )
 }
+
+const customKey = (json) => ['name', 'level', 'hp'].map((f) => customField(json, 'monster', f)).join('|')
