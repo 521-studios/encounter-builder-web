@@ -76,6 +76,11 @@ export default function CreatureCard({ entity, bookName, fallbackTitle, label, d
                 value={entity.count}
                 onChange={(e) => set({ count: Number(e.target.value) })}
               />
+              {/* f3vv: an ally, bystander or delivered disease stays on the page but out of XP and threat. */}
+              <label className="monster-noxp">
+                <input type="checkbox" checked={Boolean(entity.no_xp)} onChange={(e) => set({ no_xp: e.target.checked || undefined })} />
+                No XP
+              </label>
             </>
           ) : (
             <button
@@ -89,6 +94,7 @@ export default function CreatureCard({ entity, bookName, fallbackTitle, label, d
               {count > 1 ? ` (${count})` : ''}
             </button>
           )}
+          {entity.no_xp && !editing && <span className="muted monster-noxp-tag">no XP</span>}
           {levelNode}
         </div>
         {custom && <div className="monster-header-realname">{bookName}</div>}

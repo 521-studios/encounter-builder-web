@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import HazardLine from './HazardLine.jsx'
 
 afterEach(() => cleanup())
@@ -66,4 +66,20 @@ test('gql1.7: a custom hazard with no name is titled "custom hazard"', () => {
   const hazard = { ref: { json: { hazard: { level: 1 } } }, count: 1, nickname: '' }
   const { container } = render(<HazardLine hazard={hazard} entryOf={() => null} onChange={noop} onRemove={noop} />)
   assert.match(container.textContent, /custom hazard/)
+})
+
+test('f3vv: edit offers No XP; ticking it sets no_xp, unticking drops it; the header says "no XP"', () => {
+  const changes = []
+  const hazard = { ref: { game_id: 'Hazards:1' }, count: 1, nickname: '' }
+  const { rerender, container } = render(<HazardLine hazard={hazard} entryOf={entryOf} onChange={(h) => changes.push(h)} onRemove={noop} />)
+  assert.equal(container.querySelector('.monster-noxp-tag'), null)
+  fireEvent.click(screen.getByRole('button', { name: 'edit' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'No XP' }))
+  assert.equal(changes.at(-1).no_xp, true)
+  rerender(<HazardLine hazard={{ ...hazard, no_xp: true }} entryOf={entryOf} onChange={(h) => changes.push(h)} onRemove={noop} />)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'No XP' }))
+  assert.equal(changes.at(-1).no_xp, undefined)
+  fireEvent.click(screen.getByRole('button', { name: 'done' }))
+  rerender(<HazardLine hazard={{ ...hazard, no_xp: true }} entryOf={entryOf} onChange={noop} onRemove={noop} />)
+  assert.equal(container.querySelector('.monster-noxp-tag').textContent, 'no XP')
 })
