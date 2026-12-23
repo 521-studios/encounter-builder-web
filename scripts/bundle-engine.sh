@@ -18,6 +18,7 @@ git -C "$engine" archive "$sha" package.json src pf2e | tar -x -C "$src"
 cat > "$src/eb.js" <<'JS'
 import { applyStep, tagItems } from './pf2e/apply.js';
 export { untagItems } from './pf2e/apply.js';
+export { diff } from './src/index.js';
 
 // tagItems for a creature that may hold copies (a template can copy a Strike, lab_id
 // and all): the later of two gets an id of its own. Same as monster-lab's.

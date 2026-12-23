@@ -85,6 +85,7 @@ test('once seeded, printed gear the loadout lacks comes off: the armor, and the 
   assert.deepEqual(weapons(g.creature), ['longsword', 'javelin'], 'equips first, so the longsword is based on the club')
   assert.equal(g.creature.stat_block.offense.offensive_actions[0].attack.damage[0].formula, '1d8+6')
   assert.ok(g.creature.stat_block.defense.ac.value < 17, 'studded leather off lowers AC')
+  assert.equal(g.patches.applied_patches[0].operations.some((o) => o.op === 'remove'), false, 'a removed item marks nothing')
   assert.deepEqual(g.notes, [])
 })
 
