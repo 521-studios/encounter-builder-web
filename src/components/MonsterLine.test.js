@@ -184,3 +184,10 @@ test('MonsterLine renders a custom creature from ref.json', () => {
   assert.match(container.textContent, /Ssalarn/)
   assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 2')
 })
+
+test('syys: an elite or weak creature says so in its header, like the book (ELITE GOBLIN WARRIOR)', () => {
+  const elite = { ref: { game_id: 'Monsters:1' }, count: 1, nickname: '', adjustment: 'elite' }
+  render(<MonsterLine monster={elite} entryOf={entryOf} onChange={noop} onRemove={noop} />)
+  assert.ok(screen.getByRole('button', { name: 'show stat block for Elite Goblin Warrior' }))
+  assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 0')
+})

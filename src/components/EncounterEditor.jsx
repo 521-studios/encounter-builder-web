@@ -400,9 +400,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
       }
       onSaved && onSaved(result)
     } catch (e) {
-      setError(e?.status === 422 && Array.isArray(e.body?.incomplete)
-        ? 'Some monsters still use the old elite/weak setting. Re-apply elite/weak as a template, then push again.'
-        : errorMessage(e))
+      setError(errorMessage(e))
     } finally {
       setPushing(false)
     }

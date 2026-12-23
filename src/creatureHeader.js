@@ -56,3 +56,21 @@ export function citation(sources) {
   const src = (sources || [])[0]
   return src && src.name ? `${src.name}${src.page != null ? `\u00a0${src.page}` : ''}` : null // nbsp: the page never wraps alone
 }
+
+// syys: "Elite" or "Weak", as the book prints it before the name, from a pristine
+// ref's adjustment or an applied Elite/Weak template Mod (a derived ref's Mods win,
+// as in budget.js). null when neither.
+export function eliteWeak(monster = {}) {
+  const ref = monster.ref || {}
+  if (ref.base || ref.modifications?.length) {
+    const t = (ref.modifications || []).map((m) => String(m?.template_name || '')).find((n) => /^(elite|weak)$/i.test(n))
+    return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : null
+  }
+  return monster.adjustment === 'elite' ? 'Elite' : monster.adjustment === 'weak' ? 'Weak' : null
+}
+
+// The name with its Elite/Weak word in front, unless the name already starts with it.
+export function withEliteWeak(name, monster) {
+  const t = eliteWeak(monster)
+  return t && name && !name.toLowerCase().startsWith(t.toLowerCase() + ' ') ? `${t} ${name}` : name
+}

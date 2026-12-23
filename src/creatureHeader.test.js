@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { creatureHeader } from './creatureHeader.js'
+import { creatureHeader, withEliteWeak } from './creatureHeader.js'
 
 const entry = {
   name: 'Goblin Warrior',
@@ -136,4 +136,15 @@ test('creatureHeader renders a zero-page and zero-Perception with explicit sign'
   const h = creatureHeader(e)
   assert.equal(h.source, 'Bestiary\u00a00') // page 0 still renders (not dropped as falsy)
   assert.equal(h.initiative, 'Perception +0')
+})
+
+test('syys: Elite/Weak goes before the name, from adjustment on a pristine ref or a template Mod on a derived one', () => {
+  assert.equal(withEliteWeak('Crawling Hand', { ref: { game_id: 'g' }, adjustment: 'elite' }), 'Elite Crawling Hand')
+  assert.equal(withEliteWeak('Violet Fungus', { ref: { game_id: 'g' }, adjustment: 'weak' }), 'Weak Violet Fungus')
+  assert.equal(withEliteWeak('Goblin', { ref: { game_id: 'g' }, adjustment: 'none' }), 'Goblin')
+  const derived = (name, adjustment) => ({ adjustment, ref: { base: { game_id: 'g' }, modifications: [{ template_game_id: 't', template_name: name }] } })
+  assert.equal(withEliteWeak('Ogre', derived('Elite')), 'Elite Ogre')
+  assert.equal(withEliteWeak('Ogre', derived('Fire-touched', 'elite')), 'Ogre') // a derived ref's Mods win over adjustment
+  assert.equal(withEliteWeak('Elite Ogre', derived('Elite')), 'Elite Ogre') // never doubled
+  assert.equal(withEliteWeak('', { ref: { game_id: 'g' }, adjustment: 'elite' }), '') // nothing loaded yet
 })
