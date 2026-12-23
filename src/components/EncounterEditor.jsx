@@ -206,9 +206,14 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
       const head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-head-h')) || 0
       setHeaderGone(el.getBoundingClientRect().bottom < head)
     }
+    check() // a page already scrolled when the encounter loads
     window.addEventListener('scroll', check, { passive: true })
-    return () => window.removeEventListener('scroll', check)
-  }, [])
+    window.addEventListener('resize', check)
+    return () => {
+      window.removeEventListener('scroll', check)
+      window.removeEventListener('resize', check)
+    }
+  }, [enc !== null]) // eslint-disable-line react-hooks/exhaustive-deps -- re-check once the header exists
 
   // ztiq: latch the room tools on once this encounter has used them (see roomTools).
   useEffect(() => {
@@ -491,13 +496,18 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
           type="button"
           className="editor-strip"
           data-testid="editor-strip"
-          aria-label={`${enc.name || 'Untitled encounter'}: back to the encounter header`}
-          onClick={() => headerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          onClick={() => {
+            const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            headerRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+            // The strip unmounts as the header returns; land focus in it, not on <body>.
+            headerRef.current?.querySelector('.title-input')?.focus({ preventScroll: true })
+          }}
         >
           <span className="editor-strip-name">{enc.name || 'Untitled encounter'}</span>
           {isCombatRoom(budget.roomType) && hasChallenges && (
             <span className={`difficulty-badge difficulty-badge--${budget.threat}`}>{BAND_LABELS[budget.threat]}</span>
           )}
+          <span className="sr-only">: back to the encounter header</span>
         </button>
       )}
       {/* Title + tabs pin together as one sticky header; only the active panel scrolls. */}
