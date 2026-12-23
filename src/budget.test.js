@@ -578,3 +578,14 @@ test('f3vv: a no_xp row adds no XP and is never unknown, for monsters, hazards a
   const a = afflictionXp([{ ref: { game_id: 'Diseases:blue' }, count: 1, no_xp: true }, { ref: { game_id: 'nope' }, count: 1, no_xp: true }], 3, entryOf)
   assert.deepEqual([a.xp, a.unknown.length], [0, 0])
 })
+
+test('f3vv: the rollup threat leaves a no_xp row out (D18: an ally no longer raises the band)', () => {
+  const creatures = { 'M:1': { stat_block: { creature_type: { level: 5 } } } } // PL creature, 40 XP at party 5
+  const entryOf = (id) => creatures[id] || null
+  const r = rollupEncounters(
+    [{ id: 'e', name: 'D18', monsters: [{ ref: { game_id: 'M:1' }, count: 3 }, { ref: { game_id: 'M:1' }, count: 2, no_xp: true }], treasure: [], currency: {} }],
+    entryOf,
+    () => ({ level: 5, size: 4 }),
+  )
+  assert.equal(r.rows[0].threat, 'severe') // 120 XP, not 200 (extreme)
+})
