@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useContext, useEffect, useId, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ReadingPanel } from '../readingPanel.jsx'
 import RemoveButton from './RemoveButton.jsx'
 
 // The picked-state card shared by monster / hazard / affliction lines. The title is
@@ -31,8 +33,17 @@ export function EntryPending({ gameId, what, failed, onRetry }) {
 
 // startOpen: a just-written custom block opens on its fields (gql1.7).
 export default function CreatureCard({ entity, bookName, fallbackTitle, label, disabled, onChange, onRemove, levelNode, lines, statView, footer, startOpen = false }) {
-  const [showBlock, setShowBlock] = useState(startOpen)
+  const [inlineOpen, setInlineOpen] = useState(startOpen)
   const [editing, setEditing] = useState(false)
+  // 6i52: on a wide screen the block reads in the panel beside the encounter, one at a time.
+  const panel = useContext(ReadingPanel)
+  const id = useId()
+  const showBlock = panel ? panel.open === id : inlineOpen
+  const toggle = () => (panel ? panel.setOpen((o) => (o === id ? null : id)) : setInlineOpen((s) => !s))
+  const setPanelOpen = panel?.setOpen
+  useEffect(() => {
+    if (startOpen) setPanelOpen?.(id)
+  }, [startOpen, setPanelOpen, id])
   const set = (fields) => onChange({ ...entity, ...fields })
   const count = entity.count || 1
   const nick = (entity.nickname || '').trim()
@@ -43,7 +54,7 @@ export default function CreatureCard({ entity, bookName, fallbackTitle, label, d
   const title = nick || bookName || fallbackTitle
 
   return (
-    <div className="creature-card">
+    <div className={`creature-card${panel && showBlock ? ' reading' : ''}`}>
       {!disabled && <RemoveButton className="remove-x-abs" label={label} onRemove={onRemove} />}
       <div className="monster-header" data-testid={`${label}-header`}>
         <div className="monster-header-top">
@@ -72,7 +83,7 @@ export default function CreatureCard({ entity, bookName, fallbackTitle, label, d
               className="monster-header-name monster-expand"
               aria-expanded={showBlock}
               aria-label={`${showBlock ? 'hide' : 'show'} stat block for ${title}`}
-              onClick={() => setShowBlock((s) => !s)}
+              onClick={toggle}
             >
               <span className="chapter-caret" aria-hidden="true">{showBlock ? '▾' : '▸'}</span> {title}
               {count > 1 ? ` (${count})` : ''}
@@ -88,7 +99,7 @@ export default function CreatureCard({ entity, bookName, fallbackTitle, label, d
           </button>
         )}
       </div>
-      {showBlock && statView}
+      {showBlock && (panel ? createPortal(<div className="reading-block">{statView}</div>, panel.node) : statView)}
       {footer}
     </div>
   )
