@@ -4,7 +4,7 @@ import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { gameIdOf, customField, isCustomRef, customBlockEmpty } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
-import { creatureHeader, rowName } from '../creatureHeader.js'
+import { creatureHeader, rowName, fromMonsterLab } from '../creatureHeader.js'
 import MonsterView from './MonsterView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
@@ -62,6 +62,10 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
   const hdr = creatureHeader(entry, monster)
   const pending = entry == null && snapshot == null
   const failed = pending && Boolean(entryFailed?.(gameId))
+  // jvbn: a Monster Lab creature cites the Lab (and its base, when loaded), not a book.
+  const source = fromMonsterLab(monster.ref)
+    ? ['Monster Lab', monster.ref?.base && entry?.name && `based on ${entry.name}`].filter(Boolean).join(', ')
+    : hdr.source
   const bookName = rowName(entry?.name || snapshot?.name || snapshot?.stat_block?.name || '', monster) // syys: Lab's name, or templates + book name
   // hzg8: GM overrides with no slot in the creature data show as lines; an initiative
   // override replaces the Perception-based line.
@@ -86,7 +90,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
       }
       lines={
         <>
-          {hdr.source && <div className="monster-header-source">{hdr.source}</div>}
+          {source && <div className="monster-header-source">{source}</div>}
           {(pronouns || alignment) && (
             <div className="monster-header-identity" data-testid="monster-header-identity">
               {[pronouns, alignment].filter(Boolean).join(' · ')}

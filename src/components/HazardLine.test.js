@@ -13,7 +13,7 @@ const noop = () => {}
 test('HazardLine renders the hazard header (name+count / HAZARD level)', () => {
   const hazard = { ref: { game_id: 'Hazards:1' }, count: 2, nickname: '' }
   const { container } = render(<HazardLine hazard={hazard} entryOf={entryOf} onChange={noop} onRemove={noop} />)
-  assert.match(container.textContent, /Web Lurker Noose \(2\)/)
+  assert.match(container.textContent, /Web Lurker Noose\u00a0\(2\)/)
   assert.equal(screen.getByTestId('hazard-header-level').textContent, 'HAZARD 2')
 })
 
