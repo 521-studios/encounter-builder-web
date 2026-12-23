@@ -184,3 +184,19 @@ test('MonsterLine renders a custom creature from ref.json', () => {
   assert.match(container.textContent, /Ssalarn/)
   assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 2')
 })
+
+test('syys: an elite or weak creature says so in its header, like the book (ELITE GOBLIN WARRIOR)', () => {
+  const elite = { ref: { game_id: 'Monsters:1' }, count: 1, nickname: '', adjustment: 'elite' }
+  render(<MonsterLine monster={elite} entryOf={entryOf} onChange={noop} onRemove={noop} />)
+  assert.ok(screen.getByRole('button', { name: 'show stat block for Elite Goblin Warrior' }))
+  assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 0')
+})
+
+test('syys: a typed name replaces the whole title; the templated book name shows under it', () => {
+  const zombie = { ref: { base: { game_id: 'Monsters:1' }, modifications: [{ template_game_id: 'z', template_name: 'Zombie' }] }, count: 1, nickname: 'Shambling Sentry', adjustment: 'none' }
+  const { container } = render(<MonsterLine monster={zombie} entryOf={entryOf} onChange={noop} onRemove={noop} />)
+  assert.ok(screen.getByRole('button', { name: 'show stat block for Shambling Sentry' }))
+  assert.equal(container.querySelector('.monster-header-realname').textContent, 'Zombie Goblin Warrior')
+  fireEvent.click(screen.getByRole('button', { name: 'edit' }))
+  assert.equal(screen.getByRole('textbox', { name: 'monster name' }).placeholder, 'Zombie Goblin Warrior')
+})

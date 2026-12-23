@@ -4,7 +4,7 @@ import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { gameIdOf, customField, isCustomRef, customBlockEmpty } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
-import { creatureHeader } from '../creatureHeader.js'
+import { creatureHeader, rowName } from '../creatureHeader.js'
 import MonsterView from './MonsterView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
@@ -62,7 +62,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
   const hdr = creatureHeader(entry, monster)
   const pending = entry == null && snapshot == null
   const failed = pending && Boolean(entryFailed?.(gameId))
-  const bookName = entry?.name || snapshot?.name || snapshot?.stat_block?.name || ''
+  const bookName = rowName(entry?.name || snapshot?.name || snapshot?.stat_block?.name || '', monster) // syys: Lab's name, or templates + book name
   // hzg8: GM overrides with no slot in the creature data show as lines; an initiative
   // override replaces the Perception-based line.
   const ov = overridesOf(monster.ref) || {}
@@ -99,7 +99,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
           )}
           {pending && <EntryPending gameId={gameId} what={monster.nickname?.trim() || 'creature'} failed={failed} onRetry={onRetry} />}
           <Equipment loadout={monster.loadout || []} disabled={disabled} onChange={(loadout) => onChange({ ...monster, loadout })} />
-          {onKill && <KillToggles name={bookName || gameId} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
+          {onKill && <KillToggles name={monster.nickname?.trim() || bookName || gameId} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
         </>
       }
       startOpen={custom && customBlockEmpty(snapshot, 'monster')}
