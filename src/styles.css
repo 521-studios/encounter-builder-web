@@ -609,6 +609,8 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 /* Name/count editors (revealed by the lower-left "edit" link). */
 .monster-name-input { flex: 1; min-width: 8rem; font-weight: 700; }
 .monster-count-input { width: 4rem; }
+.monster-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.monster-count { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85em; color: var(--muted); }
 .monster-noxp { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; min-height: 44px; }
 .monster-header-meta { margin-left: auto; display: inline-flex; align-items: baseline; gap: 0.5rem; white-space: nowrap; }
 .monster-noxp-tag { font-size: 0.85em; }

@@ -83,3 +83,28 @@ test('f3vv: edit offers No XP; ticking it sets no_xp, unticking drops it; the he
   rerender(<HazardLine hazard={{ ...hazard, no_xp: true }} entryOf={entryOf} onChange={noop} onRemove={noop} />)
   assert.equal(container.querySelector('.monster-noxp-tag').textContent, 'no XP')
 })
+
+// 5tr6/tzmy: "Spike launchers (4)": the count is on the card, not behind edit, and it
+// isn't offered on a released (read-only) encounter.
+test('HazardLine: the count is on the card without edit', () => {
+  const changes = []
+  render(<HazardLine hazard={{ ref: { game_id: 'Hazards:1' }, count: 1, nickname: '' }} entryOf={entryOf} onChange={(h) => changes.push(h)} onRemove={noop} />)
+  fireEvent.change(screen.getByLabelText('count'), { target: { value: '4' } })
+  assert.equal(changes.at(-1).count, 4)
+  cleanup()
+  render(<HazardLine hazard={{ ref: { game_id: 'Hazards:1' }, count: 4, nickname: '' }} entryOf={entryOf} disabled onChange={noop} onRemove={noop} />)
+  assert.equal(screen.queryByLabelText('count'), null)
+})
+
+test('HazardLine: clearing the count keeps the last one until a number is typed', () => {
+  const changes = []
+  render(<HazardLine hazard={{ ref: { game_id: 'Hazards:1' }, count: 4, nickname: '' }} entryOf={entryOf} onChange={(h) => changes.push(h)} onRemove={noop} />)
+  const box = screen.getByLabelText('count')
+  fireEvent.change(box, { target: { value: '' } })
+  assert.equal(changes.length, 0)
+  assert.equal(box.value, '')
+  fireEvent.change(box, { target: { value: '2' } })
+  assert.equal(changes.at(-1).count, 2)
+  fireEvent.change(box, { target: { value: '0' } })
+  assert.equal(changes.length, 1)
+})

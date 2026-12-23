@@ -5,7 +5,8 @@ import RemoveButton from './RemoveButton.jsx'
 
 // The picked-state card shared by monster / hazard / affliction lines. The title is
 // the creature's book name by default (just shown, not editable clutter); an "edit"
-// link in the lower-left reveals a name field where the title sits, plus a count.
+// link in the lower-left reveals a name field where the title sits; the count sits
+// beside it, always shown (5tr6).
 // A custom name becomes the title and the book name drops to a line above the
 // source. Count > 1 shows as "(N)" in the title. The name doubles as the stat-block
 // toggle (caret). Delete is the standard × in the upper-right corner.
@@ -35,6 +36,7 @@ export function EntryPending({ gameId, what, failed, onRetry }) {
 export default function CreatureCard({ entity, bookName, fallbackTitle, label, disabled, onChange, onRemove, levelNode, lines, statView, footer, startOpen = false }) {
   const [inlineOpen, setInlineOpen] = useState(startOpen)
   const [editing, setEditing] = useState(false)
+  const [countText, setCountText] = useState(null) // what's typed in the count box, while it's being typed
   // 6i52: on a wide screen the block reads in the panel beside the encounter, one at a time.
   const panel = useContext(ReadingPanel)
   const id = useId()
@@ -68,14 +70,6 @@ export default function CreatureCard({ entity, bookName, fallbackTitle, label, d
                 autoFocus
                 onChange={(e) => set({ nickname: e.target.value })}
               />
-              <input
-                type="number"
-                min="1"
-                className="monster-count-input"
-                aria-label="count"
-                value={entity.count}
-                onChange={(e) => set({ count: Number(e.target.value) })}
-              />
               {/* f3vv: an ally, bystander or delivered disease stays on the page but out of XP and threat. */}
               <label className="monster-noxp">
                 <input type="checkbox" checked={Boolean(entity.no_xp)} onChange={(e) => set({ no_xp: e.target.checked || undefined })} />
@@ -103,9 +97,30 @@ export default function CreatureCard({ entity, bookName, fallbackTitle, label, d
         {custom && <div className="monster-header-realname">{bookName}</div>}
         {lines}
         {!disabled && (
-          <button type="button" className="link monster-edit" onClick={() => setEditing((e) => !e)}>
-            {editing ? 'done' : 'edit'}
-          </button>
+          <div className="monster-controls">
+            {/* 5tr6/tzmy: "three mitflits", "spike launchers (4)": the count is the
+                most common thing set after a pick, so it sits on the card, not behind edit. */}
+            <label className="monster-count">
+              count
+              <input
+                type="number"
+                min="1"
+                className="monster-count-input"
+                value={countText ?? entity.count}
+                // Clearing the box to type a new number keeps the last count until a
+                // real one is typed, so the threat doesn't flicker to Trivial.
+                onChange={(e) => {
+                  const t = e.target.value
+                  setCountText(t)
+                  if (Number(t) >= 1) set({ count: Math.floor(Number(t)) })
+                }}
+                onBlur={() => setCountText(null)}
+              />
+            </label>
+            <button type="button" className="link monster-edit" onClick={() => setEditing((e) => !e)}>
+              {editing ? 'done' : 'edit'}
+            </button>
+          </div>
         )}
       </div>
       {showBlock && (panel ? createPortal(<div className="reading-block">{statView}</div>, panel.node) : statView)}
