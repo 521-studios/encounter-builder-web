@@ -114,3 +114,35 @@ test('EncounterContent: a gear line twinned with printed treasure offers to use 
   assert.deepEqual(sets, [['pt', 'm:1']])
   assert.deepEqual(removed, ['g1'])
 })
+
+// mysy: after + Add → Box text, typing goes into the new text, not back to + Add.
+test('EncounterContent: a new row takes focus in its first field', async () => {
+  // jsdom has no <dialog> methods; a browser's close() hands focus back to + Add.
+  const D = window.HTMLDialogElement?.prototype ?? window.HTMLUnknownElement.prototype
+  D.close ??= function () { document.querySelector('[data-testid="add-content"]').focus() }
+  function Harness() {
+    const [list, setList] = useState([])
+    return (
+      <EncounterContent
+        content={list}
+        entryOf={() => null}
+        released={false}
+        siblings={[]}
+        onOpenEncounter={() => {}}
+        onSetItem={() => {}}
+        onAdd={(item) => setList((l) => [...l, item])}
+        onRemove={() => {}}
+        onReorder={() => {}}
+      />
+    )
+  }
+  render(<Harness />)
+  for (const [label, field] of [['Box text', 'box text body'], ['Coin', 'gp'], ['Monster', 'search a monster…']]) {
+    fireEvent.click(screen.getByRole('button', { name: label, hidden: true }))
+    await new Promise((r) => requestAnimationFrame(r))
+    const rows = document.querySelectorAll('.challenge-row')
+    const last = rows[rows.length - 1]
+    assert.equal(document.activeElement.getAttribute('aria-label') || document.activeElement.placeholder, field, label)
+    assert.ok(last.contains(document.activeElement), `${label}: focus is in the new row`)
+  }
+})

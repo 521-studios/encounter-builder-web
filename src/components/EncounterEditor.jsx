@@ -198,6 +198,16 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
   // phones, so on desktop the window never scrolls and the strip never shows (CSS
   // hides it there too).
   const headerRef = useRef(null)
+  // mysy: a new, untitled encounter opens with its name selected, ready to type over
+  // (as + chapter does). A named one opens without stealing focus.
+  const nameRef = useRef(null)
+  const loaded = Boolean(enc)
+  useEffect(() => {
+    const el = nameRef.current
+    if (!loaded || !el || el.disabled || el.value !== 'Untitled encounter') return
+    el.focus()
+    el.select()
+  }, [encounterId, loaded])
   const [headerGone, setHeaderGone] = useState(false)
   useEffect(() => {
     const check = () => {
@@ -514,6 +524,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
       <div className="editor-header" ref={headerRef}>
         <div className="editor-head">
           <input
+            ref={nameRef}
             className="title-input"
             aria-label="encounter name"
             value={enc.name}
