@@ -20,7 +20,7 @@ const noop = () => {}
 test('MonsterLine renders the book-style creature header (name+count / CREATURE level / source / initiative)', () => {
   const monster = { ref: { game_id: 'Monsters:1' }, count: 3, nickname: '', adjustment: 'none' }
   const { container } = render(<MonsterLine monster={monster} entryOf={entryOf} onChange={noop} onRemove={noop} />)
-  assert.match(container.textContent, /Goblin Warrior \(3\)/)
+  assert.match(container.textContent, /Goblin Warrior\u00a0\(3\)/)
   assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE -1')
   assert.match(screen.getByTestId('monster-header-init').textContent, /Initiative Perception \+5/)
   assert.match(container.textContent, /Bestiary\u00a0192/) // source book + page
@@ -113,7 +113,7 @@ test('MonsterLine: default (no custom name) shows just the book name, no real-na
 test('MonsterLine: a custom name becomes the title (+count); the book name drops to a line above the source', () => {
   const monster = { ref: { game_id: 'Monsters:1' }, count: 2, nickname: 'Chief Ripnugget', adjustment: 'none' }
   const { container } = render(<MonsterLine monster={monster} entryOf={entryOf} onChange={noop} onRemove={noop} />)
-  assert.match(container.textContent, /Chief Ripnugget \(2\)/) // custom title + count
+  assert.match(container.textContent, /Chief Ripnugget\u00a0\(2\)/) // custom title + count
   assert.equal(container.querySelector('.monster-header-realname').textContent, 'Goblin Warrior') // book name below
 })
 
@@ -199,4 +199,20 @@ test('syys: a typed name replaces the whole title; the templated book name shows
   assert.equal(container.querySelector('.monster-header-realname').textContent, 'Zombie Goblin Warrior')
   fireEvent.click(screen.getByRole('button', { name: 'edit' }))
   assert.equal(screen.getByRole('textbox', { name: 'monster name' }).placeholder, 'Zombie Goblin Warrior')
+})
+
+test('jvbn: a Monster Lab creature cites the Lab and its base; the count stays with the name', () => {
+  const lab = { ref: { base: { game_id: 'Monsters:1' }, modifications: [{ kind: 'template', id: 's1', v: 1, params: { name: 'Zombie' } }], json: { name: 'Rotting Captain' } }, count: 4, adjustment: 'none' }
+  const { container } = render(<MonsterLine monster={lab} entryOf={entryOf} onChange={noop} onRemove={noop} />)
+  assert.equal(container.querySelector('.monster-header-source').textContent, 'Monster Lab, based on Goblin Warrior')
+  assert.match(container.querySelector('.monster-expand').textContent, /Rotting Captain\u00a0\(4\)$/)
+  const scratch = { ref: { json: { name: 'Bog Thing', lab: { id: 'c1' } } }, count: 1, adjustment: 'none' }
+  const r2 = render(<MonsterLine monster={scratch} entryOf={entryOf} onChange={noop} onRemove={noop} />)
+  assert.equal(r2.container.querySelector('.monster-header-source').textContent, 'Monster Lab')
+})
+
+test('jvbn: a Lab creature whose base hasn\'t loaded reads just "Monster Lab"', () => {
+  const lab = { ref: { base: { game_id: 'Monsters:404' }, modifications: [{ kind: 'template', id: 's1', v: 1, params: {} }], json: { name: 'Rotting Captain' } }, count: 1, adjustment: 'none' }
+  const { container } = render(<MonsterLine monster={lab} entryOf={() => null} onChange={noop} onRemove={noop} />)
+  assert.equal(container.querySelector('.monster-header-source').textContent, 'Monster Lab')
 })

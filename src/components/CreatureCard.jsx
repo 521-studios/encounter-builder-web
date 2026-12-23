@@ -91,7 +91,7 @@ export default function CreatureCard({ entity, bookName, fallbackTitle, label, d
               onClick={toggle}
             >
               <span className="chapter-caret" aria-hidden="true">{showBlock ? '▾' : '▸'}</span>{'\u00a0'}{title}
-              {count > 1 ? ` (${count})` : ''}
+              {count > 1 ? `\u00a0(${count})` : ''}{/* jvbn: the count never wraps alone */}
             </button>
           )}
           {/* The tag and the level wrap together, under the name on a phone. */}

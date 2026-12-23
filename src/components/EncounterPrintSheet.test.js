@@ -281,7 +281,7 @@ test('gql1.7: custom hazards and afflictions print from their ref.json, without 
     }
     render(<EncounterPrintSheet enc={enc} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
     const hz = screen.getAllByTestId('print-hazard')
-    assert.equal(hz[0].querySelector('h3').textContent, 'Rigged Floor (2) — HAZARD 3')
+    assert.equal(hz[0].querySelector('h3').textContent, 'Rigged Floor\u00a0(2) — HAZARD 3')
     assert.match(hz[0].textContent, /Loose boards\./)
     assert.equal(hz[1].querySelector('h3').textContent, 'Custom hazard — HAZARD 1')
     const af = screen.getAllByTestId('print-affliction')

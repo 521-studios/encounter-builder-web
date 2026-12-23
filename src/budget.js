@@ -4,6 +4,7 @@
 // without fetching; the TreasureBudget component wires the real fetched entries.
 import { itemPriceCp, creatureLevel, coinsToCp } from '@521studios/pfsrd2-display'
 import { creatureXp, encounterThreat, treasureBudget } from './pf2eRules.js'
+import { fromMonsterLab } from './creatureHeader.js'
 import { lineEntry, treasureMoving, isCustomTreasure, isCombatRoom, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry, activeEncounter, combatXpReplaced } from './model.js'
 
 // refGameId: the game_id a monster/treasure ref resolves to — a pristine ref, or
@@ -264,7 +265,9 @@ export function rollupByChapter(chapters, encounters, entryOf, partyFor) {
 export function gameIdsInEncounter(enc) {
   const ids = new Set()
   for (const m of contentMonsters(enc)) {
-    if (!isDerived(m.ref)) {
+    // jvbn: a Monster Lab creature's base too, for its "based on" line. Its XP and
+    // header still read ref.json, so the base entry never prices it.
+    if (!isDerived(m.ref) || fromMonsterLab(m.ref)) {
       const g = refGameId(m.ref)
       if (g) ids.add(g)
     }

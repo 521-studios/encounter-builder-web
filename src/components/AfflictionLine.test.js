@@ -17,7 +17,7 @@ const noop = () => {}
 test('AfflictionLine renders the affliction header (name+count / Disease level)', () => {
   const affliction = { ref: { game_id: 'Diseases:1' }, count: 2 }
   const { container } = render(<AfflictionLine affliction={affliction} entryOf={entryOf} onChange={noop} onRemove={noop} />)
-  assert.match(container.textContent, /Blueblisters \(2\)/)
+  assert.match(container.textContent, /Blueblisters\u00a0\(2\)/)
   assert.equal(screen.getByTestId('affliction-header-level').textContent, 'Disease 3')
 })
 
