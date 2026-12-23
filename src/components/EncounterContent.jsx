@@ -97,6 +97,18 @@ export default function EncounterContent({
     onAdd(item)
     if (item.type === 'markdown' || item.type === 'box_text') toggleMd(item.id, true) // a fresh section opens in edit mode
     dialogRef.current?.close()
+    // mysy: closing the dialog hands focus back to + Add, where typing reopened it and
+    // added empty rows. Put it in the new row's first field instead (its search, the
+    // body text, Coin's gp…). After the close, which restores focus to + Add itself.
+    // A section's body comes before its optional title, and a Coin row's gp before pp:
+    // that's what the GM types.
+    requestAnimationFrame(() => {
+      const row = document.querySelector(`#content-item-${item.id}`)
+      if (!row || row.contains(document.activeElement)) return // it focused its own (a search box)
+      const field = row.querySelector('textarea, input[aria-label="gp"]') || row.querySelector('input, select')
+      field?.focus()
+      field?.select?.() // typing replaces a starting 0, not "012"
+    })
   }
 
   // gql1.8: a creature's gear line whose item the book's treasure already lists (a
