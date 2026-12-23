@@ -68,6 +68,16 @@ export default function App() {
   // what lets same-record recovery auto-clear without a DIFFERENT record's save wiping
   // record X's still-unsaved warning (views are mutually exclusive).
   const [saveError, setSaveError] = useState(null)
+  // drhj: the sticky head's height, so a page's own sticky header (the editor's, on a
+  // phone where the page scrolls as one) pins under it, not behind it.
+  const headRef = useRef(null)
+  useEffect(() => {
+    const el = headRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--app-head-h', `${el.offsetHeight}px`))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const [email, setEmail] = useState(null) // mine, for the account link
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
   const booted = useRef(false)
@@ -254,31 +264,65 @@ export default function App() {
   const impName = imp && (imp.email || `user ${imp.sub}`)
   return (
     <>
-    {imp && (
-      <div className="impersonating" role="status" data-testid="impersonation-banner">
-        <span>
-          Viewing as <strong>{impName}</strong> (impersonating).
-        </span>
-        <button onClick={stopImpersonation}>Stop</button>
-      </div>
-    )}
     <main className="app">
-      <header className="topbar">
-        <h1>Encounter Builder&nbsp;<span className="release-tag">(Alpha)</span></h1>
-        {status === 'authed' && isAnon() ? (
-          <button className="link" onClick={exitAnon}>Exit</button>
-        ) : status === 'authed' ? (
-          <span className="who">
-            {accountURL && email ? (
-              <span className="account">
-                <a href={accountURL}>{email}</a>
-                {imp ? <span className="as"> (as {impName})</span> : null}
-              </span>
-            ) : null}
-            <button className="link" onClick={() => logout().catch((e) => setError(e.message || String(e)))}>Sign out</button>
-          </span>
-        ) : null}
-      </header>
+      {/* drhj: the band and title bar stay put when the page scrolls (TEAM.md). */}
+      <div className="app-head" ref={headRef}>
+        {imp && (
+          <div className="impersonating" role="status" data-testid="impersonation-banner">
+            <span>
+              Viewing as <strong>{impName}</strong> (impersonating).
+            </span>
+            <button onClick={stopImpersonation}>Stop</button>
+          </div>
+        )}
+        <header className="topbar">
+          <h1>Encounter Builder&nbsp;<span className="release-tag">(Alpha)</span></h1>
+          {status === 'authed' && isAnon() ? (
+            <button className="link" onClick={exitAnon}>Exit</button>
+          ) : status === 'authed' ? (
+            <span className="who">
+              {accountURL && email ? (
+                <span className="account">
+                  <a href={accountURL}>{email}</a>
+                  {imp ? <span className="as"> (as {impName})</span> : null}
+                </span>
+              ) : null}
+              <button className="link" onClick={() => logout().catch((e) => setError(e.message || String(e)))}>Sign out</button>
+            </span>
+          ) : null}
+        </header>
+        {status === 'authed' && !campaign && (
+          <div className="titlebar">
+            <h2 className="titlebar-name">Your modules and runs</h2>
+          </div>
+        )}
+        {status === 'authed' && campaign && (
+          <CampaignSwitcher
+            campaign={campaign}
+            anon={isAnon()}
+            onOpen={(c) => {
+              setCampaign(c)
+              backToEmpty()
+            }}
+            onAll={() => {
+              setCampaign(null)
+              backToEmpty()
+            }}
+            onSettings={() => setView({ kind: 'campaign' })}
+            actions={
+              campaign.kind === 'module' && (
+                <RunModuleButton
+                  module={campaign}
+                  onStarted={(run) => {
+                    setCampaign(run)
+                    backToEmpty()
+                  }}
+                />
+              )
+            }
+          />
+        )}
+      </div>
 
       {saveError && (
         <div className="save-error-banner" role="alert" data-testid="save-error-banner">
@@ -300,11 +344,6 @@ export default function App() {
         </div>
       )}
       {status === 'authed' && !campaign && (
-        <div className="titlebar">
-          <h2 className="titlebar-name">Your modules and runs</h2>
-        </div>
-      )}
-      {status === 'authed' && !campaign && (
         <ModuleList
           gameId={linkedGame}
           onOpen={(c) => {
@@ -315,32 +354,6 @@ export default function App() {
         />
       )}
 
-      {status === 'authed' && campaign && (
-        <CampaignSwitcher
-          campaign={campaign}
-          anon={isAnon()}
-          onOpen={(c) => {
-            setCampaign(c)
-            backToEmpty()
-          }}
-          onAll={() => {
-            setCampaign(null)
-            backToEmpty()
-          }}
-          onSettings={() => setView({ kind: 'campaign' })}
-          actions={
-            campaign.kind === 'module' && (
-              <RunModuleButton
-                module={campaign}
-                onStarted={(run) => {
-                  setCampaign(run)
-                  backToEmpty()
-                }}
-              />
-            )
-          }
-        />
-      )}
       {status === 'authed' && campaign && (
         <div className="two-pane">
           <aside className="sidebar">
