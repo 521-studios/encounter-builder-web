@@ -216,3 +216,31 @@ test('jvbn: a Lab creature whose base hasn\'t loaded reads just "Monster Lab"', 
   const { container } = render(<MonsterLine monster={lab} entryOf={() => null} onChange={noop} onRemove={noop} />)
   assert.equal(container.querySelector('.monster-header-source').textContent, 'Monster Lab')
 })
+
+// h1hn.20.5: the Monster Lab tab keeps the pick's /ref as the row's ref.
+test('MonsterLine: a Monster Lab pick stores its /ref; a 503 says it is being rebuilt', async () => {
+  const { monsterLab } = await import('../api/monsterlab.js')
+  const real = { ...monsterLab }
+  const labRef = { base: { game_id: 'g1', version: '1.4' }, modifications: [{ kind: 'bonus', id: 's1', v: 1, params: {} }], json: { name: 'Altered Drake' } }
+  let fail = true
+  monsterLab.search = async () => [{ id: 'c1', name: 'Altered Drake', level: 5, size: 'Large', traits: [] }]
+  monsterLab.ref = async (id) => {
+    assert.equal(id, 'c1')
+    if (fail) throw Object.assign(new Error('x'), { status: 503 })
+    return labRef
+  }
+  try {
+    const changes = []
+    render(<MonsterLine monster={{ ref: { game_id: '' }, count: 1 }} entryOf={entryOf} onChange={(m) => changes.push(m)} onRemove={noop} />)
+    fireEvent.click(screen.getByTestId('monster-source-lab'))
+    fireEvent.click((await screen.findAllByTestId('lab-result'))[0])
+    assert.match((await screen.findByRole('alert')).textContent, /being rebuilt/)
+    assert.equal(changes.length, 0)
+    fail = false
+    fireEvent.click(screen.getAllByTestId('lab-result')[0])
+    await new Promise((r) => setTimeout(r, 0))
+    assert.deepEqual(changes.at(-1).ref, labRef)
+  } finally {
+    Object.assign(monsterLab, real)
+  }
+})
