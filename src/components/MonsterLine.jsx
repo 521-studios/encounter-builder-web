@@ -1,7 +1,9 @@
-import { useState } from 'react'
-import { CreatureSearch } from '@521studios/pfsrd2-display'
+import { useRef, useState } from 'react'
+import { CreatureSearch, LabCreatureSearch } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
+import { monsterLab, labRefError } from '../api/monsterlab.js'
+import { isAnon } from '../api/anon.js'
 import { gameIdOf, customField, isCustomRef, customBlockEmpty } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import { creatureHeader, rowName, fromMonsterLab } from '../creatureHeader.js'
@@ -18,7 +20,6 @@ import ItemAbilities from './ItemAbilities.jsx'
 // kills/onKill (we5k.2.4): once the encounter is past prepared, each creature of the
 // line gets a "killed" toggle, keyed "<itemId>:<n>" like the lets-roll push.
 export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onRetry, disabled, kills, onKill, onChange, onRemove }) {
-  const search = useEditionSearch(pfsrd2.suggestMonsters) // fe1z: the module's edition first
   const set = (fields) => onChange({ ...monster, ...fields })
   const gameId = gameIdOf(monster) // pristine game_id, or a templated ref's base.game_id
 
@@ -32,16 +33,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
           // (an interactive one would let a viewer mutate a read-only encounter).
           <span className="picked grow muted">— no monster</span>
         ) : (
-          <div className="monster-search grow">
-            <CreatureSearch
-              search={search}
-              suggestTraits={pfsrd2.suggestMonsterTraits}
-              levelFilter
-              onSelect={(m) => set({ ref: { game_id: m.game_id } })}
-              placeholder="search a monster…"
-            />
-            <WriteOwn kind="monster" onPick={(ref) => set({ ref })} />
-          </div>
+          <MonsterPicker onPick={(ref) => set({ ref })} />
         )}
         {!disabled && <RemoveButton label="monster" onRemove={onRemove} />}
       </div>
@@ -64,7 +56,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
   const failed = pending && Boolean(entryFailed?.(gameId))
   // jvbn: a Monster Lab creature cites the Lab (and its base, when loaded), not a book.
   const source = fromMonsterLab(monster.ref)
-    ? ['Monster Lab', monster.ref?.base && entry?.name && `based on ${entry.name}`].filter(Boolean).join(', ')
+    ? ['Monster Lab creature', monster.ref?.base && entry?.name && `based on ${entry.name}${labCite(entry)}`].filter(Boolean).join(', ')
     : hdr.source
   const bookName = rowName(entry?.name || snapshot?.name || snapshot?.stat_block?.name || '', monster) // syys: Lab's name, or templates + book name
   // hzg8: GM overrides with no slot in the creature data show as lines; an initiative
@@ -118,6 +110,76 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
       }
       footer={<ItemAbilities loadout={monster.loadout} />}
     />
+  )
+}
+
+// " (Bestiary pg. 131)", the wording lets-roll and the rules reference use for a Lab
+// creature's base.
+function labCite(entry) {
+  const src = (entry?.sources || entry?.stat_block?.sources || [])[0]
+  return src?.name ? ` (${src.name}${src.page != null ? ` pg.\u00a0${src.page}` : ''})` : ''
+}
+
+// The published-monster search, or (h1hn.20.5) a Monster Lab tab whose pick keeps the
+// creature's /ref as the row's ref: a copy, budgeted by its block's level.
+function MonsterPicker({ onPick }) {
+  const search = useEditionSearch(pfsrd2.suggestMonsters) // fe1z: the module's edition first
+  const [source, setSource] = useState('published')
+  const [labState, setLabState] = useState(null) // null | 'loading' | an error message
+  // Only the latest pick lands: a slower /ref for an earlier click, or one that returns
+  // after "write your own" or a tab switch, is dropped.
+  const latest = useRef(0)
+  const choose = (s) => {
+    latest.current++
+    setLabState(null)
+    setSource(s)
+  }
+  const pickLab = async (c) => {
+    const n = ++latest.current
+    setLabState('loading')
+    try {
+      const ref = await monsterLab.ref(c.id)
+      if (n === latest.current) onPick(ref)
+    } catch (err) {
+      if (n === latest.current) setLabState(labRefError(err, c.name))
+    }
+  }
+  return (
+    <div className="monster-search grow">
+      <div className="LabCreatureSearch__tabs" role="group" aria-label="Where from">
+        {[['published', 'Published'], ['lab', 'Monster Lab']].map(([s, label]) => (
+          <button key={s} type="button" className="LabCreatureSearch__tab" aria-pressed={source === s} data-testid={`monster-source-${s}`} onClick={() => choose(s)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {source === 'published' ? (
+        <CreatureSearch
+          search={search}
+          suggestTraits={pfsrd2.suggestMonsterTraits}
+          levelFilter
+          onSelect={(m) => onPick({ game_id: m.game_id })}
+          placeholder="search a monster…"
+        />
+      ) : (
+        <>
+          {/* Community stays off until the Lab shares creatures (h1hn.20.4). */}
+          <LabCreatureSearch search={monsterLab.search} signedIn={!isAnon()} levelFilter onSelect={pickLab} autoFocus />
+          {labState && (
+            <div className="muted" role={labState === 'loading' ? 'status' : 'alert'} data-testid="lab-pick-state">
+              {labState === 'loading' ? 'Loading…' : labState}
+            </div>
+          )}
+        </>
+      )}
+      <WriteOwn
+        kind="monster"
+        onPick={(ref) => {
+          latest.current++
+          onPick(ref)
+        }}
+      />
+    </div>
   )
 }
 
