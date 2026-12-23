@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { monsterLab, labRefError } from './monsterlab.js'
+import { setAnon } from './anon.js'
 
 const ok = (body) => ({ ok: true, status: 200, text: async () => JSON.stringify(body) })
 const fake = (res) => {
@@ -30,4 +31,16 @@ test('labRefError says rebuilding on 503 and no block on 409', () => {
   assert.match(labRefError({ status: 503 }, 'Drake'), /being rebuilt.*Try again/)
   assert.match(labRefError({ status: 409 }, 'Drake'), /no finished stat block/)
   assert.match(labRefError({ status: 500 }, 'Drake'), /Could not load Drake/)
+})
+
+test('signed out, community search and ref go without a token (a stale one would 401)', async () => {
+  setAnon(true)
+  try {
+    const fetchImpl = fake(ok({ creatures: [], game_id: 'g1' }))
+    await monsterLab.search('dr', { scope: 'community' }, { tokenProvider: tok, fetchImpl })
+    await monsterLab.ref('c1', { tokenProvider: tok, fetchImpl })
+    assert.deepEqual(fetchImpl.calls.map((c) => c.opts.headers['X-Access-Token']), [undefined, undefined])
+  } finally {
+    setAnon(false)
+  }
 })
