@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { creatureHeader, withEliteWeak } from './creatureHeader.js'
+import { creatureHeader, withTemplates, rowName } from './creatureHeader.js'
 
 const entry = {
   name: 'Goblin Warrior',
@@ -139,12 +139,30 @@ test('creatureHeader renders a zero-page and zero-Perception with explicit sign'
 })
 
 test('syys: Elite/Weak goes before the name, from adjustment on a pristine ref or a template Mod on a derived one', () => {
-  assert.equal(withEliteWeak('Crawling Hand', { ref: { game_id: 'g' }, adjustment: 'elite' }), 'Elite Crawling Hand')
-  assert.equal(withEliteWeak('Violet Fungus', { ref: { game_id: 'g' }, adjustment: 'weak' }), 'Weak Violet Fungus')
-  assert.equal(withEliteWeak('Goblin', { ref: { game_id: 'g' }, adjustment: 'none' }), 'Goblin')
+  assert.equal(withTemplates('Crawling Hand', { ref: { game_id: 'g' }, adjustment: 'elite' }), 'Elite Crawling Hand')
+  assert.equal(withTemplates('Violet Fungus', { ref: { game_id: 'g' }, adjustment: 'weak' }), 'Weak Violet Fungus')
+  assert.equal(withTemplates('Goblin', { ref: { game_id: 'g' }, adjustment: 'none' }), 'Goblin')
   const derived = (name, adjustment) => ({ adjustment, ref: { base: { game_id: 'g' }, modifications: [{ template_game_id: 't', template_name: name }] } })
-  assert.equal(withEliteWeak('Ogre', derived('Elite')), 'Elite Ogre')
-  assert.equal(withEliteWeak('Ogre', derived('Fire-touched', 'elite')), 'Ogre') // a derived ref's Mods win over adjustment
-  assert.equal(withEliteWeak('Elite Ogre', derived('Elite')), 'Elite Ogre') // never doubled
-  assert.equal(withEliteWeak('', { ref: { game_id: 'g' }, adjustment: 'elite' }), '') // nothing loaded yet
+  assert.equal(withTemplates('Ogre', derived('Elite')), 'Elite Ogre')
+  assert.equal(withTemplates('Ogre', derived('Fire-touched', 'elite')), 'Fire-touched Ogre') // a derived ref's Mods win over adjustment
+  assert.equal(withTemplates('Elite Ogre', derived('Elite')), 'Elite Ogre') // never doubled
+  assert.equal(withTemplates('', { ref: { game_id: 'g' }, adjustment: 'elite' }), '') // nothing loaded yet
+})
+
+test('syys (prefix all): every template goes before the name, Elite/Weak first, then in applied order', () => {
+  const mods = (...names) => ({ ref: { base: { game_id: 'g' }, modifications: [...names.map((n) => ({ template_game_id: n, template_name: n })), { instance_overrides: { ac: 2 } }] } })
+  assert.equal(withTemplates('Ogre', mods('Zombie', 'Elite')), 'Elite Zombie Ogre')
+  assert.equal(withTemplates('Wolf', mods('Winged', 'Miniature')), 'Winged Miniature Wolf')
+  assert.equal(withTemplates('Ogre', mods('Elite', 'Elite')), 'Elite Ogre') // a repeat shows once
+  assert.equal(withTemplates('Zombie Ogre', mods('Zombie')), 'Zombie Ogre') // already named
+  assert.equal(withTemplates('Guard', { ref: { base: { game_id: 'g' }, modifications: [{ instance_overrides: { ac: 2 } }] } }), 'Guard') // overrides never show
+})
+
+test('syys: a Monster Lab creature keeps the name the Lab gave it; EB composes nothing', () => {
+  const altered = { ref: { base: { game_id: 'g' }, modifications: [{ kind: 'template', id: 's1', v: 1, params: { game_id: 'z', name: 'Zombie' } }], json: { name: 'Rotting Ogre Captain' } } }
+  assert.equal(rowName('Ogre', altered), 'Rotting Ogre Captain')
+  const scratch = { ref: { json: { name: 'Bog Thing', lab: { id: 'c1' } } } }
+  assert.equal(rowName('', scratch), 'Bog Thing')
+  const eb = { ref: { base: { game_id: 'g' }, modifications: [{ template_game_id: 'z', template_name: 'Zombie' }], json: { name: 'Ogre' } } }
+  assert.equal(rowName('Ogre', eb), 'Zombie Ogre') // an EB-templated ref still composes
 })

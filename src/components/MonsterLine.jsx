@@ -4,7 +4,7 @@ import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { gameIdOf, customField, isCustomRef, customBlockEmpty } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
-import { creatureHeader, withEliteWeak } from '../creatureHeader.js'
+import { creatureHeader, rowName } from '../creatureHeader.js'
 import MonsterView from './MonsterView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
@@ -62,7 +62,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
   const hdr = creatureHeader(entry, monster)
   const pending = entry == null && snapshot == null
   const failed = pending && Boolean(entryFailed?.(gameId))
-  const bookName = withEliteWeak(entry?.name || snapshot?.name || snapshot?.stat_block?.name || '', monster) // syys
+  const bookName = rowName(entry?.name || snapshot?.name || snapshot?.stat_block?.name || '', monster) // syys: Lab's name, or templates + book name
   // hzg8: GM overrides with no slot in the creature data show as lines; an initiative
   // override replaces the Perception-based line.
   const ov = overridesOf(monster.ref) || {}

@@ -57,20 +57,44 @@ export function citation(sources) {
   return src && src.name ? `${src.name}${src.page != null ? `\u00a0${src.page}` : ''}` : null // nbsp: the page never wraps alone
 }
 
-// syys: "Elite" or "Weak", as the book prints it before the name, from a pristine
-// ref's adjustment or an applied Elite/Weak template Mod (a derived ref's Mods win,
-// as in budget.js). null when neither.
-export function eliteWeak(monster = {}) {
+// syys (Devon, 2026-12-23: "prefix all"): every applied template goes before the
+// name, the way the book titles a templated creature. Elite/Weak first, then the
+// rest in the order applied: ELITE ZOMBIE OGRE. A pristine ref's legacy adjustment
+// counts as Elite/Weak; a derived ref's Mods win (as in budget.js). GM overrides
+// carry no template_name, so they never show. Repeats show once.
+const ADJ = /^(elite|weak)$/i
+export function templateWords(monster = {}) {
   const ref = monster.ref || {}
-  if (ref.base || ref.modifications?.length) {
-    const t = (ref.modifications || []).map((m) => String(m?.template_name || '')).find((n) => /^(elite|weak)$/i.test(n))
-    return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : null
-  }
-  return monster.adjustment === 'elite' ? 'Elite' : monster.adjustment === 'weak' ? 'Weak' : null
+  const names =
+    ref.base || ref.modifications?.length
+      ? (ref.modifications || []).map((m) => String(m?.template_name || '').trim()).filter(Boolean)
+      : monster.adjustment === 'elite' ? ['Elite'] : monster.adjustment === 'weak' ? ['Weak'] : []
+  const seen = new Set()
+  const uniq = names.filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()))
+  return [...uniq.filter((n) => ADJ.test(n)), ...uniq.filter((n) => !ADJ.test(n))]
 }
 
-// The name with its Elite/Weak word in front, unless the name already starts with it.
-export function withEliteWeak(name, monster) {
-  const t = eliteWeak(monster)
-  return t && name && !name.toLowerCase().startsWith(t.toLowerCase() + ' ') ? `${t} ${name}` : name
+// The name with its template words in front, skipping any the name already
+// starts with (a snapshot already named "Elite Ogre").
+export function withTemplates(name, monster) {
+  if (!name) return name
+  const lower = name.toLowerCase()
+  const words = templateWords(monster).filter((w) => !lower.startsWith(w.toLowerCase() + ' '))
+  return words.length ? `${words.join(' ')} ${name}` : name
+}
+
+// A creature handed over from Monster Lab (monster-lab.md §6): its json carries a
+// `lab` link (scratch), or its Mods use the spec shape `{kind, …}` that only the Lab
+// writes (EB writes the legacy {template_game_id}). Its title is the name the Lab
+// gave it (Devon, 2026-12-23), not one composed from the templates.
+export function fromMonsterLab(ref = {}) {
+  return Boolean(ref.json?.lab) || (ref.modifications || []).some((m) => m && typeof m.kind === 'string')
+}
+
+// The row's title before any GM nickname: the Lab's own name, else the book name
+// with its template words in front.
+export function rowName(bookName, monster = {}) {
+  const ref = monster.ref || {}
+  const labName = fromMonsterLab(ref) && (ref.json?.name || ref.json?.stat_block?.name)
+  return labName || withTemplates(bookName, monster)
 }
