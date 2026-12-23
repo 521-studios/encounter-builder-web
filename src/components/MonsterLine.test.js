@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import MonsterLine from './MonsterLine.jsx'
 
 afterEach(() => cleanup())
@@ -263,6 +263,25 @@ test('MonsterLine: only the last Monster Lab pick lands', async () => {
     wait.a()
     await new Promise((r) => setTimeout(r, 0))
     assert.deepEqual(changes.map((m) => m.ref.game_id), ['b'])
+  } finally {
+    Object.assign(monsterLab, real)
+  }
+})
+
+test('MonsterLine: the Monster Lab tab searches community creatures too (h1hn.20.4)', async () => {
+  const { monsterLab } = await import('../api/monsterlab.js')
+  const real = { ...monsterLab }
+  const scopes = []
+  monsterLab.search = async (q, { scope }) => (scopes.push(scope), [{ id: scope, name: scope }])
+  monsterLab.ref = async (id) => ({ game_id: id })
+  try {
+    const changes = []
+    render(<MonsterLine monster={{ ref: { game_id: '' }, count: 1 }} entryOf={entryOf} onChange={(m) => changes.push(m)} onRemove={noop} />)
+    fireEvent.click(screen.getByTestId('monster-source-lab'))
+    fireEvent.click(await screen.findByTestId('lab-scope-community'))
+    await waitFor(() => assert.ok(scopes.includes('community')))
+    fireEvent.click((await screen.findAllByTestId('lab-result'))[0])
+    await waitFor(() => assert.deepEqual(changes.at(-1)?.ref, { game_id: 'community' }))
   } finally {
     Object.assign(monsterLab, real)
   }
