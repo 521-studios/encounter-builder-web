@@ -589,3 +589,16 @@ test('f3vv: the rollup threat leaves a no_xp row out (D18: an ally no longer rai
   )
   assert.equal(r.rows[0].threat, 'severe') // 120 XP, not 200 (extreme)
 })
+
+test('jvbn: a Monster Lab creature\'s base is fetched (for "based on"); an EB-templated one still isn\'t', async () => {
+  const { gameIdsInEncounter } = await import('./budget.js')
+  const enc = {
+    monsters: [
+      { ref: { base: { game_id: 'Monsters:lab' }, modifications: [{ kind: 'template', params: {} }], json: { name: 'X' } }, count: 1 },
+      { ref: { base: { game_id: 'Monsters:eb' }, modifications: [{ template_game_id: 't', template_name: 'Zombie' }], json: { name: 'Y' } }, count: 1 },
+    ],
+  }
+  const ids = [...gameIdsInEncounter(enc)]
+  assert.ok(ids.includes('Monsters:lab'))
+  assert.ok(!ids.includes('Monsters:eb'))
+})

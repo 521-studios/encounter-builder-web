@@ -115,7 +115,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         return (
           <div className="print-entry" data-testid="print-monster" key={key}>
             <h3 className="print-entry-head">
-              {name}{count > 1 ? ` (${count})` : ''}
+              {name}{count > 1 ? `\u00a0(${count})` : ''}
               {hdr.level != null && <span className="print-entry-level"> — CREATURE {hdr.level}</span>}
             </h3>
             {overridesSummary(overridesOf(m.ref)) && (
@@ -135,7 +135,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         return (
           <div className="print-entry" data-testid="print-hazard" key={key}>
             <h3 className="print-entry-head">
-              {name}{count > 1 ? ` (${count})` : ''}
+              {name}{count > 1 ? `\u00a0(${count})` : ''}
               {level != null && <span className="print-entry-level"> — HAZARD {level}</span>}
             </h3>
             <HazardView gameId={gid} json={h.ref?.json} />
@@ -152,7 +152,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         return (
           <div className="print-entry" data-testid="print-affliction" key={key}>
             <h3 className="print-entry-head">
-              {name}{count > 1 ? ` (${count})` : ''}
+              {name}{count > 1 ? `\u00a0(${count})` : ''}
               {label && <span className="print-entry-level"> — {label}</span>}
             </h3>
             <AfflictionView gameId={gid} json={a.ref?.json} />

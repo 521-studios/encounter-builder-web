@@ -210,3 +210,9 @@ test('jvbn: a Monster Lab creature cites the Lab and its base; the count stays w
   const r2 = render(<MonsterLine monster={scratch} entryOf={entryOf} onChange={noop} onRemove={noop} />)
   assert.equal(r2.container.querySelector('.monster-header-source').textContent, 'Monster Lab')
 })
+
+test('jvbn: a Lab creature whose base hasn\'t loaded reads just "Monster Lab"', () => {
+  const lab = { ref: { base: { game_id: 'Monsters:404' }, modifications: [{ kind: 'template', id: 's1', v: 1, params: {} }], json: { name: 'Rotting Captain' } }, count: 1, adjustment: 'none' }
+  const { container } = render(<MonsterLine monster={lab} entryOf={() => null} onChange={noop} onRemove={noop} />)
+  assert.equal(container.querySelector('.monster-header-source').textContent, 'Monster Lab')
+})
