@@ -1142,10 +1142,35 @@ h2[tabindex="-1"]:focus { outline: none; }
 .description-preview blockquote { margin: 0.5rem 0; padding-left: 0.75rem; border-left: 2px solid var(--border-strong); }
 .text-block--box .description-preview blockquote { padding-left: 0; border-left: 0; }
 
+/* dy0a: the strip is phone-only. */
+.editor-strip { display: none; }
+
 /* z0ql: on a phone the encounter header scrolls away instead of pinning ~340px of an
    844px screen; the four tabs fit one line and Close stays with Print. */
 @media (max-width: 40rem) {
-  .editor .editor-header { position: static; }
+  .editor .editor-header { position: static; scroll-margin-top: var(--app-head-h, 0px); }
+  /* dy0a: once that header has scrolled under the app head, a thin strip pins there. */
+  .editor-strip {
+    position: fixed;
+    top: var(--app-head-h, 0px);
+    left: 0;
+    right: 0;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 1rem;
+    background: var(--panel);
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .editor-strip-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .editor-strip .difficulty-badge { flex: 0 0 auto; }
   .editor-head { gap: 0.4rem; }
   .tab { padding: 0.4rem 0.55rem; min-height: 44px; }
 }
