@@ -256,6 +256,9 @@ export default function MonsterView({ monster, onChange, disabled }) {
           <InstanceOverrides overrides={overrides} unmatched={unmatchedTweaks(overrides, top)} onChange={onOverridesChange} />
         </>
       )}
+      {!disabled && baseGameId && lab && (
+        <p className="muted" data-testid="lab-templates-note">Templates for this creature are added in Monster Lab</p>
+      )}
       {layerError && <p className="error">Could not apply the overrides' tweaks: {layerError}</p>}
       {gear?.notes?.length > 0 && (
         <ul className="muted gear-notes" data-testid="gear-notes">

@@ -38,5 +38,6 @@ test('a Monster Lab creature based on a published one draws from its json, with 
   assert.equal(container.textContent.includes('Could not load stat block'), false)
   assert.deepEqual(calls.filter((c) => c.startsWith('POST') || c.includes('/entries/hunter')), [], 'no base fetch, no template apply')
   assert.equal(screen.queryByTestId('template-select'), null, "EB's template picker would drop the Lab's Mods")
+  assert.equal(screen.getByTestId('lab-templates-note').textContent, 'Templates for this creature are added in Monster Lab')
   assert.deepEqual(changes, [], "the Lab's ref is never rewritten")
 })
