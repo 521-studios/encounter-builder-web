@@ -61,19 +61,23 @@ export function runGear(tagged, equips, unequips) {
   }
   for (const item of equips) {
     const r = step('equip', { item })
-    if (r.status !== 'applied') notes.push(`Couldn’t equip ${item.name}: ${r.reason}`)
+    if (r.status !== 'applied') notes.push(`Couldn’t add ${item.name}: ${plain(r.reason)}`)
   }
   for (const { entry, doc: item } of unequips) {
     const r = step('unequip', { item, target: `/stat_block/gear/@${entry.lab_id}` })
-    if (r.status !== 'applied') notes.push(`Couldn’t take off ${entry.name}: ${r.reason}`)
+    if (r.status !== 'applied') notes.push(`Couldn’t take off ${entry.name}: ${plain(r.reason)}`)
   }
   const operations = changedOps(tagged, doc)
   return {
     creature: untagItems(doc),
     patches: operations.length ? { applied_patches: [{ change_category: 'gear', description: 'Equipment', operations }] } : null,
     notes,
+    remap: (groups) => remapGroups(groups, tagged, doc),
   }
 }
+
+// The engine's reasons in the GM's words where they use ours.
+const plain = (reason) => String(reason).replace('has no weapon modes', 'has no attack in the rules data')
 
 // Patch operations for what differs in `after`, with its paths. Array items are paired
 // by lab_id where they have one: the engine's diff goes by index, so one Strike put in
@@ -99,12 +103,61 @@ export function changedOps(before, after, path = '', out = []) {
   return out
 }
 
+// Earlier layers' patch paths (templates, overrides) point into the block before the
+// gear. Re-point them at the same items after it, by lab_id, so a Strike put in
+// mid-list doesn't move their highlights; an op whose item came off is dropped.
+// Appends (/-) are made explicit first, against the block before the gear.
+export function remapGroups(groups, before, after) {
+  if (!groups) return groups
+  const appends = {}
+  for (const g of groups) for (const o of g.operations || []) if (o.path?.endsWith('/-')) appends[o.path.slice(0, -2)] = (appends[o.path.slice(0, -2)] || 0) + 1
+  const next = {}
+  const explicit = (p) => {
+    if (!p.endsWith('/-')) return p
+    const a = p.slice(0, -2)
+    next[a] ??= (walk(before, a)?.length ?? 0) - appends[a]
+    return `${a}/${next[a]++}`
+  }
+  return groups.map((g) => ({
+    ...g,
+    operations: (g.operations || []).flatMap((o) => {
+      const p = o.path && remapPath(explicit(o.path), before, after)
+      return p ? [{ ...o, path: p }] : []
+    }),
+  }))
+}
+
+const unescape = (seg) => seg.replaceAll('~1', '/').replaceAll('~0', '~')
+const walk = (doc, path) => path.split('/').slice(1).reduce((v, seg) => (v == null ? v : v[Array.isArray(v) ? Number(seg) : unescape(seg)]), doc)
+
+// A JSON pointer into `before`, as the pointer to the same place in `after`, or null.
+export function remapPath(path, before, after) {
+  let b = before
+  let a = after
+  let out = ''
+  for (const seg of path.split('/').slice(1)) {
+    if (b == null || a == null) return null
+    if (Array.isArray(b)) {
+      const item = b[Number(seg)]
+      const j = item?.lab_id !== undefined ? (Array.isArray(a) ? a.findIndex((x) => x?.lab_id === item.lab_id) : -1) : Number(seg)
+      if (j < 0) return null
+      out += `/${j}`
+      b = item
+      a = a[j]
+    } else {
+      out += `/${seg}`
+      b = b[unescape(seg)]
+      a = a[unescape(seg)]
+    }
+  }
+  return out
+}
+
 // A printed entry's catalog doc, by its base link; prefers the creature's edition
 // when the data API returns several. null when it resolves to nothing.
-async function printedDoc(entry, edition, api) {
-  const l = baseLink(entry)
+async function printedDoc(link, edition, api) {
   try {
-    const r = await api.entryByAonid(l['game-obj'], l.aonid)
+    const r = await api.entryByAonid(link['game-obj'], link.aonid)
     const all = r.matches ? r.matches.map((m) => m.entry) : [r.entry]
     const e = all.find((x) => x.edition === edition) || all[0]
     return await api.entryFull(e.game_id)
@@ -113,24 +166,46 @@ async function printedDoc(entry, edition, api) {
   }
 }
 
-// The whole cascade: load the loadout's docs and the docs of printed gear to take
-// off, then run. null when the loadout changes nothing and there is nothing to say.
-export async function cascadeGear(creature, loadout, seeded, api) {
+// The async half: the catalog docs the cascade needs. items: one per loadout row,
+// null when it didn't load; printed: base link -> doc (or null) for each printed
+// weapon, armor or shield, fetched only once the loadout is seeded.
+export async function loadGearDocs(creature, loadout, seeded, api) {
+  const rows = loadout || []
   const items = await Promise.all(
-    (loadout || []).map((li) =>
-      li.ref?.json ? li.ref.json : gameIdOf(li) ? api.entryFull(gameIdOf(li)).catch(() => null) : null,
-    ),
+    rows.map((li) => (li.ref?.json ? li.ref.json : gameIdOf(li) ? api.entryFull(gameIdOf(li)).catch(() => null) : null)),
   )
+  const failed = rows.filter((li, i) => (li.ref?.json || gameIdOf(li)) && !items[i]).length
+  const printed = new Map()
+  if (seeded)
+    for (const g of creature.stat_block?.gear || []) {
+      const l = baseLink(g)
+      if (l && !printed.has(key(l['game-obj'], l.aonid))) printed.set(key(l['game-obj'], l.aonid), await printedDoc(l, creature.edition, api))
+    }
+  return { items, failed, printed, seeded: Boolean(seeded) }
+}
+
+// The sync half: the loadout over the creature, from loadGearDocs' docs. null when
+// nothing changes and there is nothing to say. A loadout row that didn't load could
+// be any printed item, so then nothing printed comes off.
+export function cascade(creature, docs) {
+  const hold = docs.seeded && docs.failed > 0
   const tagged = tag(creature, 'base')
-  const plan = planGear(tagged, items, seeded)
-  const notes = plan.notLinked.map((name) => `${name}: not linked to the catalog, left as printed`)
+  const plan = planGear(tagged, docs.items, docs.seeded && !hold)
+  const notes = hold ? ['Some equipment didn’t load, so the printed gear is shown as printed'] : []
+  notes.push(...plan.notLinked.map((name) => `${name}: not in the rules data, shown as printed`))
   const unequips = []
   for (const entry of plan.unequips) {
-    const doc = await printedDoc(entry, creature.edition, api)
+    const l = baseLink(entry)
+    const doc = docs.printed.get(key(l['game-obj'], l.aonid))
     if (doc) unequips.push({ entry, doc })
-    else notes.push(`${entry.name}: not linked to the catalog, left as printed`)
+    else notes.push(`${entry.name}: not in the rules data, shown as printed`)
   }
   if (!plan.equips.length && !unequips.length && !notes.length) return null
   const out = runGear(tagged, plan.equips, unequips)
   return { ...out, notes: [...notes, ...out.notes] }
+}
+
+// Both halves at once (tests, and any caller with no render loop).
+export async function cascadeGear(creature, loadout, seeded, api) {
+  return cascade(creature, await loadGearDocs(creature, loadout, seeded, api))
 }

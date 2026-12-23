@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cascadeGear, itemKeys } from './gearCascade.js'
+import { cascadeGear, itemKeys, remapGroups } from './gearCascade.js'
+import { tag } from './engine.js'
 
 // Trimmed from pfsrd2-data, as 521-engine's own equip tests are: the Bestiary Boggard
 // Warrior prints legacy links (club 2, javelin 71, studded leather 5).
@@ -91,23 +92,43 @@ test("not stat-block gear (a potion) is skipped silently; a printed entry with n
   assert.equal(await cascadeGear(warrior(), [li('potion')], false, api()), null)
   const gear = [link('club', 2, 'Weapons'), { name: 'tattered cloak', subtype: 'item', type: 'stat_block_section' }]
   const g = await cascadeGear(warrior(gear), [li('club'), li('potion')], true, api())
-  assert.deepEqual(g.notes, ['tattered cloak: not linked to the catalog, left as printed'])
+  assert.deepEqual(g.notes, ['tattered cloak: not in the rules data, shown as printed'])
   assert.deepEqual(g.creature.stat_block.gear.map((x) => x.name), ['club', 'tattered cloak'])
 })
 
 test('a printed item the data API cannot resolve is noted and left as printed', async () => {
   const gear = [link('club', 2, 'Weapons'), link('spiked gauntlet', 999, 'Weapons')]
   const g = await cascadeGear(warrior(gear), [li('club')], true, api())
-  assert.deepEqual(g.notes, ['spiked gauntlet: not linked to the catalog, left as printed'])
+  assert.deepEqual(g.notes, ['spiked gauntlet: not in the rules data, shown as printed'])
 })
 
 test("a weapon the engine can't equip is noted, not dropped", async () => {
   docs.broken = { name: 'Broken Bow', aonid: 1, 'game-obj': 'Weapons', stat_block: {} }
   const g = await cascadeGear(warrior(), [li('broken')], false, api())
   assert.equal(g.notes.length, 1)
-  assert.match(g.notes[0], /^Couldn’t equip Broken Bow: /)
+  assert.match(g.notes[0], /^Couldn’t add Broken Bow: /)
 })
 
 test("a loadout item that doesn't load is skipped (its card shows the error)", async () => {
   assert.equal(await cascadeGear(warrior(), [li('nope')], false, api()), null)
+})
+
+test('once seeded, a loadout row that fails to load holds the printed gear (it could be any of it)', async () => {
+  const g = await cascadeGear(warrior(), [li('nope'), li('javelin')], true, api())
+  assert.deepEqual(g.notes, ['Some equipment didn’t load, so the printed gear is shown as printed'])
+  assert.deepEqual(weapons(g.creature), ['club', 'javelin'])
+  assert.equal(g.creature.stat_block.defense.ac.value, 17)
+})
+
+test("a template's highlights follow their items past an inserted Strike; appends land on the right item", async () => {
+  const g = await cascadeGear(warrior(), [li('longsword')], false, api())
+  // A template that changed the javelin Strike (index 1 before the gear) and appended a gear entry.
+  const groups = [{ template_name: 'Elite', operations: [{ op: 'replace', path: '/stat_block/offense/offensive_actions/1/attack/bonus' }, { op: 'add', path: '/stat_block/gear/-' }] }]
+  const out = g.remap(groups)[0].operations.map((o) => o.path)
+  assert.deepEqual(out, ['/stat_block/offense/offensive_actions/2/attack/bonus', '/stat_block/gear/2'])
+  // An item the gear took off drops its op.
+  const before = tag(warrior(), 'base')
+  const after = structuredClone(before)
+  after.stat_block.offense.offensive_actions.shift()
+  assert.deepEqual(remapGroups([{ operations: [{ op: 'replace', path: '/stat_block/offense/offensive_actions/0/attack/bonus' }] }], before, after)[0].operations, [])
 })
