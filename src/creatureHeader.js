@@ -77,10 +77,20 @@ export function templateWords(monster = {}) {
 // The name with its template words in front, skipping any the name already
 // starts with (a snapshot already named "Elite Ogre").
 export function withTemplates(name, monster) {
-  if (!name) return name
-  const lower = name.toLowerCase()
-  const words = templateWords(monster).filter((w) => !lower.startsWith(w.toLowerCase() + ' '))
-  return words.length ? `${words.join(' ')} ${name}` : name
+  const words = templateWords(monster)
+  if (!name || !words.length) return name
+  // Strip template words the name already leads with, then put them all back in order.
+  let base = name
+  for (let hit = true; hit; ) {
+    hit = false
+    for (const w of words) {
+      if (base.toLowerCase().startsWith(w.toLowerCase() + ' ')) {
+        base = base.slice(w.length + 1)
+        hit = true
+      }
+    }
+  }
+  return `${words.join(' ')} ${base}`
 }
 
 // A creature handed over from Monster Lab (monster-lab.md §6): its json carries a

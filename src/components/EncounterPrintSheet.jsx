@@ -15,6 +15,7 @@ import {
   migrateContent,
   afflictionEntry,
   lineEntry,
+  monsterTitle,
 } from '../model.js'
 import { BAND_LABELS } from '../pf2eRules.js'
 import { creatureHeader } from '../creatureHeader.js'
@@ -110,7 +111,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         if (!gid) return null
         const hdr = creatureHeader(entryOf ? entryOf(gid) : null, m)
         const count = m.count || 1
-        const name = m.nickname || (entryOf && entryOf(gid)?.name) || m.ref?.json?.name || gid
+        const name = monsterTitle(m, entryOf) // syys: the same title as the row
         return (
           <div className="print-entry" data-testid="print-monster" key={key}>
             <h3 className="print-entry-head">

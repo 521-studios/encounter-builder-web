@@ -1,4 +1,5 @@
 import { partyFields } from './party.js'
+import { rowName } from './creatureHeader.js'
 
 // Enum values mirroring encounter-builder-api's model (internal/model/model.go).
 // The API validates + normalizes these, so the UI just offers the valid choices.
@@ -32,10 +33,16 @@ export function creatures(content, nameOf = () => 'monster') {
   return out
 }
 
-// A monster content item's display name: the GM's nickname, else the book name.
+// A monster line's title, the one place it's composed (syys): the GM's typed name,
+// else the Lab's name or the templated book name (ELITE ZOMBIE OGRE), else its id.
+export function monsterTitle(m = {}, entryOf) {
+  const book = entryOf?.(gameIdOf(m))?.name || m.ref?.json?.name || m.ref?.json?.stat_block?.name || ''
+  return m.nickname?.trim() || rowName(book, m) || gameIdOf(m)
+}
+
+// A monster content item's display name: monsterTitle, else 'monster'.
 export function creatureName(item, entryOf) {
-  const m = item?.monster || {}
-  return m.nickname || entryOf?.(gameIdOf(m))?.name || m.ref?.json?.name || gameIdOf(m) || 'monster'
+  return monsterTitle(item?.monster, entryOf) || 'monster'
 }
 
 // Mirrors the API's Encounter.Moving (77l2): unless the GM set qty_moving, gear

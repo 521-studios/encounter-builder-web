@@ -99,7 +99,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
           )}
           {pending && <EntryPending gameId={gameId} what={monster.nickname?.trim() || 'creature'} failed={failed} onRetry={onRetry} />}
           <Equipment loadout={monster.loadout || []} disabled={disabled} onChange={(loadout) => onChange({ ...monster, loadout })} />
-          {onKill && <KillToggles name={bookName || gameId} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
+          {onKill && <KillToggles name={monster.nickname?.trim() || bookName || gameId} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
         </>
       }
       startOpen={custom && customBlockEmpty(snapshot, 'monster')}

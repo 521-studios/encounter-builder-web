@@ -1,7 +1,7 @@
 import RemoveButton from './RemoveButton.jsx'
 import MonsterLine, { KillToggles } from './MonsterLine.jsx'
 import TreasureLine from './TreasureLine.jsx'
-import { emptyTreasure } from '../model.js'
+import { emptyTreasure, monsterTitle } from '../model.js'
 
 // gql1.5 rollable tables (521-architect, encounter-lifecycle-bridge.md "Rollable
 // tables"): a die and its printed rows. A run records rolls ({id, value}: what the die
@@ -172,7 +172,7 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
                   <>
                     <MonsterLine monster={r.monster} itemId={`${itemId}/${x.id}`} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetry} disabled onChange={() => {}} />
                     {onKill && (
-                      <KillToggles name={r.monster.nickname || entryOf?.(r.monster.ref?.game_id)?.name || 'Creature'} itemId={`${itemId}/${x.id}`} count={r.monster.count} kills={kills} disabled={disabled} onKill={onKill} />
+                      <KillToggles name={monsterTitle(r.monster, entryOf) || 'Creature'} itemId={`${itemId}/${x.id}`} count={r.monster.count} kills={kills} disabled={disabled} onKill={onKill} />
                     )}
                   </>
                 )}

@@ -166,3 +166,9 @@ test('syys: a Monster Lab creature keeps the name the Lab gave it; EB composes n
   const eb = { ref: { base: { game_id: 'g' }, modifications: [{ template_game_id: 'z', template_name: 'Zombie' }], json: { name: 'Ogre' } } }
   assert.equal(rowName('Ogre', eb), 'Zombie Ogre') // an EB-templated ref still composes
 })
+
+test('syys review: Elite stays first even when the name already leads with a later template word', () => {
+  const m = { ref: { base: { game_id: 'g' }, modifications: [{ template_name: 'Zombie' }, { template_name: 'Elite' }] } }
+  assert.equal(withTemplates('Elite Ogre', m), 'Elite Zombie Ogre')
+  assert.equal(withTemplates('Zombie Elite Ogre', m), 'Elite Zombie Ogre')
+})

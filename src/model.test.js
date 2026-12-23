@@ -48,6 +48,8 @@ import {
   skillCheckLabel,
   loadoutItemInput,
   monsterInput,
+  monsterTitle,
+  creatureName,
   emptyExit,
   exitInput,
   incomingLinks,
@@ -980,4 +982,13 @@ test('gql1.7: lineEntry is the catalog entry for a game_id, else the block in re
 
 test('f3vv: monsterInput keeps no_xp on the saved row', () => {
   assert.equal(monsterInput({ _key: 'k', ref: { game_id: 'g' }, count: 1, no_xp: true }).no_xp, true)
+})
+
+test('syys: monsterTitle is the one title, typed name > Lab name / templated book name > id; creatureName uses it', () => {
+  const entryOf = (id) => (id === 'M:1' ? { name: 'Ogre' } : null)
+  const elite = { ref: { game_id: 'M:1' }, adjustment: 'elite', count: 1 }
+  assert.equal(monsterTitle(elite, entryOf), 'Elite Ogre')
+  assert.equal(monsterTitle({ ...elite, nickname: 'Big Grug' }, entryOf), 'Big Grug')
+  assert.equal(monsterTitle({ ref: { game_id: 'M:9' } }, entryOf), 'M:9')
+  assert.equal(creatureName({ monster: elite }, entryOf), 'Elite Ogre')
 })
