@@ -581,6 +581,9 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .CreatureSearch__input, .CreatureSearch__results, .CreatureSearch__status { order: -1; }
 .ItemSearch__input, .CreatureSearch__input { margin-bottom: 6px; }
 .ItemSearch__filters, .CreatureSearch__filters { margin-bottom: 0; }
+/* uiof: the filters and "or write your own" start where the result rows' text does
+   (the library's rows pad 12px), not at the picker's edge. */
+.ItemSearch__filters, .CreatureSearch__filters, button.link.write-own { padding-left: 12px; }
 .line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line { align-items: flex-start; }
 /* qe3d (design): on a phone the row wraps; keep the × pinned in the top corner
    rather than letting it fall under the filters. */
