@@ -20,6 +20,7 @@ import {
   unmatchedTweaks,
 } from '../instanceOverrides.js'
 import InstanceOverrides from './InstanceOverrides.jsx'
+import { cascadeGear } from '../gearCascade.js'
 
 // Apply the overrides' tweaks over `creature` as an inline template (the last layer).
 // Resolves to { patches, creature }, or null when there are no tweaks.
@@ -120,6 +121,22 @@ export default function MonsterView({ monster, onChange, disabled }) {
   const top = stack.length ? stack[stack.length - 1].creature : base
   const current = layer?.creature || top
 
+  // 5aq5: the loadout's gear, run over the templated block for display only (the ref
+  // keeps the templated block). A failure leaves the block as printed.
+  const [gear, setGear] = useState(null) // { creature, patches, notes } or null
+  const gearKey = JSON.stringify([monster.loadout || [], Boolean(monster.loadout_seeded)])
+  useEffect(() => {
+    setGear(null)
+    if (!current) return
+    let alive = true
+    cascadeGear(current, monster.loadout, monster.loadout_seeded, pfsrd2)
+      .then((g) => alive && setGear(g))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [current, gearKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Templates applicable to the current creature's edition.
   useEffect(() => {
     if (!current) return
@@ -204,7 +221,12 @@ export default function MonsterView({ monster, onChange, disabled }) {
   if (!current) return <p className="muted">Loading stat block…</p>
 
   const nick = (monster.nickname || '').trim()
-  const layers = layer ? [...stack, { template: { name: OVERRIDES_TEMPLATE_NAME }, patches: layer.patches }] : stack
+  const layers = [
+    ...stack,
+    ...(layer ? [{ template: { name: OVERRIDES_TEMPLATE_NAME }, patches: layer.patches }] : []),
+    ...(gear?.patches ? [{ template: { name: 'Equipment' }, patches: gear.patches }] : []),
+  ]
+  const shown = gear?.creature || current
 
   return (
     <div className="monster-view">
@@ -223,9 +245,16 @@ export default function MonsterView({ monster, onChange, disabled }) {
         </>
       )}
       {layerError && <p className="error">Could not apply the overrides' tweaks: {layerError}</p>}
+      {gear?.notes?.length > 0 && (
+        <ul className="muted gear-notes" data-testid="gear-notes">
+          {gear.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
       <div className="statblock">
         <CreatureStatBlock
-          data={nick ? { ...current, name: nick } : current}
+          data={nick ? { ...shown, name: nick } : shown}
           patches={mergePatches(layers)}
           appliedTemplates={appliedTemplates(stack)}
           onRoll={() => {}}

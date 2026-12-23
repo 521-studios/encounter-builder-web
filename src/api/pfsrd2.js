@@ -106,6 +106,10 @@ export const pfsrd2 = {
   // Full creature entry (with schema_version) for CreatureStatBlock.
   entryFull: (gameId, opts = {}) =>
     request('GET', `/api/pfsrd2/entries/${gameIdPath(gameId)}/full`, opts),
+  // A stat-block link's catalog entry (5aq5): { entry, versions }, or { matches: [...] }
+  // when several entries share the AoN id.
+  entryByAonid: (gameObj, aonid, opts = {}) =>
+    request('GET', `/api/pfsrd2/entries/by-aonid/${encodeURIComponent(gameObj)}/${encodeURIComponent(aonid)}`, opts),
 
   // Spell autocomplete for the item composer's spell-holder typeahead (a scroll or
   // wand of X). Returns [{ game_id, name, level, ... }]; the apply endpoint enforces
