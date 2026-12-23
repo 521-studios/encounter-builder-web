@@ -569,3 +569,23 @@ test('gql1.7: a custom hazard or affliction counts from the block in its ref.jso
   assert.equal(afflictionXp([{ ref: { json: { name: 'x', affliction: { level: 1 } } }, count: 1 }], 2, none).xp, 30)
   assert.equal(hazardXp([{ ref: { json: { name: 'x', hazard: {} } }, count: 1 }], 2, none).unknown.length, 1) // no level yet: unknown, as before
 })
+
+test('f3vv: a no_xp row adds no XP and is never unknown, for monsters, hazards and afflictions', () => {
+  const m = encounterXp([{ ref: { game_id: 'Monsters:goblin' }, count: 4 }, { ref: { game_id: 'Monsters:dragon' }, count: 1, no_xp: true }, { ref: { game_id: 'nope' }, count: 1, no_xp: true }], 5, entryOf)
+  assert.deepEqual([m.xp, m.unknown.length], [40, 0])
+  const h = hazardXp([{ ref: { game_id: 'Hazards:noose' }, count: 1, no_xp: true }], 2, entryOf)
+  assert.deepEqual([h.xp, h.unknown.length], [0, 0])
+  const a = afflictionXp([{ ref: { game_id: 'Diseases:blue' }, count: 1, no_xp: true }, { ref: { game_id: 'nope' }, count: 1, no_xp: true }], 3, entryOf)
+  assert.deepEqual([a.xp, a.unknown.length], [0, 0])
+})
+
+test('f3vv: the rollup threat leaves a no_xp row out (D18: an ally no longer raises the band)', () => {
+  const creatures = { 'M:1': { stat_block: { creature_type: { level: 5 } } } } // PL creature, 40 XP at party 5
+  const entryOf = (id) => creatures[id] || null
+  const r = rollupEncounters(
+    [{ id: 'e', name: 'D18', monsters: [{ ref: { game_id: 'M:1' }, count: 3 }, { ref: { game_id: 'M:1' }, count: 2, no_xp: true }], treasure: [], currency: {} }],
+    entryOf,
+    () => ({ level: 5, size: 4 }),
+  )
+  assert.equal(r.rows[0].threat, 'severe') // 120 XP, not 200 (extreme)
+})

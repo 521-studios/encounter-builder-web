@@ -977,3 +977,7 @@ test('gql1.7: lineEntry is the catalog entry for a game_id, else the block in re
   assert.equal(lineEntry({ ref: { game_id: 'H:2' } }, of), null) // not loaded yet
   assert.equal(lineEntry({ ref: {} }, of), null)
 })
+
+test('f3vv: monsterInput keeps no_xp on the saved row', () => {
+  assert.equal(monsterInput({ _key: 'k', ref: { game_id: 'g' }, count: 1, no_xp: true }).no_xp, true)
+})

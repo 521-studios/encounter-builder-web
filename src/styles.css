@@ -599,13 +599,16 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .picked { font-weight: 600; }
 /* Book-style creature stat header (name + CREATURE level / source / initiative). */
 .monster-header { display: grid; gap: 0.1rem; font-weight: 400; }
-.monster-header-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding-right: 2rem; }
-.monster-header-name { font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; min-width: 0; overflow-wrap: anywhere; } /* an unresolved creature shows its raw id, one unbreakable word */
+.monster-header-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding-right: 2rem; } /* on a phone the level and tags drop under a whole name */
+.monster-header-name { flex: 1 1 auto; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; min-width: 0; overflow-wrap: break-word; } /* basis auto: a name that doesn't fit beside the level sends the level down, not itself into pieces; break-word still breaks a raw id */
 /* The creature's book name, shown as a line above the source when a custom name is set. */
 .monster-header-realname { font-size: 0.85em; color: var(--muted); font-style: italic; }
 /* Name/count editors (revealed by the lower-left "edit" link). */
 .monster-name-input { flex: 1; min-width: 8rem; font-weight: 700; }
 .monster-count-input { width: 4rem; }
+.monster-noxp { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; min-height: 44px; }
+.monster-header-meta { margin-left: auto; display: inline-flex; align-items: baseline; gap: 0.5rem; white-space: nowrap; }
+.monster-noxp-tag { font-size: 0.85em; }
 .monster-edit { justify-self: start; font-size: 0.85em; }
 /* Standard delete control: an × in an item's title bar. Inline by default (sits at the
    end of a header row); .remove-x-abs pins it to a block's upper-right corner. */

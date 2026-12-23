@@ -98,6 +98,7 @@ export function hazardXp(hazards, partyLevel, entryOf) {
   let xp = 0
   const unknown = []
   for (const h of hazards || []) {
+    if (h.no_xp) continue // f3vv: an ally, a bystander or a delivered disease: no XP, not unknown
     const entry = lineEntry(h, entryOf)
     // The full entry is flat under `hazard` (not stat_block); level lives there.
     const hz = entry && (entry.hazard || entry)
@@ -120,6 +121,7 @@ export function afflictionXp(afflictions, partyLevel, entryOf) {
   let xp = 0
   const unknown = []
   for (const a of afflictions || []) {
+    if (a.no_xp) continue // f3vv: an ally, a bystander or a delivered disease: no XP, not unknown
     const entry = lineEntry(a, entryOf)
     if (!entry) {
       unknown.push(a)
@@ -139,6 +141,7 @@ export function encounterXp(monsters, partyLevel, entryOf) {
   let xp = 0
   const unknown = []
   for (const m of monsters || []) {
+    if (m.no_xp) continue // f3vv: an ally, a bystander or a delivered disease: no XP, not unknown
     // A derived (templated) ref carries the resolved creature in ref.json — its
     // level already reflects every applied template (elite/weak is applied this way,
     // not via the legacy `adjustment` field), so read it directly and don't
