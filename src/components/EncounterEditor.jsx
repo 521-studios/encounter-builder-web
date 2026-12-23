@@ -65,7 +65,7 @@ const ENCOUNTER_TABS = [
 // The low/on/high flag shown beside the actual treasure value in the header chip.
 const TREASURE_FLAG_LABELS = { low: 'low', on: 'on budget', high: 'high' }
 
-export default function EncounterEditor({ campaignId, context, encounterId, onClose, onSaved, onDeleted, onSaveError, onSaveOk, onOpenEncounter, onOpenChapter }) {
+export default function EncounterEditor({ campaignId, context, encounterId, focusName = false, onClose, onSaved, onDeleted, onSaveError, onSaveOk, onOpenEncounter, onOpenChapter }) {
   const [tab, setTab] = useState('config')
   const [enc, setEnc] = useState(null) // null = loading
   const [error, setError] = useState(null)
@@ -198,16 +198,16 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
   // phones, so on desktop the window never scrolls and the strip never shows (CSS
   // hides it there too).
   const headerRef = useRef(null)
-  // mysy: a new, untitled encounter opens with its name selected, ready to type over
-  // (as + chapter does). A named one opens without stealing focus.
+  // mysy: one + encounter just made (focusName) opens with its name selected, ready to
+  // type over, as + chapter does. Reopening one, or the quick tool, doesn't take focus.
   const nameRef = useRef(null)
   const loaded = Boolean(enc)
   useEffect(() => {
     const el = nameRef.current
-    if (!loaded || !el || el.disabled || el.value !== 'Untitled encounter') return
+    if (!focusName || !loaded || !el || el.disabled) return
     el.focus()
     el.select()
-  }, [encounterId, loaded])
+  }, [encounterId, loaded, focusName])
   const [headerGone, setHeaderGone] = useState(false)
   useEffect(() => {
     const check = () => {

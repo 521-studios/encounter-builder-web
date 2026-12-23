@@ -84,7 +84,9 @@ export default function ChapterTree({ campaignId, play = true, onEdit, onEditCha
       if (isAnon()) input.content = [emptyContentItem('monster')] // quick tool: creature search open (fgzf)
       const enc = await encountersApi.create(campaignId, input)
       await load()
-      onEdit(enc)
+      // mysy: open it with its name ready to type over, as + chapter does. Not in the
+      // quick tool, where the new row's creature search keeps focus (fgzf).
+      onEdit({ ...enc, fresh: !isAnon() })
     } catch (e) {
       setError(errorMessage(e))
     } finally {

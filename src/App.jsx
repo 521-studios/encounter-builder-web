@@ -377,6 +377,7 @@ export default function App() {
                 campaignId={campaign.id}
                 context={campaign}
                 encounterId={view.enc.id}
+                focusName={Boolean(view.enc.fresh)}
                 onClose={() => {
                   backToEmpty()
                   setReloadKey((k) => k + 1)
