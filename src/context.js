@@ -13,7 +13,8 @@ export function moduleContext(m) {
   return ctx
 }
 
-export function runContext(r, moduleName = '') {
+// zo82: moduleSource is the module's book, shown on the run's title bar.
+export function runContext(r, moduleName = '', moduleSource = null) {
   const ctx = {
     id: `run:${r.id}`,
     kind: 'run',
@@ -21,6 +22,7 @@ export function runContext(r, moduleName = '') {
     moduleId: r.module_id,
     runId: r.id,
     moduleName,
+    moduleSource: moduleSource?.name ? moduleSource : null,
     letsRollGameId: r.lets_roll_game_id || '',
     partyId: r.party_id || '',
   }
@@ -45,7 +47,7 @@ export async function resolveContext(key) {
     if (kind === 'run') {
       const r = await api.run(id)
       const m = await api.module(r.module_id).catch(() => null)
-      return runContext(r, m?.name)
+      return runContext(r, m?.name, m?.source)
     }
     if (kind === 'game') {
       const rs = (await api.runs()).filter((x) => String(x.lets_roll_game_id) === id)

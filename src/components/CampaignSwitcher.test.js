@@ -114,3 +114,12 @@ test('Design: Modules and Runs headings; the ✓ row scrolls into view; the ▼ 
     Element.prototype.scrollIntoView = orig
   }
 })
+
+test("zo82: a run's title bar names its module's book, muted; no book, no line", () => {
+  const run = { id: 'run:r1', kind: 'run', name: 'Tuesday group', runId: 'r1', moduleId: 'm1', moduleName: 'Abomination Vaults' }
+  render(<CampaignSwitcher campaign={{ ...run, moduleSource: { name: 'Abomination Vaults Player’s Guide' } }} onOpen={() => {}} onAll={() => {}} onSettings={() => {}} />)
+  assert.ok(screen.getByText('Book: Abomination Vaults Player’s Guide').classList.contains('muted'))
+  cleanup()
+  render(<CampaignSwitcher campaign={run} onOpen={() => {}} onAll={() => {}} onSettings={() => {}} />)
+  assert.equal(screen.queryByText(/^Book:/), null)
+})

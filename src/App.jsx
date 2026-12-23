@@ -405,7 +405,7 @@ export default function App() {
                   backToEmpty()
                 }}
                 onOpenRun={(r) => {
-                  setCampaign(runContext(r, campaign.name)) // b9wd: a run blocking its module's delete
+                  setCampaign(runContext(r, campaign.name, campaign.source)) // b9wd: a run blocking its module's delete
                   setView({ kind: 'campaign' })
                 }}
               />

@@ -12,7 +12,7 @@ export default function RunModuleButton({ module, onStarted }) {
     setBusy(true)
     setError(null)
     try {
-      onStarted(runContext(await api.createRun(module.moduleId), module.name))
+      onStarted(runContext(await api.createRun(module.moduleId), module.name, module.source))
     } catch (e) {
       setError(`Couldn’t start a run: ${errorMessage(e)}`)
       setBusy(false)

@@ -97,6 +97,7 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
       {campaign.kind === 'run' && campaign.moduleName && campaign.moduleName !== campaign.name && (
         <span className="muted titlebar-of">of {campaign.moduleName}</span>
       )}
+      {campaign.kind === 'run' && campaign.moduleSource && <span className="muted titlebar-of">Book: {campaign.moduleSource.name}</span>}
       {actions && <div className="titlebar-actions">{actions}</div>}
     </div>
   )
@@ -117,7 +118,7 @@ function SwitchMenu({ list, row, moduleName, runSub, onAll }) {
           {list.modules.length > 0 && <li className="switch-group" aria-hidden="true">Modules</li>}
           {list.modules.map((m) => row(`module:${m.id}`, m.name, 'Module', () => moduleContext(m)))}
           {list.runs.length > 0 && <li className="switch-group" aria-hidden="true">Runs</li>}
-          {list.runs.map((r) => row(`run:${r.id}`, r.name, runSub(r), () => runContext(r, moduleName(r.module_id))))}
+          {list.runs.map((r) => row(`run:${r.id}`, r.name, runSub(r), () => runContext(r, moduleName(r.module_id), list.modules?.find((m) => m.id === r.module_id)?.source)))}
         </ul>
       )}
       <button type="button" className="switch-all" data-testid="switch-all" onClick={onAll}>
