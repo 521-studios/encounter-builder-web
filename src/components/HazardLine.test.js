@@ -95,3 +95,16 @@ test('HazardLine: the count is on the card without edit', () => {
   render(<HazardLine hazard={{ ref: { game_id: 'Hazards:1' }, count: 4, nickname: '' }} entryOf={entryOf} disabled onChange={noop} onRemove={noop} />)
   assert.equal(screen.queryByLabelText('count'), null)
 })
+
+test('HazardLine: clearing the count keeps the last one until a number is typed', () => {
+  const changes = []
+  render(<HazardLine hazard={{ ref: { game_id: 'Hazards:1' }, count: 4, nickname: '' }} entryOf={entryOf} onChange={(h) => changes.push(h)} onRemove={noop} />)
+  const box = screen.getByLabelText('count')
+  fireEvent.change(box, { target: { value: '' } })
+  assert.equal(changes.length, 0)
+  assert.equal(box.value, '')
+  fireEvent.change(box, { target: { value: '2' } })
+  assert.equal(changes.at(-1).count, 2)
+  fireEvent.change(box, { target: { value: '0' } })
+  assert.equal(changes.length, 1)
+})
