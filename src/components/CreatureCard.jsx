@@ -90,12 +90,15 @@ export default function CreatureCard({ entity, bookName, fallbackTitle, label, d
               aria-label={`${showBlock ? 'hide' : 'show'} stat block for ${title}`}
               onClick={toggle}
             >
-              <span className="chapter-caret" aria-hidden="true">{showBlock ? '▾' : '▸'}</span> {title}
+              <span className="chapter-caret" aria-hidden="true">{showBlock ? '▾' : '▸'}</span>{'\u00a0'}{title}
               {count > 1 ? ` (${count})` : ''}
             </button>
           )}
-          {entity.no_xp && !editing && <span className="muted monster-noxp-tag">no XP</span>}
-          {levelNode}
+          {/* The tag and the level wrap together, under the name on a phone. */}
+          <span className="monster-header-meta">
+            {entity.no_xp && !editing && <span className="muted monster-noxp-tag">no XP</span>}
+            {levelNode}
+          </span>
         </div>
         {custom && <div className="monster-header-realname">{bookName}</div>}
         {lines}
