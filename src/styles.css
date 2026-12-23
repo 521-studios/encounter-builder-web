@@ -29,7 +29,11 @@ body {
    and two-pane layout run edge to edge; everything else gets side gutters. */
 .app { margin: 0; padding: 0 0 2rem; }
 .app > * { margin-inline: clamp(1rem, 3vw, 2.5rem); }
-.app > .topbar, .app > .titlebar, .app > .two-pane { margin-inline: 0; }
+.app > .app-head, .app > .two-pane { margin-inline: 0; }
+/* drhj (msr6): the impersonation banner, brand band and title bar stay put when the
+   page scrolls. On a desktop module page the panes scroll instead, so this only bites
+   where the document scrolls (landing, phones). */
+.app-head { position: sticky; top: 0; z-index: 20; }
 
 h1 { font-size: 1.75rem; margin: 0 0 1rem; color: var(--gold); }
 /* Release stage next to the app name (Design). Not in <title>. */
@@ -169,11 +173,9 @@ button.primary:hover { filter: brightness(1.05); }
 }
 
 /* Impersonation (impersonation.md): fixed, not dismissable, and unlike any app
-   content: the only light ground in the app, with a hazard stripe. Same as PT's. */
+   content: the only light ground in the app, with a hazard stripe. Same as PT's.
+   It pins with the rest of .app-head (drhj), so it has no sticky of its own. */
 .impersonating {
-  position: sticky;
-  top: 0;
-  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -651,7 +653,7 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
   display: flex;
   flex-direction: column;
 }
-.app:has(.two-pane) .topbar, .app:has(.two-pane) .titlebar { flex-shrink: 0; }
+.app:has(.two-pane) .app-head { flex-shrink: 0; }
 
 .two-pane {
   flex: 1;
@@ -717,6 +719,8 @@ button.encounter.selected {
     border-bottom: 1px solid var(--border);
   }
   .main { overflow-y: visible; }
+  /* drhj: the page scrolls as one here, so the page's own sticky headers pin under the app head. */
+  .editor-head, .detail-head, .editor .editor-header, .chapter-detail .detail-header { top: var(--app-head-h, 0px); }
   /* m5we: on a phone a loaded item gets the screen; its Close brings the sidebar back.
      Keyed on the loaded header (which carries Close), so a loading/error view keeps it. */
   .two-pane:has(.main .editor-head, .main .detail-head) .sidebar { display: none; }
