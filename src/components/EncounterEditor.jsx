@@ -501,7 +501,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
                 `${BAND_LABELS[budget.threat]} encounter for a level-${effectiveParty.level} party (from monster XP)` +
                 (effectiveParty.size !== BASE_PARTY
                   ? ` · ${BAND_LABELS[budget.canonicalThreat]} at ${BASE_PARTY} PCs (book standard)`
-                  : '')
+                  : '') +
+                (budget.noXpRows ? ` · ${budget.noXpRows} ${budget.noXpRows === 1 ? 'row' : 'rows'} not counted (No XP)` : '')
               }
             >
               {BAND_LABELS[budget.threat]}, party level {effectiveParty.level}

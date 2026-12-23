@@ -50,3 +50,16 @@ test('useEncounterBudget: awardXp is 0 (and totalXp == xp) when there are no awa
   assert.equal(result.current.awardXp, 0)
   assert.equal(result.current.totalXp, result.current.xp)
 })
+
+test('kjiv: noXpRows counts monster, hazard and affliction rows left out of XP', () => {
+  const enc = {
+    monsters: [{ ref: { game_id: 'Monsters:1' }, count: 1, no_xp: true }, { ref: { game_id: 'Monsters:2' }, count: 1 }],
+    hazards: [{ ref: { game_id: 'Hazards:1' }, count: 1, no_xp: true }],
+    afflictions: [{ ref: { game_id: 'Diseases:1' }, count: 1, no_xp: true }],
+    treasure: [],
+    currency: {},
+  }
+  const { result } = renderHook(() => useEncounterBudget(enc, 5, 4))
+  assert.equal(result.current.noXpRows, 3)
+  assert.equal(result.current.unknownCount, 1) // the No XP rows aren't unknown either
+})
