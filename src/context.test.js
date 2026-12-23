@@ -11,7 +11,7 @@ afterEach(() => {
 const routes = {
   '/api/app/runs': [{ id: 'R1', module_id: 'M1', name: 'Tuesday group', lets_roll_game_id: '42', party_id: '42' }],
   '/api/app/runs/R1': { id: 'R1', module_id: 'M1', name: 'Tuesday group', lets_roll_game_id: '42', party_id: '42' },
-  '/api/app/modules/M1': { id: 'M1', name: 'Extinction Curse' },
+  '/api/app/modules/M1': { id: 'M1', name: 'Extinction Curse', source: { name: 'Extinction Curse Player’s Guide' } },
 }
 function stub() {
   setTokenProvider(async () => 't')
@@ -27,6 +27,7 @@ test("lets-roll's ?campaign=<game> resolves to the run linked to that game", asy
   assert.equal(ctx.id, 'run:R1')
   assert.equal(ctx.moduleId, 'M1')
   assert.equal(ctx.moduleName, 'Extinction Curse')
+  assert.equal(ctx.moduleSource.name, 'Extinction Curse Player’s Guide') // zo82
   assert.equal(ctx.letsRollGameId, '42')
   assert.equal(isPlay(ctx), true)
 })

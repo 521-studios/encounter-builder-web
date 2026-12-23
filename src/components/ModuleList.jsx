@@ -53,7 +53,7 @@ export default function ModuleList({ onOpen, gameId = '' }) {
   const started = (r) => (r.created_at ? ` · started ${new Date(r.created_at).toLocaleDateString()}` : '')
   const runRow = (r) => (
     <li key={r.id}>
-      <button className="campaign run" onClick={() => onOpen(runContext(r, moduleName(r.module_id)))}>
+      <button className="campaign run" onClick={() => onOpen(runContext(r, moduleName(r.module_id), modules.find((m) => m.id === r.module_id)?.source))}>
         {r.name}
         <span className="muted run-meta">
           {r.name !== moduleName(r.module_id) && moduleName(r.module_id) ? ` · ${moduleName(r.module_id)}` : ''}

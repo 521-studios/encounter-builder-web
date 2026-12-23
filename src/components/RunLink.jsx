@@ -26,7 +26,7 @@ export default function RunLink({ run, onChange }) {
     setSaving(true)
     setError(null)
     try {
-      onChange(runContext(await api.updateRun(run.runId, { lets_roll_game_id: gameId, party_id: gameId }), run.moduleName))
+      onChange(runContext(await api.updateRun(run.runId, { lets_roll_game_id: gameId, party_id: gameId }), run.moduleName, run.moduleSource))
     } catch (e) {
       setError(errorMessage(e))
     } finally {
