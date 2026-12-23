@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CreatureSearch, LabCreatureSearch } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
@@ -56,7 +56,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
   const failed = pending && Boolean(entryFailed?.(gameId))
   // jvbn: a Monster Lab creature cites the Lab (and its base, when loaded), not a book.
   const source = fromMonsterLab(monster.ref)
-    ? ['Monster Lab', monster.ref?.base && entry?.name && `based on ${entry.name}`].filter(Boolean).join(', ')
+    ? ['Monster Lab creature', monster.ref?.base && entry?.name && `based on ${entry.name}${labCite(entry)}`].filter(Boolean).join(', ')
     : hdr.source
   const bookName = rowName(entry?.name || snapshot?.name || snapshot?.stat_block?.name || '', monster) // syys: Lab's name, or templates + book name
   // hzg8: GM overrides with no slot in the creature data show as lines; an initiative
@@ -113,25 +113,42 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
   )
 }
 
+// " (Bestiary pg. 131)", the wording lets-roll and the rules reference use for a Lab
+// creature's base.
+function labCite(entry) {
+  const src = (entry?.sources || entry?.stat_block?.sources || [])[0]
+  return src?.name ? ` (${src.name}${src.page != null ? ` pg.\u00a0${src.page}` : ''})` : ''
+}
+
 // The published-monster search, or (h1hn.20.5) a Monster Lab tab whose pick keeps the
 // creature's /ref as the row's ref: a copy, budgeted by its block's level.
 function MonsterPicker({ onPick }) {
   const search = useEditionSearch(pfsrd2.suggestMonsters) // fe1z: the module's edition first
   const [source, setSource] = useState('published')
   const [labState, setLabState] = useState(null) // null | 'loading' | an error message
+  // Only the latest pick lands: a slower /ref for an earlier click, or one that returns
+  // after "write your own" or a tab switch, is dropped.
+  const latest = useRef(0)
+  const choose = (s) => {
+    latest.current++
+    setLabState(null)
+    setSource(s)
+  }
   const pickLab = async (c) => {
+    const n = ++latest.current
     setLabState('loading')
     try {
-      onPick(await monsterLab.ref(c.id))
+      const ref = await monsterLab.ref(c.id)
+      if (n === latest.current) onPick(ref)
     } catch (err) {
-      setLabState(labRefError(err, c.name))
+      if (n === latest.current) setLabState(labRefError(err, c.name))
     }
   }
   return (
     <div className="monster-search grow">
       <div className="LabCreatureSearch__tabs" role="group" aria-label="Where from">
         {[['published', 'Published'], ['lab', 'Monster Lab']].map(([s, label]) => (
-          <button key={s} type="button" className="LabCreatureSearch__tab" aria-pressed={source === s} data-testid={`monster-source-${s}`} onClick={() => setSource(s)}>
+          <button key={s} type="button" className="LabCreatureSearch__tab" aria-pressed={source === s} data-testid={`monster-source-${s}`} onClick={() => choose(s)}>
             {label}
           </button>
         ))}
@@ -155,7 +172,13 @@ function MonsterPicker({ onPick }) {
           )}
         </>
       )}
-      <WriteOwn kind="monster" onPick={onPick} />
+      <WriteOwn
+        kind="monster"
+        onPick={(ref) => {
+          latest.current++
+          onPick(ref)
+        }}
+      />
     </div>
   )
 }
