@@ -193,6 +193,28 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
   const treasureIncomplete = budget.loading || budget.failedCount > 0 || budget.unpricedCount > 0 || budget.unknownCount > 0
   const treasureStand = treasureStanding(budget.cp, treasureTargetGp, treasureIncomplete)
 
+  // dy0a: on a phone the header scrolls away (z0ql); once it's fully under the app
+  // head, a thin strip (name + threat) pins there. The page scrolls as one only on
+  // phones, so on desktop the window never scrolls and the strip never shows (CSS
+  // hides it there too).
+  const headerRef = useRef(null)
+  const [headerGone, setHeaderGone] = useState(false)
+  useEffect(() => {
+    const check = () => {
+      const el = headerRef.current
+      if (!el) return
+      const head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-head-h')) || 0
+      setHeaderGone(el.getBoundingClientRect().bottom < head)
+    }
+    check() // a page already scrolled when the encounter loads
+    window.addEventListener('scroll', check, { passive: true })
+    window.addEventListener('resize', check)
+    return () => {
+      window.removeEventListener('scroll', check)
+      window.removeEventListener('resize', check)
+    }
+  }, [enc !== null]) // eslint-disable-line react-hooks/exhaustive-deps -- re-check once the header exists
+
   // ztiq: latch the room tools on once this encounter has used them (see roomTools).
   useEffect(() => {
     if (enc && (chapters.length > 0 || usesRoomTools(enc))) setShowRoomTools(true)
@@ -469,8 +491,27 @@ export default function EncounterEditor({ campaignId, context, encounterId, onCl
           </option>
         ))}
       </datalist>
+      {headerGone && (
+        <button
+          type="button"
+          className="editor-strip"
+          data-testid="editor-strip"
+          onClick={() => {
+            const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            headerRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+            // The strip unmounts as the header returns; land focus in it, not on <body>.
+            headerRef.current?.querySelector('.title-input')?.focus({ preventScroll: true })
+          }}
+        >
+          <span className="editor-strip-name">{enc.name || 'Untitled encounter'}</span>
+          {isCombatRoom(budget.roomType) && hasChallenges && (
+            <span className={`difficulty-badge difficulty-badge--${budget.threat}`}>{BAND_LABELS[budget.threat]}</span>
+          )}
+          <span className="sr-only">: back to the encounter header</span>
+        </button>
+      )}
       {/* Title + tabs pin together as one sticky header; only the active panel scrolls. */}
-      <div className="editor-header">
+      <div className="editor-header" ref={headerRef}>
         <div className="editor-head">
           <input
             className="title-input"
