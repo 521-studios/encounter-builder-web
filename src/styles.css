@@ -173,11 +173,9 @@ button.primary:hover { filter: brightness(1.05); }
 }
 
 /* Impersonation (impersonation.md): fixed, not dismissable, and unlike any app
-   content: the only light ground in the app, with a hazard stripe. Same as PT's. */
+   content: the only light ground in the app, with a hazard stripe. Same as PT's.
+   It pins with the rest of .app-head (drhj), so it has no sticky of its own. */
 .impersonating {
-  position: sticky;
-  top: 0;
-  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: space-between;

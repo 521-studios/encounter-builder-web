@@ -74,7 +74,7 @@ export default function App() {
   useEffect(() => {
     const el = headRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--app-head-h', `${el.offsetHeight}px`))
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--app-head-h', `${el.getBoundingClientRect().height}px`))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
