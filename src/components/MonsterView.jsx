@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CreatureStatBlock,
   TemplatePicker,
@@ -20,6 +20,7 @@ import {
   unmatchedTweaks,
 } from '../instanceOverrides.js'
 import InstanceOverrides from './InstanceOverrides.jsx'
+import { baseLink, cascade, loadGearDocs } from '../gearCascade.js'
 
 // Apply the overrides' tweaks over `creature` as an inline template (the last layer).
 // Resolves to { patches, creature }, or null when there are no tweaks.
@@ -120,6 +121,28 @@ export default function MonsterView({ monster, onChange, disabled }) {
   const top = stack.length ? stack[stack.length - 1].creature : base
   const current = layer?.creature || top
 
+  // 5aq5: the loadout's gear, run over the templated block for display only (the ref
+  // keeps the templated block). Fetching is async and keyed on the loadout and the
+  // printed links; the engine run is sync on the current block, so a template toggle
+  // never shows a stale or missing gear layer. While a new loadout's docs load, the
+  // last ones stay in use. A load failure leaves the block as printed.
+  const loadKey = useMemo(
+    () => JSON.stringify([(monster.loadout || []).map((li) => li.ref), Boolean(monster.loadout_seeded), (current?.stat_block?.gear || []).map((g) => baseLink(g)?.aonid ?? null)]),
+    [monster.loadout, monster.loadout_seeded, current],
+  )
+  const [gearDocs, setGearDocs] = useState(null)
+  useEffect(() => {
+    if (!current) return
+    let alive = true
+    loadGearDocs(current, monster.loadout, monster.loadout_seeded, pfsrd2)
+      .then((d) => alive && setGearDocs(d))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [loadKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const gear = useMemo(() => (current && gearDocs ? cascade(current, gearDocs) : null), [current, gearDocs])
+
   // Templates applicable to the current creature's edition.
   useEffect(() => {
     if (!current) return
@@ -205,6 +228,11 @@ export default function MonsterView({ monster, onChange, disabled }) {
 
   const nick = (monster.nickname || '').trim()
   const layers = layer ? [...stack, { template: { name: OVERRIDES_TEMPLATE_NAME }, patches: layer.patches }] : stack
+  // The gear moves items around: earlier layers' highlights follow their items.
+  const groups = gear
+    ? [...(gear.remap(mergePatches(layers)) || []), ...(mergePatches([{ template: { name: 'Equipment' }, patches: gear.patches }]) || [])]
+    : mergePatches(layers)
+  const shown = gear?.creature || current
 
   return (
     <div className="monster-view">
@@ -223,10 +251,17 @@ export default function MonsterView({ monster, onChange, disabled }) {
         </>
       )}
       {layerError && <p className="error">Could not apply the overrides' tweaks: {layerError}</p>}
+      {gear?.notes?.length > 0 && (
+        <ul className="muted gear-notes" data-testid="gear-notes">
+          {gear.notes.map((n, i) => (
+            <li key={i}>{n}</li>
+          ))}
+        </ul>
+      )}
       <div className="statblock">
         <CreatureStatBlock
-          data={nick ? { ...current, name: nick } : current}
-          patches={mergePatches(layers)}
+          data={nick ? { ...shown, name: nick } : shown}
+          patches={groups?.length ? groups : null}
           appliedTemplates={appliedTemplates(stack)}
           onRoll={() => {}}
           onLoadMonster={() => {}}
