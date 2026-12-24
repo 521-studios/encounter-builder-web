@@ -22,6 +22,9 @@ const ROOM_FILL = {
 const EDGE_COLOR = '#8a8f98'
 // xgxb: the zoom at which a room card's 13px name reads as ~10px or more on screen.
 const READABLE_ZOOM = 0.75
+// ph27: fit keeps the left edge clear of the zoom controls (15px in, 44px wide on
+// touch; see .react-flow__controls-button), so no room lands under them.
+const FIT = { padding: { top: 0.1, right: 0.1, bottom: 0.1, left: '70px' } }
 
 // Handles sit at the node's exact centre (hidden) so passages run centre-to-centre
 // and the opaque card hides the stub; edges attach at the card edge via geometry below.
@@ -66,7 +69,7 @@ function OpenReadable() {
   useEffect(() => {
     if (!ready || done.current) return
     done.current = true
-    Promise.resolve(rf.fitView()).then(() => {
+    Promise.resolve(rf.fitView(FIT)).then(() => {
       if (rf.getZoom() >= READABLE_ZOOM) return
       const first = rf.getNodes().find((n) => n.type === 'room')
       if (!first) return
@@ -472,7 +475,7 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
               >
                 <OpenReadable />
                 <Background gap={20} color="#2a3033" />
-                <Controls showInteractive={false} />
+                <Controls showInteractive={false} fitViewOptions={FIT} />
                 <MiniMap pannable zoomable bgColor="var(--panel)" maskColor="rgba(0, 0, 0, 0.55)" nodeColor={(n) => (n.type === 'mapImage' ? 'transparent' : n.type === 'exit' ? '#8a8f98' : ROOM_FILL[n.data?.roomType] || ROOM_FILL.empty)} />
               </ReactFlow>
             </div>
