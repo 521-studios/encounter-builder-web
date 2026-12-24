@@ -23,7 +23,10 @@ export default function OtherEditionDialog({ id, onOpen, onClose }) {
   const { data, error } = found.id === id ? found : {}
   return (
     <dialog ref={ref} className="challenge-dialog edition-dialog" aria-label="The other edition's stat block" onClose={onClose}>
-      <button type="button" className="link" onClick={() => ref.current.close()}>Close</button>
+      <div className="edition-dialog-bar">
+        <button type="button" className="link" onClick={() => ref.current.close()}>Close</button>
+        <span className="muted">As published</span>
+      </div>
       {error && <p className="error" role="alert">Could not load stat block: {error}</p>}
       {!data && !error && <p className="muted" role="status">Loading stat block…</p>}
       {data && (

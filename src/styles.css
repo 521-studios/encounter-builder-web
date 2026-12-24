@@ -500,8 +500,11 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 /* + Add type-picker dialog */
 .challenge-dialog { border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--panel); color: var(--fg); padding: 1.25rem; min-width: 260px; }
 /* kdv8: the other edition's stat block, over the encounter. */
-.edition-dialog { width: min(44rem, calc(100vw - 2rem)); box-sizing: border-box; }
-.edition-dialog .statblock { margin-top: 0.75rem; }
+.edition-dialog { width: min(44rem, calc(100vw - 2rem)); box-sizing: border-box; padding: 0; }
+.edition-dialog > :not(.edition-dialog-bar) { margin: 0 1.25rem 1.25rem; }
+/* Close stays in view while a long block scrolls: a phone has no Escape. */
+.edition-dialog-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 1.25rem; background: var(--panel); }
+@media (pointer: coarse) { .edition-dialog-bar .link { min-height: 44px; min-width: 44px; } }
 .challenge-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .challenge-dialog-title { margin: 0 0 0.75rem; font-size: 1rem; }
 .challenge-type-grid { display: grid; gap: 0.4rem; margin-bottom: 0.75rem; }
