@@ -16,6 +16,7 @@ import {
   afflictionEntry,
   lineEntry,
   monsterTitle,
+  objectStatLine,
 } from '../model.js'
 import { BAND_LABELS } from '../pf2eRules.js'
 import { creatureHeader } from '../creatureHeader.js'
@@ -156,6 +157,26 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
               {label && <span className="print-entry-level"> — {label}</span>}
             </h3>
             <AfflictionView gameId={gid} json={a.ref?.json} />
+          </div>
+        )
+      }
+      case 'object': {
+        const o = c.object || {}
+        const stats = objectStatLine(o)
+        if (!o.name && !stats && !o.text) return null
+        return (
+          <div className="print-object" data-testid="print-object" key={key}>
+            <h3 className="print-entry-head">
+              {o.name || 'Object'}
+              <span className="print-entry-level"> — OBJECT</span>
+            </h3>
+            {stats && (
+              <p className="print-object-stats">
+                {/* Bold labels, as the book prints them. */}
+                {stats.split(/\b(AC|Hardness|HP|BT)\b/).map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t))}
+              </p>
+            )}
+            {o.text && <WikiMarkdown text={o.text} encounters={siblings} onOpenEncounter={noop} />}
           </div>
         )
       }

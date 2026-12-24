@@ -546,6 +546,12 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .clue-check input[type=number] { width: 4.5rem; }
 .clue-rollup ul { margin: 0.25rem 0 0.75rem; padding-left: 1.25rem; }
 .content-resolution { display: grid; gap: 0.35rem; }
+/* 28se: an object row: name, a wrapping line of stat inputs, then its text. */
+.content-object { position: relative; padding-right: 2rem; display: grid; gap: 0.35rem; }
+.content-object .object-stats { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; }
+.content-object .object-stats label { display: inline-flex; align-items: center; gap: 0.3rem; }
+.content-object .object-stats input { width: 4.5rem; }
+.print-sheet .print-object-stats { margin: 0 0 0.3rem; }
 .resolution-ticks { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
 .resolution-ticks .check { min-height: 44px; display: flex; align-items: center; gap: 0.4rem; }
 .pending-reward { font-size: 0.85rem; }
@@ -1211,7 +1217,7 @@ h2[tabindex="-1"]:focus { outline: none; }
   .remove-x-abs { top: 0; right: 0; }
   :is(.line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line) > .remove-x { top: 0; }
   .line.treasure-line, .line.monster-line, .line.hazard-line, .line.affliction-line,
-  .content-pool, .content-coin, .content-xp, .content-reward, .content-resolution, .content-clue, .content-table,
+  .content-pool, .content-coin, .content-xp, .content-reward, .content-resolution, .content-clue, .content-object, .content-table,
   .monster-header-top, .text-block > .text-block-heading,
   .skill-check .skill-check-head { padding-right: 44px; }
   .text-block > .text-block-title { margin-right: 36px; } /* 44px less the block's own padding */
