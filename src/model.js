@@ -977,8 +977,21 @@ export function skillCheckLabel(s) {
 // marks a secret door (per-direction), and skill/dc are an optional check to find or
 // traverse it. _key is the client-only React key.
 export function emptyExit() {
-  return withKey({ to_encounter_id: '', label: '', secret: false, skill: '', dc: 0 })
+  return withKey({ to_encounter_id: '', label: '', secret: false, skill: '', dc: 0, kind: '' })
 }
+
+// vwum: how a passage works. '' is an ordinary open way; the rest match the API's
+// Exit.kind enum. Independent of `secret` (a hidden locked door is both).
+export const EXIT_KINDS = [
+  ['', 'Open way'],
+  ['locked', 'Locked'],
+  ['stuck', 'Stuck'],
+  ['one_way', 'One-way'],
+  ['stairs', 'Stairs'],
+  ['teleport', 'Teleport'],
+]
+// The kind as a caption word ("locked", "one-way"); '' for an open way.
+export const exitKindWord = (kind) => (kind ? (EXIT_KINDS.find(([k]) => k === kind)?.[1] || '').toLowerCase() : '')
 
 // Incoming connectivity for the exits editor: sibling encounters whose exits point AT
 // `encounterId`. One entry per source (deduped), each with its `label` and a
@@ -1031,6 +1044,8 @@ export function exitInput(e) {
     secret: !!rest.secret,
     skill: (rest.skill || '').trim(),
     dc: Math.round(Number(rest.dc) || 0),
+    // Only when set: an open way sends today's payload unchanged.
+    ...(rest.kind ? { kind: rest.kind } : {}),
   }
 }
 
