@@ -3,7 +3,7 @@
 // unequip steps, equips first, after the templates (521-architect
 // encounter-lifecycle-bridge.md, "Gear in the stat block"). Display only: nothing is
 // stored, so the ref's json and the lets-roll push are unchanged.
-import { tag, apply, untagItems } from './engine.js'
+import { tag, apply, untagItems, diff } from './engine.js'
 import { gameIdOf } from './model.js'
 
 const GEAR = new Set(['Weapons', 'Armor', 'Shields'])
@@ -67,7 +67,9 @@ export function runGear(tagged, equips, unequips) {
     const r = step('unequip', { item, target: `/stat_block/gear/@${entry.lab_id}` })
     if (r.status !== 'applied') notes.push(`Couldn’t take off ${entry.name}: ${plain(r.reason)}`)
   }
-  const operations = changedOps(tagged, doc)
+  // The engine's diff pairs tagged items by lab_id (n5xn). A remove's path names a
+  // place in the block before it, so marking it would mark whatever now sits there.
+  const operations = diff(tagged, doc).filter((o) => o.op !== 'remove')
   return {
     creature: untagItems(doc),
     patches: operations.length ? { applied_patches: [{ change_category: 'gear', description: 'Equipment', operations }] } : null,
@@ -78,30 +80,6 @@ export function runGear(tagged, equips, unequips) {
 
 // The engine's reasons in the GM's words where they use ours.
 const plain = (reason) => String(reason).replace('has no weapon modes', 'has no attack in the rules data')
-
-// Patch operations for what differs in `after`, with its paths. Array items are paired
-// by lab_id where they have one: the engine's diff goes by index, so one Strike put in
-// mid-list would mark every later action changed. Removed things have nothing to mark.
-export function changedOps(before, after, path = '', out = []) {
-  if (Array.isArray(after)) {
-    const prev = Array.isArray(before) ? before : []
-    const byId = new Map(prev.filter((x) => x?.lab_id !== undefined).map((x) => [x.lab_id, x]))
-    after.forEach((x, i) => {
-      const was = x?.lab_id !== undefined ? byId.get(x.lab_id) : prev[i]
-      if (was === undefined) out.push({ op: 'add', path: `${path}/${i}`, value: x })
-      else changedOps(was, x, `${path}/${i}`, out)
-    })
-  } else if (after !== null && typeof after === 'object') {
-    if (before === null || typeof before !== 'object' || Array.isArray(before)) out.push({ op: 'replace', path, value: after })
-    else
-      for (const k of Object.keys(after)) {
-        const p = `${path}/${k.replaceAll('~', '~0').replaceAll('/', '~1')}`
-        if (!(k in before)) out.push({ op: 'add', path: p, value: after[k] })
-        else changedOps(before[k], after[k], p, out)
-      }
-  } else if (before !== after) out.push({ op: 'replace', path, value: after })
-  return out
-}
 
 // Earlier layers' patch paths (templates, overrides) point into the block before the
 // gear. Re-point them at the same items after it, by lab_id, so a Strike put in
