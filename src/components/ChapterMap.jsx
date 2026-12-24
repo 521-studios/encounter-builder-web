@@ -154,6 +154,51 @@ function unit(a, b) {
   return len ? { x: (b.x - a.x) / len, y: (b.y - a.y) / len } : { x: 1, y: 0 }
 }
 
+// quss: where a passage's two side captions go. Each caption hangs off a point just
+// past its own card edge (sb/tb), pushed outward along its end segment (su leaves the
+// source, tu enters the target), so it never slides under the card it belongs to.
+// Each spot is {x, y, d}: the box's near edge sits at (x, y) and the box extends
+// toward d. When both can't fit end to end in the gap between the cards (a short
+// edge), `stacked` is set: the edge draws one two-line label mid-line instead, each
+// line led by its room's code. Widths are estimated from the text (10px font, see
+// .map-edge-label).
+const CAP_GAP = 6
+const capWidth = (s) => s.length * 6 + 8
+const CAP_H = 14
+export function captionSpots(sb, tb, su, tu, sText, tText, straight) {
+  const along = (u, w) => Math.abs(u.x) * w + Math.abs(u.y) * CAP_H
+  const gap = Math.hypot(tb.x - sb.x, tb.y - sb.y)
+  const stacked = !!(straight && sText && tText && along(su, capWidth(sText)) + along(tu, capWidth(tText)) + 4 * CAP_GAP > gap)
+  const spot = (p, u) => ({ x: p.x + u.x * CAP_GAP, y: p.y + u.y * CAP_GAP, d: u })
+  return { stacked, s: spot(sb, su), t: spot(tb, { x: -tu.x, y: -tu.y }) }
+}
+
+// Where a stacked label goes: mid-line when it clears both cards (sc/tc: centre and
+// half-extents); otherwise just past the cards' sides, on the side
+// the line's normal points to, with `leader` {from, to} joining it to the line's middle.
+export function stackSpot(sb, tb, su, lines, sc, tc) {
+  const w = Math.max(...lines.map(capWidth))
+  const h = lines.length * CAP_H
+  const mid = { x: (sb.x + tb.x) / 2, y: (sb.y + tb.y) / 2 }
+  const hits = (c) => Math.abs(mid.x - c.x) < w / 2 + c.hw && Math.abs(mid.y - c.y) < h / 2 + c.hh
+  if (!hits(sc) && !hits(tc)) return { x: mid.x, y: mid.y, d: { x: 0, y: 0 }, leader: null }
+  const n = { x: -su.y, y: su.x }
+  const reach = (c) => Math.abs(n.x) * c.hw + Math.abs(n.y) * c.hh
+  const off = Math.max(reach(sc), reach(tc)) + CAP_GAP
+  const at = { x: mid.x + n.x * off, y: mid.y + n.y * off }
+  return { ...at, d: n, leader: { from: mid, to: at } }
+}
+
+// A room's map code: the name's first word when it has a digit ("A3 Closet" -> "A3"),
+// else the whole name.
+export const roomCode = (name = '') => name.match(/^\S*\d\S*/)?.[0] || name
+
+// CSS transform that puts a caption's near edge at a spot (percentages are the box's own size).
+function capTransform({ x, y, d }) {
+  const m = Math.max(Math.abs(d.x), Math.abs(d.y)) || 1
+  return `translate(${-50 + (d.x / m) * 50}%, ${-50 + (d.y / m) * 50}%) translate(${x}px, ${y}px)`
+}
+
 // xc9v: touch has no double-click, so a long press (touch only) stands in for it on
 // passages and bends. `ref` holds the one pending press per edge, so a re-render
 // mid-press (a bend drag re-renders) can't orphan the timer. Moving a finger more
@@ -221,15 +266,13 @@ function PassageEdge({ id, source, target, data }) {
   const stroke = edgeStroke(data)
   const maskId = `dbl-${id.replace(/[^\w-]/g, '-')}`
   const ang = (Math.atan2(tb.y - last.y, tb.x - last.x) * 180) / Math.PI
-  // Push each label a bit off its own card, into the open gap along its end segment,
-  // so the node doesn't cover it.
-  const OFF = 40
   const su = unit(sc, first)
   const tu = unit(last, tc)
-  const sLabel = { x: sb.x + su.x * OFF, y: sb.y + su.y * OFF } // just past the source card
-  const tLabel = { x: tb.x - tu.x * OFF, y: tb.y - tu.y * OFF } // just past the target card
   const sText = sideText(data.sourceSecret, data.sourceLabel, data.sourceSkill, data.sourceDC, data.sourceKind)
   const tText = sideText(data.targetSecret, data.targetLabel, data.targetSkill, data.targetDC, data.targetKind)
+  const cap = captionSpots(sb, tb, su, tu, sText, tText, wps.length === 0)
+  const stackLines = cap.stacked ? [`${roomCode(s.data?.name)} · ${sText}`, `${roomCode(t.data?.name)} · ${tText}`] : null
+  const stack = stackLines && sText !== tText ? stackSpot(sb, tb, su, stackLines, sc, tc) : null
   const mid = midPoint([sb, ...wps, tb])
   const onChange = data.onWaypointsChange
   const at = (e) => screenToFlowPosition({ x: e.clientX, y: e.clientY })
@@ -300,17 +343,26 @@ function PassageEdge({ id, source, target, data }) {
           <polygon points="0,0 -10,-4.5 -10,4.5" fill={EDGE_COLOR} />
         </g>
       )}
+      {stack?.leader && (
+        // The off-line stacked label's leader to the middle of its line.
+        <line x1={stack.leader.from.x} y1={stack.leader.from.y} x2={stack.leader.to.x} y2={stack.leader.to.y} stroke={EDGE_COLOR} strokeWidth={1} />
+      )}
       <EdgeLabelRenderer>
         {/* Both sides say the same (a teleporter set on both ends): once, mid-line. */}
         {sText && sText === tText ? (
           <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)` }}>{sText}</div>
+        ) : stack ? (
+          // Too short for one caption per end: one label, a line per room.
+          <div className="map-edge-label" style={{ transform: capTransform(stack) }}>
+            {stackLines.map((l, i) => <div key={i}>{l}</div>)}
+          </div>
         ) : (
           <>
             {sText && (
-              <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${sLabel.x}px, ${sLabel.y}px)` }}>{sText}</div>
+              <div className="map-edge-label" style={{ transform: capTransform(cap.s) }}>{sText}</div>
             )}
             {tText && (
-              <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${tLabel.x}px, ${tLabel.y}px)` }}>{tText}</div>
+              <div className="map-edge-label" style={{ transform: capTransform(cap.t) }}>{tText}</div>
             )}
           </>
         )}

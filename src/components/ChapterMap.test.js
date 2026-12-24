@@ -1,7 +1,7 @@
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
-import ChapterMap, { imageTransform, longPress, LONG_PRESS_MS } from './ChapterMap.jsx'
+import ChapterMap, { imageTransform, longPress, LONG_PRESS_MS, captionSpots, stackSpot, roomCode } from './ChapterMap.jsx'
 
 afterEach(() => cleanup())
 
@@ -141,4 +141,41 @@ test('longPress: a held touch fires once with its point; mouse, early lift, or a
   } finally {
     mock.timers.reset()
   }
+})
+
+// quss: side captions start clear of their own card, and a short edge puts them on
+// one mid-line label instead of on top of each other.
+test('captionSpots keeps captions off their cards and apart on a short edge', () => {
+  const r = { x: 1, y: 0 }
+  const long = captionSpots({ x: 0, y: 0 }, { x: 400, y: 0 }, r, r, 'stuck · Athletics DC 15', 'stuck', true)
+  assert.ok(long.s.x > 0 && long.s.d.x > 0 && long.s.d.y === 0) // hangs right of the source card
+  assert.ok(long.t.x < 400 && long.t.d.x < 0 && long.t.d.y === 0) // hangs left of the target card
+  const short = captionSpots({ x: 0, y: 0 }, { x: 60, y: 0 }, r, r, 'stuck · Athletics DC 15', 'stuck', true)
+  assert.equal(short.stacked, true) // drawn as one mid-line label, a line per room
+  assert.equal(long.stacked, false)
+  const bent = captionSpots({ x: 0, y: 0 }, { x: 60, y: 0 }, r, r, 'stuck · Athletics DC 15', 'stuck', false)
+  assert.equal(bent.stacked, false) // a bent passage's captions are on different segments
+  const one = captionSpots({ x: 0, y: 0 }, { x: 60, y: 0 }, r, r, '', 'stuck', true)
+  assert.equal(one.stacked, false) // one caption never needs to share
+})
+
+test('roomCode takes the map code from a room name', () => {
+  assert.equal(roomCode('A3 Closet'), 'A3')
+  assert.equal(roomCode('B12a Shrine'), 'B12a')
+  assert.equal(roomCode('Throne Room'), 'Throne Room')
+  assert.equal(roomCode(undefined), '')
+})
+
+// quss: a stacked label sits mid-line when it fits the gap; when it doesn't, it goes
+// past the cards' sides with a leader back to the line's middle.
+test('stackSpot puts a too-wide stacked label off the line with a leader', () => {
+  const r = { x: 1, y: 0 }
+  const card = { hw: 66, hh: 23 }
+  const at = (x, y) => ({ x, y, ...card })
+  const lines = ['A3 · stuck · Athletics DC 15', 'A4 · stuck']
+  const fits = stackSpot({ x: 0, y: 0 }, { x: 400, y: 0 }, r, lines, at(-66, 0), at(466, 0))
+  assert.deepEqual([fits.x, fits.y, fits.leader], [200, 0, null])
+  const narrow = stackSpot({ x: 0, y: 0 }, { x: 45, y: 0 }, r, lines, at(-66, 0), at(111, 0))
+  assert.ok(narrow.y > card.hh && narrow.d.y > 0) // below the cards, growing away from them
+  assert.deepEqual(narrow.leader, { from: { x: 22.5, y: 0 }, to: { x: narrow.x, y: narrow.y } })
 })
