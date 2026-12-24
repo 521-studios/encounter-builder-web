@@ -433,6 +433,8 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 }
 .chapter-map .react-flow__controls-button svg { fill: currentColor; }
 .chapter-map .react-flow__controls-button:hover { background: color-mix(in srgb, var(--fg) 12%, var(--panel)); }
+/* s68l: on a phone the minimap covers a third of the map. */
+@media (max-width: 40rem) { .chapter-map .react-flow__minimap { display: none; } }
 
 /* Tabbed detail sections (chapter Config / Summary / Map). */
 /* 78uh: tabs wrap rather than scroll sideways, so none hides with no cue. */
