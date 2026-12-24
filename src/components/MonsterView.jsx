@@ -10,7 +10,7 @@ import {
 } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
-import { buildMonsterRef } from '../monsterRef.js'
+import { buildMonsterRef, labRefWithOverrides } from '../monsterRef.js'
 import { fromMonsterLab } from '../creatureHeader.js'
 import {
   OVERRIDES_TEMPLATE_NAME,
@@ -49,9 +49,9 @@ export default function MonsterView({ monster, onChange, disabled }) {
   const ref = monster.ref || {}
   const baseGameId = ref.base?.game_id || ref.game_id || ''
   // h1hn.35: a Monster Lab creature is drawn from its json. Its Mods are the Lab's
-  // ({kind, …}), which EB can't re-apply, and EB's templates and overrides would
-  // rewrite the ref without them, so EB offers neither (as for a custom creature):
-  // the Lab is where it changes.
+  // ({kind, …}), which EB can't re-apply, so EB offers no templates or stat tweaks:
+  // the Lab is where it changes. h1hn.36: identity overrides (pronouns, alignment,
+  // initiative note) are allowed, stored after the Lab's Mods and shown over its json.
   const lab = fromMonsterLab(ref)
 
   const [base, setBase] = useState(null)
@@ -83,7 +83,7 @@ export default function MonsterView({ monster, onChange, disabled }) {
     setError(null)
     setLayerError(null)
     seq.current++ // drop any apply still in flight for the previous creature
-    const ov = lab ? null : overridesOf(ref)
+    const ov = overridesOf(ref)
     setOverrides(ov)
     ovRef.current = ov
     ;(async () => {
@@ -112,7 +112,7 @@ export default function MonsterView({ monster, onChange, disabled }) {
         }
         if (!alive) return
         setStack(rebuilt)
-        const l = await applyOverrides(current, ov)
+        const l = lab ? null : await applyOverrides(current, ov)
         if (alive) setLayer(l)
       } catch (e) {
         if (alive) setError(errorMessage(e))
@@ -222,6 +222,11 @@ export default function MonsterView({ monster, onChange, disabled }) {
   }
 
   function onOverridesChange(next) {
+    if (lab) {
+      setOverrides(next)
+      onChange({ ...latest.current, ref: labRefWithOverrides(latest.current.ref || {}, next) })
+      return
+    }
     const tweaksChanged = tweaksKey(next) !== tweaksKey(ovRef.current)
     setOverrides(next)
     ovRef.current = next
@@ -256,8 +261,11 @@ export default function MonsterView({ monster, onChange, disabled }) {
           <InstanceOverrides overrides={overrides} unmatched={unmatchedTweaks(overrides, top)} onChange={onOverridesChange} />
         </>
       )}
-      {!disabled && baseGameId && lab && (
-        <p className="muted" data-testid="lab-templates-note">Templates for this creature are added in Monster Lab</p>
+      {!disabled && lab && (
+        <>
+          {baseGameId && <p className="muted" data-testid="lab-templates-note">Templates for this creature are added in Monster Lab</p>}
+          <InstanceOverrides overrides={overrides} tweaks={false} onChange={onOverridesChange} />
+        </>
       )}
       {layerError && <p className="error">Could not apply the overrides' tweaks: {layerError}</p>}
       {gear?.notes?.length > 0 && (

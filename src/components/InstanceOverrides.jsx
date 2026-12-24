@@ -8,7 +8,8 @@ import { emptyOverrides } from '../instanceOverrides.js'
 // ("Stealth +9") and stat tweaks ({stat, delta}), which MonsterView applies as the
 // last template layer so the stat block highlights them. Nothing is validated: a
 // tweak naming a stat the creature lacks is shown as changing nothing, not refused.
-export default function InstanceOverrides({ overrides, unmatched = [], onChange }) {
+// tweaks=false (a Monster Lab creature, h1hn.36): identity fields only.
+export default function InstanceOverrides({ overrides, unmatched = [], tweaks = true, onChange }) {
   const stored = overrides || {}
   const ov = { ...emptyOverrides(), ...stored, tweaks: Array.isArray(stored.tweaks) ? stored.tweaks : [] }
   const set = (fields) => onChange({ ...ov, ...fields })
@@ -27,7 +28,7 @@ export default function InstanceOverrides({ overrides, unmatched = [], onChange 
           onChange={(e) => set({ initiative: e.target.value })}
         />
       </div>
-      {ov.tweaks.map((t, i) => (
+      {tweaks && ov.tweaks.map((t, i) => (
         <div className="tweak" key={i}>
           <SkillInput aria-label={`tweak ${i + 1} stat`} placeholder="stat (skill, Perception, AC, Fort…)" value={t.stat} onChange={(v) => setTweak(i, { stat: v })} />
           <input
@@ -41,9 +42,11 @@ export default function InstanceOverrides({ overrides, unmatched = [], onChange 
           <RemoveButton label={`tweak ${i + 1}`} onRemove={() => set({ tweaks: ov.tweaks.filter((_, j) => j !== i) })} />
         </div>
       ))}
-      <button type="button" className="add-tweak" onClick={() => set({ tweaks: [...ov.tweaks, { stat: '', delta: '' }] })}>
-        + tweak
-      </button>
+      {tweaks && (
+        <button type="button" className="add-tweak" onClick={() => set({ tweaks: [...ov.tweaks, { stat: '', delta: '' }] })}>
+          + tweak
+        </button>
+      )}
     </fieldset>
   )
 }

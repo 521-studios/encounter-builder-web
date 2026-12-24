@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildMonsterRef } from './monsterRef.js'
+import { buildMonsterRef, labRefWithOverrides } from './monsterRef.js'
 
 test('an empty stack yields a pristine ref', () => {
   assert.deepEqual(buildMonsterRef('Monsters:1', []), { game_id: 'Monsters:1' })
@@ -37,4 +37,16 @@ test('instance overrides ride last, and an overrides-only ref snapshots the reso
   })
   // blank overrides with no templates go back to pristine
   assert.deepEqual(buildMonsterRef('Monsters:1', [], { pronouns: ' ', tweaks: [] }, { name: 'Goblin' }), { game_id: 'Monsters:1' })
+})
+
+// h1hn.36: a Lab creature keeps its Mods, base and json; only instance_overrides changes.
+test('labRefWithOverrides adds, replaces and drops only the identity overrides', () => {
+  const lab = { base: { game_id: 'g' }, modifications: [{ kind: 'template', id: '01L', v: 1, params: {} }], json: { name: 'Altered', lab: { id: 'c' } } }
+  const one = labRefWithOverrides(lab, { pronouns: 'she/her', alignment: '', initiative: '', tweaks: [{ stat: 'AC', delta: 2 }] })
+  assert.deepEqual(one, { ...lab, modifications: [...lab.modifications, { instance_overrides: { pronouns: 'she/her', alignment: '', initiative: '' } }] }, 'no stat tweaks on a Lab row')
+  const two = labRefWithOverrides(one, { pronouns: '', alignment: 'CE', initiative: 'Stealth +9' })
+  assert.deepEqual(two.modifications, [...lab.modifications, { instance_overrides: { pronouns: '', alignment: 'CE', initiative: 'Stealth +9' } }])
+  assert.deepEqual(labRefWithOverrides(two, { pronouns: '', alignment: '', initiative: '' }), lab, 'cleared: back to the Lab ref')
+  const scratch = { json: { name: 'Scratch', lab: { id: 'c' } } }
+  assert.deepEqual(labRefWithOverrides(scratch, { pronouns: '' }), scratch)
 })
