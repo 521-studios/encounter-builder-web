@@ -154,6 +154,39 @@ function unit(a, b) {
   return len ? { x: (b.x - a.x) / len, y: (b.y - a.y) / len } : { x: 1, y: 0 }
 }
 
+// quss: where a passage's two side captions go. Each caption hangs off a point just
+// past its own card edge (sb/tb), pushed outward along its end segment (su leaves the
+// source, tu enters the target), so it never slides under the card it belongs to.
+// When both can't fit end to end in the gap between the cards (a short edge), they
+// hang from the gap's middle on opposite sides of the line, past the cards' sides
+// (sc/tc carry the cards' half-extents), so neither lands on the other or on a card.
+// Each spot is {x, y, d}: the box's near edge sits at (x, y) and the box extends
+// toward d. Widths are estimated from the text (10px font, see .map-edge-label).
+const CAP_GAP = 6
+const capWidth = (s) => s.length * 6 + 8
+const CAP_H = 14
+export function captionSpots(sb, tb, su, tu, sText, tText, straight, sc = { hw: 0, hh: 0 }, tc = sc) {
+  const along = (u, w) => Math.abs(u.x) * w + Math.abs(u.y) * CAP_H
+  const gap = Math.hypot(tb.x - sb.x, tb.y - sb.y)
+  const crowded = straight && sText && tText && along(su, capWidth(sText)) + along(tu, capWidth(tText)) + 4 * CAP_GAP > gap
+  if (!crowded) {
+    const spot = (p, u) => ({ x: p.x + u.x * CAP_GAP, y: p.y + u.y * CAP_GAP, d: u })
+    return { s: spot(sb, su), t: spot(tb, { x: -tu.x, y: -tu.y }) }
+  }
+  const n = { x: -su.y, y: su.x }
+  const side = (c) => Math.abs(n.x) * c.hw + Math.abs(n.y) * c.hh // a card's reach off the line
+  const off = Math.max(side(sc), side(tc)) + CAP_GAP
+  const mid = { x: (sb.x + tb.x) / 2, y: (sb.y + tb.y) / 2 }
+  const spot = (k) => ({ x: mid.x + k * n.x * off, y: mid.y + k * n.y * off, d: { x: k * n.x, y: k * n.y } })
+  return { s: spot(1), t: spot(-1) }
+}
+
+// CSS transform that puts a caption's near edge at a spot (percentages are the box's own size).
+function capTransform({ x, y, d }) {
+  const m = Math.max(Math.abs(d.x), Math.abs(d.y)) || 1
+  return `translate(${-50 + (d.x / m) * 50}%, ${-50 + (d.y / m) * 50}%) translate(${x}px, ${y}px)`
+}
+
 // xc9v: touch has no double-click, so a long press (touch only) stands in for it on
 // passages and bends. `ref` holds the one pending press per edge, so a re-render
 // mid-press (a bend drag re-renders) can't orphan the timer. Moving a finger more
@@ -221,15 +254,11 @@ function PassageEdge({ id, source, target, data }) {
   const stroke = edgeStroke(data)
   const maskId = `dbl-${id.replace(/[^\w-]/g, '-')}`
   const ang = (Math.atan2(tb.y - last.y, tb.x - last.x) * 180) / Math.PI
-  // Push each label a bit off its own card, into the open gap along its end segment,
-  // so the node doesn't cover it.
-  const OFF = 40
   const su = unit(sc, first)
   const tu = unit(last, tc)
-  const sLabel = { x: sb.x + su.x * OFF, y: sb.y + su.y * OFF } // just past the source card
-  const tLabel = { x: tb.x - tu.x * OFF, y: tb.y - tu.y * OFF } // just past the target card
   const sText = sideText(data.sourceSecret, data.sourceLabel, data.sourceSkill, data.sourceDC, data.sourceKind)
   const tText = sideText(data.targetSecret, data.targetLabel, data.targetSkill, data.targetDC, data.targetKind)
+  const cap = captionSpots(sb, tb, su, tu, sText, tText, wps.length === 0, sc, tc)
   const mid = midPoint([sb, ...wps, tb])
   const onChange = data.onWaypointsChange
   const at = (e) => screenToFlowPosition({ x: e.clientX, y: e.clientY })
@@ -307,10 +336,10 @@ function PassageEdge({ id, source, target, data }) {
         ) : (
           <>
             {sText && (
-              <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${sLabel.x}px, ${sLabel.y}px)` }}>{sText}</div>
+              <div className="map-edge-label" style={{ transform: capTransform(cap.s) }}>{sText}</div>
             )}
             {tText && (
-              <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${tLabel.x}px, ${tLabel.y}px)` }}>{tText}</div>
+              <div className="map-edge-label" style={{ transform: capTransform(cap.t) }}>{tText}</div>
             )}
           </>
         )}

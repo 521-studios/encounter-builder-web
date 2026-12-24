@@ -1,7 +1,7 @@
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
-import ChapterMap, { imageTransform, longPress, LONG_PRESS_MS } from './ChapterMap.jsx'
+import ChapterMap, { imageTransform, longPress, LONG_PRESS_MS, captionSpots } from './ChapterMap.jsx'
 
 afterEach(() => cleanup())
 
@@ -141,4 +141,21 @@ test('longPress: a held touch fires once with its point; mouse, early lift, or a
   } finally {
     mock.timers.reset()
   }
+})
+
+// quss: side captions start clear of their own card, and a short edge puts them on
+// opposite sides of the line instead of on top of each other.
+test('captionSpots keeps captions off their cards and apart on a short edge', () => {
+  const r = { x: 1, y: 0 }
+  const long = captionSpots({ x: 0, y: 0 }, { x: 400, y: 0 }, r, r, 'stuck · Athletics DC 15', 'stuck', true)
+  assert.ok(long.s.x > 0 && long.s.d.x > 0 && long.s.d.y === 0) // hangs right of the source card
+  assert.ok(long.t.x < 400 && long.t.d.x < 0 && long.t.d.y === 0) // hangs left of the target card
+  const card = { hw: 66, hh: 23 }
+  const short = captionSpots({ x: 0, y: 0 }, { x: 60, y: 0 }, r, r, 'stuck · Athletics DC 15', 'stuck', true, card, card)
+  assert.ok(Math.sign(short.s.d.y) === -Math.sign(short.t.d.y) && short.s.d.y !== 0) // opposite sides
+  assert.ok(Math.abs(short.s.y) > card.hh && Math.abs(short.t.y) > card.hh) // past the cards' sides
+  const bent = captionSpots({ x: 0, y: 0 }, { x: 60, y: 0 }, r, r, 'stuck · Athletics DC 15', 'stuck', false)
+  assert.ok(bent.s.d.y === 0) // a bent passage's captions are on different segments
+  const one = captionSpots({ x: 0, y: 0 }, { x: 60, y: 0 }, r, r, '', 'stuck', true)
+  assert.ok(one.t.d.y === 0) // one caption never needs to dodge
 })
