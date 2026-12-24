@@ -157,29 +157,25 @@ function unit(a, b) {
 // quss: where a passage's two side captions go. Each caption hangs off a point just
 // past its own card edge (sb/tb), pushed outward along its end segment (su leaves the
 // source, tu enters the target), so it never slides under the card it belongs to.
-// When both can't fit end to end in the gap between the cards (a short edge), they
-// hang from the gap's middle on opposite sides of the line, past the cards' sides
-// (sc/tc carry the cards' half-extents), so neither lands on the other or on a card.
 // Each spot is {x, y, d}: the box's near edge sits at (x, y) and the box extends
-// toward d. Widths are estimated from the text (10px font, see .map-edge-label).
+// toward d. When both can't fit end to end in the gap between the cards (a short
+// edge), `stacked` is set: the edge draws one two-line label mid-line instead, each
+// line led by its room's code. Widths are estimated from the text (10px font, see
+// .map-edge-label).
 const CAP_GAP = 6
 const capWidth = (s) => s.length * 6 + 8
 const CAP_H = 14
-export function captionSpots(sb, tb, su, tu, sText, tText, straight, sc = { hw: 0, hh: 0 }, tc = sc) {
+export function captionSpots(sb, tb, su, tu, sText, tText, straight) {
   const along = (u, w) => Math.abs(u.x) * w + Math.abs(u.y) * CAP_H
   const gap = Math.hypot(tb.x - sb.x, tb.y - sb.y)
-  const crowded = straight && sText && tText && along(su, capWidth(sText)) + along(tu, capWidth(tText)) + 4 * CAP_GAP > gap
-  if (!crowded) {
-    const spot = (p, u) => ({ x: p.x + u.x * CAP_GAP, y: p.y + u.y * CAP_GAP, d: u })
-    return { s: spot(sb, su), t: spot(tb, { x: -tu.x, y: -tu.y }) }
-  }
-  const n = { x: -su.y, y: su.x }
-  const side = (c) => Math.abs(n.x) * c.hw + Math.abs(n.y) * c.hh // a card's reach off the line
-  const off = Math.max(side(sc), side(tc)) + CAP_GAP
-  const mid = { x: (sb.x + tb.x) / 2, y: (sb.y + tb.y) / 2 }
-  const spot = (k) => ({ x: mid.x + k * n.x * off, y: mid.y + k * n.y * off, d: { x: k * n.x, y: k * n.y } })
-  return { s: spot(1), t: spot(-1) }
+  const stacked = !!(straight && sText && tText && along(su, capWidth(sText)) + along(tu, capWidth(tText)) + 4 * CAP_GAP > gap)
+  const spot = (p, u) => ({ x: p.x + u.x * CAP_GAP, y: p.y + u.y * CAP_GAP, d: u })
+  return { stacked, s: spot(sb, su), t: spot(tb, { x: -tu.x, y: -tu.y }) }
 }
+
+// A room's map code: the name's first word when it has a digit ("A3 Closet" -> "A3"),
+// else the whole name.
+export const roomCode = (name = '') => name.match(/^\S*\d\S*/)?.[0] || name
 
 // CSS transform that puts a caption's near edge at a spot (percentages are the box's own size).
 function capTransform({ x, y, d }) {
@@ -258,7 +254,7 @@ function PassageEdge({ id, source, target, data }) {
   const tu = unit(last, tc)
   const sText = sideText(data.sourceSecret, data.sourceLabel, data.sourceSkill, data.sourceDC, data.sourceKind)
   const tText = sideText(data.targetSecret, data.targetLabel, data.targetSkill, data.targetDC, data.targetKind)
-  const cap = captionSpots(sb, tb, su, tu, sText, tText, wps.length === 0, sc, tc)
+  const cap = captionSpots(sb, tb, su, tu, sText, tText, wps.length === 0)
   const mid = midPoint([sb, ...wps, tb])
   const onChange = data.onWaypointsChange
   const at = (e) => screenToFlowPosition({ x: e.clientX, y: e.clientY })
@@ -333,6 +329,12 @@ function PassageEdge({ id, source, target, data }) {
         {/* Both sides say the same (a teleporter set on both ends): once, mid-line. */}
         {sText && sText === tText ? (
           <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)` }}>{sText}</div>
+        ) : cap.stacked ? (
+          // Too short for one caption per end: one label mid-line, a line per room.
+          <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)` }}>
+            <div>{roomCode(s.data?.name)} · {sText}</div>
+            <div>{roomCode(t.data?.name)} · {tText}</div>
+          </div>
         ) : (
           <>
             {sText && (
