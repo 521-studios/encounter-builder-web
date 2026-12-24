@@ -933,15 +933,19 @@ button.chapter-name:hover { color: var(--gold); }
   margin-left: auto;
   margin-right: auto;
 }
+/* bc0v: the page carries the one shadow; rows inside it are plain white. */
+.print-sheet .print-page {
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
+}
 .print-sheet .print-head,
 .print-sheet .print-section,
 .print-sheet .treasure-budget {
   background: #fff;
   padding: 0.1rem 1.5rem;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
 }
 .print-sheet .print-head { padding-top: 1.25rem; padding-bottom: 0.5rem; }
-.print-sheet .print-section { padding-top: 0.75rem; padding-bottom: 0.75rem; margin-top: 2px; }
+.print-sheet .print-section { padding-top: 0.75rem; padding-bottom: 0.75rem; }
 
 .print-toolbar {
   position: sticky;
@@ -1061,12 +1065,11 @@ button.chapter-name:hover { color: var(--gold); }
 /* i0kl: every other row of the page (creature/hazard/affliction entries, pools,
    treasure, coin, XP, images, rewards) is on the white page too, not on the grey
    ground. Vertical margins become padding so no grey shows between rows. */
-.print-sheet > :not(.print-toolbar, .print-head, .print-section, .treasure-budget) {
+.print-page > :not(.print-head, .print-section, .treasure-budget) {
   background: #fff;
   padding: 0.3rem 1.5rem;
   margin-top: 0;
   margin-bottom: 0;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
 }
 
 @media print {
@@ -1084,10 +1087,11 @@ button.chapter-name:hover { color: var(--gold); }
     padding: 0;
     color: #000;
   }
+  .print-sheet .print-page { box-shadow: none; }
   .print-sheet .print-head,
   .print-sheet .print-section,
   .print-sheet .treasure-budget,
-  .print-sheet > :not(.print-toolbar, .print-head, .print-section, .treasure-budget) { box-shadow: none; padding-left: 0; padding-right: 0; }
+  .print-page > :not(.print-head, .print-section, .treasure-budget) { padding-left: 0; padding-right: 0; }
   .print-sheet > *:not(.print-toolbar) { max-width: none; }
   @page { margin: 0.6in; }
 }
