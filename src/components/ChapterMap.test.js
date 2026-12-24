@@ -179,3 +179,18 @@ test('stackSpot puts a too-wide stacked label off the line with a leader', () =>
   assert.ok(narrow.y > card.hh && narrow.d.y > 0) // below the cards, growing away from them
   assert.deepEqual(narrow.leader, { from: { x: 22.5, y: 0 }, to: { x: narrow.x, y: narrow.y } })
 })
+
+// 33kj: a stacked label that clears both cards but covers nearly the whole line (and
+// a one-way arrowhead) goes off the line too, so the GM can see the passage's way.
+test('stackSpot moves a label off the line when too little of the line shows', () => {
+  const card = { hw: 66, hh: 23 }
+  const lines = ['A6 · one-way', 'A5 · locked · Thievery DC 20']
+  const d = { x: 0.6, y: 0.8 } // a steep diagonal
+  const sb = { x: 0, y: 0 }
+  const tb = { x: 30, y: 40 } // 50px of line, nearly all under a 28px-tall label
+  const far = [{ x: -1000, y: -1000, ...card }, { x: 1000, y: 1000, ...card }] // cards never in the way: only the line decides
+  const spot = stackSpot(sb, tb, d, lines, ...far)
+  assert.ok(spot.leader) // off the line, with a leader
+  const long = stackSpot(sb, { x: 300, y: 400 }, d, lines, ...far)
+  assert.equal(long.leader, null) // plenty of line shows: stays on it
+})
