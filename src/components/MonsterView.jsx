@@ -11,6 +11,7 @@ import {
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
 import { buildMonsterRef } from '../monsterRef.js'
+import { fromMonsterLab } from '../creatureHeader.js'
 import {
   OVERRIDES_TEMPLATE_NAME,
   overridesOf,
@@ -47,6 +48,11 @@ async function applyOverrides(creature, ov) {
 export default function MonsterView({ monster, onChange, disabled }) {
   const ref = monster.ref || {}
   const baseGameId = ref.base?.game_id || ref.game_id || ''
+  // h1hn.35: a Monster Lab creature is drawn from its json. Its Mods are the Lab's
+  // ({kind, …}), which EB can't re-apply, and EB's templates and overrides would
+  // rewrite the ref without them, so EB offers neither (as for a custom creature):
+  // the Lab is where it changes.
+  const lab = fromMonsterLab(ref)
 
   const [base, setBase] = useState(null)
   const [stack, setStack] = useState([]) // [{ template:{game_id,name}, patches, creature, templateData }]
@@ -77,19 +83,19 @@ export default function MonsterView({ monster, onChange, disabled }) {
     setError(null)
     setLayerError(null)
     seq.current++ // drop any apply still in flight for the previous creature
-    const ov = overridesOf(ref)
+    const ov = lab ? null : overridesOf(ref)
     setOverrides(ov)
     ovRef.current = ov
     ;(async () => {
       try {
         // jxr8: a custom creature has no catalog id; its stat block is ref.json.
-        const b = baseGameId ? await pfsrd2.entryFull(baseGameId) : ref.json
+        const b = baseGameId && !lab ? await pfsrd2.entryFull(baseGameId) : ref.json
         if (!b) throw new Error('no stat block')
         if (!alive) return
         setBase(b)
         let current = b
         const rebuilt = []
-        for (const m of templateMods(ref)) {
+        for (const m of lab ? [] : templateMods(ref)) {
           const applied = await applyTemplate({
             post: pfsrd2.applyTemplatePost,
             get: pfsrd2.templatesGet,
@@ -116,7 +122,7 @@ export default function MonsterView({ monster, onChange, disabled }) {
       alive = false
     }
     // Rebuild only when the BASE creature changes, not on our own ref writes.
-  }, [baseGameId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [baseGameId, lab ? ref.json : null]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const top = stack.length ? stack[stack.length - 1].creature : base
   const current = layer?.creature || top
@@ -237,7 +243,7 @@ export default function MonsterView({ monster, onChange, disabled }) {
   return (
     <div className="monster-view">
       {/* Templates and overrides rebuild the ref from a catalog base, which a custom creature lacks. */}
-      {!disabled && baseGameId && (
+      {!disabled && baseGameId && !lab && (
         <>
           <TemplatePicker
             templates={templates}
@@ -249,6 +255,9 @@ export default function MonsterView({ monster, onChange, disabled }) {
           />
           <InstanceOverrides overrides={overrides} unmatched={unmatchedTweaks(overrides, top)} onChange={onOverridesChange} />
         </>
+      )}
+      {!disabled && baseGameId && lab && (
+        <p className="muted" data-testid="lab-templates-note">Templates for this creature are added in Monster Lab</p>
       )}
       {layerError && <p className="error">Could not apply the overrides' tweaks: {layerError}</p>}
       {gear?.notes?.length > 0 && (
