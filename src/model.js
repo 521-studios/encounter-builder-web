@@ -503,12 +503,13 @@ export function challengesInput(enc) {
 // after a pool item (until the next pool) belong to it, so there is no per-line pool id.
 export const CONTENT_SECTIONS = [
   { label: 'Text', types: ['markdown', 'box_text', 'image'] },
-  { label: 'Challenges', types: ['monster', 'hazard', 'affliction', 'skill_check', 'subsystem', 'resolution'] }, // subsystem: gql1.6
+  { label: 'Challenges', types: ['monster', 'hazard', 'affliction', 'skill_check', 'object', 'subsystem', 'resolution'] }, // subsystem: gql1.6; object: 28se
   { label: 'Rewards', types: ['pool', 'treasure', 'coin', 'xp_award', 'reward'] },
   { label: 'Investigation', types: ['clue'] }, // gql1.10
   { label: 'Tables', types: ['table'] }, // gql1.5
 ]
 export const CONTENT_TYPE_LABELS = {
+  object: 'Object (AC, Hardness, HP)',
   clue: 'Clue',
   table: 'Rollable table',
   subsystem: 'Subsystem (chase, VP, influence…)',
@@ -525,6 +526,21 @@ export const CONTENT_TYPE_LABELS = {
   xp_award: 'XP award',
   reward: 'Reward',
   resolution: 'Resolution',
+}
+
+// 28se: an object row's stats, in the book's order; 0 is unset.
+export const OBJECT_STATS = [
+  ['ac', 'AC', 'Armor Class'],
+  ['hardness', 'Hardness', 'Hardness'],
+  ['hp', 'HP', 'Hit Points'],
+  ['bt', 'BT', 'Broken Threshold'],
+]
+// The book's stat line: "AC 10; Hardness 2, HP 3 (BT 1)". Unset stats drop out.
+export function objectStatLine(o = {}) {
+  const ac = o.ac > 0 ? `AC ${o.ac}` : ''
+  const hp = o.hp > 0 ? `HP ${o.hp}${o.bt > 0 ? ` (BT ${o.bt})` : ''}` : o.bt > 0 ? `BT ${o.bt}` : ''
+  const durab = [o.hardness > 0 ? `Hardness ${o.hardness}` : '', hp].filter(Boolean).join(', ')
+  return [ac, durab].filter(Boolean).join('; ')
 }
 
 export function emptyContentItem(type) {
@@ -555,6 +571,8 @@ export function emptyContentItem(type) {
       return { id, type, resolution: { name: '', note: '', replaces_combat_xp: false } }
     case 'clue': // gql1.10
       return { id, type, clue: { name: '', text: '' } }
+    case 'object': // 28se
+      return { id, type, object: { name: '', text: '' } }
     case 'table': // gql1.5
       return { id, type, table: { name: '', die: 'd6', rows: [{ min: 1, max: 1, text: '' }] } }
     case 'subsystem': // gql1.6
@@ -704,6 +722,12 @@ export function contentInput(enc) {
       case 'resolution': {
         const r = c.resolution || {}
         out.push({ id: c.id, type: c.type, resolution: { name: (r.name || '').trim(), note: (r.note || '').trim(), ...(r.replaces_combat_xp ? { replaces_combat_xp: true } : {}) } })
+        break
+      }
+      case 'object': {
+        const o = c.object || {}
+        const stats = Object.fromEntries(OBJECT_STATS.map(([k]) => [k, Math.max(0, Math.round(Number(o[k]) || 0))]).filter(([, v]) => v > 0))
+        out.push({ id: c.id, type: c.type, object: { name: (o.name || '').trim(), ...stats, ...(o.text?.trim() ? { text: o.text.trim() } : {}) } })
         break
       }
       case 'clue': {

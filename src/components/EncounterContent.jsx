@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant, REWARD_TYPES, FOUGHT } from '../model.js'
 import { RowVariants, TagChips } from './Variants.jsx'
 import { ResolutionEditor } from './Resolutions.jsx'
+import { ObjectEditor } from './Objects.jsx'
 import { ClueEditor, ClueCard } from './Clues.jsx'
 import { TableEditor, TableCard } from './Tables.jsx'
 import { SubsystemEditor, SubsystemCard } from './Subsystems.jsx'
@@ -178,6 +179,8 @@ export default function EncounterContent({
         return <RewardEditor reward={c.reward} disabled={released} siblings={siblings} onOpenEncounter={onOpenEncounter} onChange={(r) => onSetItem(c.id, { reward: r })} onRemove={() => onRemove(c.id)} />
       case 'resolution':
         return <ResolutionEditor resolution={c.resolution} disabled={released} onChange={(resolution) => onSetItem(c.id, { resolution })} onRemove={() => onRemove(c.id)} />
+      case 'object':
+        return <ObjectEditor object={c.object} disabled={released} onChange={(object) => onSetItem(c.id, { object })} onRemove={() => onRemove(c.id)} />
       case 'clue':
         if (play) return <ClueCard clue={c.clue} siblings={siblings} selfId={selfId} found={found.includes(c.id)} disabled={released} onFound={(on) => onFound(on ? [...found, c.id] : found.filter((x) => x !== c.id))} />
         return <ClueEditor clue={c.clue} siblings={siblings} chapters={chapters} chapterId={chapterId} selfId={selfId} disabled={released} onChange={(clue) => onSetItem(c.id, { clue })} onRemove={() => onRemove(c.id)} />
