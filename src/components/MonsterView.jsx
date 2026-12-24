@@ -21,6 +21,7 @@ import {
   unmatchedTweaks,
 } from '../instanceOverrides.js'
 import InstanceOverrides from './InstanceOverrides.jsx'
+import OtherEditionDialog from './OtherEditionDialog.jsx'
 import { baseLink, cascade, loadGearDocs } from '../gearCascade.js'
 
 // Apply the overrides' tweaks over `creature` as an inline template (the last layer).
@@ -45,7 +46,8 @@ async function applyOverrides(creature, ov) {
 // Instance overrides (hzg8) always sit on top of the stack: their tweaks are
 // re-applied whenever the stack below them changes.
 // (Selections/SelectionsPanel are deferred per the v2 design's open decision 2.)
-export default function MonsterView({ monster, onChange, disabled }) {
+// `print`: on the print sheet, where a link to the other edition can't be followed.
+export default function MonsterView({ monster, onChange, disabled, print }) {
   const ref = monster.ref || {}
   const baseGameId = ref.base?.game_id || ref.game_id || ''
   // h1hn.35: a Monster Lab creature is drawn from its json. Its Mods are the Lab's
@@ -61,6 +63,7 @@ export default function MonsterView({ monster, onChange, disabled }) {
   const [templates, setTemplates] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [otherEdition, setOtherEdition] = useState(null) // "Monsters:3204", while its block is open
   const [layerError, setLayerError] = useState(null) // an overrides apply failed: shown inline, view kept
   // The latest monster prop, overrides and overrides-apply sequence, for writes that
   // land after an await (a stale apply must not persist old overrides or an old stack).
@@ -280,10 +283,11 @@ export default function MonsterView({ monster, onChange, disabled }) {
           data={nick ? { ...shown, name: nick } : shown}
           patches={groups?.length ? groups : null}
           appliedTemplates={appliedTemplates(stack)}
-          onRoll={() => {}}
+          onLoadMonster={print ? undefined : setOtherEdition}
           imageBaseUrl="/api/pfsrd2/images"
         />
       </div>
+      {otherEdition && <OtherEditionDialog id={otherEdition} onOpen={setOtherEdition} onClose={() => setOtherEdition(null)} />}
     </div>
   )
 }

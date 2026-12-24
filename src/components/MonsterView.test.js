@@ -61,14 +61,40 @@ test('a Monster Lab creature takes identity overrides, kept after its Mods', asy
   assert.deepEqual(ref.base, { game_id: 'hunter' })
 })
 
-// kdv8: the library draws "→ Remastered" as a button when it has a handler. EB has
-// nowhere to take it, so it passes none and the block (and its print) leaves it out.
-test('the stat block offers no link to the other edition', async () => {
+// kdv8: "→ Remastered" opens that edition's block to read, which links back; the row's
+// own ref is untouched. The print sheet leaves the link out.
+test("the other edition's link opens its stat block, and print has no link", async () => {
   setTokenProvider(async () => 't')
-  globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => '{"results":[],"total":0}', json: async () => ({ results: [], total: 0 }) })
   const fixture = JSON.parse(readFileSync(new URL('../../test/fixtures/boggard-hunter-lab.json', import.meta.url)))
-  const json = { ...fixture, edition: 'legacy', alternate_link: { type: 'alternate_link', 'game-obj': 'Monsters', aonid: 3204, alternate_type: 'remastered' } }
-  const { container } = render(<MonsterView monster={{ ref: { json }, count: 1, loadout: [] }} onChange={() => {}} />)
-  await waitFor(() => assert.match(container.textContent, /\(Legacy\)/))
-  assert.doesNotMatch(container.textContent, /→ Remastered/)
+  const link = (aonid, alternate_type) => ({ type: 'alternate_link', 'game-obj': 'Monsters', aonid, alternate_type })
+  const json = { ...fixture, edition: 'legacy', alternate_link: link(3204, 'remastered') }
+  const other = { ...fixture, name: 'Remastered Hunter', edition: 'remastered', alternate_link: link(383, 'legacy') }
+  const asked = []
+  globalThis.fetch = async (url) => {
+    const full = /entries\/(.*)\/full/.exec(url)
+    if (full) asked.push(full[1])
+    const body = full ? (full[1] === 'Monsters:3204' ? other : { ...json, name: 'Legacy Hunter' }) : { results: [], total: 0 }
+    return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(body), json: async () => body }
+  }
+  const proto = window.HTMLDialogElement.prototype
+  proto.showModal ??= function () { this.open = true }
+  proto.close ??= function () { this.open = false; this.dispatchEvent(new window.Event('close')) }
+  const changes = []
+  const monster = { ref: { json }, count: 1, loadout: [] }
+  const { container, unmount } = render(<MonsterView monster={monster} onChange={(m) => changes.push(m)} />)
+  fireEvent.click(await screen.findByText(/→ Remastered/))
+  const dialog = container.querySelector('dialog')
+  await waitFor(() => assert.match(dialog.textContent, /Remastered Hunter/))
+  fireEvent.click(screen.getByText(/→ Legacy/))
+  await waitFor(() => assert.match(dialog.textContent, /Legacy Hunter/))
+  assert.deepEqual(asked, ['Monsters:3204', 'Monsters:383'])
+  fireEvent.click(screen.getByText('Close'))
+  await waitFor(() => assert.equal(container.querySelector('dialog'), null))
+  assert.deepEqual(changes, [])
+  // 47sn: EB doesn't roll, so no number is a button.
+  assert.equal(container.querySelector('.Monster__roll'), null)
+  unmount()
+  const printed = render(<MonsterView monster={monster} onChange={() => {}} disabled print />)
+  await waitFor(() => assert.match(printed.container.textContent, /\(Legacy\)/))
+  assert.doesNotMatch(printed.container.textContent, /→/)
 })
