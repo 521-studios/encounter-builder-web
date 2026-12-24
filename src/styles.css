@@ -805,7 +805,9 @@ button.chapter-name:hover { color: var(--gold); }
 
 /* Treasure line: library ItemSearch to pick, ItemCard to preview (masked-aware). */
 .treasure-line-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.6rem 0.7rem; }
-.treasure-controls { flex-wrap: wrap; }
+.treasure-controls { flex-wrap: wrap; column-gap: 1rem; }
+.treasure-controls .check { white-space: nowrap; }
+.treasure-controls .check select { min-width: 0; }
 .itemcard { min-width: 0; max-width: 100%; }
 .Monster__traits { flex-wrap: wrap; } /* pzsb: the library's trait row doesn't wrap */
 /* Prompt shown until a versioned item has a version locked in. */
