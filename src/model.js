@@ -530,10 +530,10 @@ export const CONTENT_TYPE_LABELS = {
 
 // 28se: an object row's stats, in the book's order; 0 is unset.
 export const OBJECT_STATS = [
-  ['ac', 'AC'],
-  ['hardness', 'Hardness'],
-  ['hp', 'HP'],
-  ['bt', 'BT'],
+  ['ac', 'AC', 'Armor Class'],
+  ['hardness', 'Hardness', 'Hardness'],
+  ['hp', 'HP', 'Hit Points'],
+  ['bt', 'BT', 'Broken Threshold'],
 ]
 // The book's stat line: "AC 10; Hardness 2, HP 3 (BT 1)". Unset stats drop out.
 export function objectStatLine(o = {}) {

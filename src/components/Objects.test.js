@@ -27,4 +27,6 @@ test('28se ObjectEditor edits name and a stat', () => {
   assert.equal(last.name, 'Throne')
   fireEvent.change(screen.getByLabelText('object Hardness'), { target: { value: '2' } })
   assert.equal(last.hardness, 2)
+  fireEvent.change(screen.getByLabelText('object Broken Threshold'), { target: { value: '6' } }) // full name, not bare "BT"
+  assert.equal(last.bt, 6)
 })

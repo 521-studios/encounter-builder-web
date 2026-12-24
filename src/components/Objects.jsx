@@ -11,10 +11,10 @@ export function ObjectEditor({ object = {}, disabled, onChange, onRemove }) {
       <span className="content-item-label">Object</span>
       <input aria-label="object name" placeholder="e.g. Throne, portcullis, strongbox" value={object.name || ''} disabled={disabled} onChange={(e) => set({ name: e.target.value })} />
       <div className="object-stats">
-        {OBJECT_STATS.map(([k, label]) => (
-          <label key={k}>
+        {OBJECT_STATS.map(([k, label, long]) => (
+          <label key={k} title={long}>
             {label}
-            <input type="number" min="0" aria-label={`object ${label}`} value={object[k] || ''} disabled={disabled} onChange={(e) => set({ [k]: Number(e.target.value) || 0 })} />
+            <input type="number" min="0" aria-label={`object ${long}`} value={object[k] || ''} disabled={disabled} onChange={(e) => set({ [k]: Number(e.target.value) || 0 })} />
           </label>
         ))}
       </div>
