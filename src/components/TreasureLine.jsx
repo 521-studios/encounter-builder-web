@@ -13,6 +13,9 @@ import RemoveButton from './RemoveButton.jsx'
 // one carrying it (from_creature), so it moves only if that creature is killed.
 // play=false (a module: authored content only) hides the post-encounter state, which
 // is a run's play state and a module would drop.
+// zvo4: what the sale class means at sale, in plain words.
+const SALE_LABEL = { normal: 'half (item)', pure_treasure: 'full value (gem, art, coin)' }
+
 export default function TreasureLine({ treasure, creatures, play = true, disabled, onChange, onRemove }) {
   const searchItems = useEditionSearch(pfsrd2.suggestItems) // fe1z/wf91: the module's edition first
   const set = (fields) => onChange({ ...treasure, ...fields })
@@ -23,14 +26,10 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
 
   const controls = (
     <div className="line treasure-controls">
-      <input
-        type="number"
-        min="1"
-        aria-label="qty"
-        value={treasure.qty}
-        disabled={disabled}
-        onChange={(e) => set({ qty: Number(e.target.value) })}
-      />
+      <label className="check">
+        Qty
+        <input type="number" min="1" value={treasure.qty} disabled={disabled} onChange={(e) => set({ qty: Number(e.target.value) })} />
+      </label>
       <label className="check">
         <input
           type="checkbox"
@@ -59,16 +58,14 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
           />
         </>
       )}
-      <select
-        aria-label="sale class"
-        value={treasure.sale_class}
-        disabled={disabled}
-        onChange={(e) => set({ sale_class: e.target.value })}
-      >
-        {SALE_CLASSES.map((s) => (
-          <option key={s} value={s}>{s}</option>
-        ))}
-      </select>
+      <label className="check">
+        Sells at
+        <select value={treasure.sale_class} disabled={disabled} onChange={(e) => set({ sale_class: e.target.value })}>
+          {SALE_CLASSES.map((s) => (
+            <option key={s} value={s}>{SALE_LABEL[s] || s}</option>
+          ))}
+        </select>
+      </label>
       {play && (
         <select
           aria-label="state"

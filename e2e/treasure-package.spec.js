@@ -18,7 +18,7 @@ test('treasure package: partial qty + excluded coin, then release', async ({ pag
     await expect(result).toBeVisible()
     await result.click()
     const itemName = (await page.locator('.treasure-line-wrap .itemcard .Monster__name').innerText()).trim()
-    await page.getByLabel('qty', { exact: true }).fill('3')
+    await page.getByLabel('Qty', { exact: true }).fill('3')
     await addContent(page, 'Coin')
     await page.locator('.content-coin').getByLabel('gp', { exact: true }).fill('7')
 

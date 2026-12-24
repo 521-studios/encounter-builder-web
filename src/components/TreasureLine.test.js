@@ -29,3 +29,14 @@ test('TreasureLine: no from select in a room without monsters', () => {
   render(<TreasureLine treasure={custom} creatures={[]} onChange={() => {}} onRemove={() => {}} />)
   assert.equal(screen.queryByLabelText('from'), null)
 })
+
+test('TreasureLine: qty and sale class have visible labels and plain options (zvo4)', () => {
+  let last
+  render(<TreasureLine treasure={{ ...custom, sale_class: 'normal' }} creatures={[]} onChange={(t) => (last = t)} onRemove={() => {}} />)
+  const sells = screen.getByLabelText('Sells at')
+  assert.deepEqual([...sells.options].map((o) => [o.value, o.textContent]), [['normal', 'half (item)'], ['pure_treasure', 'full value (gem, art, coin)']])
+  fireEvent.change(sells, { target: { value: 'pure_treasure' } })
+  assert.equal(last.sale_class, 'pure_treasure')
+  fireEvent.change(screen.getByLabelText('Qty'), { target: { value: '3' } })
+  assert.equal(last.qty, 3)
+})
