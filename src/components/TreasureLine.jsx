@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ItemSearch } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
 import { SALE_CLASSES, TREASURE_STATES, gameIdOf, customTreasureRef, isCustomTreasure, gpToCp, cpToGp } from '../model.js'
@@ -18,6 +19,10 @@ const SALE_LABEL = { normal: 'half (item)', pure_treasure: 'full value (gem, art
 
 export default function TreasureLine({ treasure, creatures, play = true, disabled, onChange, onRemove }) {
   const searchItems = useEditionSearch(pfsrd2.suggestItems) // fe1z/wf91: the module's edition first
+  // On a phone the picker's level, category and trait filters fold behind
+  // "Filters (n)", as on the display site (fm8k); desktop CSS hides the toggle.
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [filterCount, setFilterCount] = useState(0)
   const set = (fields) => onChange({ ...treasure, ...fields })
   const gameId = gameIdOf(treasure) // pristine game_id, or a templated ref's base.game_id
   const custom = isCustomTreasure(treasure) // freeform item (name + gp), not in the catalog
@@ -182,8 +187,17 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
           <span className="picked grow muted">— no item</span>
         ) : (
           <>
-            <div className="item-search grow">
+            <div className={`item-search grow${filtersOpen ? ' filters-open' : ''}`}>
+              <button
+                type="button"
+                className={`filters-toggle${filterCount ? ' is-set' : ''}`}
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((o) => !o)}
+              >
+                Filters{filterCount ? ` (${filterCount})` : ''} {filtersOpen ? '▴' : '▾'}
+              </button>
               <ItemSearch
+                onFilterCount={setFilterCount}
                 search={searchItems}
                 suggestTraits={pfsrd2.suggestItemTraits}
                 loadFacets={pfsrd2.loadItemFacets}

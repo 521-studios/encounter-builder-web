@@ -594,14 +594,21 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .line .grow { flex: 1; min-width: 10rem; }
-/* qe3d: the search box comes first, its results drop right under it, and the level/
-   category/trait filters follow (the library renders them first). The × on an
-   unpicked search row sits at the row's top, not centred on the open results. */
-.ItemSearch, .CreatureSearch { display: flex; flex-direction: column; }
-.ItemSearch__input, .ItemSearch__results, .ItemSearch__status,
-.CreatureSearch__input, .CreatureSearch__results, .CreatureSearch__status { order: -1; }
+/* The library renders search box, filters, results in that order (l3lt), the same
+   order as every other site, so EB no longer reorders them. The × on an unpicked
+   search row sits at the row's top, not centred on the open results. */
 .ItemSearch__input, .CreatureSearch__input { margin-bottom: 6px; }
 .ItemSearch__filters, .CreatureSearch__filters { margin-bottom: 0; }
+/* The treasure picker's filters fold behind a toggle on a phone (TreasureLine). */
+.item-search .filters-toggle { display: none; }
+@media (max-width: 40rem) {
+  .item-search .filters-toggle {
+    display: block; min-height: 44px; margin-bottom: 6px; padding: 0 0.8rem;
+    background: none; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--muted);
+  }
+  .item-search.filters-open .filters-toggle, .item-search .filters-toggle.is-set { border-color: var(--accent); color: var(--accent); }
+  .item-search:not(.filters-open) .ItemSearch__filters { display: none; }
+}
 /* uiof: the filters and "or write your own" start where the result rows' text does
    (the library's rows pad 12px), not at the picker's edge. */
 .ItemSearch__filters, .CreatureSearch__filters, button.link.write-own { padding-left: 12px; }
