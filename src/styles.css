@@ -452,6 +452,22 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 }
 .tab:hover { color: inherit; }
 .tab--active { color: inherit; border-bottom-color: var(--accent); font-weight: 600; }
+/* h1hn.37: the Lab picker's inner My creatures / Community row is a sub-choice of the
+   outer Published / Monster Lab bar (which reuses the lib's filled tab), so it takes
+   the underline look above instead of a second orange bar. */
+.LabCreatureSearch .LabCreatureSearch__tabs { gap: 0.25rem; border-bottom: 1px solid var(--border); }
+.LabCreatureSearch .LabCreatureSearch__tab {
+  flex: 0 0 auto;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1px;
+  padding: 0.4rem 0.9rem;
+  color: var(--muted);
+}
+.LabCreatureSearch .LabCreatureSearch__tab:hover { color: inherit; }
+.LabCreatureSearch .LabCreatureSearch__tab[aria-pressed="true"] { background: none; color: inherit; border-bottom-color: var(--accent); font-weight: 600; }
 
 /* Encounter editor: the tabs share their row with the Release control, pinned far right.
    The tabs grow so their baseline underline spans the row; the release group aligns to
