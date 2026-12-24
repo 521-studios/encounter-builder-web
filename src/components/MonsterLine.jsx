@@ -163,8 +163,7 @@ function MonsterPicker({ onPick }) {
         />
       ) : (
         <>
-          {/* Community stays off until the Lab shares creatures (h1hn.20.4). */}
-          <LabCreatureSearch search={monsterLab.search} signedIn={!isAnon()} levelFilter onSelect={pickLab} autoFocus />
+          <LabCreatureSearch search={monsterLab.search} signedIn={!isAnon()} community levelFilter onSelect={pickLab} autoFocus />
           {labState && (
             <div className="muted" role={labState === 'loading' ? 'status' : 'alert'} data-testid="lab-pick-state">
               {labState === 'loading' ? 'Loading…' : labState}
