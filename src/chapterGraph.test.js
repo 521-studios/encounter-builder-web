@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildChapterGraph, layerLayout, connectedComponents, shelfPack, pairKey, boundaryPoint, sideText, seedPositions, storedWaypoints, insertWaypoint, withBends, reseedBends, reseedNodes, layoutSnapshot } from './chapterGraph.js'
+import { buildChapterGraph, layerLayout, connectedComponents, shelfPack, pairKey, boundaryPoint, sideText, edgeStroke, midPoint, seedPositions, storedWaypoints, insertWaypoint, withBends, reseedBends, reseedNodes, layoutSnapshot } from './chapterGraph.js'
 
 test('reseedBends: saved layout until edited; after an edit a removed bend stays removed', () => {
   const saved = { 'p:1|2': [{ x: 1, y: 1 }], 'p:2|3': [{ x: 2, y: 2 }] }
@@ -158,12 +158,16 @@ test('seedPositions: a saved position wins; a room added since the save auto-pla
   })
 })
 
-test('sideText: composes 🔒 / label / skill check for an edge caption', () => {
-  assert.equal(sideText(true, 'hidden panel', 'Perception', 18), '🔒 hidden panel · Perception DC 18')
+test('sideText: words in a fixed order, secret · kind · label · skill check', () => {
+  assert.equal(sideText(true, 'hidden panel', 'Perception', 18), 'secret · hidden panel · Perception DC 18')
+  assert.equal(sideText(true, '', 'Thievery', 20, 'locked'), 'secret · locked · Thievery DC 20')
+  assert.equal(sideText(false, 'down to level 2', '', 0, 'stairs'), 'stairs · down to level 2')
+  assert.equal(sideText(false, '', '', 0, 'one_way'), 'one-way')
+  assert.equal(sideText(false, 'arch', '', 0, ''), 'arch') // open way adds no word
   assert.equal(sideText(false, 'north door', '', 0), 'north door') // label only
   assert.equal(sideText(false, '', 'Athletics', 15), 'Athletics DC 15') // check, no label
   assert.equal(sideText(false, '', '', 15), 'DC 15') // DC without a skill
-  assert.equal(sideText(true, '', '', 0), '🔒') // secret with nothing else
+  assert.equal(sideText(true, '', '', 0), 'secret') // secret with nothing else
   assert.equal(sideText(false, '', '', 0), '') // nothing → no caption
 })
 
@@ -309,4 +313,37 @@ test('reseedNodes: saved layout until dragged; after a drag live positions win, 
   const local = [{ id: '1', position: { x: 9, y: 9 } }, { id: '2', position: { x: 2, y: 2 } }]
   assert.equal(reseedNodes(false, local, saved), saved)
   assert.deepEqual(reseedNodes(true, local, saved), { 1: { x: 9, y: 9 }, 2: { x: 2, y: 2 }, 3: { x: 3, y: 3 } })
+})
+
+test('buildChapterGraph (vwum): kind rides on each side; explicit one_way draws from its side', () => {
+  const g = buildChapterGraph([
+    { id: 1, name: 'A', exits: [{ to_encounter_id: '2', kind: 'stairs' }, { to_encounter_id: '3' }, { to_encounter_id: '4', kind: 'one_way' }, { label: 'portal', kind: 'teleport' }] },
+    { id: 2, name: 'B', exits: [{ to_encounter_id: '1', kind: 'stairs' }] },
+    { id: 3, name: 'C', exits: [{ to_encounter_id: '1', kind: 'one_way' }] }, // reverse exists, only C side one-way
+    { id: 4, name: 'D', exits: [{ to_encounter_id: '1', kind: 'one_way' }] }, // both sides one-way
+  ])
+  const ab = passageBetween(g, '1', '2')
+  assert.equal(ab.twoWay, true)
+  assert.deepEqual([ab.sourceKind, ab.targetKind], ['stairs', 'stairs'])
+  const ac = passageBetween(g, '1', '3')
+  assert.equal(ac.twoWay, false)
+  assert.deepEqual([ac.source, ac.target], ['3', '1']) // arrow from the exit marked one_way
+  assert.equal(ac.sourceKind, 'one_way')
+  const ad = passageBetween(g, '1', '4')
+  assert.equal(ad.twoWay, true) // both marked one_way → plain two-way, not refused
+  assert.equal(g.exitEdges.find((x) => x.label === 'portal').kind, 'teleport')
+})
+
+test('edgeStroke (vwum): teleport dotted over secret dash; stairs double; open solid', () => {
+  assert.deepEqual(edgeStroke({}), { dash: undefined, double: false })
+  assert.deepEqual(edgeStroke({ targetSecret: true }), { dash: '6 4', double: false })
+  assert.deepEqual(edgeStroke({ sourceKind: 'teleport', sourceSecret: true }), { dash: '1 4', double: false })
+  assert.deepEqual(edgeStroke({ targetKind: 'stairs', sourceSecret: true }), { dash: '6 4', double: true })
+  assert.deepEqual(edgeStroke({ sourceKind: 'locked' }), { dash: undefined, double: false }) // caption only
+})
+
+test('midPoint (vwum): middle point of an odd polyline, middle-segment midpoint of an even one', () => {
+  assert.deepEqual(midPoint([{ x: 0, y: 0 }, { x: 10, y: 20 }]), { x: 5, y: 10 })
+  assert.deepEqual(midPoint([{ x: 0, y: 0 }, { x: 7, y: 7 }, { x: 10, y: 0 }]), { x: 7, y: 7 })
+  assert.deepEqual(midPoint([{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 4, y: 0 }, { x: 10, y: 0 }]), { x: 3, y: 0 })
 })

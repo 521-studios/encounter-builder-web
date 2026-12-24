@@ -27,7 +27,8 @@ test('ChapterMap: renders the canvas + one-way/two-way legend when rooms are lin
   render(<ChapterMap encounters={chapter} onOpenEncounter={() => {}} />)
   assert.ok(screen.getByTestId('map-canvas'))
   // The legend spells out one-way vs two-way and secret doors.
-  assert.match(screen.getByText(/one-way exit/).textContent, /two-way/)
+  const legend = screen.getByText(/one-way/).textContent
+  for (const w of ['two-way', 'secret', 'stairs', 'teleport']) assert.match(legend, new RegExp(w))
 })
 
 test('ChapterMap: the title collapses and expands the canvas', () => {

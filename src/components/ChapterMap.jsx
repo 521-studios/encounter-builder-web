@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import { ReactFlow, Background, Controls, MiniMap, Handle, Position, useNodesState, useInternalNode, useReactFlow, useNodesInitialized, EdgeLabelRenderer } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { buildChapterGraph, boundaryPoint, sideText, seedPositions, reseedBends, reseedNodes, insertWaypoint, withBends, layoutSnapshot } from '../chapterGraph.js'
+import { buildChapterGraph, boundaryPoint, sideText, edgeStroke, midPoint, seedPositions, reseedBends, reseedNodes, insertWaypoint, withBends, layoutSnapshot } from '../chapterGraph.js'
 import { ROOM_TYPE_LABELS } from '../model.js'
 
 // 8hda: an INTERACTIVE node-link map of a chapter — pan (drag canvas), zoom (scroll),
@@ -181,6 +181,23 @@ export function longPress(ref, fire, ms = LONG_PRESS_MS) {
   }
 }
 
+// A legend swatch drawn with the map's own strokes, so the legend matches the map.
+function LegendStroke({ dash, double, arrow }) {
+  return (
+    <svg className="map-legend-stroke" width="28" height="10" viewBox="0 0 28 10" aria-hidden="true">
+      {double ? (
+        <>
+          <line x1="1" y1="3.2" x2="27" y2="3.2" stroke={EDGE_COLOR} strokeWidth={1.6} />
+          <line x1="1" y1="6.8" x2="27" y2="6.8" stroke={EDGE_COLOR} strokeWidth={1.6} />
+        </>
+      ) : (
+        <line x1="1" y1="5" x2={arrow ? 19 : 27} y2="5" stroke={EDGE_COLOR} strokeWidth={1.6} strokeDasharray={dash} strokeLinecap={dash === '1 4' ? 'round' : undefined} />
+      )}
+      {arrow && <polygon points="27,5 18,1 18,9" fill={EDGE_COLOR} />}
+    </svg>
+  )
+}
+
 // A passage between two rooms (or a room and an exit port). Line runs centre-to-centre
 // through the GM's bend points (muz0.4); a one-way passage adds an arrowhead at the
 // target's card edge; each side's label sits at its own card edge; a secret side is
@@ -201,7 +218,8 @@ function PassageEdge({ id, source, target, data }) {
   const path = `M ${[sc, ...wps, tc].map((p) => `${p.x},${p.y}`).join(' L ')}`
   const tb = boundaryPoint(last, tc) // target card edge — arrow sits here
   const sb = boundaryPoint(first, sc) // source card edge
-  const secret = data.sourceSecret || data.targetSecret
+  const stroke = edgeStroke(data)
+  const maskId = `dbl-${id.replace(/[^\w-]/g, '-')}`
   const ang = (Math.atan2(tb.y - last.y, tb.x - last.x) * 180) / Math.PI
   // Push each label a bit off its own card, into the open gap along its end segment,
   // so the node doesn't cover it.
@@ -210,14 +228,33 @@ function PassageEdge({ id, source, target, data }) {
   const tu = unit(last, tc)
   const sLabel = { x: sb.x + su.x * OFF, y: sb.y + su.y * OFF } // just past the source card
   const tLabel = { x: tb.x - tu.x * OFF, y: tb.y - tu.y * OFF } // just past the target card
-  const sText = sideText(data.sourceSecret, data.sourceLabel, data.sourceSkill, data.sourceDC)
-  const tText = sideText(data.targetSecret, data.targetLabel, data.targetSkill, data.targetDC)
+  const sText = sideText(data.sourceSecret, data.sourceLabel, data.sourceSkill, data.sourceDC, data.sourceKind)
+  const tText = sideText(data.targetSecret, data.targetLabel, data.targetSkill, data.targetDC, data.targetKind)
+  const mid = midPoint([sb, ...wps, tb])
   const onChange = data.onWaypointsChange
   const at = (e) => screenToFlowPosition({ x: e.clientX, y: e.clientY })
   const addBend = (e) => onChange(id, insertWaypoint(sc, wps, tc, at(e)))
   return (
     <>
-      <path className="react-flow__edge-path" d={path} fill="none" stroke={EDGE_COLOR} strokeWidth={1.6} strokeDasharray={secret ? '6 4' : undefined} />
+      {stroke.double && (
+        // Stairs: a double line. The mask cuts a real gap down the middle (not a
+        // background-coloured stroke), so a map image shows through it.
+        <mask id={maskId} maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000">
+          <path d={path} fill="none" stroke="#fff" strokeWidth={5} />
+          <path d={path} fill="none" stroke="#000" strokeWidth={1.8} />
+        </mask>
+      )}
+      <path
+        className="react-flow__edge-path"
+        d={path}
+        fill="none"
+        // Inline: React Flow's .react-flow__edge-path CSS beats SVG attributes.
+        style={{ stroke: EDGE_COLOR, strokeWidth: stroke.double ? 5 : 1.6 }}
+        strokeDasharray={stroke.dash}
+        strokeLinecap={stroke.dash === '1 4' ? 'round' : undefined}
+        mask={stroke.double ? `url(#${maskId})` : undefined}
+        data-stroke={[stroke.double && 'double', stroke.dash === '1 4' ? 'dotted' : stroke.dash ? 'dashed' : ''].filter(Boolean).join(' ') || 'solid'}
+      />
       {onChange && (
         // A wide invisible stroke so the thin line is easy to double-click.
         <path className="map-edge-hit nodrag nopan" d={path} fill="none" stroke="transparent" strokeWidth={14} onDoubleClick={addBend} {...longPress(pressRef, addBend)}>
@@ -264,11 +301,18 @@ function PassageEdge({ id, source, target, data }) {
         </g>
       )}
       <EdgeLabelRenderer>
-        {sText && (
-          <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${sLabel.x}px, ${sLabel.y}px)` }}>{sText}</div>
-        )}
-        {tText && (
-          <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${tLabel.x}px, ${tLabel.y}px)` }}>{tText}</div>
+        {/* Both sides say the same (a teleporter set on both ends): once, mid-line. */}
+        {sText && sText === tText ? (
+          <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)` }}>{sText}</div>
+        ) : (
+          <>
+            {sText && (
+              <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${sLabel.x}px, ${sLabel.y}px)` }}>{sText}</div>
+            )}
+            {tText && (
+              <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${tLabel.x}px, ${tLabel.y}px)` }}>{tText}</div>
+            )}
+          </>
         )}
       </EdgeLabelRenderer>
     </>
@@ -339,8 +383,8 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
   const edges = useMemo(() => {
     const bend = (id) => ({ waypoints: waypoints[id], onWaypointsChange: onPositionsChange ? onWaypointsChange : undefined })
     return [
-      ...passages.map((p) => ({ id: p.id, source: p.source, target: p.target, type: 'passage', data: { twoWay: p.twoWay, sourceLabel: p.sourceLabel, targetLabel: p.targetLabel, sourceSecret: p.sourceSecret, targetSecret: p.targetSecret, sourceSkill: p.sourceSkill, sourceDC: p.sourceDC, targetSkill: p.targetSkill, targetDC: p.targetDC, ...bend(p.id) } })),
-      ...exitEdges.map((x) => ({ id: x.id, source: x.source, target: x.target, type: 'passage', data: { twoWay: false, sourceLabel: '', targetLabel: x.label, sourceSecret: false, targetSecret: x.secret, targetSkill: x.skill, targetDC: x.dc, ...bend(x.id) } })),
+      ...passages.map((p) => ({ id: p.id, source: p.source, target: p.target, type: 'passage', data: { twoWay: p.twoWay, sourceLabel: p.sourceLabel, targetLabel: p.targetLabel, sourceSecret: p.sourceSecret, targetSecret: p.targetSecret, sourceSkill: p.sourceSkill, sourceDC: p.sourceDC, targetSkill: p.targetSkill, targetDC: p.targetDC, sourceKind: p.sourceKind, targetKind: p.targetKind, ...bend(p.id) } })),
+      ...exitEdges.map((x) => ({ id: x.id, source: x.source, target: x.target, type: 'passage', data: { twoWay: false, sourceLabel: '', targetLabel: x.label, sourceSecret: false, targetSecret: x.secret, targetSkill: x.skill, targetDC: x.dc, targetKind: x.kind, ...bend(x.id) } })),
     ]
   }, [passages, exitEdges, waypoints, onWaypointsChange, onPositionsChange])
 
@@ -389,8 +433,8 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
               </div>
             )}
             <p className="map-legend muted">
-              <strong>→</strong> one-way exit · <strong>—</strong> two-way · <span className="map-legend-dash">– –</span> secret door (🔒 = the side it's hidden from) ·{' '}
-              ○ exit leaving the chapter
+              <LegendStroke /> two-way · <LegendStroke arrow /> one-way · <LegendStroke dash="6 4" /> secret (captioned on the side it's hidden from) ·{' '}
+              <LegendStroke double /> stairs · <LegendStroke dash="1 4" /> teleport · ○ exit leaving the chapter
             </p>
             <details className="map-help muted">
               <summary>How to use the map</summary>

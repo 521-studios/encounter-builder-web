@@ -624,7 +624,7 @@ test('incomingLinks: siblings pointing here, deduped, with connected status + la
 test('keyed stamps a _key on every exit; emptyExit strips cleanly', () => {
   const out = keyed({ exits: [{ to_encounter_id: 'a2', label: 'north' }] })
   assert.ok(out.exits[0]._key)
-  assert.deepEqual(stripKey(emptyExit()), { to_encounter_id: '', label: '', secret: false, skill: '', dc: 0 })
+  assert.deepEqual(stripKey(emptyExit()), { to_encounter_id: '', label: '', secret: false, skill: '', dc: 0, kind: '' })
 })
 
 test('exitInput keeps target/secret/skill, trims label + skill, rounds DC, drops _key', () => {
@@ -635,6 +635,7 @@ test('exitInput keeps target/secret/skill, trims label + skill, rounds DC, drops
     skill: 'Perception',
     dc: 18,
   })
+  assert.equal(exitInput({ to_encounter_id: 'a2', kind: 'locked' }).kind, 'locked')
 })
 
 test('toEncounterInput keeps every exit row with its secret/skill/dc (blank placeholder trimmed)', () => {

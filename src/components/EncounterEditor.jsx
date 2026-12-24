@@ -15,6 +15,7 @@ import {
   buildInput,
   reorderById,
   emptyExit,
+  EXIT_KINDS,
   emptyPrecondition,
   gatedBy,
   incomingLinks,
@@ -947,6 +948,17 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
                     disabled={released}
                     onChange={(e) => setExit(i, { label: e.target.value })}
                   />
+                  <select
+                    className="exit-kind"
+                    aria-label="exit kind"
+                    value={ex.kind || ''}
+                    disabled={released}
+                    onChange={(e) => setExit(i, { kind: e.target.value })}
+                  >
+                    {EXIT_KINDS.map(([k, name]) => (
+                      <option key={k} value={k}>{name}</option>
+                    ))}
+                  </select>
                   <label className="exit-secret">
                     <input
                       type="checkbox"

@@ -1,3 +1,4 @@
+import { exitKindWord } from './model.js'
 // Pure node-link graph for a chapter's connectivity map (8hda). Turns the chapter's
 // encounters + their 3qq7 exits into room nodes, undirected PASSAGES (a passage is
 // one-way unless BOTH rooms link it, in which case it's two-way), boundary EXIT PORTS
@@ -23,7 +24,7 @@ export function buildChapterGraph(encounters) {
     const from = String(e.id)
     ;(e.exits || []).forEach((ex, idx) => {
       const to = String(ex.to_encounter_id || '')
-      const meta = { label: ex.label || '', secret: !!ex.secret, skill: ex.skill || '', dc: ex.dc || 0 }
+      const meta = { label: ex.label || '', secret: !!ex.secret, skill: ex.skill || '', dc: ex.dc || 0, kind: ex.kind || '' }
       if (to && to !== from && nodeIds.has(to)) {
         directed.set(`${from}>${to}`, meta)
       } else if (to !== from) {
@@ -50,13 +51,15 @@ export function buildChapterGraph(encounters) {
     neighbors[b].add(a)
     // `ab` is the currently-iterated key, so it always exists; `ba` is the reverse.
     // Both present → two-way (each side keeps its own label/secret); only `ab` → one-way.
-    const ab = directed.get(`${a}>${b}`)
-    const ba = directed.get(`${b}>${a}`)
-    if (ba) {
-      passages.push({ id: `p:${pk}`, source: a, target: b, twoWay: true, sourceLabel: ab.label, targetLabel: ba.label, sourceSecret: ab.secret, targetSecret: ba.secret, sourceSkill: ab.skill, sourceDC: ab.dc, targetSkill: ba.skill, targetDC: ba.dc })
-    } else {
-      passages.push({ id: `p:${pk}`, source: a, target: b, twoWay: false, sourceLabel: ab.label, targetLabel: '', sourceSecret: ab.secret, targetSecret: false, sourceSkill: ab.skill, sourceDC: ab.dc, targetSkill: '', targetDC: 0 })
-    }
+    // vwum: an explicit one_way on exactly one side draws the arrow from that side even
+    // with a reverse exit; one_way on both sides draws two-way (the GM may mean it).
+    let ab = directed.get(`${a}>${b}`)
+    let ba = directed.get(`${b}>${a}`)
+    let [src, dst] = [a, b]
+    if (ba && ba.kind === 'one_way' && ab.kind !== 'one_way') [src, dst, ab, ba] = [b, a, ba, ab]
+    const twoWay = Boolean(ba) && (ab.kind !== 'one_way' || ba.kind === 'one_way')
+    const back = ba || { label: '', secret: false, skill: '', dc: 0, kind: '' }
+    passages.push({ id: `p:${pk}`, source: src, target: dst, twoWay, sourceLabel: ab.label, targetLabel: back.label, sourceSecret: ab.secret, targetSecret: back.secret, sourceSkill: ab.skill, sourceDC: ab.dc, targetSkill: back.skill, targetDC: back.dc, sourceKind: ab.kind, targetKind: back.kind })
   }
 
   // A dead-end connects to at most one OTHER room (boundary exits don't count).
@@ -178,14 +181,32 @@ export function layoutSnapshot(nodes, waypoints) {
   return out
 }
 
-// One side's edge caption for the map: a 🔒 (secret from this side), the label, and
-// any skill check (Skill DC N), joined with " · " — e.g. "🔒 hidden panel · Perception
-// DC 18". A DC with no skill shows "DC N"; secret with nothing else is just "🔒";
-// nothing set → "" (no caption rendered).
-export function sideText(secret, label, skill, dc) {
-  const bits = [label, skill && dc ? `${skill} DC ${dc}` : dc ? `DC ${dc}` : ''].filter(Boolean).join(' · ')
-  if (secret) return bits ? `🔒 ${bits}` : '🔒'
-  return bits
+// One side's edge caption for the map, all words in a fixed order (vwum, Design):
+// secret · kind · label · skill check, e.g. "secret · locked · Thievery DC 20". A DC
+// with no skill shows "DC N"; an open way adds no word; nothing set → "" (no caption).
+export function sideText(secret, label, skill, dc, kind = '') {
+  return [secret ? 'secret' : '', exitKindWord(kind), label, skill && dc ? `${skill} DC ${dc}` : dc ? `DC ${dc}` : '']
+    .filter(Boolean)
+    .join(' · ')
+}
+
+// The middle of a polyline [card edge, ...bends, card edge]: the middle point when
+// there's an odd count, else the midpoint of the middle segment. Where a caption both
+// sides share is drawn once (vwum, Design).
+export function midPoint(pts) {
+  const n = pts.length
+  if (n % 2) return pts[(n - 1) / 2]
+  const a = pts[n / 2 - 1]
+  const b = pts[n / 2]
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+}
+
+// The passage's stroke (vwum): teleport is dotted, else secret is dashed; stairs is a
+// double line (on top of either). Either side's kind counts: it's one line.
+export function edgeStroke(d) {
+  const has = (k) => d.sourceKind === k || d.targetKind === k
+  const dash = has('teleport') ? '1 4' : d.sourceSecret || d.targetSecret ? '6 4' : undefined
+  return { dash, double: has('stairs') }
 }
 
 // Where the segment from point `from` toward box centre `c` ({x, y, hw, hh}) crosses
