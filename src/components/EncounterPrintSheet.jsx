@@ -122,7 +122,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
             {overridesSummary(overridesOf(m.ref)) && (
               <p className="print-overrides" data-testid="print-overrides">{overridesSummary(overridesOf(m.ref))}</p>
             )}
-            <MonsterView monster={m} onChange={noop} disabled />
+            <MonsterView monster={m} onChange={noop} disabled print />
           </div>
         )
       }
