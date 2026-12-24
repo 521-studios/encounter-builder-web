@@ -281,6 +281,8 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         <span className="muted">Wait for stat blocks to load, then print.</span>
       </div>
 
+      {/* bc0v: one white page with one shadow, so no seams show between rows. */}
+      <div className="print-page">
       <header className="print-head">
         <h1 className="print-name">{enc.name || 'Untitled encounter'}</h1>
         <p className="print-meta">
@@ -324,6 +326,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       )}
 
       <TreasureBudget budget={budget} partyLevel={effectiveParty.level} partySize={effectiveParty.size} hasChallenges={challenges} />
+      </div>
     </div>,
     document.body,
   )
