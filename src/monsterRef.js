@@ -1,4 +1,4 @@
-import { hasOverrides } from './instanceOverrides.js'
+import { hasOverrides, templateMods } from './instanceOverrides.js'
 
 // Build a monster's ContentRef from its applied-template stack — the round-trip
 // contract the template feature rests on:
@@ -20,4 +20,15 @@ export function buildMonsterRef(baseGameId, stack, overrides = null, resolved = 
   if (ov) mods.push({ instance_overrides: overrides })
   const top = stack && stack.length ? stack[stack.length - 1].creature : null
   return { base: { game_id: baseGameId }, modifications: mods, json: resolved || top }
+}
+
+// h1hn.36: a Monster Lab creature's ref with the GM's identity overrides (no stat
+// tweaks: the Lab is where stats change). The Lab's Mods, base and json stay as they
+// are; only the instance_overrides element is added, replaced or dropped.
+export function labRefWithOverrides(ref, overrides) {
+  const { tweaks, ...identity } = overrides || {} // eslint-disable-line no-unused-vars
+  const mods = templateMods(ref)
+  if (hasOverrides(identity)) mods.push({ instance_overrides: identity })
+  const { modifications, ...rest } = ref // eslint-disable-line no-unused-vars
+  return mods.length ? { ...rest, modifications: mods } : rest
 }
