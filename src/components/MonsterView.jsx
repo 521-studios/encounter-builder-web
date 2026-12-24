@@ -281,7 +281,6 @@ export default function MonsterView({ monster, onChange, disabled }) {
           patches={groups?.length ? groups : null}
           appliedTemplates={appliedTemplates(stack)}
           onRoll={() => {}}
-          onLoadMonster={() => {}}
           imageBaseUrl="/api/pfsrd2/images"
         />
       </div>

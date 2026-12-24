@@ -60,3 +60,15 @@ test('a Monster Lab creature takes identity overrides, kept after its Mods', asy
   assert.equal(ref.json, json, "the Lab's block is kept")
   assert.deepEqual(ref.base, { game_id: 'hunter' })
 })
+
+// kdv8: the library draws "→ Remastered" as a button when it has a handler. EB has
+// nowhere to take it, so it passes none and the block (and its print) leaves it out.
+test('the stat block offers no link to the other edition', async () => {
+  setTokenProvider(async () => 't')
+  globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => '{"results":[],"total":0}', json: async () => ({ results: [], total: 0 }) })
+  const fixture = JSON.parse(readFileSync(new URL('../../test/fixtures/boggard-hunter-lab.json', import.meta.url)))
+  const json = { ...fixture, edition: 'legacy', alternate_link: { type: 'alternate_link', 'game-obj': 'Monsters', aonid: 3204, alternate_type: 'remastered' } }
+  const { container } = render(<MonsterView monster={{ ref: { json }, count: 1, loadout: [] }} onChange={() => {}} />)
+  await waitFor(() => assert.match(container.textContent, /\(Legacy\)/))
+  assert.doesNotMatch(container.textContent, /→ Remastered/)
+})
