@@ -1,7 +1,7 @@
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
-import ChapterMap, { imageTransform, longPress, LONG_PRESS_MS, captionSpots, roomCode } from './ChapterMap.jsx'
+import ChapterMap, { imageTransform, longPress, LONG_PRESS_MS, captionSpots, stackSpot, roomCode } from './ChapterMap.jsx'
 
 afterEach(() => cleanup())
 
@@ -164,4 +164,18 @@ test('roomCode takes the map code from a room name', () => {
   assert.equal(roomCode('B12a Shrine'), 'B12a')
   assert.equal(roomCode('Throne Room'), 'Throne Room')
   assert.equal(roomCode(undefined), '')
+})
+
+// quss: a stacked label sits mid-line when it fits the gap; when it doesn't, it goes
+// past the cards' sides with a leader back to the line's middle.
+test('stackSpot puts a too-wide stacked label off the line with a leader', () => {
+  const r = { x: 1, y: 0 }
+  const card = { hw: 66, hh: 23 }
+  const at = (x, y) => ({ x, y, ...card })
+  const lines = ['A3 · stuck · Athletics DC 15', 'A4 · stuck']
+  const fits = stackSpot({ x: 0, y: 0 }, { x: 400, y: 0 }, r, lines, at(-66, 0), at(466, 0))
+  assert.deepEqual([fits.x, fits.y, fits.leader], [200, 0, null])
+  const narrow = stackSpot({ x: 0, y: 0 }, { x: 45, y: 0 }, r, lines, at(-66, 0), at(111, 0))
+  assert.ok(narrow.y > card.hh && narrow.d.y > 0) // below the cards, growing away from them
+  assert.deepEqual(narrow.leader, { from: { x: 22.5, y: 0 }, to: { x: narrow.x, y: narrow.y } })
 })

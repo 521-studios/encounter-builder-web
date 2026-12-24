@@ -173,6 +173,22 @@ export function captionSpots(sb, tb, su, tu, sText, tText, straight) {
   return { stacked, s: spot(sb, su), t: spot(tb, { x: -tu.x, y: -tu.y }) }
 }
 
+// Where a stacked label goes: mid-line when it clears both cards (sc/tc: centre and
+// half-extents); otherwise just past the cards' sides, on the side
+// the line's normal points to, with `leader` {from, to} joining it to the line's middle.
+export function stackSpot(sb, tb, su, lines, sc, tc) {
+  const w = Math.max(...lines.map(capWidth))
+  const h = lines.length * CAP_H
+  const mid = { x: (sb.x + tb.x) / 2, y: (sb.y + tb.y) / 2 }
+  const hits = (c) => Math.abs(mid.x - c.x) < w / 2 + c.hw && Math.abs(mid.y - c.y) < h / 2 + c.hh
+  if (!hits(sc) && !hits(tc)) return { x: mid.x, y: mid.y, d: { x: 0, y: 0 }, leader: null }
+  const n = { x: -su.y, y: su.x }
+  const reach = (c) => Math.abs(n.x) * c.hw + Math.abs(n.y) * c.hh
+  const off = Math.max(reach(sc), reach(tc)) + CAP_GAP
+  const at = { x: mid.x + n.x * off, y: mid.y + n.y * off }
+  return { ...at, d: n, leader: { from: mid, to: at } }
+}
+
 // A room's map code: the name's first word when it has a digit ("A3 Closet" -> "A3"),
 // else the whole name.
 export const roomCode = (name = '') => name.match(/^\S*\d\S*/)?.[0] || name
@@ -255,6 +271,8 @@ function PassageEdge({ id, source, target, data }) {
   const sText = sideText(data.sourceSecret, data.sourceLabel, data.sourceSkill, data.sourceDC, data.sourceKind)
   const tText = sideText(data.targetSecret, data.targetLabel, data.targetSkill, data.targetDC, data.targetKind)
   const cap = captionSpots(sb, tb, su, tu, sText, tText, wps.length === 0)
+  const stackLines = cap.stacked ? [`${roomCode(s.data?.name)} · ${sText}`, `${roomCode(t.data?.name)} · ${tText}`] : null
+  const stack = stackLines && sText !== tText ? stackSpot(sb, tb, su, stackLines, sc, tc) : null
   const mid = midPoint([sb, ...wps, tb])
   const onChange = data.onWaypointsChange
   const at = (e) => screenToFlowPosition({ x: e.clientX, y: e.clientY })
@@ -325,15 +343,18 @@ function PassageEdge({ id, source, target, data }) {
           <polygon points="0,0 -10,-4.5 -10,4.5" fill={EDGE_COLOR} />
         </g>
       )}
+      {stack?.leader && (
+        // The off-line stacked label's leader to the middle of its line.
+        <line x1={stack.leader.from.x} y1={stack.leader.from.y} x2={stack.leader.to.x} y2={stack.leader.to.y} stroke={EDGE_COLOR} strokeWidth={1} />
+      )}
       <EdgeLabelRenderer>
         {/* Both sides say the same (a teleporter set on both ends): once, mid-line. */}
         {sText && sText === tText ? (
           <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)` }}>{sText}</div>
-        ) : cap.stacked ? (
-          // Too short for one caption per end: one label mid-line, a line per room.
-          <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)` }}>
-            <div>{roomCode(s.data?.name)} · {sText}</div>
-            <div>{roomCode(t.data?.name)} · {tText}</div>
+        ) : stack ? (
+          // Too short for one caption per end: one label, a line per room.
+          <div className="map-edge-label" style={{ transform: capTransform(stack) }}>
+            {stackLines.map((l, i) => <div key={i}>{l}</div>)}
           </div>
         ) : (
           <>
