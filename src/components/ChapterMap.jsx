@@ -174,14 +174,19 @@ export function captionSpots(sb, tb, su, tu, sText, tText, straight) {
 }
 
 // Where a stacked label goes: mid-line when it clears both cards (sc/tc: centre and
-// half-extents); otherwise just past the cards' sides, on the side
+// half-extents) and leaves MIN_LINE_SHOWN px of line showing at each end; otherwise just past the cards' sides, on the side
 // the line's normal points to, with `leader` {from, to} joining it to the line's middle.
+const MIN_LINE_SHOWN = 12
 export function stackSpot(sb, tb, su, lines, sc, tc) {
   const w = Math.max(...lines.map(capWidth))
   const h = lines.length * CAP_H
   const mid = { x: (sb.x + tb.x) / 2, y: (sb.y + tb.y) / 2 }
   const hits = (c) => Math.abs(mid.x - c.x) < w / 2 + c.hw && Math.abs(mid.y - c.y) < h / 2 + c.hh
-  if (!hits(sc) && !hits(tc)) return { x: mid.x, y: mid.y, d: { x: 0, y: 0 }, leader: null }
+  // 33kj: the line (and a one-way arrowhead, 10px at tb) must still show past the
+  // label at each end, or the GM can't see where the passage runs or which way.
+  const inside = Math.min(su.x ? w / 2 / Math.abs(su.x) : Infinity, su.y ? h / 2 / Math.abs(su.y) : Infinity)
+  const shown = Math.hypot(tb.x - sb.x, tb.y - sb.y) / 2 - inside
+  if (!hits(sc) && !hits(tc) && shown >= MIN_LINE_SHOWN) return { x: mid.x, y: mid.y, d: { x: 0, y: 0 }, leader: null }
   const n = { x: -su.y, y: su.x }
   const reach = (c) => Math.abs(n.x) * c.hw + Math.abs(n.y) * c.hh
   const off = Math.max(reach(sc), reach(tc)) + CAP_GAP
