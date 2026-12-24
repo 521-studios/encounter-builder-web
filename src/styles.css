@@ -380,7 +380,7 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 #encpanel-config { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; } /* m8z4: labels no longer touch the control above */
 
 /* Chapter connectivity map (React Flow canvas). */
-.chapter-map { display: grid; gap: 0.5rem; min-width: 0; }
+.chapter-map { display: grid; gap: 0.5rem; min-width: 0; container-type: inline-size; }
 /* Fill most of the viewport below the top chrome (topbar + sticky chapter header +
    map title) instead of a fixed 60vh that left a big empty buffer at the bottom. */
 /* Height leaves room for the top chrome + the map title + the legend line below, so
@@ -433,8 +433,9 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 }
 .chapter-map .react-flow__controls-button svg { fill: currentColor; }
 .chapter-map .react-flow__controls-button:hover { background: color-mix(in srgb, var(--fg) 12%, var(--panel)); }
-/* s68l: on a phone the minimap covers a third of the map. */
-@media (max-width: 40rem) { .chapter-map .react-flow__minimap { display: none; } }
+/* s68l, hqg6: in a narrow map pane (a phone, or the two-column layout at ~800px)
+   the minimap covers a third or more of the map. Keyed on the pane, not the viewport. */
+@container (max-width: 40rem) { .chapter-map .react-flow__minimap { display: none; } }
 
 /* Tabbed detail sections (chapter Config / Summary / Map). */
 /* 78uh: tabs wrap rather than scroll sideways, so none hides with no cue. */
