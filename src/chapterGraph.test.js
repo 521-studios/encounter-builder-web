@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildChapterGraph, layerLayout, connectedComponents, shelfPack, pairKey, boundaryPoint, sideText, edgeStroke, seedPositions, storedWaypoints, insertWaypoint, withBends, reseedBends, reseedNodes, layoutSnapshot } from './chapterGraph.js'
+import { buildChapterGraph, layerLayout, connectedComponents, shelfPack, pairKey, boundaryPoint, sideText, edgeStroke, midPoint, seedPositions, storedWaypoints, insertWaypoint, withBends, reseedBends, reseedNodes, layoutSnapshot } from './chapterGraph.js'
 
 test('reseedBends: saved layout until edited; after an edit a removed bend stays removed', () => {
   const saved = { 'p:1|2': [{ x: 1, y: 1 }], 'p:2|3': [{ x: 2, y: 2 }] }
@@ -340,4 +340,10 @@ test('edgeStroke (vwum): teleport dotted over secret dash; stairs double; open s
   assert.deepEqual(edgeStroke({ sourceKind: 'teleport', sourceSecret: true }), { dash: '1 4', double: false })
   assert.deepEqual(edgeStroke({ targetKind: 'stairs', sourceSecret: true }), { dash: '6 4', double: true })
   assert.deepEqual(edgeStroke({ sourceKind: 'locked' }), { dash: undefined, double: false }) // caption only
+})
+
+test('midPoint (vwum): middle point of an odd polyline, middle-segment midpoint of an even one', () => {
+  assert.deepEqual(midPoint([{ x: 0, y: 0 }, { x: 10, y: 20 }]), { x: 5, y: 10 })
+  assert.deepEqual(midPoint([{ x: 0, y: 0 }, { x: 7, y: 7 }, { x: 10, y: 0 }]), { x: 7, y: 7 })
+  assert.deepEqual(midPoint([{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 4, y: 0 }, { x: 10, y: 0 }]), { x: 3, y: 0 })
 })

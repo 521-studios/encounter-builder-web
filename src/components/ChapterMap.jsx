@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import { ReactFlow, Background, Controls, MiniMap, Handle, Position, useNodesState, useInternalNode, useReactFlow, useNodesInitialized, EdgeLabelRenderer } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { buildChapterGraph, boundaryPoint, sideText, edgeStroke, seedPositions, reseedBends, reseedNodes, insertWaypoint, withBends, layoutSnapshot } from '../chapterGraph.js'
+import { buildChapterGraph, boundaryPoint, sideText, edgeStroke, midPoint, seedPositions, reseedBends, reseedNodes, insertWaypoint, withBends, layoutSnapshot } from '../chapterGraph.js'
 import { ROOM_TYPE_LABELS } from '../model.js'
 
 // 8hda: an INTERACTIVE node-link map of a chapter — pan (drag canvas), zoom (scroll),
@@ -230,6 +230,7 @@ function PassageEdge({ id, source, target, data }) {
   const tLabel = { x: tb.x - tu.x * OFF, y: tb.y - tu.y * OFF } // just past the target card
   const sText = sideText(data.sourceSecret, data.sourceLabel, data.sourceSkill, data.sourceDC, data.sourceKind)
   const tText = sideText(data.targetSecret, data.targetLabel, data.targetSkill, data.targetDC, data.targetKind)
+  const mid = midPoint([sb, ...wps, tb])
   const onChange = data.onWaypointsChange
   const at = (e) => screenToFlowPosition({ x: e.clientX, y: e.clientY })
   const addBend = (e) => onChange(id, insertWaypoint(sc, wps, tc, at(e)))
@@ -300,11 +301,18 @@ function PassageEdge({ id, source, target, data }) {
         </g>
       )}
       <EdgeLabelRenderer>
-        {sText && (
-          <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${sLabel.x}px, ${sLabel.y}px)` }}>{sText}</div>
-        )}
-        {tText && (
-          <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${tLabel.x}px, ${tLabel.y}px)` }}>{tText}</div>
+        {/* Both sides say the same (a teleporter set on both ends): once, mid-line. */}
+        {sText && sText === tText ? (
+          <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)` }}>{sText}</div>
+        ) : (
+          <>
+            {sText && (
+              <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${sLabel.x}px, ${sLabel.y}px)` }}>{sText}</div>
+            )}
+            {tText && (
+              <div className="map-edge-label" style={{ transform: `translate(-50%, -50%) translate(${tLabel.x}px, ${tLabel.y}px)` }}>{tText}</div>
+            )}
+          </>
         )}
       </EdgeLabelRenderer>
     </>

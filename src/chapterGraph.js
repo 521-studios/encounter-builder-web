@@ -190,6 +190,17 @@ export function sideText(secret, label, skill, dc, kind = '') {
     .join(' · ')
 }
 
+// The middle of a polyline [card edge, ...bends, card edge]: the middle point when
+// there's an odd count, else the midpoint of the middle segment. Where a caption both
+// sides share is drawn once (vwum, Design).
+export function midPoint(pts) {
+  const n = pts.length
+  if (n % 2) return pts[(n - 1) / 2]
+  const a = pts[n / 2 - 1]
+  const b = pts[n / 2]
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+}
+
 // The passage's stroke (vwum): teleport is dotted, else secret is dashed; stairs is a
 // double line (on top of either). Either side's kind counts: it's one line.
 export function edgeStroke(d) {
