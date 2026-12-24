@@ -433,6 +433,8 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 }
 .chapter-map .react-flow__controls-button svg { fill: currentColor; }
 .chapter-map .react-flow__controls-button:hover { background: color-mix(in srgb, var(--fg) 12%, var(--panel)); }
+/* y09d: React Flow's 26px controls get the app's 44px touch target. */
+@media (max-width: 40rem), (pointer: coarse) { .chapter-map .react-flow__controls-button { width: 44px; height: 44px; } }
 /* s68l, hqg6: in a narrow map pane (a phone, or the two-column layout at ~800px)
    the minimap covers a third or more of the map. Keyed on the pane, not the viewport. */
 @container (max-width: 40rem) { .chapter-map .react-flow__minimap { display: none; } }
