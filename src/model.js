@@ -528,7 +528,7 @@ export const CONTENT_TYPE_LABELS = {
   resolution: 'Resolution',
 }
 
-// 28se: an object row's stats, in the book's order; 0 is unset.
+// 28se: an object row's stats, in the book's order; blank is unset (6lh0).
 export const OBJECT_STATS = [
   ['ac', 'AC', 'Armor Class'],
   ['hardness', 'Hardness', 'Hardness'],
@@ -536,11 +536,16 @@ export const OBJECT_STATS = [
   ['bt', 'BT', 'Broken Threshold'],
 ]
 // The book's stat line: "AC 10; Hardness 2, HP 3 (BT 1)". Unset stats drop out.
+// 6lh0: a stat is set when it's a number >= 0 (0 is printed, e.g. a fragile object's
+// Hardness 0); blank, null or missing is unset.
+export const objectStatSet = (v) => v !== '' && v != null && Number.isFinite(Number(v)) && Number(v) >= 0
 export function objectStatLine(o = {}) {
-  const ac = o.ac > 0 ? `AC ${o.ac}` : ''
-  const hp = o.hp > 0 ? `HP ${o.hp}${o.bt > 0 ? ` (BT ${o.bt})` : ''}` : o.bt > 0 ? `BT ${o.bt}` : ''
-  const durab = [o.hardness > 0 ? `Hardness ${o.hardness}` : '', hp].filter(Boolean).join(', ')
-  return [ac, durab].filter(Boolean).join('; ')
+  const set = (k) => objectStatSet(o[k])
+  const ac = set('ac') ? `AC ${o.ac}` : ''
+  const bt = set('bt') ? `(BT ${o.bt})` : '' // 642g: bracketed, as the book prints it
+  const hp = set('hp') ? [`HP ${o.hp}`, bt].filter(Boolean).join(' ') : ''
+  const durab = [set('hardness') ? `Hardness ${o.hardness}` : '', hp].filter(Boolean).join(', ')
+  return [ac, [durab, hp ? '' : bt].filter(Boolean).join(' ')].filter(Boolean).join('; ')
 }
 
 export function emptyContentItem(type) {
@@ -726,7 +731,7 @@ export function contentInput(enc) {
       }
       case 'object': {
         const o = c.object || {}
-        const stats = Object.fromEntries(OBJECT_STATS.map(([k]) => [k, Math.max(0, Math.round(Number(o[k]) || 0))]).filter(([, v]) => v > 0))
+        const stats = Object.fromEntries(OBJECT_STATS.filter(([k]) => objectStatSet(o[k])).map(([k]) => [k, Math.round(Number(o[k]))]))
         out.push({ id: c.id, type: c.type, object: { name: (o.name || '').trim(), ...stats, ...(o.text?.trim() ? { text: o.text.trim() } : {}) } })
         break
       }

@@ -14,7 +14,7 @@ export function ObjectEditor({ object = {}, disabled, onChange, onRemove }) {
         {OBJECT_STATS.map(([k, label, long]) => (
           <label key={k} title={long}>
             {label}
-            <input type="number" min="0" aria-label={`object ${long}`} value={object[k] || ''} disabled={disabled} onChange={(e) => set({ [k]: Number(e.target.value) || 0 })} />
+            <input type="number" min="0" aria-label={`object ${long}`} value={object[k] ?? ''} disabled={disabled} onChange={(e) => set({ [k]: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} />
           </label>
         ))}
       </div>
