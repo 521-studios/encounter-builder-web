@@ -253,7 +253,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
   // from the top of the page. Context/props still flow — a portal stays in the
   // React tree, only the DOM parent changes.
   return createPortal(
-    <div className="print-sheet" data-testid="print-sheet">
+    <div className="print-sheet" data-testid="print-sheet" data-pf-theme="light">
       <div className="print-toolbar">
         <button type="button" onClick={() => window.print()}>Save as PDF / Print</button>
         <button type="button" className="link" onClick={onClose}>Close</button>
