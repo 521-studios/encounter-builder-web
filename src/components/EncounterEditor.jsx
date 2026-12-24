@@ -92,6 +92,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const [partyContextError, setPartyContextError] = useState(false) // chapters/settings load failed
   const [showBudget, setShowBudget] = useState(false) // the treasure chip toggles the full budget table
   const [showRoomTools, setShowRoomTools] = useState(false) // ztiq: the GM asked for the dungeon tools on a one-off
+  const focusChapter = useRef(false) // s4n3: the reveal link unmounts on click; hand focus to Chapter
   const skills = useSkills() // Perception + the character skills, for the skill-check / exit pickers
 
   // encRef exposes the latest working copy to the flush handlers (for the error
@@ -759,6 +760,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
                 <span>Chapter</span>
                 <select
                   aria-label="chapter"
+                  ref={(el) => { if (el && focusChapter.current) { focusChapter.current = false; el.focus() } }}
                   value={chapters.some((c) => c.id === enc.chapter_id) ? enc.chapter_id : ''}
                   disabled={released}
                   onChange={(e) => patch({ chapter_id: e.target.value })}
@@ -856,7 +858,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
             </label>
             {!roomTools && !released && (
               <p>
-                <button type="button" className="link" data-testid="show-room-tools" onClick={() => setShowRoomTools(true)}>
+                <button type="button" className="link" data-testid="show-room-tools" onClick={() => { focusChapter.current = true; setShowRoomTools(true) }}>
                   Room tools: chapter, room type, exits, map, preconditions
                 </button>
               </p>

@@ -16,6 +16,7 @@ test('no-sign-in: one click lands in an encounter ready for a monster', async ({
   await page.getByTestId('show-room-tools').click()
   await expect(page.getByRole('tab', { name: 'Exits' })).toBeVisible()
   await expect(page.locator('.editor').getByLabel('room type')).toBeVisible()
+  await expect(page.locator('.editor').getByLabel('chapter')).toBeFocused() // s4n3
 
   await page.getByRole('button', { name: 'Exit' }).click()
   await page.getByRole('button', { name: 'Use without signing in' }).click()
