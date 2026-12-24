@@ -1052,6 +1052,17 @@ button.chapter-name:hover { color: var(--gold); }
   background: color-mix(in srgb, #c9a54a 32%, transparent);
 }
 
+/* i0kl: every other row of the page (creature/hazard/affliction entries, pools,
+   treasure, coin, XP, images, rewards) is on the white page too, not on the grey
+   ground. Vertical margins become padding so no grey shows between rows. */
+.print-sheet > :not(.print-toolbar, .print-head, .print-section, .treasure-budget) {
+  background: #fff;
+  padding: 0.3rem 1.5rem;
+  margin-top: 0;
+  margin-bottom: 0;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
+}
+
 @media print {
   /* The sheet is portaled to <body> as a sibling of #root, so hiding the whole
      app is a clean `display: none` on #root — that removes its box entirely (no
@@ -1069,7 +1080,8 @@ button.chapter-name:hover { color: var(--gold); }
   }
   .print-sheet .print-head,
   .print-sheet .print-section,
-  .print-sheet .treasure-budget { box-shadow: none; padding-left: 0; padding-right: 0; }
+  .print-sheet .treasure-budget,
+  .print-sheet > :not(.print-toolbar, .print-head, .print-section, .treasure-budget) { box-shadow: none; padding-left: 0; padding-right: 0; }
   .print-sheet > *:not(.print-toolbar) { max-width: none; }
   @page { margin: 0.6in; }
 }
