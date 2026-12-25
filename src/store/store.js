@@ -236,7 +236,7 @@ function runFlush(key) {
 // 94yz: the server won't take Monster Lab's record or a creature that big, so sending it again
 // is no use. Any other 400 or 422 is about something else in the encounter (no name yet, say),
 // and the change is saved once that's put right.
-const refused = (e) => e?.status === 413 || (e?.status === 400 && /lab_record/.test(e.body?.error))
+export const refused = (e) => e?.status === 413 || (e?.status === 400 && /lab_record/.test(e.body?.error))
 async function flushLoop(x) {
   let waiting = []
   x.saving = true

@@ -1,6 +1,7 @@
 // 94yz: one creature row while Monster Lab's editor is open on it: what goes into the row
 // when the editor reports a change or the GM changes the pronouns, initiative or alignment,
 // which stay Encounter Builder's.
+import { errorMessage } from './api/errors.js'
 import { overridesOf } from './instanceOverrides.js'
 import { buildMonsterRef, refWithIdentity } from './monsterRef.js'
 
@@ -52,7 +53,7 @@ export function labSession({ monster, value, rest, snapshot, adjusted = null, up
         update((row) => withFields(row, landed.fields), true).catch(() => {}) // the save's own error shows
         onUndone()
       }
-      throw e
+      throw Object.assign(new Error(errorMessage(e)), { status: e.status }) // the editor shows this as it is
     }
   }
 

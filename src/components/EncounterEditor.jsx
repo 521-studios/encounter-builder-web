@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorMessage } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
-import { flushState, subscribeFlush, anyHeld, encKey } from '../store/store.js'
+import { flushState, subscribeFlush, anyHeld, encKey, refused } from '../store/store.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { settings as settingsApi } from '../api/settings.js'
 import { EditionContext } from '../edition.js'
@@ -114,6 +114,13 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const syncedRef = useRef({ name: null, chapter_id: null, status: null })
   encRef.current = enc
   const rowUpdate = useRef(null) // see updateContentItem
+  const here = useRef(false) // this encounter is on the page
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
   useEffect(() => {
     if (enc) newest.set(encKey(campaignId, encounterId), rowUpdate)
   }, [campaignId, encounterId, enc !== null]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -284,9 +291,11 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     const next = adoptAddedLines_(encRef.current?.content || [], saved?.content)
     if (next) patch({ content: next }, handlers)
   }
+  // unpi: a refusal shows here and stays after the creature's editor closes, so the page's
+  // banner is only for a GM who has left.
   const onFlushError = (e) => {
-    setError(errorMessage(e))
-    onRetryError()
+    setError(refused(e) ? `That wasn’t saved: ${errorMessage(e)}.` : errorMessage(e))
+    if (!refused(e) || !here.current) onRetryError()
   }
   const onRetryError = () => {
     onSaveError && onSaveError(`encounter “${encRef.current?.name || 'Untitled encounter'}”`, encounterId)

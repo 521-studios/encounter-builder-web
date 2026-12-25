@@ -22,3 +22,7 @@ test('errorMessage shows an auth error description, not its RFC 6750 code', () =
   const e = new ApiError(403, { error: 'insufficient_scope', error_description: 'this API token needs the eb.write scope', scope: 'eb.write' })
   assert.equal(errorMessage(e), 'this API token needs the eb.write scope')
 })
+
+test('errorMessage says in plain words that a creature is too big', () => {
+  assert.equal(errorMessage(new ApiError(400, { error: 'content[3]: lab_record is over 96 KB' })), 'that change makes the creature too big to save')
+})
