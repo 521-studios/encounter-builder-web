@@ -98,7 +98,8 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [otherEdition, setOtherEdition] = useState(null) // "Monsters:3204", while its block is open
-  const [layerError, setLayerError] = useState(null) // a template or overrides apply failed: shown inline, view kept
+  const [layerError, setLayerError] = useState(null) // an overrides apply failed: shown inline, view kept
+  const [addError, setAddError] = useState(null) // the same for adding a template
   // The latest monster prop, overrides and overrides-apply sequence, for writes that
   // land after an await (a stale apply must not persist old overrides or an old stack).
   const latest = useRef(monster)
@@ -121,6 +122,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
     setLayer(null)
     setError(null)
     setLayerError(null)
+    setAddError(null)
     seq.current++ // drop any apply still in flight for the previous creature
     const ov = overridesOf(ref)
     setOverrides(ov)
@@ -210,6 +212,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
     const mine = ++seq.current
     setLayer(null) // the old layer's patches were computed against the old top
     setLayerError(null)
+    setAddError(null)
     persist(nextStack, ovRef.current, nextTop)
     try {
       const l = await applyOverrides(nextTop, ovRef.current)
@@ -217,13 +220,13 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
       setLayer(l)
       persist(nextStack, ovRef.current, l.creature)
     } catch (e) {
-      if (mine === seq.current) setLayerError(`Could not apply the overrides' tweaks: ${errorMessage(e)}`)
+      if (mine === seq.current) setLayerError(errorMessage(e))
     }
   }
 
   async function onApply(template) {
     setBusy(true)
-    setLayerError(null)
+    setAddError(null)
     try {
       const applied = await applyTemplate({
         post: pfsrd2.applyTemplatePost,
@@ -243,17 +246,20 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
       setStack(next)
       await relayer(next, applied.creature)
     } catch (e) {
-      setLayerError(`Could not add the ${template.name} template: ${errorMessage(e)}`)
+      setAddError(`Could not add the ${template.name} template: ${errorMessage(e)}`)
     }
     setBusy(false)
   }
 
+  // Not while a template is being added: it lands on the stack from before the removal.
   function onRemoveLast() {
+    if (busy) return
     const next = stack.slice(0, -1)
     setStack(next)
     relayer(next, next.length ? next[next.length - 1].creature : base)
   }
   function onClearAll() {
+    if (busy) return
     setStack([])
     relayer([], base)
   }
@@ -310,7 +316,8 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
           <InstanceOverrides overrides={overrides} tweaks={false} onChange={onOverridesChange} />
         </>
       )}
-      {layerError && <p className="error" role="alert">{layerError}</p>}
+      {addError && <p className="error" role="alert">{addError}</p>}
+      {layerError && <p className="error" role="alert">Could not apply the overrides' tweaks: {layerError}</p>}
       {made && !made.marks && <p className="muted">The book’s entry didn’t load, so changes aren’t marked.</p>}
       <GearNotes notes={gear?.notes} />
       <div className="statblock">
