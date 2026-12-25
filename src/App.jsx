@@ -25,7 +25,7 @@ import { setAnon, isAnon } from './api/anon.js'
 import RunModuleButton from './components/RunModuleButton.jsx'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import ModuleList from './components/ModuleList.jsx'
-import { resolveContext, isPlay, runContext } from './context.js'
+import { resolveContext, isPlay, runContext, refreshed } from './context.js'
 import CampaignSwitcher from './components/CampaignSwitcher.jsx'
 import ChapterTree from './components/ChapterTree.jsx'
 import EncounterEditor from './components/EncounterEditor.jsx'
@@ -346,10 +346,11 @@ export default function App() {
       {status === 'authed' && !campaign && (
         <ModuleList
           gameId={linkedGame}
-          onOpen={(c) => {
+          onOpen={(c, { fresh } = {}) => {
             setLinkedGame('')
             setCampaign(c)
-            backToEmpty()
+            if (fresh) setView({ kind: 'campaign', fresh })
+            else backToEmpty()
           }}
         />
       )}
@@ -396,7 +397,8 @@ export default function App() {
             {view.kind === 'campaign' && (
               <CampaignDetail
                 campaign={campaign}
-                onCampaignChange={setCampaign}
+                onCampaignChange={(c) => setCampaign(refreshed(c))}
+                fresh={view.fresh}
                 onClose={backToEmpty}
                 onSaved={onSaved}
                 onSaveError={onSaveError}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { runContext } from '../context.js'
+import { store } from '../store/store.js'
 
 // pmib.1: Devon couldn't find how to start a run (it was only on the landing list).
 // On the module's title bar: start a run of it, then open the run (create, then open).
@@ -12,7 +13,9 @@ export default function RunModuleButton({ module, onStarted }) {
     setBusy(true)
     setError(null)
     try {
-      onStarted(runContext(await api.createRun(module.moduleId), module.name, module.source))
+      const { name, source } = store.module.pending(module.id) || module
+      await store.module.flush(module.id) // the run is named after the saved module
+      onStarted(runContext(await api.createRun(module.moduleId), name, source))
     } catch (e) {
       setError(`Couldn’t start a run: ${errorMessage(e)}`)
       setBusy(false)

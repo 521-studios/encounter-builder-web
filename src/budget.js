@@ -5,7 +5,7 @@
 import { itemPriceCp, creatureLevel, coinsToCp } from '@521studios/pfsrd2-display'
 import { creatureXp, threatOf, treasureBudget } from './pf2eRules.js'
 import { fromMonsterLab } from './creatureHeader.js'
-import { lineEntry, gameIdOf, treasureMoving, isCustomTreasure, isCombatRoom, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry, activeEncounter, combatXpReplaced } from './model.js'
+import { lineEntry, gameIdOf, treasureMoving, isCustomTreasure, isCombatRoom, hasThreat, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry, activeEncounter, combatXpReplaced } from './model.js'
 
 // refGameId: the game_id a monster/treasure ref resolves to — a pristine ref, or
 // a derived (templated/runed) ref's base.game_id.
@@ -136,6 +136,16 @@ export function xpText(xp, unrated) {
   return `${xp} XP${unrated ? ` + ${unrated} hazard${unrated > 1 ? 's' : ''} of unknown complexity` : ''}`
 }
 
+// How many of an encounter's challenge rows the GM left out of XP (f3vv).
+export function noXpRows(enc) {
+  return [contentMonsters(enc), contentHazards(enc), contentAfflictions(enc)].flat().filter((x) => x?.no_xp).length
+}
+
+// "2 rows not counted (No XP)", or '' for none.
+export function noXpText(n) {
+  return n ? `${n} row${n > 1 ? 's' : ''} not counted (No XP)` : ''
+}
+
 // afflictionXp sums leveled afflictions' XP: a leveled disease/curse (e.g. Blueblisters
 // Disease 3) counts like a creature/hazard of that level. A "Varies"-level affliction
 // (level_text, no level) has no XP — that's a 0 contribution, not unknown; only an
@@ -211,6 +221,7 @@ export function rollupEncounters(encounters, entryOf, partyFor) {
   let totalTargetCp = 0
   let totalXp = 0
   let totalUnrated = 0
+  let totalNoXp = 0
   for (const full of encounters || []) {
     const enc = activeEncounter(full) // gql1.4: one variant's rows, not every subtier's
     const { level, size } = partyFor(enc)
@@ -220,13 +231,14 @@ export function rollupEncounters(encounters, entryOf, partyFor) {
     const { xp: aXp, unknown: aUnknown } = afflictionXp(contentAfflictions(enc), level, entryOf)
     const xp = mXp + hXp + aXp
     const unknown = [...mUnknown, ...hUnknown, ...aUnknown]
-    // Non-combat rooms (hazard/haunt/social/knowledge/…) have no meaningful combat
-    // band or treasure target — suppress both; their loot still counts as value.
+    // A social/knowledge/… room has no band, and only a combat room has a treasure
+    // target; any room's loot still counts as value.
     const combat = isCombatRoom(enc.room_type)
-    const { threat, threatMin, threatUnknown } = combat ? threatOf(xp, size, xpUncounted(unknown, unrated)) : { threat: null } // creatures + hazards, no awards
+    const { threat, threatMin, threatUnknown } = hasThreat(enc.room_type) ? threatOf(xp, size, xpUncounted(unknown, unrated)) : { threat: null } // creatures + hazards, no awards
     const targetGp = combat ? treasureBudget(level, threat, size) : null // null for Trivial / non-combat
     const targetCp = targetGp == null ? 0 : targetGp * 100
     const left = combatXpReplaced(full) ? 0 : unrated // hazards missing from encXp
+    const noXp = combatXpReplaced(full) ? 0 : noXpRows(enc)
     const encXp = (combatXpReplaced(full) ? 0 : xp) + awardXp(enc) // advancement XP: earned awards; n4ol may replace combat XP
     rows.push({
       id: enc.id,
@@ -234,6 +246,7 @@ export function rollupEncounters(encounters, entryOf, partyFor) {
       cp,
       xp: encXp,
       unrated: left,
+      noXp,
       threat,
       threatMin,
       threatUnknown,
@@ -247,8 +260,9 @@ export function rollupEncounters(encounters, entryOf, partyFor) {
     totalTargetCp += targetCp
     totalXp += encXp
     totalUnrated += left
+    totalNoXp += noXp
   }
-  return { totalCp, totalTargetCp, totalXp, totalUnrated, rows, anyIncomplete: rows.some((r) => r.incomplete), anyTargetMin: rows.some((r) => r.challenges && (r.threatMin || r.threatUnknown)) }
+  return { totalCp, totalTargetCp, totalXp, totalUnrated, totalNoXp, rows, anyIncomplete: rows.some((r) => r.incomplete), anyTargetMin: rows.some((r) => isCombatRoom(r.roomType) && r.challenges && (r.threatMin || r.threatUnknown)) }
 }
 
 // rollupByChapter summarizes a whole campaign one row PER CHAPTER (not per
@@ -272,6 +286,7 @@ export function rollupByChapter(chapters, encounters, entryOf, partyFor) {
   let totalTargetCp = 0
   let totalXp = 0
   let totalUnrated = 0
+  let totalNoXp = 0
   const pushRow = (id, name, encs) => {
     const r = rollupEncounters(encs, entryOf, partyFor)
     rows.push({ id, name, xp: r.totalXp, unrated: r.totalUnrated, cp: r.totalCp, targetCp: r.totalTargetCp, incomplete: r.anyIncomplete, targetMin: r.anyTargetMin })
@@ -279,6 +294,7 @@ export function rollupByChapter(chapters, encounters, entryOf, partyFor) {
     totalTargetCp += r.totalTargetCp
     totalXp += r.totalXp
     totalUnrated += r.totalUnrated
+    totalNoXp += r.totalNoXp
   }
 
   for (const ch of chapters || []) pushRow(ch.id, ch.name, byChapter.get(ch.id) || [])
@@ -286,7 +302,7 @@ export function rollupByChapter(chapters, encounters, entryOf, partyFor) {
   const unsorted = list.filter((e) => !e.chapter_id || !chapterIds.has(e.chapter_id))
   if (unsorted.length) pushRow('', 'Unsorted', unsorted)
 
-  return { totalCp, totalTargetCp, totalXp, totalUnrated, rows, anyIncomplete: rows.some((r) => r.incomplete), anyTargetMin: rows.some((r) => r.targetMin) }
+  return { totalCp, totalTargetCp, totalXp, totalUnrated, totalNoXp, rows, anyIncomplete: rows.some((r) => r.incomplete), anyTargetMin: rows.some((r) => r.targetMin) }
 }
 
 // gameIdsInEncounter: the distinct entry ids an encounter references (monsters +

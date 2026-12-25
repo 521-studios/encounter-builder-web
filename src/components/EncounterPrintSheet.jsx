@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { formatGp } from '@521studios/pfsrd2-display'
 import {
   isCombatRoom,
+  hasThreat,
   roomTypeLabel,
   gameIdOf,
   isCustomTreasure,
@@ -75,7 +76,7 @@ function afflictionLabel(a, entryOf) {
 export default function EncounterPrintSheet({ enc, budget, effectiveParty, siblings = [], onClose }) {
   // egmm: a Combat room with no creature/hazard/affliction gets no difficulty; other types show their name.
   const challenges = migrateContent(enc).some((c) => c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction')
-  const combat = isCombatRoom(budget.roomType) && challenges
+  const rated = hasThreat(budget.roomType) && challenges
   const exits = enc.exits || []
   // Walk the single ordered content list — the post-ugom source of truth — so the
   // sheet mirrors the GM's arrangement (prose, creatures, gated treasure pools, …)
@@ -200,7 +201,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       }
       case 'pool': {
         // A treasure-pool HEADER: the loot items that follow it (until the next pool)
-        // are its finds; a discovery gate reads "🔒 Skill DC N". A bare default pool
+        // are its finds; a discovery gate reads "found by Skill DC N". A bare default pool
         // (no name, no gate) is a positional no-op — nothing to print.
         const p = c.pool || {}
         const gate = p.gate
@@ -211,7 +212,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
             <h2 className="print-pool-head">
               {p.name || 'Treasure'}
               {hasGate && (
-                <span className="print-pool-gate"> — 🔒 {gate.skill || 'Skill'}{gate.dc ? ` DC ${gate.dc}` : ''}</span>
+                <span className="print-pool-gate"> — found by {gate.skill || 'Skill'}{gate.dc ? ` DC ${gate.dc}` : ''}</span>
               )}
             </h2>
           </div>
@@ -287,10 +288,12 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       <header className="print-head">
         <h1 className="print-name">{enc.name || 'Untitled encounter'}</h1>
         <p className="print-meta">
-          {(combat || !isCombatRoom(budget.roomType)) && (
+          {(rated || !isCombatRoom(budget.roomType)) && (
             <>
               <span className="print-difficulty" data-testid="print-difficulty">
-                {combat ? `${bandLabel(budget)}, party level ${effectiveParty.level}` : roomTypeLabel(budget.roomType)}
+                {rated
+                  ? `${isCombatRoom(budget.roomType) ? '' : `${roomTypeLabel(budget.roomType)} room · `}${bandLabel(budget)}, party level ${effectiveParty.level}`
+                  : roomTypeLabel(budget.roomType)}
               </span>
               {' · '}
             </>

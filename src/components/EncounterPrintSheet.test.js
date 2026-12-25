@@ -188,7 +188,7 @@ test('EncounterPrintSheet prints a treasure-pool header + its discovery gate, th
   render(<EncounterPrintSheet enc={enc} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
   const pool = screen.getByTestId('print-pool')
   assert.match(pool.textContent, /the altar/)
-  assert.match(pool.textContent, /🔒 Perception DC 18/) // discovery gate
+  assert.match(pool.textContent, /found by Perception DC 18/) // discovery gate
   assert.match(screen.getByTestId('print-treasure-item').textContent, /Healing Potion/)
   assert.match(screen.getByTestId('print-coin').textContent, /12 gp/)
 })
@@ -207,9 +207,9 @@ test('EncounterPrintSheet pool header variants: name-only (no gate span), skill-
   assert.equal(pools.length, 3)
   assert.match(pools[0].textContent, /the shelf/)
   assert.equal(pools[0].querySelector('.print-pool-gate'), null) // no gate → no gate span
-  assert.match(pools[1].textContent, /the vault — 🔒 Perception/) // skill shown, no " DC"
+  assert.match(pools[1].textContent, /the vault — found by Perception/) // skill shown, no " DC"
   assert.doesNotMatch(pools[1].textContent, /DC/)
-  assert.match(pools[2].textContent, /🔒 Skill DC 20/) // dc-only → skill placeholder + DC
+  assert.match(pools[2].textContent, /found by Skill DC 20/) // dc-only → skill placeholder + DC
 })
 
 test('EncounterPrintSheet skips blank in-progress rows (renders nothing for them)', () => {
@@ -304,4 +304,10 @@ test('3qik: the print heading says the threat is a minimum; a replaced fight lea
   assert.equal(screen.getByTestId('print-hazard').querySelector('h3').textContent, 'Ice — HAZARD 0') // picked: no suffix
   rerender(sheet({ totalUnrated: 0 }))
   assert.doesNotMatch(meta(), /unknown complexity/)
+})
+
+test('0gok: a hazard room prints its type and its threat', () => {
+  const enc = { ...baseEnc, room_type: 'hazard', content: [{ id: 'h', type: 'hazard', monster: { ref: { json: { name: 'Pit', hazard: { name: 'Pit', level: 1 } } }, count: 1 } }] }
+  render(<EncounterPrintSheet enc={enc} budget={{ ...budget, roomType: 'hazard' }} effectiveParty={effectiveParty} onClose={noop} />)
+  assert.equal(screen.getByTestId('print-difficulty').textContent, 'Hazard room · Moderate, party level 1')
 })

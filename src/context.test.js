@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveContext, isPlay } from './context.js'
+import { resolveContext, isPlay, refreshed } from './context.js'
 import { setTokenProvider } from './api/token.js'
 
 const realFetch = globalThis.fetch
@@ -50,4 +50,12 @@ test('a game linked to several runs resolves to null, so the landing page asks w
   } finally {
     routes['/api/app/runs'] = one
   }
+})
+
+test('refreshed: a late save updates its own context and never pulls the GM back (b5vd)', () => {
+  const saved = { id: 'module:1', name: 'New' }
+  const other = { id: 'module:2' }
+  assert.equal(refreshed(saved)({ id: 'module:1', name: 'Old' }), saved)
+  assert.equal(refreshed(saved)(other), other)
+  assert.equal(refreshed(saved)(null), null)
 })

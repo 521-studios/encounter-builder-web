@@ -11,7 +11,6 @@ import { moduleContext, runContext } from '../context.js'
 export default function ModuleList({ onOpen, gameId = '' }) {
   const [data, setData] = useState(null) // { modules, runs } | null while loading
   const [error, setError] = useState(null)
-  const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const askRef = useRef(null) // "Which run?" takes focus, so a screen reader hears why the GM is here
 
@@ -26,17 +25,17 @@ export default function ModuleList({ onOpen, gameId = '' }) {
   }, [])
 
   // Every action opens what it made; a failure stays on this page with its reason.
-  const act = (fn) => async (...args) => {
+  const act = (fn, opts) => async (...args) => {
     setBusy(true)
     setError(null)
     try {
-      onOpen(await fn(...args))
+      onOpen(await fn(...args), opts)
     } catch (e) {
       setError(errorMessage(e))
       setBusy(false)
     }
   }
-  const create = act(async () => moduleContext(await api.createModule(name.trim())))
+  const create = act(async () => moduleContext(await api.createModule('Untitled module')), { fresh: true })
   const runIt = act(async (m) => runContext(await api.createRun(m.id), m.name))
 
   const linked = gameId ? (data?.runs || []).filter((r) => String(r.lets_roll_game_id) === gameId) : []
@@ -78,19 +77,12 @@ export default function ModuleList({ onOpen, gameId = '' }) {
 
       <div className="modules-col">
       <h3>Your modules</h3>
-      <form
-        className="new-module"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (name.trim()) create()
-        }}
-      >
-        <input aria-label="new module name" placeholder="Name a new module" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
-        <button type="submit" className="primary" disabled={busy || !name.trim()}>Create module</button>
-      </form>
+      <p>
+        <button type="button" className="primary" disabled={busy} onClick={create}>Create module</button>
+      </p>
       {error && <p className="error" role="alert">{error}</p>}
       {modules.length === 0 ? (
-        <p className="empty">No modules yet. Name one above to start building encounters.</p>
+        <p className="empty">No modules yet. Create one to start building encounters.</p>
       ) : (
         <ul className="campaign-list card-grid">
           {modules.map((m) => (

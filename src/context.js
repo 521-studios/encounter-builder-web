@@ -30,6 +30,10 @@ export function runContext(r, moduleName = '', moduleSource = null) {
   return ctx
 }
 
+// State updater for a saved context: a save can land after the GM has switched to
+// another module or run, and must not pull them back.
+export const refreshed = (ctx) => (current) => (current?.id === ctx.id ? ctx : current)
+
 // Whether play-state controls (status, kills, release, push) belong here: a run, or
 // the no-sign-in builder (whose one local campaign is both).
 export const isPlay = (ctx) => !ctx || ctx.kind !== 'module'

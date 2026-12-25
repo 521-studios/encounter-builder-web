@@ -1,9 +1,9 @@
 // The standard delete control: an × sitting at the upper-right of an item's title
-// bar, with a confirm before it fires. `label` names the thing in the prompt +
+// bar, with a confirm before it fires (confirm={false}: nothing to lose). `label` names the thing in the prompt +
 // aria-label; `className` (e.g. "remove-x-abs") tunes placement per container.
-export default function RemoveButton({ onRemove, label = 'item', className = '' }) {
+export default function RemoveButton({ onRemove, label = 'item', className = '', confirm = true }) {
   const remove = () => {
-    if (window.confirm(`Remove this ${label}?`)) onRemove()
+    if (!confirm || window.confirm(`Remove this ${label}?`)) onRemove()
   }
   return (
     <button

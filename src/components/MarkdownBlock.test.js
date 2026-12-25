@@ -54,3 +54,26 @@ test('MarkdownBlock released is preview-only: no edit/remove affordance', () => 
   assert.equal(screen.queryByRole('button', { name: 'edit challenge section' }), null)
   assert.equal(screen.queryByRole('button', { name: 'Remove section' }), null)
 })
+
+test('MarkdownBlock × skips the confirm when the section is still empty (b5vd)', () => {
+  const orig = window.confirm
+  let asked = 0
+  window.confirm = () => (asked++, false)
+  try {
+    let removed = 0
+    const block = (b) => (
+      <MarkdownBlock block={b} editing ariaLabel="section" siblings={[]} onSet={noop} onEdit={noop} onDone={noop} onRemove={() => removed++} />
+    )
+    const { rerender } = render(block({ title: '', body: ' \n' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove section' }))
+    assert.deepEqual([asked, removed], [0, 1])
+    rerender(block({ title: 'Tactics', body: '' })) // a title alone is work to lose
+    fireEvent.click(screen.getByRole('button', { name: 'Remove section' }))
+    assert.deepEqual([asked, removed], [1, 1])
+    rerender(block({ title: '', body: 'They flee.' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove section' }))
+    assert.deepEqual([asked, removed], [2, 1])
+  } finally {
+    window.confirm = orig
+  }
+})

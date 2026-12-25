@@ -135,7 +135,7 @@ test('3qik: nothing but unknown hazards reads "Threat unknown", never Trivial', 
 })
 
 test('3qik: a non-combat room says which hazards its XP leaves out', () => {
-  const room = (over) => <TreasureBudget budget={budget({ roomType: 'hazard', xp: 0, threat: 'trivial', threatUnknown: true, unrated: 1, ...over })} partyLevel={1} partySize={4} />
+  const room = (over) => <TreasureBudget budget={budget({ roomType: 'exploration', xp: 0, threat: 'trivial', threatUnknown: true, unrated: 1, ...over })} partyLevel={1} partySize={4} />
   const { rerender } = render(room({ totalUnrated: 1 }))
   assert.match(document.querySelector('.budget-summary').textContent, /\(0 XP \+ 1 hazard of unknown complexity\)/)
   rerender(room({ totalUnrated: 0 })) // a resolution replaced the fight's XP

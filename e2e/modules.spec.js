@@ -10,10 +10,10 @@ test('create a module and author an encounter in it, no lets-roll game needed', 
   await login(page, baseURL)
 
   const name = `Module ${Date.now()}`
-  await page.getByLabel('new module name').fill(name)
   await page.getByRole('button', { name: 'Create module' }).click()
 
-  await expect(page.locator('.two-pane')).toBeVisible()
+  await expect(page.getByLabel('module name')).toBeFocused()
+  await page.keyboard.type(name)
   await expect(page.getByTestId('campaign-switcher')).toContainText(name)
   await expect(page.getByTestId('campaign-kind')).toHaveText('Module')
   await expect(page).toHaveURL(/[?&]module=/)

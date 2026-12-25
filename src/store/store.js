@@ -93,6 +93,9 @@ const apiBackend = {
     get: (cid, opts = {}) => request('GET', setBase(cid), opts),
     put: (cid, input, opts = {}) => request('PUT', setBase(cid), { body: input, ...opts }),
   },
+  module: {
+    put: (cid, input, opts = {}) => request('PUT', modBase(cid), { body: input, ...opts }),
+  },
 }
 
 // The local backend: localStore, adapted to the (campaignId, …) signature the
@@ -178,6 +181,7 @@ export const SAVE_LABEL = { saving: 'Saving…', unsaved: 'Unsaved…', error: '
 export const encKey = (cid, id) => `${String(cid)}::enc::${String(id)}`
 export const chKey = (cid, id) => `${String(cid)}::ch::${String(id)}`
 export const setKey = (cid) => `${String(cid)}::set`
+export const modKey = (cid) => `${String(cid)}::mod`
 
 const AUTOSAVE_MS = 800
 const meta = new Map() // key -> { dirty, saving, state, timer, record, persist, onSaved, onError }
@@ -415,5 +419,21 @@ export const store = {
       }),
     flush: (cid) => flushNow(setKey(cid)),
     cancel: (cid) => flushCancel(setKey(cid)),
+  },
+  // The module's own name and book (a full replace). API-only: the no-sign-in builder has no modules.
+  module: {
+    edit: (cid, input, handlers = {}) =>
+      flushEdit(modKey(cid), input, {
+        persist: (rec) => apiBackend.module.put(cid, rec),
+        onSaved: handlers.onSaved,
+        onError: handlers.onError,
+      }),
+    flush: (cid) => flushNow(modKey(cid)),
+    cancel: (cid) => flushCancel(modKey(cid)),
+    // The edit that hasn't been saved yet (waiting, in flight or failed), or null.
+    pending: (cid) => {
+      const x = meta.get(modKey(cid))
+      return x && (x.dirty || x.saving) ? x.record : null
+    },
   },
 }
