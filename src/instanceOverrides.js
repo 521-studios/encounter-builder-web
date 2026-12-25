@@ -55,7 +55,7 @@ export function hasOverrides(ov) {
 const quote = (s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
 const signed = (n) => `${n > 0 ? '+' : ''}${n}`
 
-const fixedTarget = (stat) => (Object.hasOwn(FIXED_TARGETS, stat.toLowerCase()) ? FIXED_TARGETS[stat.toLowerCase()] : null)
+export const fixedTarget = (stat) => (Object.hasOwn(FIXED_TARGETS, stat.toLowerCase()) ? FIXED_TARGETS[stat.toLowerCase()] : null)
 
 function target(stat) {
   return fixedTarget(stat) || `$.statistics.skills[?(@.name=='${quote(stat)}')].value`
