@@ -15,7 +15,6 @@ test('create a module and author an encounter in it, no lets-roll game needed', 
   // b5vd: it opens on its settings page with the name selected, ready to type over.
   await expect(page.getByLabel('module name')).toBeFocused()
   await page.keyboard.type(name)
-  await page.keyboard.press('Enter')
   await expect(page.getByTestId('campaign-switcher')).toContainText(name)
   await expect(page.getByTestId('campaign-kind')).toHaveText('Module')
   await expect(page).toHaveURL(/[?&]module=/)

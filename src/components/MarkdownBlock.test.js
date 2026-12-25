@@ -70,6 +70,9 @@ test('MarkdownBlock × skips the confirm when the section is still empty (b5vd)'
     rerender(block({ title: 'Tactics', body: '' })) // a title alone is work to lose
     fireEvent.click(screen.getByRole('button', { name: 'Remove section' }))
     assert.deepEqual([asked, removed], [1, 1])
+    rerender(block({ title: '', body: 'They flee.' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove section' }))
+    assert.deepEqual([asked, removed], [2, 1])
   } finally {
     window.confirm = orig
   }

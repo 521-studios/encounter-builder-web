@@ -4,7 +4,7 @@ import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
 import { ClueRollup } from './Clues.jsx'
 import { errorMessage } from '../api/errors.js'
-import { flushState, subscribeFlush, setKey, SAVE_LABEL } from '../store/store.js'
+import { store, flushState, subscribeFlush, setKey, modKey, SAVE_LABEL } from '../store/store.js'
 import { PARTY_DEFAULT, partyFields, resolveParty } from '../party.js'
 import { treasureTotalForLevel } from '../pf2eRules.js'
 import { useChapterSummary } from '../useRollup.js'
@@ -41,7 +41,11 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   // Autosave via the store's flush layer (rtd8b-2). Settings carry no per-record
   // id, so onSaved stamps campaign.id explicitly — that's the id onSaveError keys
   // the banner on, so App's same-record clear can match. 3kni.
-  const saveState = useSyncExternalStore(subscribeFlush, () => flushState(setKey(campaign.id)))
+  // One label covers the settings and the module's own fields: the worst of the two.
+  const saveState = useSyncExternalStore(subscribeFlush, () => {
+    const states = [setKey(campaign.id), modKey(campaign.id)].map(flushState)
+    return ['error', 'saving', 'unsaved'].find((s) => states.includes(s)) || 'saved'
+  })
   useEffect(() => () => settingsApi.flush(campaign.id), [campaign.id])
 
   // Campaign summary rolled up BY CHAPTER (one row per chapter, XP/treasure/target
@@ -129,7 +133,11 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
       }
       if (!window.confirm(DELETE_CONFIRM[campaign.kind](campaign))) return
       if (campaign.kind === 'run') await api.deleteRun(campaign.runId)
-      else await api.deleteModule(campaign.moduleId)
+      else {
+        // Save pending edits first: after the delete they'd 404, and if it's refused they're kept.
+        await Promise.all([settingsApi.flush(campaign.id), store.module.flush(campaign.id)])
+        await api.deleteModule(campaign.moduleId)
+      }
       onDeleted && onDeleted()
     } catch (e) {
       // A run started between the check and the delete: name it too.
@@ -158,7 +166,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         <span className={`save-state${headState === 'error' ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{SAVE_LABEL[headState]}</span>
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
-      {campaign.kind === 'module' && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} fresh={fresh} />}
+      {campaign.kind === 'module' && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} />}
       <p className="muted">
         {campaign.kind === 'run' && (
           <span data-testid="run-of">A run of {campaign.moduleName || 'a module'}. Content edits here change the module. </span>
