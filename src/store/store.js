@@ -278,6 +278,25 @@ function flushNow(key) {
   }
   return runFlush(key)
 }
+// byy2: leaving the page. A save can't finish during unload (it awaits the token and the
+// body hash, and a run's save is two requests), so hidden tabs save at once, which is all
+// a phone gets, and closing with anything unsaved asks first. The save also starts then,
+// so it lands if the GM stays. With no sign-in the save is a synchronous localStorage
+// write, so only one that already failed asks.
+export function guardUnload(win = window) {
+  const saveAll = () => {
+    for (const [key, x] of meta) if (x.dirty) flushNow(key)
+  }
+  win.document.addEventListener('visibilitychange', () => {
+    if (win.document.visibilityState === 'hidden') saveAll()
+  })
+  win.addEventListener('beforeunload', (e) => {
+    const unsaved = [...meta.values()].filter((x) => x.dirty || x.saving)
+    const ask = isAnon() ? unsaved.some((x) => x.state === 'error') : unsaved.length > 0
+    saveAll()
+    if (ask) e.preventDefault()
+  })
+}
 // Returns the save already in flight (or a resolved promise): it can't be called
 // back, so a caller deleting the record awaits it, or its PUT can land after the
 // DELETE and 404 (h1dc).
