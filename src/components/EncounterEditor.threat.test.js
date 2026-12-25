@@ -31,7 +31,7 @@ test('3qik: a minimum threat shows in the badge and strip, with no treasure verd
   assert.equal(screen.queryByTestId('threat-why'), null)
   fireEvent.click(badge)
   assert.equal(badge.getAttribute('aria-expanded'), 'true')
-  assert.deepEqual([...screen.getByTestId('threat-why').children].map((li) => li.textContent), ['60 XP + 2 hazards of unknown complexity for 4 PCs at level 1', 'Pick Simple or Complex on the hazard to count its XP', 'The book prints Low'])
+  assert.deepEqual([...screen.getByTestId('threat-why').children].map((li) => li.textContent), ['60 XP + 2 hazards of unknown complexity for 4 PCs at level 1', 'Pick Simple or Complex on each hazard to count its XP', 'The book prints Low'])
   assert.equal(screen.queryByTestId('treasure-flag'), null)
   assert.equal(screen.getByTestId('printed-threat').textContent, 'Book: Low') // "Low or higher" doesn't say the same
   document.documentElement.style.setProperty('--app-head-h', '107px')
@@ -83,4 +83,16 @@ test('0gok: a hazard room hides the book threat when it matches the computed one
   await open([creature], { room_type: 'hazard' })
   assert.match(screen.getByTestId('difficulty-badge').textContent, /^Low, party level 1/)
   assert.equal(screen.queryByTestId('printed-threat'), null)
+})
+
+test('fnr8: one unknown hazard is "the hazard"; a released encounter, which cannot be edited, is not told to pick', async () => {
+  const one = { ...hazard(), monster: { ...hazard().monster, count: 1 } }
+  await open([creature, one])
+  fireEvent.click(screen.getByTestId('difficulty-badge'))
+  assert.match(screen.getByTestId('threat-why').textContent, /Pick Simple or Complex on the hazard/)
+  cleanup(); resetStore()
+  await open([creature, one], { status: 'released' })
+  fireEvent.click(screen.getByTestId('difficulty-badge'))
+  assert.match(screen.getByTestId('threat-why').textContent, /1 hazard of unknown complexity/)
+  assert.doesNotMatch(screen.getByTestId('threat-why').textContent, /Pick Simple/)
 })

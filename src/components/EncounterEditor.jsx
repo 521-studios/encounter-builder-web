@@ -639,7 +639,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
         {rated && showThreat && (
           <ul id="threat-why" className="threat-why muted" data-testid="threat-why">
             <li>{xpText(budget.xp, budget.unrated)} for {effectiveParty.size} PCs at level {effectiveParty.level}</li>
-            {budget.unrated > 0 && !released && <li>Pick Simple or Complex on the hazard to count its XP</li>}
+            {budget.unrated > 0 && !released && <li>Pick Simple or Complex on {budget.unrated > 1 ? 'each' : 'the'} hazard to count its XP</li>}
             {budget.unknownCount > 0 && !budget.loading && <li>{budget.unknownCount} row{budget.unknownCount > 1 ? 's have' : ' has'} no readable level</li>}
             {bandLabel(budget.canonical) !== bandLabel(budget) && <li>{bandLabel(budget.canonical)} at {BASE_PARTY} PCs (book standard)</li>}
             {budget.noXpRows > 0 && <li>{noXpText(budget.noXpRows)}</li>}
