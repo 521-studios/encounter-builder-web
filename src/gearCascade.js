@@ -52,15 +52,16 @@ export function planGear(creature, items, seeded) {
   }
 }
 
-// Run the plan. Armor and shields come off before others go on (the engine won't put one
-// over another); weapons come off last, because a new Strike is based on a printed one.
-// unequips are [{ entry, doc }], the doc being the printed item's
-// catalog entry (the engine needs it to undo the item). swaps is a Map from an armor or
-// shield in equips to the printed [{ entry, doc }] it may take the place of. Returns the creature, the
-// patches in the rules API's shape (for highlighting), and notes for the GM.
+// Run the plan. Equips go first, because a new Strike is based on a printed one, and because
+// swapping a shield keeps the creature's own Shield Block, which taking it off would remove.
+// unequips are [{ entry, doc }], the doc being the printed item's catalog entry (the engine
+// needs it to undo the item). swaps is a Map from an armor or shield in equips to the
+// printed [{ entry, doc }] it may take the place of. Returns the creature, the patches in
+// the rules API's shape (for highlighting), and notes for the GM.
 export function runGear(tagged, equips, unequips, swaps = new Map()) {
   let doc = tagged
   const notes = []
+  const swapped = new Set() // printed entries
   let n = 0
   const step = (kind, params) => {
     const r = apply(doc, { kind, id: `gear${n++}`, on: true, v: 1, params })
@@ -69,35 +70,40 @@ export function runGear(tagged, equips, unequips, swaps = new Map()) {
     return r
   }
   const unequip = ({ entry, doc: item }) => step('unequip', { item, target: `/stat_block/gear/@${entry.lab_id}` })
-  const takeOff = (u) => {
-    const { entry } = u
-    const r = unequip(u)
-    if (r.status !== 'applied') notes.push(`Couldn’t take off ${entry.name}: ${plain(r.reason)}`)
-  }
-  const isWeapon = ({ doc: item }) => item['game-obj'] === 'Weapons'
-  unequips.filter((u) => !isWeapon(u)).forEach(takeOff)
-  // Take off whatever the engine says is in the way, by name: a creature can print two suits,
-  // and the data links religious symbols as Armor, which are not in the way. All or nothing.
-  const swap = (item, first) => {
+  // Put an item on in place of whatever the engine says is in the way, by name: a creature can
+  // print two suits, and the data links religious symbols as Armor, which are not in the way.
+  // All or nothing: returns the engine's reason when it can't.
+  const equip = (item) => {
     const before = doc
-    const left = [...(swaps.get(item) || [])]
     const off = []
-    for (let r = first; r.status !== 'applied'; r = step('equip', { item })) {
-      const i = left.findIndex(({ entry }) => r.reason.includes(` already has ${entry.name};`))
-      if (i < 0 || unequip(left[i]).status !== 'applied') {
+    let r = step('equip', { item })
+    while (r.status !== 'applied') {
+      const { reason } = r
+      const inWay = (swaps.get(item) || []).find((p) => !off.includes(p) && reason.includes(` already has ${p.entry.name};`))
+      const held = doc
+      if (!inWay || unequip(inWay).status !== 'applied') {
         doc = before
-        return false
+        return reason
       }
-      off.push(left.splice(i, 1)[0].entry.name)
+      off.push(inWay)
+      r = step('equip', { item })
+      if (r.status !== 'applied') continue
+      doc = held
+      r = step('equip', { item, replaces: inWay.entry.lab_id, replaced: inWay.doc })
     }
-    if (off.length) notes.push(`${item.name} replaces ${off.join(' and ')}`)
-    return true
+    if (off.length) notes.push(`${item.name} replaces ${off.map((p) => p.entry.name).join(' and ')}`)
+    off.forEach((p) => swapped.add(p.entry))
+    return null
   }
   for (const item of equips) {
-    const r = step('equip', { item })
-    if (!swap(item, r)) notes.push(`Couldn’t add ${item.name}: ${plain(r.reason)}`)
+    const reason = equip(item)
+    if (reason) notes.push(`Couldn’t add ${item.name}: ${plain(reason)}`)
   }
-  unequips.filter(isWeapon).forEach(takeOff)
+  for (const u of unequips) {
+    if (swapped.has(u.entry)) continue
+    const r = unequip(u)
+    if (r.status !== 'applied') notes.push(`Couldn’t take off ${u.entry.name}: ${plain(r.reason)}`)
+  }
   // The engine's diff pairs tagged items by lab_id (n5xn). A remove's path names a
   // place in the block before it, so marking it would mark whatever now sits there.
   const operations = diff(tagged, doc).filter((o) => o.op !== 'remove')
@@ -212,8 +218,7 @@ export function cascade(creature, docs) {
   }
   if (!plan.equips.length && !unequips.length && !notes.length) return null
   const printed = (tagged.stat_block?.gear || []).filter(baseLink).map((entry) => ({ entry, doc: docOf(entry) }))
-  // Seeded, the plan already takes off what the loadout lacks.
-  const swaps = new Map(docs.seeded ? [] : plan.worn.map((item) => [item, printed.filter((p) => p.doc && baseLink(p.entry)['game-obj'] === item['game-obj'])]))
+  const swaps = new Map(hold ? [] : plan.worn.map((item) => [item, printed.filter((p) => p.doc && baseLink(p.entry)['game-obj'] === item['game-obj'])]))
   const out = runGear(tagged, plan.equips, unequips, swaps)
   return { ...out, notes: [...notes, ...out.notes] }
 }

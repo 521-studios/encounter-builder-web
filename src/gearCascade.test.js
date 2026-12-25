@@ -118,25 +118,32 @@ test('a swap takes off both of two printed suits, never a religious symbol (link
   delete byAonid['Armor:5']
   const held = await cascadeGear(warrior(gear), [li('chain')], false, api())
   byAonid['Armor:5'] = 'studded'
-  assert.deepEqual(held.notes, ["Couldn’t add Chain Mail: the creature already has explorer's clothing"])
+  assert.deepEqual(held.notes, ['Couldn’t add Chain Mail: the creature already has studded leather armor'], 'the one that is stuck')
   assert.deepEqual(held.creature.stat_block.gear.map((x) => x.name), gear.map((x) => x.name))
   assert.equal(held.creature.stat_block.defense.ac.value, 17)
 })
 
-test('a shield replaces the printed shield and leaves the armor', async () => {
+test('a shield replaces the printed shield, and leaves the armor and the creature’s own Shield Block', async () => {
   const shield = (name, aonid, bonus) => ({ name, aonid, 'game-obj': 'Shields', stat_block: { subtype: 'shield', defense: { ac_bonus: { bonus_type: 'shield', bonus_value: bonus }, hitpoints: {} } } })
   docs.buckler = shield('Buckler', 1, 1)
   docs.steel = shield('Steel Shield', 3, 2)
   byAonid['Shields:1'] = 'buckler'
-  const g = await cascadeGear(warrior([link('buckler', 1, 'Shields'), link('studded leather armor', 5, 'Armor')]), [li('steel')], false, api())
+  const guard = warrior([link('buckler', 1, 'Shields'), link('studded leather armor', 5, 'Armor')])
+  guard.stat_block.defense.reactive_abilities = [{ name: 'Shield Block', effect: 'The guard also pushes the attacker 5 feet.' }]
+  const seeded = await cascadeGear(guard, [li('steel'), li('studded')], true, api())
+  const g = await cascadeGear(guard, [li('steel')], false, api())
+  for (const x of [g, seeded]) assert.deepEqual(x.creature.stat_block.defense.reactive_abilities.map((a) => a.effect), ['The guard also pushes the attacker 5 feet.'])
   assert.deepEqual(g.notes, ['Steel Shield replaces buckler'])
-  assert.deepEqual(g.creature.stat_block.gear.map((x) => x.name), ['studded leather armor', 'steel shield'])
+  assert.deepEqual(g.creature.stat_block.gear.map((x) => x.name), ['steel shield', 'studded leather armor'], 'in its place')
   assert.deepEqual(g.creature.stat_block.defense.ac.modifiers.map((m) => m.name), ['19 with shield raised'])
 })
 
-test('once seeded, the printed armor comes off before the new armor goes on', async () => {
+test('once seeded, two printed suits both in the loadout stay as printed; new armor replaces a printed suit', async () => {
+  docs.leather = { ...STUDDED, name: 'Leather Armor', aonid: 4 }
+  const two = warrior([link('leather armor', 4, 'Armor'), link('studded leather armor', 5, 'Armor')])
+  assert.equal(await cascadeGear(two, [li('studded'), li('leather')], true, api()), null)
   const swap = await cascadeGear(warrior(), [li('club'), li('javelin'), li('chain')], true, api())
-  assert.deepEqual(swap.notes, [])
+  assert.deepEqual(swap.notes, ['Chain Mail replaces studded leather armor'])
   assert.equal(swap.creature.stat_block.defense.ac.value, 19, 'studded leather +2 off, chain mail +4 on')
   assert.deepEqual(swap.creature.stat_block.gear.map((x) => x.name), ['club', 'javelin', 'chain mail'])
 })
