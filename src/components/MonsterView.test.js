@@ -205,7 +205,7 @@ test('a template list or a template that fails says so inline, and the stat bloc
   await screen.findByRole('option', { name: 'Elite' })
   assert.equal(screen.queryByText(/The templates didn’t load/), null)
   fireEvent.change(screen.getByTestId('template-select'), { target: { value: 'T:it' } })
-  assert.match((await screen.findByRole('alert')).textContent, /^Could not add the Elite template: ./)
+  assert.match((await screen.findByRole('alert')).textContent, /^Could not add the Elite template. Try again.$/)
   assert.ok(screen.getByText(/^Perception/))
   assert.deepEqual(changes, [], 'the row is as it was')
   assert.equal(screen.getByTestId('template-select').disabled, false, 'it can be tried again')
@@ -241,11 +241,11 @@ test('a failed template leaves the tweaks error up, each goes once it works, and
   fireEvent.click(screen.getByRole('button', { name: '+ tweak' }))
   fireEvent.change(screen.getByLabelText('tweak 1 stat'), { target: { value: 'AC' } })
   fireEvent.change(screen.getByLabelText('tweak 1 amount'), { target: { value: '2' } })
-  await screen.findByText(/^Could not apply the overrides' tweaks: ./)
+  await screen.findByText(/^Could not apply the overrides’ tweaks/)
   addsFail = true
   add('Weak')
-  await screen.findByText(/^Could not add the Weak template: ./)
-  assert.ok(screen.getByText(/^Could not apply the overrides' tweaks: ./), 'still true')
+  await screen.findByText('Could not add the Weak template. Try again.')
+  assert.ok(screen.getByText(/^Could not apply the overrides’ tweaks/), 'still true')
 
   tweaksFail = addsFail = false
   let open
