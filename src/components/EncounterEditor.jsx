@@ -300,7 +300,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // upload resolving seconds later) would otherwise revert edits made meanwhile.
   const autosave = { onSaved: onFlushSaved, onError: onFlushError }
   const retry = { onSaved: (saved) => onRetrySaved(saved), onError: onRetryError } // see saveFirst
-  const undoing = { onSaved: (saved) => onRetrySaved(saved, undoing), onError: onRetryError } // 94yz: a refused change was lost, so the banner stays too
+  const undoing = { onSaved: (saved) => onRetrySaved(saved, undoing), onError: onFlushError } // 94yz: a refused change was lost, so the banner stays too
   const patch = (fields, handlers = autosave) => {
     const next = { ...encRef.current, ...fields }
     encRef.current = next
@@ -514,6 +514,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
 
   async function del() {
     if (!window.confirm(`Delete encounter "${enc.name || 'Untitled encounter'}"? This can't be undone.`)) return
+    const edited = flushState(encKey(campaignId, encounterId)) !== 'saved'
     try {
       // Drop the pending flush (the encounter is going away) and let a save already
       // in flight land first, or its PUT can reach the API after the DELETE (h1dc).
@@ -523,7 +524,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
       onDeleted && onDeleted()
     } catch (e) {
       setError(errorMessage(e))
-      patch({}, retry) // the encounter stays, so the edit dropped above does too
+      if (edited) patch({}, retry) // the encounter stays, so the edit dropped above does too
     }
   }
 

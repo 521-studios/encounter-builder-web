@@ -15,7 +15,8 @@ let gear // the replayed creature's
 let gate // what a replay waits for
 let refusal // a replay's status when the server refuses it
 let saves // the encounters PUT
-let refuseSave // the next PUT is refused
+let refusals // what the next PUTs are answered with: [status, error]
+let puts
 let deleteFails
 const ELITE = { game_id: 'elite', name: 'Elite', edition: entry.edition, current_schema_version: '1.0' }
 const parts = (creature) => `--x\nname="patches"\n{"applied_patches":[]}\n--x\nname="creature"\n${JSON.stringify(creature)}\n--x--`
@@ -25,7 +26,9 @@ beforeEach(() => {
   asked = []
   gear = entry.stat_block.gear
   saves = []
-  refuseSave = deleteFails = false
+  refusals = []
+  puts = 0
+  deleteFails = false
   gate = null
   refusal = null
   globalThis.fetch = async (url, opts = {}) => {
@@ -43,13 +46,10 @@ beforeEach(() => {
     if (String(url).includes('type=monster_templates')) body = { results: [ELITE, { ...ELITE, game_id: 'weak', name: 'Weak' }], total: 2 }
     if (String(url).includes('/api/ml/replay')) await gate
     if (String(url).endsWith('/encounters/e1')) {
-      const no = { error: 'content[0]: lab_record is over 100 KB' }
-      const failed = (status) => ({ ok: false, status, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(no), json: async () => no })
-      if (opts.method === 'DELETE' && deleteFails) return failed(500)
-      if (opts.method === 'PUT' && refuseSave) {
-        refuseSave = false
-        return failed(400)
-      }
+      const failed = (status, error, no = { error }) => ({ ok: false, status, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(no), json: async () => no })
+      if (opts.method === 'DELETE' && deleteFails) return failed(500, 'try again')
+      if (opts.method === 'PUT') puts++
+      if (opts.method === 'PUT' && refusals.length) return failed(...refusals.shift())
       if (opts.method === 'PUT') saves.push(JSON.parse(opts.body))
       body = saves.at(-1) || room
     }
@@ -237,12 +237,13 @@ test('Weak takes the place of Elite in the row', async () => {
   assert.equal(anyHeld(), false)
 })
 
+const TOO_BIG = [400, 'content[0]: lab_record is over 100 KB']
 test('a refused change still says so once the row is closed and the old creature is saved again', async () => {
   const told = []
   await openRoom({ onSaveError: () => told.push('failed'), onSaveOk: () => told.push('ok') })
   await edit()
   const name = await screen.findByLabelText('Name')
-  refuseSave = true
+  refusals = [TOO_BIG]
   rename(name, 'Grub')
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   await screen.findByText(/over 100 KB/)
@@ -256,14 +257,31 @@ test('a refused change still says so once the row is closed and the old creature
   assert.equal(screen.queryByText(/over 100 KB/), null, 'gone with the next change saved')
 })
 
-test('an edit made just before a delete that fails is still saved', async () => {
+test('when the old creature cannot be saved back either, the error says why', async () => {
+  await openRoom()
+  await edit()
+  const name = await screen.findByLabelText('Name')
+  refusals = [TOO_BIG, [403, 'not your module']]
+  rename(name, 'Grub')
+  await screen.findByText(/over 100 KB/)
+  await screen.findByText(/not your module/, {}, { timeout: 3000 })
+  await store.encounters.flush('m1', 'e1')
+  assert.equal(saves.at(-1).content[0].monster.lab_record, undefined, 'saved on the next try')
+})
+
+test('an edit made just before a delete that fails is still saved, and nothing is sent without one', async () => {
   const realConfirm = window.confirm
   window.confirm = () => true
   try {
     await openRoom()
-    fireEvent.change(screen.getByLabelText('encounter name'), { target: { value: 'A2' } })
     deleteFails = true
     fireEvent.click(screen.getByRole('tab', { name: 'Config' }))
+    fireEvent.click(screen.getByRole('button', { name: /^delete/i }))
+    await screen.findByText(/try again/)
+    assert.equal(screen.getByTestId('save-state').textContent, 'Saved')
+    await store.encounters.flush('m1', 'e1')
+    assert.equal(puts, 0)
+    fireEvent.change(screen.getByLabelText('encounter name'), { target: { value: 'A2' } })
     fireEvent.click(screen.getByRole('button', { name: /^delete/i }))
     await waitFor(() => assert.equal(saves.at(-1)?.name, 'A2'), { timeout: 3000 })
   } finally {
