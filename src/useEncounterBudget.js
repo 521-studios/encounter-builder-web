@@ -3,6 +3,9 @@ import { treasureValueCp, encounterXp, hazardXp, afflictionXp, awardXp, xpUncoun
 import { threatOf, BASE_PARTY } from './pf2eRules.js'
 import { contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, activeEncounter, combatXpReplaced } from './model.js'
 
+const tableCreatures = (enc) =>
+  (enc?.content || []).flatMap((c) => (c.type === 'table' && c.table?.rows) || []).filter((r) => r.monster).map((r) => ({ type: 'monster', monster: r.monster }))
+
 // useEncounterBudget computes an encounter's treasure value (copper) + difficulty
 // (XP → threat band) against a party level/size, fetching the referenced entries
 // via the shared useEntries hook. Used by the difficulty badge on the title and
@@ -13,6 +16,9 @@ export function useEncounterBudget(full, partyLevel, partySize) {
   // active variant only (gql1.4).
   const ids = gameIdsInEncounter(full)
   const { entryOf, failedOf, loading, failedCount, onRetry } = useEntries(ids)
+  // h9kj: a table's creatures, for their row headers. Fetched apart, because they count
+  // towards no total, so one still loading or failed doesn't leave the budget incomplete.
+  const tables = useEntries(gameIdsInEncounter({ content: tableCreatures(full) }).filter((g) => !ids.includes(g)))
   const encounter = activeEncounter(full)
 
   const { cp, unpriced } = treasureValueCp(contentTreasure(encounter), contentCurrency(encounter), entryOf)
@@ -44,8 +50,8 @@ export function useEncounterBudget(full, partyLevel, partySize) {
   const xpPer4 = partySize ? Math.round((xp * BASE_PARTY) / partySize) : xp
 
   return {
-    entryOf, // shared with the monster lines so each creature's entry is fetched once
-    failedOf,
+    entryOf: (g) => entryOf(g) || tables.entryOf(g), // shared with the monster lines so each creature's entry is fetched once
+    failedOf: (g) => failedOf(g) || tables.failedOf(g),
     cp,
     xp,
     awardXp: award,
@@ -65,6 +71,9 @@ export function useEncounterBudget(full, partyLevel, partySize) {
     unpricedCount: unpriced.length,
     unknownCount: unknown.length,
     failedCount,
-    onRetry,
+    onRetry: () => {
+      onRetry()
+      tables.onRetry()
+    },
   }
 }
