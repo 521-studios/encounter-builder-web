@@ -346,10 +346,11 @@ export default function App() {
       {status === 'authed' && !campaign && (
         <ModuleList
           gameId={linkedGame}
-          onOpen={(c) => {
+          onOpen={(c, { fresh } = {}) => {
             setLinkedGame('')
             setCampaign(c)
-            backToEmpty()
+            if (fresh) setView({ kind: 'campaign', fresh }) // a new module opens where it's named
+            else backToEmpty()
           }}
         />
       )}
@@ -396,7 +397,8 @@ export default function App() {
             {view.kind === 'campaign' && (
               <CampaignDetail
                 campaign={campaign}
-                onCampaignChange={setCampaign}
+                onCampaignChange={(c) => setCampaign((cur) => (cur?.id === c.id ? c : cur))} // a save can land after a switch
+                fresh={view.fresh}
                 onClose={backToEmpty}
                 onSaved={onSaved}
                 onSaveError={onSaveError}

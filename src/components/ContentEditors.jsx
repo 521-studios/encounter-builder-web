@@ -26,7 +26,7 @@ export function PoolHeaderEditor({ pool, disabled, onChange, onRemove }) {
         onChange={(e) => set({ name: e.target.value })}
       />
       <label className="pool-gate" title="Discovery check to find this pool (optional)">
-        <span aria-hidden="true">🔒</span>
+        <span>Found by</span>
         <SkillInput
           className="check-skill"
           aria-label="pool gate skill"

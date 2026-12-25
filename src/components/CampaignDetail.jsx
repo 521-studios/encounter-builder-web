@@ -12,7 +12,7 @@ import PartyFields from './PartyFields.jsx'
 import TreasureRollup from './TreasureRollup.jsx'
 import { xpText } from '../budget.js'
 import RunLink from './RunLink.jsx'
-import { ModuleBook } from './PageCite.jsx'
+import { ModuleFields } from './PageCite.jsx'
 import { RunVariantAll, setAllVariants } from './Variants.jsx'
 import { api } from '../api/client.js'
 
@@ -28,7 +28,7 @@ const DELETE_CONFIRM = {
   module: (c) => `Delete the module "${c.name}" with all its chapters and encounters? This can't be undone.`,
 }
 
-export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted, onOpenRun }) {
+export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted, onOpenRun, fresh = false }) {
   const [value, setValue] = useState(null) // { party_level, party_size, edition } | null while loading
   const [allChapters, setAllChapters] = useState([]) // for per-encounter inheritance in the rollup
   const [allEncounters, setAllEncounters] = useState([]) // every encounter (campaign-wide rollup)
@@ -158,6 +158,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         <span className={`save-state${headState === 'error' ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{SAVE_LABEL[headState]}</span>
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
+      {campaign.kind === 'module' && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} fresh={fresh} />}
       <p className="muted">
         {campaign.kind === 'run' && (
           <span data-testid="run-of">A run of {campaign.moduleName || 'a module'}. Content edits here change the module. </span>
@@ -181,7 +182,6 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         <span className="muted">Search lists this edition’s creatures, hazards, afflictions and items first, and picks them.</span>
       </label>
 
-      {campaign.kind === 'module' && <ModuleBook module={campaign} onChange={onCampaignChange} />}
       {campaign.kind === 'run' && <RunLink run={campaign} onChange={onCampaignChange} />}
 
       {campaign.kind === 'run' && <RunVariantAll encounters={allEncounters} onSet={playAllAs} />}

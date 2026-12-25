@@ -570,6 +570,7 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .content-pool .pool-gate { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted); max-width: 100%; }
 .content-pool .pool-gate .check-skill { flex: 1 1 8rem; min-width: 0; }
 .content-pool .pool-gate .check-dc { flex: 0 0 4.5rem; min-width: 0; }
+@media (max-width: 40rem) { .content-pool .pool-gate { flex-wrap: wrap; } .content-pool .pool-gate > span { flex-basis: 100%; } }
 .content-coin, .content-xp { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .content-coin input, .content-xp .award-amount { width: 4.5rem; }
 .content-item-label { font-weight: 600; }
@@ -1154,8 +1155,7 @@ button.chapter-name:hover { color: var(--gold); }
 .combat-push { margin: 0.25rem 0; }
 
 /* oxgu.2: the modules landing page */
-.new-module { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
-.new-module input { flex: 1; min-width: 0; }
+.module-fields { display: grid; gap: 0.75rem; max-width: 32rem; margin-bottom: 1rem; }
 .module-row { display: flex; gap: 0.5rem; align-items: stretch; }
 .module-row button.campaign { flex: 1; min-width: 0; }
 .module-row > button:last-child { flex: none; white-space: nowrap; }
@@ -1163,9 +1163,6 @@ button.chapter-name:hover { color: var(--gold); }
 .card-grid .module-row { flex-direction: column; align-items: flex-start; padding: 0.75rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
 .card-grid .module-row button.campaign { border: none; padding: 0.1rem 0; color: var(--gold); font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 480px) {
-  .new-module { flex-wrap: wrap; }
-  .new-module input { flex-basis: 100%; }
-  .new-module button { flex: 1; }
   .module-row .wide-only { display: none; }
 }
 
