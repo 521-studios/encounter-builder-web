@@ -362,3 +362,18 @@ test('the real card: changing a scroll’s version keeps its name, lists the rea
   fireEvent.click(await screen.findByText('rename'))
   assert.deepEqual([again.lines.at(-1).ref.json.name, total(again.lines.at(-1)).cp], ['Renamed', 400])
 })
+
+test('changing a version re-prices the base only; a rune keeps its own price', async () => {
+  const price = (value) => ({ value, currency: 'gp', text: `${value} gp` })
+  const base = { name: 'Blade', stat_block: { variants: [{ name: 'Plain', price: price(10) }, { name: 'Fine', price: price(500) }] } }
+  const saved = {
+    ref: { base: { game_id: 'b' }, modifications: [{ effect_game_id: 'pot', effect_name: 'Weapon Potency', grade: 2, price_cp: 3500, price_mode: 'add' }], json: base, price_cp: 4500 },
+    qty: 1,
+    variant: 'Plain',
+  }
+  const seen = mountLine(undefined, { base, saved, apply: async () => ({ item: base, patches: [] }), Card: ItemCard })
+  fireEvent.click(await screen.findByText('change version'))
+  fireEvent.click(screen.getByText('Fine'))
+  const { ref } = seen.lines.at(-1)
+  assert.deepEqual([ref.modifications[0].price_cp, ref.price_cp], [3500, 53500])
+})
