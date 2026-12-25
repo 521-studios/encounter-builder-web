@@ -350,16 +350,18 @@ export function hasTreasureContent(line) {
 // would blank the omitted fields). Client-only _key/_name are stripped;
 // half-filled rows without a ref are dropped. `status` is included only when
 // present (release is a separate endpoint).
-// Serialize a treasure line for the API: drop the client-only _key and an empty
+// Serialize a treasure line for the API: drop the client-only _key and _compose, and an empty
 // value_tiers (all tiers null) — the API rejects value_tiers with no tier set, so an
 // in-progress "variable value" toggle isn't sent until the GM enters a number.
 export function treasureLineInput(line) {
-  const { _key, value_tiers, ...rest } = line
+  const { _key, _compose, value_tiers, ...rest } = line
   const hasTier =
     value_tiers &&
     [value_tiers.crit_success, value_tiers.success, value_tiers.failure, value_tiers.crit_failure].some(
       (n) => typeof n === 'number',
     )
+  // Its runes or spell aren't on yet (n5qd): save the row as unfilled, never as the plain base item.
+  if (_compose) Object.assign(rest, { ref: { game_id: '' }, variant: '' })
   return hasTier ? { ...rest, value_tiers } : rest
 }
 
@@ -913,7 +915,7 @@ export function loadoutItemInput(item) {
 // their _keys). Loadout is omitted when empty so the wire stays minimal.
 export function monsterInput(m) {
   const { _key, loadout, ...rest } = m
-  const lo = (loadout || []).filter(hasRef).map(loadoutItemInput)
+  const lo = (loadout || []).filter((x) => hasRef(x) && !x._compose).map(loadoutItemInput)
   return lo.length ? { ...rest, loadout: lo } : rest
 }
 

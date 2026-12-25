@@ -1,6 +1,7 @@
 import { ItemSearch } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
+import { bookItemLine, searchBookItems } from '../itemQuery.js'
 import { gameIdOf, emptyLoadoutItem } from '../model.js'
 import ItemComposeView from './ItemComposeView.jsx'
 
@@ -10,7 +11,7 @@ import ItemComposeView from './ItemComposeView.jsx'
 // item authoring) verbatim; "→ treasure" hands the item(s) up to the editor, which
 // drops them into the default treasure pool where budget.js prices them.
 export default function LoadoutView({ loadout, disabled, onChange, onSendToTreasure }) {
-  const searchItems = useEditionSearch(pfsrd2.suggestItems) // fe1z/wf91: the module's edition first
+  const searchItems = useEditionSearch(searchBookItems) // fe1z/wf91: the module's edition first
   const setItem = (i, item) => onChange(loadout.map((x, j) => (j === i ? item : x)))
   const removeItem = (i) => onChange(loadout.filter((_, j) => j !== i))
   const equipped = loadout.filter(gameIdOf)
@@ -49,7 +50,7 @@ export default function LoadoutView({ loadout, disabled, onChange, onSendToTreas
                     suggestTraits={pfsrd2.suggestItemTraits}
                     loadFacets={pfsrd2.loadItemFacets}
                     levelFilter
-                    onSelect={(it) => setItem(i, { ...item, ref: { game_id: it.game_id }, variant: it.matched_variant || '' })}
+                    onSelect={(it) => setItem(i, { ...item, ...bookItemLine(it) })}
                     placeholder="search a weapon / armor…"
                   />
                 </div>
