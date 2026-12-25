@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   CreatureStatBlock,
   TemplatePicker,
@@ -22,7 +22,8 @@ import {
 } from '../instanceOverrides.js'
 import InstanceOverrides from './InstanceOverrides.jsx'
 import OtherEditionDialog from './OtherEditionDialog.jsx'
-import { baseLink, cascade, loadGearDocs } from '../gearCascade.js'
+import LabRow, { GearNotes } from './LabRow.jsx'
+import { useGear } from '../useGear.js'
 
 // Apply the overrides' tweaks over `creature` as an inline template (the last layer).
 // Resolves to { patches, creature }, or null when there are no tweaks.
@@ -47,7 +48,37 @@ async function applyOverrides(creature, ov) {
 // re-applied whenever the stack below them changes.
 // (Selections/SelectionsPanel are deferred per the v2 design's open decision 2.)
 // `print`: on the print sheet, where a link to the other edition can't be followed.
-export default function MonsterView({ monster, onChange, disabled, print }) {
+//
+// 94yz: a creature row in a module or a one-off (`onUpdate` given) changes in Monster Lab's
+// editor instead, which opens here, one row at a time. A creature that a table places keeps
+// the picker and overrides, because the API keeps no Lab record there.
+let closeOpenRow = null
+export default function MonsterView({ onUpdate, onOpenGear, ...props }) {
+  const [editing, setEditing] = useState(null) // { stack } while the editor is open
+  const [done, setDone] = useState(false) // the GM pressed Done, which went with the editor
+  useEffect(() => {
+    if (!editing) return
+    const close = () => setEditing(null)
+    closeOpenRow?.()
+    closeOpenRow = close
+    return () => {
+      if (closeOpenRow === close) closeOpenRow = null
+    }
+  }, [editing])
+  const ref = props.monster.ref || {}
+  const inLab = Boolean(onUpdate) && !props.disabled && Boolean(ref.base?.game_id || ref.game_id)
+  return (
+    <div className="monster-view">
+      {editing && inLab ? (
+        <LabRow monster={props.monster} stack={editing.stack} onUpdate={onUpdate} onOpenGear={onOpenGear} onClose={() => { setDone(true); setEditing(null) }} />
+      ) : (
+        <Block {...props} onEdit={inLab ? (stack) => { setDone(false); setEditing({ stack }) } : null} focusEdit={done} />
+      )}
+    </div>
+  )
+}
+
+function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   const ref = monster.ref || {}
   const baseGameId = ref.base?.game_id || ref.game_id || ''
   // h1hn.35: a Monster Lab creature is drawn from its json. Its Mods are the Lab's
@@ -57,6 +88,7 @@ export default function MonsterView({ monster, onChange, disabled, print }) {
   const lab = fromMonsterLab(ref)
 
   const [base, setBase] = useState(null)
+  const [ready, setReady] = useState(false) // every template is back on
   const [stack, setStack] = useState([]) // [{ template:{game_id,name}, patches, creature, templateData }]
   const [overrides, setOverrides] = useState(() => overridesOf(ref))
   const [layer, setLayer] = useState(null) // { patches, creature } of the overrides' tweaks, or null
@@ -81,6 +113,7 @@ export default function MonsterView({ monster, onChange, disabled, print }) {
   useEffect(() => {
     let alive = true
     setBase(null)
+    setReady(false)
     setStack([])
     setLayer(null)
     setError(null)
@@ -116,7 +149,9 @@ export default function MonsterView({ monster, onChange, disabled, print }) {
         if (!alive) return
         setStack(rebuilt)
         const l = lab ? null : await applyOverrides(current, ov)
-        if (alive) setLayer(l)
+        if (!alive) return
+        setLayer(l)
+        setReady(true)
       } catch (e) {
         if (alive) setError(errorMessage(e))
       }
@@ -130,27 +165,7 @@ export default function MonsterView({ monster, onChange, disabled, print }) {
   const top = stack.length ? stack[stack.length - 1].creature : base
   const current = layer?.creature || top
 
-  // 5aq5: the loadout's gear, run over the templated block for display only (the ref
-  // keeps the templated block). Fetching is async and keyed on the loadout and the
-  // printed links; the engine run is sync on the current block, so a template toggle
-  // never shows a stale or missing gear layer. While a new loadout's docs load, the
-  // last ones stay in use. A load failure leaves the block as printed.
-  const loadKey = useMemo(
-    () => JSON.stringify([(monster.loadout || []).map((li) => li.ref), Boolean(monster.loadout_seeded), (current?.stat_block?.gear || []).map((g) => baseLink(g)?.aonid ?? null)]),
-    [monster.loadout, monster.loadout_seeded, current],
-  )
-  const [gearDocs, setGearDocs] = useState(null)
-  useEffect(() => {
-    if (!current) return
-    let alive = true
-    loadGearDocs(current, monster.loadout, monster.loadout_seeded, pfsrd2)
-      .then((d) => alive && setGearDocs(d))
-      .catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [loadKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  const gear = useMemo(() => (current && gearDocs ? cascade(current, gearDocs) : null), [current, gearDocs])
+  const { gear } = useGear(current, monster)
 
   // Templates applicable to the current creature's edition.
   useEffect(() => {
@@ -249,9 +264,14 @@ export default function MonsterView({ monster, onChange, disabled, print }) {
   const shown = gear?.creature || current
 
   return (
-    <div className="monster-view">
+    <>
+      {onEdit && (
+        <button key={String(ready)} type="button" className="edit-creature" disabled={!ready} autoFocus={focusEdit && ready} onClick={() => onEdit(stack)}>
+          Edit creature
+        </button>
+      )}
       {/* Templates and overrides rebuild the ref from a catalog base, which a custom creature lacks. */}
-      {!disabled && baseGameId && !lab && (
+      {!disabled && !onEdit && baseGameId && !lab && (
         <>
           <TemplatePicker
             templates={templates}
@@ -264,20 +284,14 @@ export default function MonsterView({ monster, onChange, disabled, print }) {
           <InstanceOverrides overrides={overrides} unmatched={unmatchedTweaks(overrides, top)} onChange={onOverridesChange} />
         </>
       )}
-      {!disabled && lab && (
+      {!disabled && !onEdit && lab && (
         <>
           {baseGameId && <p className="muted" data-testid="lab-templates-note">Templates for this creature are added in Monster Lab</p>}
           <InstanceOverrides overrides={overrides} tweaks={false} onChange={onOverridesChange} />
         </>
       )}
       {layerError && <p className="error">Could not apply the overrides' tweaks: {layerError}</p>}
-      {gear?.notes?.length > 0 && (
-        <ul className="muted gear-notes" data-testid="gear-notes">
-          {gear.notes.map((n, i) => (
-            <li key={i}>{n}</li>
-          ))}
-        </ul>
-      )}
+      <GearNotes notes={gear?.notes} />
       <div className="statblock">
         <CreatureStatBlock
           data={nick ? { ...shown, name: nick } : shown}
@@ -288,6 +302,6 @@ export default function MonsterView({ monster, onChange, disabled, print }) {
         />
       </div>
       {otherEdition && <OtherEditionDialog id={otherEdition} onOpen={setOtherEdition} onClose={() => setOtherEdition(null)} />}
-    </div>
+    </>
   )
 }

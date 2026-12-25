@@ -190,7 +190,7 @@ const flushListeners = new Set()
 function metaOf(key) {
   let x = meta.get(key)
   if (!x) {
-    x = { dirty: false, saving: false, state: 'saved', timer: null, record: null, persist: null, onSaved: null, onError: null }
+    x = { dirty: false, saving: false, state: 'saved', timer: null, record: null, persist: null, onSaved: null, onError: null, waiters: [] }
     meta.set(key, x)
   }
   return x
@@ -216,6 +216,7 @@ export function flushState(key) {
 export function resetFlush() {
   for (const x of meta.values()) if (x.timer) clearTimeout(x.timer)
   meta.clear()
+  held.clear()
 }
 
 // The coalescing save loop, generic over the entity: read the freshest working
@@ -232,7 +233,12 @@ function runFlush(key) {
   x.inflight = flushLoop(x)
   return x.inflight
 }
+// 94yz: the server won't take Monster Lab's record or a creature that big, so sending it again
+// is no use. Any other 400 or 422 is about something else in the encounter (no name yet, say),
+// and the change is saved once that's put right.
+const refused = (e) => e?.status === 413 || (e?.status === 400 && /lab_record/.test(e.body?.error))
 async function flushLoop(x) {
+  let waiting = []
   x.saving = true
   setFlushState(x, 'saving')
   try {
@@ -240,7 +246,11 @@ async function flushLoop(x) {
       x.dirty = false
       const rec = x.record
       if (rec == null) break // removed/cancelled mid-flush — nothing to persist
+      waiting = x.waiters
+      x.waiters = []
       const saved = await x.persist(rec)
+      waiting.forEach((w) => w.resolve())
+      waiting = []
       x.onSaved && x.onSaved(saved)
     }
     setFlushState(x, 'saved')
@@ -250,6 +260,8 @@ async function flushLoop(x) {
     console.error('flush failed:', e)
     x.dirty = true // retry on the next edit, not on a timer
     setFlushState(x, 'error')
+    x.waiters = [...waiting, ...x.waiters]
+    if (refused(e)) x.waiters.splice(0).forEach((w) => w.reject(e))
     x.onError && x.onError(e)
   } finally {
     x.saving = false
@@ -279,6 +291,24 @@ function flushNow(key) {
   }
   return runFlush(key)
 }
+// 94yz: resolves once the edit just made is saved, and rejects if the server refuses it. A save
+// that fails any other way is tried again with the next edit, so this keeps waiting.
+const whenSaved = (key) => new Promise((resolve, reject) => metaOf(key).waiters.push({ resolve, reject }))
+
+// 94yz: a change that isn't in the store yet (Monster Lab is still working it out) counts as
+// unsaved. Returns what ends that.
+const held = new Set()
+export function holdUnsaved() {
+  const h = {}
+  held.add(h)
+  notifyFlush()
+  return () => {
+    held.delete(h)
+    notifyFlush()
+  }
+}
+export const anyHeld = () => held.size > 0
+
 // byy2: leaving the page. A save can't finish during unload (it awaits the token and the
 // body hash, and a run's save is two requests), so hidden tabs save at once, which is all
 // a phone gets, and closing with anything unsaved asks first. The save also starts then,
@@ -295,7 +325,7 @@ export function saveAll() {
   for (const fn of leaving) fn()
   return Promise.all([...meta].filter(([, x]) => x.dirty || x.saving).map(([key]) => flushNow(key)))
 }
-const unsaved = () => (isAnon() ? localUnsaved() : writing() || [...meta.values()].some((x) => x.dirty || x.saving))
+const unsaved = () => held.size > 0 || (isAnon() ? localUnsaved() : writing() || [...meta.values()].some((x) => x.dirty || x.saving))
 // Save before Stop or Sign out, without hanging on a stuck save. False when something is still unsaved.
 export async function savedAll(ms = 5000) {
   let timer
@@ -353,7 +383,16 @@ export const store = {
       return rec
     },
     async update(cid, id, input, opts) {
-      const rec = await backend().encounters.update(cid, id, input, opts)
+      const x = metaOf(encKey(cid, id))
+      const waiting = x.dirty ? [] : x.waiters.splice(0) // an edit still pending isn't in input
+      let rec
+      try {
+        rec = await backend().encounters.update(cid, id, input, opts)
+      } catch (e) {
+        x.waiters.unshift(...waiting) // the caller hands the edit back to autosave, which settles them
+        throw e
+      }
+      waiting.forEach((w) => w.resolve())
       slice(cid).encounters.set(String(id), rec)
       return rec
     },
@@ -402,6 +441,7 @@ export const store = {
     },
     // Flush a pending edit now (leaving the editor); safe when nothing is pending.
     flush: (cid, id) => flushNow(encKey(cid, id)),
+    whenSaved: (cid, id) => whenSaved(encKey(cid, id)),
     // Drop a pending debounced flush without persisting — for callers that take
     // over the write (release) or make it moot (delete). Resolves once a save
     // already in flight has finished; a delete awaits it.

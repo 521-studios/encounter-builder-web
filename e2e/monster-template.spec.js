@@ -1,72 +1,59 @@
 import { test, expect } from './helpers/fixtures.js'
-import { login, trackApiErrors, openFirstCampaign, createEncounter, deleteEncounter, addContent, openEncounter } from './helpers/login.js'
+import { login, trackApiErrors, openFirstModule, createEncounter, deleteEncounter, addContent, openEncounter } from './helpers/login.js'
 
-// Applying a pfsrd2 template to a monster via the library TemplatePicker:
-// highlights the changed values, stores the derived ref, and — crucially —
-// re-derives (reconstructs the stack) after a reload so the templated block +
-// highlighting come back.
-test('apply a template to a monster: highlights, persists, and re-derives on reload', async ({ page, baseURL }) => {
+// 94yz: a creature changes in Monster Lab's editor, in its row. Elite stands for any
+// change: it moves the level, so the row's header and the saved block both show it. The
+// record comes back after a reload, and undoing everything puts the plain creature back.
+test('make a monster Elite in its row: highlights, persists, and reopens after a reload', async ({ page, baseURL }) => {
   const apiErrors = trackApiErrors(page)
   await login(page, baseURL)
-  await openFirstCampaign(page)
+  await openFirstModule(page)
 
   const name = `Tpl ${Date.now()}`
   await createEncounter(page, name)
 
-  // Add a monster and open its stat block (which hosts the TemplatePicker).
   await addContent(page, 'Monster')
-  await page.locator('.monster-search [data-testid="creature-search"]').first().fill('goblin')
+  await page.locator('.monster-search [data-testid="creature-search"]').first().fill('goblin warrior')
   await page.locator('.monster-search [data-testid="search-result"]').first().click()
-  await page.getByRole('button', { name: /^show stat block for/ }).first().click()
-  const block = page.locator('.monster-view .statblock')
-  await expect(block.locator('.Monster')).toBeVisible()
-  await expect(block.locator('.Monster__changed')).toHaveCount(0) // nothing applied yet
+  const show = page.getByRole('button', { name: /^show stat block for/ }).first()
+  await show.click()
+  const edit = page.getByRole('button', { name: 'Edit creature' })
+  await edit.click()
+  const lab = page.locator('.monster-view .lab')
+  await expect(lab.locator('.Monster')).toBeVisible()
+  await expect(lab.locator('.Monster__changed')).toHaveCount(0) // nothing changed yet
 
-  // 21ro: capture the collapsed header level before templating so we can assert it
-  // tracks the applied template (not just the expanded stat block).
-  const headerLevel = page.getByTestId('monster-header-level').first()
-  const beforeN = parseInt((await headerLevel.textContent()).match(/-?\d+/)[0], 10)
-
-  // Apply a template (wait for the picker's options to load first).
-  const select = page.getByTestId('template-select')
-  const realOptions = select.locator('option:not([disabled])')
-  await expect(realOptions.first()).toBeAttached()
-  const labels = await realOptions.allTextContents()
-  // Require Elite specifically: it is a deterministic, level-changing template (+1),
-  // so the header assertions below always exercise the PR's headline behavior instead
-  // of silently no-opping on a non-level-changing fallback template.
-  const choice = labels.find((l) => /elite/i.test(l))
-  expect(choice, 'the template picker should offer an Elite template for a goblin').toBeTruthy()
-  await select.selectOption({ label: choice })
-
-  // Highlighting appears, and a template tag is shown.
-  await expect(block.locator('.Monster__changed').first()).toBeVisible()
-  await expect(page.getByTestId('template-tag')).toContainText(choice)
-
-  // 21ro: the collapsed header level reflects the applied template (Elite is +1).
-  await expect(headerLevel).toHaveText(`CREATURE ${beforeN + 1}`)
-
-  // The library renders the applied template's OWN section (the app now passes
-  // appliedTemplates; the gathering lives in the library).
-  await expect(block.locator('.Monster__template-title').first()).toBeVisible()
-  await expect(block.locator('.Monster__template-title').first()).toContainText('Template')
-
-  // Autosave persists the applied template; wait for the indicator, then reload and re-open.
+  const level = page.getByTestId('monster-header-level').first()
+  const before = await level.textContent()
+  // The list of changes is beside the block only where there's room.
+  const fold = lab.locator('.fold')
+  if (await fold.isVisible()) await fold.click()
+  const elite = lab.getByRole('button', { name: 'Elite', exact: true })
+  const put = page.waitForResponse((r) => r.request().method() === 'PUT' && /lab_record/.test(r.request().postData() || ''))
+  await elite.click()
+  await expect(elite).toHaveAttribute('aria-pressed', 'true')
+  await expect(lab.locator('.Monster__changed').first()).toBeVisible()
+  await expect(level).not.toHaveText(before)
+  await expect(page.locator('.monster-header-name').first()).toContainText('Elite Goblin Warrior')
+  const after = await level.textContent()
+  expect((await put).ok()).toBe(true)
   await expect(page.getByTestId('save-state')).toHaveText('Saved')
+  await lab.getByRole('button', { name: 'Done' }).click()
+  await expect(edit).toBeFocused()
 
   await page.reload()
-  await expect(page.getByTestId('chapter-tree')).toBeVisible() // reload restores the two-pane directly (no campaign picker)
+  await expect(page.getByTestId('chapter-tree')).toBeVisible()
   await openEncounter(page, name)
-  await page.getByRole('button', { name: /^show stat block for/ }).first().click()
-  const block2 = page.locator('.monster-view .statblock')
-  await expect(block2.locator('.Monster__changed').first()).toBeVisible() // re-derived highlighting
-  await expect(block2.locator('.Monster__template-title').first()).toBeVisible() // section re-derives too
-  await expect(page.getByTestId('template-tag')).toContainText(choice)
+  await expect(level).toHaveText(after)
+  await show.click()
+  await edit.click()
+  await expect(lab.locator('.Monster')).toBeVisible()
+  if (await fold.isVisible()) await fold.click()
+  await expect(elite).toHaveAttribute('aria-pressed', 'true')
+  await elite.click()
+  await expect(level).toHaveText(before)
+  await expect(page.getByTestId('save-state')).toHaveText('Saved')
 
-  // 21ro: the templated header level survives reload (read from the persisted ref.json).
-  await expect(page.getByTestId('monster-header-level').first()).toHaveText(`CREATURE ${beforeN + 1}`)
-
-  // Cleanup.
   await page.getByRole('button', { name: /^Close/ }).click()
   await deleteEncounter(page, name)
 

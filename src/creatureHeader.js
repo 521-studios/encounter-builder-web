@@ -67,7 +67,7 @@ export function templateWords(monster = {}) {
   const ref = monster.ref || {}
   const names =
     ref.base || ref.modifications?.length
-      ? (ref.modifications || []).map((m) => String(m?.template_name || '').trim()).filter(Boolean)
+      ? (ref.modifications || []).map((m) => String(m?.template_name || (m?.kind === 'template' && m.params?.name) || '').trim()).filter(Boolean)
       : monster.adjustment === 'elite' ? ['Elite'] : monster.adjustment === 'weak' ? ['Weak'] : []
   const seen = new Set()
   const uniq = names.filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()))
@@ -101,10 +101,14 @@ export function fromMonsterLab(ref = {}) {
   return Boolean(ref.json?.lab) || (ref.modifications || []).some((m) => m && typeof m.kind === 'string')
 }
 
+// Whether the Lab gave the creature a name of its own: it keeps one as a Mod (94yz). A
+// creature that was only changed keeps its book's name, so it reads and cites like the book.
+export const namedInLab = (ref = {}) => fromMonsterLab(ref) && (!ref.base || (ref.modifications || []).some((m) => m?.kind === 'set' && m.params?.target === '/name'))
+
 // The row's title before any GM nickname: the Lab's own name, else the book name
 // with its template words in front.
 export function rowName(bookName, monster = {}) {
   const ref = monster.ref || {}
-  const labName = fromMonsterLab(ref) && (ref.json?.name || ref.json?.stat_block?.name)
+  const labName = fromMonsterLab(ref) && (!monster.lab_record || namedInLab(ref)) && (ref.json?.name || ref.json?.stat_block?.name)
   return labName || withTemplates(bookName, monster)
 }

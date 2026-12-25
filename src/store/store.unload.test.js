@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { store, resetStore, guardUnload, onLeave, savedAll, flushState, setKey } from './store.js'
+import { store, resetStore, guardUnload, onLeave, savedAll, flushState, holdUnsaved, anyHeld, setKey } from './store.js'
 import { localStore, resetLocalStore } from './localStore.js'
 import { setAnon } from '../api/anon.js'
 import { api } from '../api/client.js'
@@ -200,4 +200,17 @@ test('once the GM agrees to lose a stuck save, closing does not ask again', asyn
   await settle()
   land({ ok: true, status: 200, text: async () => '{}' })
   await next
+})
+
+// 94yz: a change Monster Lab is still working out isn't in the store, but closing loses it.
+test('a change held outside the store asks before closing, signed in or not', async () => {
+  for (const anon of [false, true]) {
+    setAnon(anon)
+    const release = holdUnsaved()
+    assert.equal(close(), 'asked')
+    assert.equal(await savedAll(10), false)
+    release()
+    assert.equal(anyHeld(), false)
+    assert.equal(close(), 'closed')
+  }
 })

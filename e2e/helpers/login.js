@@ -38,6 +38,13 @@ export async function openFirstCampaign(page) {
   await expect(page.getByTestId('chapter-tree')).toBeVisible()
 }
 
+// Open the test GM's first module: creatures change in a module, and a run
+// only shows them (94yz).
+export async function openFirstModule(page) {
+  await page.locator('button.campaign.module').first().click()
+  await expect(page.getByTestId('chapter-tree')).toBeVisible()
+}
+
 // Create-and-open an encounter: click "+ encounter" (Unsorted by default, or the
 // per-chapter button inside `group`), name it in the now-open editor, and wait for
 // the rename to persist. Leaves the editor open (like a real GM continuing to build).

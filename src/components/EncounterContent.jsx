@@ -30,6 +30,8 @@ export default function EncounterContent({
   siblings,
   onOpenEncounter,
   onSetItem,
+  onUpdateItem,
+  inRun = false, // 94yz: a run shows creatures; the module changes them
   onAdd,
   onRemove,
   onReorder,
@@ -122,7 +124,7 @@ export default function EncounterContent({
   const editorFor = (c) => {
     switch (c.type) {
       case 'monster':
-        return <MonsterLine monster={c.monster} itemId={c.id} kills={kills} onKill={onKill} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(m) => onSetItem(c.id, { monster: m })} onRemove={() => onRemove(c.id)} onAddToTreasure={onAddLoadoutToTreasure} />
+        return <MonsterLine monster={c.monster} itemId={c.id} kills={kills} onKill={onKill} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} blockReadOnly={inRun} onChange={(m) => onSetItem(c.id, { monster: m })} onUpdate={onUpdateItem && ((fn, undo) => onUpdateItem(c.id, (x) => ({ monster: fn(x.monster) }), undo))} onRemove={() => onRemove(c.id)} onAddToTreasure={onAddLoadoutToTreasure} />
       case 'hazard':
         return <HazardLine hazard={c.monster} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(h) => onSetItem(c.id, { monster: h })} onRemove={() => onRemove(c.id)} />
       case 'affliction':

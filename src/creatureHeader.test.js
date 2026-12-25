@@ -172,3 +172,10 @@ test('syys review: Elite stays first even when the name already leads with a lat
   assert.equal(withTemplates('Elite Ogre', m), 'Elite Zombie Ogre')
   assert.equal(withTemplates('Zombie Elite Ogre', m), 'Elite Zombie Ogre')
 })
+
+test('94yz: a creature changed in its row keeps its template words, until the GM names it in the Lab', () => {
+  const mods = [{ kind: 'bonus', params: {} }, { kind: 'template', params: { name: 'Elite' } }]
+  const row = (...more) => ({ lab_record: { steps: [] }, ref: { base: { game_id: 'g' }, modifications: [...mods, ...more], json: { name: 'Grub' } } })
+  assert.equal(rowName('Goblin Warrior', row()), 'Elite Goblin Warrior')
+  assert.equal(rowName('Goblin Warrior', row({ kind: 'set', params: { target: '/name', value: 'Grub' } })), 'Grub')
+})
