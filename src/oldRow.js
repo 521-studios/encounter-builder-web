@@ -34,11 +34,12 @@ const versionOf = (entry) => {
 // [{ template: { game_id, name }, creature, templateData }]. templates: the template list
 // for the creature's edition (search rows). Returns { record, overrides }, or null for a
 // creature with no catalog entry, which the Lab can't open. Throws when a template can't
-// be named to the Lab, so a row is never converted without it.
+// be named to the Lab or the entry hasn't loaded, so a row is never converted in part.
 export function oldRowRecord({ monster, base, stack = [], templates = [] }) {
   const ref = monster.ref || {}
   const baseId = ref.base?.game_id || ref.game_id
-  if (!baseId || !base) return null
+  if (!baseId) return null
+  if (!base) throw new Error('This creature hasn’t loaded')
   const lab = fromMonsterLab(ref)
   const mods = templateMods(ref)
   const step = (kind, params) => ({ id: ulid(), on: true, v: 1, kind, params })
@@ -52,7 +53,7 @@ export function oldRowRecord({ monster, base, stack = [], templates = [] }) {
     name = mods.find(isName)?.params.value || name
     steps = mods.filter((m) => !isName(m)).map((m) => ({ ...m, on: true }))
   } else if (mods.length) {
-    if (stack.length !== mods.length) throw new Error('The templates on this creature haven’t loaded')
+    if (stack.length !== mods.length || stack.some((s, i) => s.template.game_id !== mods[i].template_game_id)) throw new Error('The templates on this creature haven’t loaded')
     for (const { template, creature, templateData } of stack) {
       const s = templateStep(step, template, versionOf(templateData), templates)
       steps.push(s)
@@ -76,7 +77,7 @@ export function oldRowRecord({ monster, base, stack = [], templates = [] }) {
   for (const { stat, delta } of activeTweaks(ov)) steps.push(step('bonus', { ...tweakTarget(stat, layers), amount: delta, on: 'value' }))
 
   return {
-    record: { name, base: { game_id: base['game-id'] || baseId, version: ref.base?.version || versionOf(base) }, steps },
+    record: { name, base: { game_id: base['game-id'] || baseId, version: ref.base?.version || ref.version || versionOf(base) }, steps },
     overrides: hasOverrides(rest) ? rest : null,
   }
 }
