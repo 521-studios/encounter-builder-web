@@ -237,7 +237,7 @@ test('ItemComposeView: runes that do not fit are said; a base that cannot load s
   assert.deepEqual([none.posts, none.lines[0].ref, none.lines[0]._compose], [[], { game_id: 'b' }, undefined])
   cleanup()
   const lost = mountLine(RUNED, { entryFull: async () => { throw new Error('gone') } })
-  await screen.findByText(/Could not load item/)
+  await screen.findByText(/Could not load item: \+1 Striking Pick: /)
   assert.deepEqual([lost.lines.length, lost.lines[0].ref, lost.lines[0]._compose], [1, { game_id: 'b' }, undefined])
 })
 
@@ -315,4 +315,16 @@ test('the treasure and equipment pickers offer the composed row and pass it on',
   let loadout
   await pickRow(createElement(LoadoutView, { loadout: [{ ...empty, _key: 'k' }], onChange: (l) => (loadout = l) }))
   assert.deepEqual([loadout[0].ref.game_id, loadout[0].qty, loadout[0]._compose.name], ['pick', 2, '+1 Striking Pick'])
+})
+
+test('ItemComposeView: a failed load writes nothing for a plain line, or once unmounted', async () => {
+  const entryFull = async () => { throw new Error('gone') }
+  const plain = mountLine(undefined, { entryFull })
+  await screen.findByText('Could not load item: gone')
+  assert.deepEqual(plain.lines, [])
+  cleanup()
+  const left = mountLine(RUNED, { entryFull })
+  left.unmount()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(left.lines, [])
 })

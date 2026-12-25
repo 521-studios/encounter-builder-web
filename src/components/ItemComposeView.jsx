@@ -115,7 +115,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         if (treasure._compose && !disabled) await composeNamed(b, treasure._compose, () => alive)
       } catch (e) {
         if (!alive) return
-        setError(errorMessage(e))
+        setError(`${treasure._compose ? `${treasure._compose.name}: ` : ''}${errorMessage(e)}`)
         // Still a picked item: stop waiting to compose, so the line saves.
         if (treasure._compose) latest.current.onChange({ ...latest.current.treasure, _compose: undefined })
       }
