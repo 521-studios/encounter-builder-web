@@ -105,11 +105,20 @@ export function runGear(tagged, equips, unequips, swaps = new Map()) {
     const reason = equip(item)
     if (reason) notes.push(`Couldn’t add ${item.name}: ${plain(reason)}`)
   }
+  const gone = [] // printed entries taken off, not swapped
   for (const u of unequips) {
     if (swapped.has(u.entry)) continue
     const r = unequip(u)
     if (r.status !== 'applied') notes.push(`Couldn’t take off ${u.entry.name}: ${plain(r.reason)}`)
+    else gone.push(u.entry)
   }
+  // 2303: the engine takes off one Strike, so an entry that is two weapons (a shield with a
+  // boss, a musket with a bayonet) leaves the other's.
+  const strikes = (doc.stat_block?.offense?.offensive_actions || []).map((a) => a.attack?.weapon?.toLowerCase())
+  for (const entry of [...swapped, ...gone])
+    for (const l of entry.links)
+      if (GEAR.has(l['game-obj']) && strikes.includes(l.name.toLowerCase()))
+        notes.push(`${entry.name} came off, but its ${l.name} attack is still listed`)
   // The engine's diff pairs tagged items by lab_id (n5xn). A remove's path names a
   // place in the block before it, so marking it would mark whatever now sits there.
   const operations = diff(tagged, doc).filter((o) => o.op !== 'remove')

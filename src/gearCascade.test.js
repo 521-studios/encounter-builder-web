@@ -138,6 +138,34 @@ test('a shield replaces the printed shield, and leaves the armor and the creatur
   assert.deepEqual(g.creature.stat_block.defense.ac.modifiers.map((m) => m.name), ['19 with shield raised'])
 })
 
+test('2303: a weapon attached to a printed shield keeps its Strike, and the note says so', async () => {
+  const shield = (name, aonid) => ({ name, aonid, 'game-obj': 'Shields', stat_block: { subtype: 'shield', defense: { ac_bonus: { bonus_type: 'shield', bonus_value: 1 }, hitpoints: {} } } })
+  docs.steel = shield('Steel Shield', 3)
+  docs.buckler = shield('Buckler', 1)
+  byAonid['Shields:3'] = 'steel'
+  const both = link('steel shield', 3, 'Shields')
+  const printed = { ...both, name: 'steel shield with shield boss', links: [...both.links, ...link('shield boss', 41, 'Weapons').links] }
+  const doorwarden = warrior([link('club', 2, 'Weapons'), printed])
+  doorwarden.stat_block.offense.offensive_actions.push(strike('melee', 'shield boss', [10, 5, 0], '1d6+4', 'bludgeoning'))
+  const left = 'steel shield with shield boss came off, but its shield boss attack is still listed'
+  const swap = await cascadeGear(doorwarden, [li('buckler')], false, api())
+  assert.deepEqual(swap.notes, ['Buckler replaces steel shield with shield boss', left])
+  assert.deepEqual(weapons(swap.creature), ['club', 'javelin', 'shield boss'])
+  assert.deepEqual((await cascadeGear(doorwarden, [li('club')], true, api())).notes, [left])
+  assert.equal(await cascadeGear(doorwarden, [], false, api()), null, 'nothing came off')
+  // Clockwork Rifler: the engine takes the bayonet's Strike and leaves the musket's.
+  docs.musket = weapon('Musket', 198, 'ranged', '1d6', 'piercing')
+  byAonid['Weapons:198'] = 'musket'
+  const gun = { ...link('musket', 198, 'Weapons'), name: 'musket with bayonet', links: [...link('musket', 198, 'Weapons').links, ...link('bayonet', 186, 'Weapons').links] }
+  const rifler = warrior([gun])
+  rifler.stat_block.offense.offensive_actions = [strike('melee', 'bayonet', [10, 5, 0], '1d4+4', 'piercing'), strike('ranged', 'musket', [10, 5, 0], '1d6', 'piercing')]
+  const off = await cascadeGear(rifler, [], true, api())
+  assert.deepEqual(off.notes, weapons(off.creature).map((w) => `musket with bayonet came off, but its ${w} attack is still listed`))
+  assert.equal(off.notes.length, 1)
+  const noStrike = warrior([link('club', 2, 'Weapons'), printed])
+  assert.deepEqual((await cascadeGear(noStrike, [li('club')], true, api())).notes, [])
+})
+
 test('once seeded, two printed suits both in the loadout stay as printed; new armor replaces a printed suit', async () => {
   docs.leather = { ...STUDDED, name: 'Leather Armor', aonid: 4 }
   const two = warrior([link('leather armor', 4, 'Armor'), link('studded leather armor', 5, 'Armor')])
