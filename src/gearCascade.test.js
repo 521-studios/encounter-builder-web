@@ -184,7 +184,7 @@ test("a weapon the engine can't equip is noted, not dropped", async () => {
 
 test("a loadout item that doesn't load is noted, and the rest still goes on", async () => {
   const g = await cascadeGear(warrior(), [li('nope'), li('longsword')], false, api())
-  assert.deepEqual(g.notes, ['Some equipment didn’t load, so it isn’t in the stat block'])
+  assert.deepEqual(g.notes, ['Some equipment didn’t load, so it wasn’t added to the stat block'])
   assert.deepEqual(weapons(g.creature), ['club', 'longsword', 'javelin'])
 })
 
