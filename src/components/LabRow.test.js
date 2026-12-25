@@ -263,8 +263,8 @@ test('when the old creature cannot be saved back either, the error says why', as
   const name = await screen.findByLabelText('Name')
   refusals = [TOO_BIG, [403, 'not your module']]
   rename(name, 'Grub')
-  await screen.findByText(/over 100 KB/)
-  await screen.findByText(/not your module/, {}, { timeout: 3000 })
+  await screen.findAllByText(/over 100 KB/) // the editor and the page both say it
+  await screen.findAllByText(/not your module/, {}, { timeout: 3000 })
   await store.encounters.flush('m1', 'e1')
   assert.equal(saves.at(-1).content[0].monster.lab_record, undefined, 'saved on the next try')
 })
