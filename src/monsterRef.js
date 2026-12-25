@@ -32,3 +32,13 @@ export function labRefWithOverrides(ref, overrides) {
   const { modifications, ...rest } = ref // eslint-disable-line no-unused-vars
   return mods.length ? { ...rest, modifications: mods } : rest
 }
+
+// 94yz: `ref` with the GM's identity overrides in place of the ones it has. snapshot is the
+// creature it stands for, for a ref that has had no json of its own until now.
+export function refWithIdentity(ref, overrides, snapshot) {
+  const mods = templateMods(ref)
+  if (hasOverrides(overrides)) mods.push({ instance_overrides: overrides })
+  const { base, modifications, json, ...bare } = ref // eslint-disable-line no-unused-vars
+  if (!mods.length) return base || bare
+  return { base: base || bare, modifications: mods, json: json || snapshot }
+}

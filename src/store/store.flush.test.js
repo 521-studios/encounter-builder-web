@@ -245,3 +245,30 @@ test('cancel with nothing in flight resolves at once and drops the pending edit'
   assert.equal(calls.filter((c) => c.method === 'PUT').length, 0)
   assert.equal(flushState(encKey('c1', 'e1')), 'saved')
 })
+
+// 94yz: Monster Lab's editor goes back when the server refuses a record, and only then.
+test('whenSaved resolves with the save that has the edit, waits out a failure, and rejects a refusal', async () => {
+  const realError = console.error
+  console.error = () => {}
+  try {
+    let status = 503
+    stubFetch((url, o) => (status < 400 ? res({ ...JSON.parse(o.body), id: 'e1' }) : res({ error: 'no' }, status)))
+    const state = []
+    const save = async (next, tag) => {
+      status = next
+      store.encounters.edit('c1', 'e1', rec({ name: tag }), {})
+      store.encounters.whenSaved('c1', 'e1').then(() => state.push(`${tag} saved`), (e) => state.push(`${tag} ${e.status}`))
+      await store.encounters.flush('c1', 'e1')
+      await new Promise((r) => setTimeout(r))
+    }
+    await save(503, 'a')
+    assert.deepEqual(state, [], 'may still be saved')
+    await save(200, 'b')
+    assert.deepEqual(state.splice(0), ['a saved', 'b saved'])
+    await save(503, 'c')
+    await save(413, 'd')
+    assert.deepEqual(state, ['c 413', 'd 413'])
+  } finally {
+    console.error = realError
+  }
+})

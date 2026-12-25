@@ -61,12 +61,14 @@ export function planGear(creature, items, seeded) {
 export function runGear(tagged, equips, unequips, swaps = new Map()) {
   let doc = tagged
   const notes = []
+  const steps = [] // the ones that applied, for Monster Lab's editor to draw (94yz)
   const swapped = new Set() // printed entries
   let n = 0
   const step = (kind, params) => {
     const r = apply(doc, { kind, id: `gear${n++}`, on: true, v: 1, params })
     if (r.status !== 'applied') return r
     doc = r.creature
+    steps.push({ kind, params })
     return r
   }
   const unequip = ({ entry, doc: item }) => step('unequip', { item, target: `/stat_block/gear/@${entry.lab_id}` })
@@ -75,20 +77,24 @@ export function runGear(tagged, equips, unequips, swaps = new Map()) {
   // All or nothing: returns the engine's reason when it can't.
   const equip = (item) => {
     const before = doc
+    const had = steps.length
     const off = []
     let r = step('equip', { item })
     while (r.status !== 'applied') {
       const { reason } = r
       const inWay = (swaps.get(item) || []).find((p) => !off.includes(p) && reason.includes(` already has ${p.entry.name};`))
       const held = doc
+      const heldSteps = steps.length
       if (!inWay || unequip(inWay).status !== 'applied') {
         doc = before
+        steps.length = had
         return reason
       }
       off.push(inWay)
       r = step('equip', { item })
       if (r.status !== 'applied') continue
       doc = held
+      steps.length = heldSteps
       r = step('equip', { item, replaces: inWay.entry.lab_id, replaced: inWay.doc })
     }
     if (off.length) notes.push(`${item.name} replaces ${off.map((p) => p.entry.name).join(' and ')}`)
@@ -111,6 +117,7 @@ export function runGear(tagged, equips, unequips, swaps = new Map()) {
     creature: untagItems(doc),
     patches: operations.length ? { applied_patches: [{ change_category: 'gear', description: 'Equipment', operations }] } : null,
     notes,
+    steps,
     remap: (groups) => remapGroups(groups, tagged, doc),
   }
 }
@@ -221,6 +228,15 @@ export function cascade(creature, docs) {
   const swaps = new Map(hold ? [] : plan.worn.map((item) => [item, printed.filter((p) => p.doc && baseLink(p.entry)['game-obj'] === item['game-obj'])]))
   const out = runGear(tagged, plan.equips, unequips, swaps)
   return { ...out, notes: [...notes, ...out.notes] }
+}
+
+// 94yz: the loadout row that a gear line or a Strike (as the stat block has it) comes from, or -1.
+// items: loadGearDocs' docs, one per row.
+export function loadoutIndex(entry, items) {
+  const names = [entry?.name, entry?.attack?.weapon].filter(Boolean).map((n) => n.toLowerCase())
+  const links = (entry?.links || []).map((l) => key(l['game-obj'], l.aonid))
+  const linked = items.findIndex((d) => d && GEAR.has(d['game-obj']) && itemKeys(d).some((k) => links.includes(k)))
+  return linked >= 0 ? linked : items.findIndex((d) => d?.name && names.some((n) => n.includes(d.name.toLowerCase())))
 }
 
 // Both halves at once (tests, and any caller with no render loop).

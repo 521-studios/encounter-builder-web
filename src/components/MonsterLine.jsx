@@ -1,12 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CreatureSearch, LabCreatureSearch } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { monsterLab, labRefError } from '../api/monsterlab.js'
 import { isAnon } from '../api/anon.js'
-import { gameIdOf, customField, isCustomRef, customBlockEmpty } from '../model.js'
+import { gameIdOf, customField, isCustomRef, customBlockEmpty, emptyLoadoutItem } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
-import { creatureHeader, rowName, fromMonsterLab } from '../creatureHeader.js'
+import { creatureHeader, rowName, fromMonsterLab, namedInLab } from '../creatureHeader.js'
 import MonsterView from './MonsterView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
@@ -19,7 +19,10 @@ import ItemAbilities from './ItemAbilities.jsx'
 // level, source book + page, Perception-based initiative — via the shared CreatureCard.
 // kills/onKill (we5k.2.4): once the encounter is past prepared, each creature of the
 // line gets a "killed" toggle, keyed "<itemId>:<n>" like the lets-roll push.
-export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onRetry, disabled, kills, onKill, onChange, onRemove }) {
+// onUpdate(fn) (94yz): changes the row as it is by then, and resolves once that's saved.
+// With it the stat block opens in Monster Lab's editor. blockReadOnly: a run only shows it.
+export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onRetry, disabled, blockReadOnly, kills, onKill, onChange, onUpdate, onRemove }) {
+  const [equipment, setEquipment] = useState({ open: false }) // at: the row to go to, asked for from the editor
   const set = (fields) => onChange({ ...monster, ...fields })
   const gameId = gameIdOf(monster) // pristine game_id, or a templated ref's base.game_id
 
@@ -55,7 +58,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
   const pending = entry == null && snapshot == null
   const failed = pending && Boolean(entryFailed?.(gameId))
   // jvbn: a Monster Lab creature cites the Lab (and its base, when loaded), not a book.
-  const source = fromMonsterLab(monster.ref)
+  const source = fromMonsterLab(monster.ref) && (!monster.lab_record || namedInLab(monster.ref))
     ? ['Monster Lab creature', monster.ref?.base && entry?.name && `based on ${entry.name}${labCite(entry)}`].filter(Boolean).join(', ')
     : hdr.source
   const bookName = rowName(entry?.name || snapshot?.name || snapshot?.stat_block?.name || '', monster) // syys: Lab's name, or templates + book name
@@ -94,7 +97,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
             </div>
           )}
           {pending && <EntryPending gameId={gameId} what={monster.nickname?.trim() || 'creature'} failed={failed} onRetry={onRetry} />}
-          <Equipment loadout={monster.loadout || []} disabled={disabled} onChange={(loadout) => onChange({ ...monster, loadout })} />
+          <Equipment loadout={monster.loadout || []} disabled={disabled} state={equipment} setState={setEquipment} onChange={(loadout) => onChange({ ...monster, loadout })} />
           {onKill && <KillToggles name={monster.nickname?.trim() || bookName || gameId} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
         </>
       }
@@ -105,7 +108,16 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
             {customView}
           </CustomBlockEditor>
         ) : (
-          <MonsterView monster={monster} onChange={onChange} disabled={disabled} />
+          <MonsterView
+            monster={monster}
+            onChange={onChange}
+            disabled={disabled || blockReadOnly}
+            onUpdate={onUpdate}
+            onOpenGear={(at, add) => {
+              if (add) onChange({ ...monster, loadout: [...(monster.loadout || []), emptyLoadoutItem()] })
+              setEquipment({ open: true, at: add ? (monster.loadout || []).length : at })
+            }}
+          />
         )
       }
       footer={<ItemAbilities loadout={monster.loadout} />}
@@ -185,13 +197,21 @@ function MonsterPicker({ onPick }) {
 // gql1.8: what each creature of the line carries. EB adds a treasure line per
 // creature (from_creature set) when an item is added here, so gear reaches the loot
 // without a separate step; the GM can still delete or exclude any of those lines.
-function Equipment({ loadout, disabled, onChange }) {
-  const [open, setOpen] = useState(false)
+// state.at (94yz): a loadout row to go to, -1 for one that isn't in the list (a printed item).
+function Equipment({ loadout, disabled, state, setState, onChange }) {
+  const { open, at } = state
+  const box = useRef(null)
+  useEffect(() => {
+    if (at === undefined) return
+    const row = box.current?.querySelectorAll('.loadout-line')[at] || box.current?.querySelector('.loadout-actions')
+    row?.scrollIntoView?.({ block: 'center' })
+    row?.querySelector('input, button')?.focus({ preventScroll: true })
+  }, [state]) // eslint-disable-line react-hooks/exhaustive-deps -- each ask is a new state
   const n = loadout.filter(gameIdOf).length
   if (disabled && !n) return null
   return (
-    <div className="monster-equipment">
-      <button type="button" className="link" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <div className="monster-equipment" ref={box}>
+      <button type="button" className="link" aria-expanded={open} onClick={() => setState({ open: !open })}>
         {open ? 'hide equipment' : `equipment${n ? ` (${n})` : ''}`}
       </button>
       {open && <LoadoutView loadout={loadout} disabled={disabled} onChange={onChange} />}

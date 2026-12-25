@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorMessage } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
-import { flushState, subscribeFlush, encKey } from '../store/store.js'
+import { flushState, subscribeFlush, anyHeld, encKey } from '../store/store.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { settings as settingsApi } from '../api/settings.js'
 import { EditionContext } from '../edition.js'
@@ -68,6 +68,9 @@ const ENCOUNTER_TABS = [
 // The low/on/high flag shown beside the actual treasure value in the header chip.
 const TREASURE_FLAG_LABELS = { low: 'low', on: 'on budget', high: 'high' }
 
+// 94yz: the last opened editor of each encounter, by encKey.
+const newest = new Map()
+
 export default function EncounterEditor({ campaignId, context, encounterId, focusName = false, onClose, onSaved, onDeleted, onSaveError, onSaveOk, onOpenEncounter, onOpenChapter }) {
   const [tab, setTab] = useState('config')
   const [enc, setEnc] = useState(null) // null = loading
@@ -86,7 +89,10 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const [printing, setPrinting] = useState(false) // full-screen print/PDF sheet overlay
   // The save indicator now reflects the store's flush layer (rtd8b): edits are
   // written to the store optimistically and it owns the debounced backend write.
-  const saveState = useSyncExternalStore(subscribeFlush, () => flushState(encKey(campaignId, encounterId)))
+  const saveState = useSyncExternalStore(subscribeFlush, () => {
+    const state = flushState(encKey(campaignId, encounterId))
+    return state === 'saved' && anyHeld() ? 'unsaved' : state
+  })
   const [chapters, setChapters] = useState([]) // for the Chapter picker (keyboard-accessible move)
   const [chaptersLoaded, setChaptersLoaded] = useState(false) // ztiq: don't hide room tools before we know
   const [siblingEncounters, setSiblingEncounters] = useState([]) // campaign encounters, for the exit target picker
@@ -107,6 +113,10 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const killSeq = useRef({}) // per creature key: only the latest toggle may adopt or revert (we5k.2.4)
   const syncedRef = useRef({ name: null, chapter_id: null, status: null })
   encRef.current = enc
+  const rowUpdate = useRef(null) // see updateContentItem
+  useEffect(() => {
+    if (enc) newest.set(encKey(campaignId, encounterId), rowUpdate)
+  }, [campaignId, encounterId, enc !== null]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let alive = true
@@ -214,6 +224,14 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     el.select()
   }, [encounterId, loaded, focusName])
   const [headerGone, setHeaderGone] = useState(false)
+  // 94yz: the header's height, so the creature editor's own bar pins under it.
+  useEffect(() => {
+    const el = headerRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--editor-head-h', `${el.getBoundingClientRect().height}px`))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [loaded])
   useEffect(() => {
     const check = () => {
       const el = headerRef.current
@@ -310,6 +328,15 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // "use that line": set one row, remove another) must both land.
   const liveContent = () => encRef.current?.content || []
   const setContentItem = (id, fields) => patch({ content: liveContent().map((c) => (c.id === id ? { ...c, ...fields } : c)) })
+  // 94yz: change a row as it is now, resolving once that's saved. Monster Lab can finish a
+  // change after this encounter closed, or was opened again: then the newest editor of it
+  // takes the change, because that one has the latest edits.
+  rowUpdate.current = (id, fn) => {
+    if (enc.status === 'released' || !liveContent().some((c) => c.id === id)) return Promise.resolve()
+    patch({ content: liveContent().map((c) => (c.id === id ? { ...c, ...fn(c) } : c)) })
+    return encounters.whenSaved(campaignId, encounterId)
+  }
+  const updateContentItem = (id, fn) => (newest.get(encKey(campaignId, encounterId)) || rowUpdate).current(id, fn)
   const addContentItem = (item) => patch({ content: [...liveContent(), item] })
   // n4ol: removing an outcome also untags its rewards and clears a tick of it.
   const removeContentItem = (id) => patch(withoutResolution(enc, liveContent(), id))
@@ -491,6 +518,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
       // in flight land first, or its PUT can reach the API after the DELETE (h1dc).
       await encounters.cancel(campaignId, encounterId)
       await encounters.remove(campaignId, encounterId)
+      rowUpdate.current = () => Promise.resolve() // nothing left to change
       onDeleted && onDeleted()
     } catch (e) {
       setError(errorMessage(e))
@@ -927,6 +955,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               siblings={siblingEncounters}
               onOpenEncounter={onOpenEncounter}
               onSetItem={setContentItem}
+              onUpdateItem={updateContentItem}
+              inRun={context?.kind === 'run'}
               onAdd={addContentItem}
               onRemove={removeContentItem}
               onReorder={reorderContent}

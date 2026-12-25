@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cascadeGear, itemKeys, remapGroups } from './gearCascade.js'
-import { tag } from '@521studios/monster-lab/engine'
+import { cascadeGear, itemKeys, loadoutIndex, remapGroups } from './gearCascade.js'
+import { apply, tag, untagItems } from '@521studios/monster-lab/engine'
 
 // Trimmed from pfsrd2-data, as 521-engine's own equip tests are: the Bestiary Boggard
 // Warrior prints legacy links (club 2, javelin 71, studded leather 5).
@@ -194,4 +194,31 @@ test("a template's highlights follow their items past an inserted Strike; append
   const after = structuredClone(before)
   after.stat_block.offense.offensive_actions.shift()
   assert.deepEqual(remapGroups([{ operations: [{ op: 'replace', path: '/stat_block/offense/offensive_actions/0/attack/bonus' }] }], before, after)[0].operations, [])
+})
+
+// 94yz: Monster Lab's editor draws the gear itself, from the steps.
+test('steps replay to the same creature, without the ones a swap tried and took back', async () => {
+  const w = warrior()
+  const out = await cascadeGear(w, [{ ref: { game_id: 'chain' } }, { ref: { game_id: 'longsword' } }], false, api())
+  assert.deepEqual(out.steps.map((s) => [s.kind, s.params.item.name, Boolean(s.params.replaces)]), [['equip', 'Chain Mail', true], ['equip', 'Longsword', false]])
+  let doc = tag(w, 'base')
+  out.steps.forEach((s, i) => {
+    const r = apply(doc, { ...s, id: `gear${i}`, on: true, v: 1 })
+    assert.equal(r.status, 'applied', r.reason)
+    doc = r.creature
+  })
+  assert.deepEqual(untagItems(doc), out.creature)
+})
+
+test('an item that can’t go on leaves no step', async () => {
+  const out = await cascadeGear(warrior(), [{ ref: { game_id: 'chain' } }, { ref: { game_id: 'studded' } }], false, api())
+  assert.equal(out.notes.length, 2)
+  assert.deepEqual(out.steps.map((s) => s.params.item.name), ['Chain Mail'])
+})
+
+test('loadoutIndex finds the row a gear line or a Strike comes from', () => {
+  const items = [null, POTION, CLUB_REMASTERED, LONGSWORD]
+  assert.equal(loadoutIndex(link('club', 2, 'Weapons'), items), 2, 'by either edition’s link')
+  assert.equal(loadoutIndex(strike('melee', '+1 longsword', [1], '1d8', 'slashing'), items), 3, 'a Strike by its weapon')
+  assert.equal(loadoutIndex(link('studded leather armor', 5, 'Armor'), items), -1, 'printed, not in the list')
 })

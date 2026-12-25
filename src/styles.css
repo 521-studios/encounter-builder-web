@@ -1265,3 +1265,31 @@ h2[tabindex="-1"]:focus { outline: none; }
   white-space: nowrap;
 }
 .gear-notes { margin: 0.25rem 0; padding-left: 1.25rem; font-size: 0.9rem; }
+
+/* 94yz: Monster Lab's editor in a creature's row, in our colours. --top is what stays at
+   the top of the pane it scrolls in: the encounter's header, or nothing in the reading panel. */
+.edit-creature { margin: 0.25rem 0 0.5rem; }
+.monster-view .lab {
+  --top: var(--editor-head-h, 0px);
+  --bg: #2a2a2a;
+  --fg: #e0e0e0;
+  --muted: #a3a3a3;
+  --line: #555;
+  --panel: #222;
+  --sheet: #222;
+  --hover: #3a3128;
+  --rule: #e8c882;
+  --error: #ff9d91;
+  --change: #8fc3ff;
+  color-scheme: dark;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.reading-panel .monster-view .lab { --top: 0px; }
+.lab-identity { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0; }
+.lab-identity input { flex: 1 1 8rem; width: auto; }
+@media (max-width: 40rem) {
+  .monster-view .lab { --top: calc(var(--app-head-h, 0px) + 44px); }
+  .monster-view .lab { margin: 0 -0.7rem; } /* the row's own padding: the name needs the room */
+  .edit-creature { min-height: 44px; }
+}
