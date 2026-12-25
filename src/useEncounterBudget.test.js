@@ -90,10 +90,12 @@ test("h9kj: a table's creature is fetched for its row and leaves the budget alon
   const warn = console.warn
   console.warn = () => {}
   let down = true
+  let gobFails
   const asked = []
   pfsrd2.entryFull = async (g) => {
     asked.push(g)
-    if (g === 'gob' && down) throw new Error('down')
+    if (down && g === 'gob') await new Promise((_, no) => (gobFails = () => no(new Error('down'))))
+    if (down) throw new Error('down')
     return { name: g, stat_block: { creature_type: { level: 5 } } }
   }
   try {
@@ -106,16 +108,18 @@ test("h9kj: a table's creature is fetched for its row and leaves the budget alon
       ],
     }
     const { result } = renderHook(() => useEncounterBudget(enc, 5, 4))
-    await waitFor(() => assert.equal(result.current.failedOf('gob'), true))
-    await waitFor(() => assert.equal(result.current.loading, false))
     const budget = () => [result.current.xp, result.current.unknownCount, result.current.failedCount]
-    assert.deepEqual(budget(), [40, 0, 0])
+    await waitFor(() => assert.equal(result.current.failedOf('orc'), true))
+    assert.equal(result.current.loading, false, 'gob is still loading')
+    gobFails()
+    await waitFor(() => assert.equal(result.current.failedOf('gob'), true))
+    assert.deepEqual(budget(), [0, 1, 1])
     assert.deepEqual(asked, ['orc', 'gob'])
     down = false
     act(() => result.current.onRetry())
     await waitFor(() => assert.equal(result.current.entryOf('gob')?.name, 'gob'))
     assert.equal(result.current.failedOf('gob'), false)
-    assert.equal(result.current.entryOf('orc').name, 'orc')
+    await waitFor(() => assert.equal(result.current.entryOf('orc')?.name, 'orc'))
     assert.deepEqual(budget(), [40, 0, 0])
   } finally {
     pfsrd2.entryFull = real

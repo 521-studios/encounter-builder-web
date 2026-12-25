@@ -4,7 +4,7 @@ import { threatOf, BASE_PARTY } from './pf2eRules.js'
 import { contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, activeEncounter, combatXpReplaced } from './model.js'
 
 const tableCreatures = (enc) =>
-  (enc?.content || []).flatMap((c) => (c.type === 'table' && c.table?.rows) || []).filter((r) => r.monster).map((r) => ({ type: 'monster', monster: r.monster }))
+  (enc?.content || []).flatMap((c) => (c.type === 'table' && c.table?.rows) || []).map((r) => ({ type: 'monster', monster: r.monster }))
 
 // useEncounterBudget computes an encounter's treasure value (copper) + difficulty
 // (XP → threat band) against a party level/size, fetching the referenced entries
