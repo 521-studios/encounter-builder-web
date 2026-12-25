@@ -15,6 +15,8 @@ let gear // the replayed creature's
 let gate // what a replay waits for
 let refusal // a replay's status when the server refuses it
 let saves // the encounters PUT
+let refuseSave // the next PUT is refused
+let deleteFails
 const ELITE = { game_id: 'elite', name: 'Elite', edition: entry.edition, current_schema_version: '1.0' }
 const parts = (creature) => `--x\nname="patches"\n{"applied_patches":[]}\n--x\nname="creature"\n${JSON.stringify(creature)}\n--x--`
 beforeEach(() => {
@@ -23,6 +25,7 @@ beforeEach(() => {
   asked = []
   gear = entry.stat_block.gear
   saves = []
+  refuseSave = deleteFails = false
   gate = null
   refusal = null
   globalThis.fetch = async (url, opts = {}) => {
@@ -40,6 +43,13 @@ beforeEach(() => {
     if (String(url).includes('type=monster_templates')) body = { results: [ELITE, { ...ELITE, game_id: 'weak', name: 'Weak' }], total: 2 }
     if (String(url).includes('/api/ml/replay')) await gate
     if (String(url).endsWith('/encounters/e1')) {
+      const no = { error: 'content[0]: lab_record is over 100 KB' }
+      const failed = (status) => ({ ok: false, status, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(no), json: async () => no })
+      if (opts.method === 'DELETE' && deleteFails) return failed(500)
+      if (opts.method === 'PUT' && refuseSave) {
+        refuseSave = false
+        return failed(400)
+      }
       if (opts.method === 'PUT') saves.push(JSON.parse(opts.body))
       body = saves.at(-1) || room
     }
@@ -152,8 +162,8 @@ test('adding an item in the editor opens the equipment list on a new, focused li
 
 registerContext('m1', { moduleId: 'm1' })
 const room = { id: 'e1', name: 'A1', status: 'prepared', room_type: 'combat', exits: [], content: [{ id: 'a', type: 'monster', monster: plain }] }
-const openRoom = async () => {
-  render(<EncounterEditor campaignId="m1" context={{ kind: 'module' }} encounterId="e1" onClose={() => {}} />)
+const openRoom = async (props) => {
+  render(<EncounterEditor campaignId="m1" context={{ kind: 'module' }} encounterId="e1" onClose={() => {}} {...props} />)
   fireEvent.click(await screen.findByRole('tab', { name: 'Encounter' }))
   await screen.findByRole('button', { name: /^show stat block/ })
   show()
@@ -225,6 +235,40 @@ test('Weak takes the place of Elite in the row', async () => {
   await waitFor(() => assert.deepEqual(row.lab_record?.steps.map((s) => s.params.name), ['Weak']))
   assert.equal(row.adjustment, 'none')
   assert.equal(anyHeld(), false)
+})
+
+test('a refused change still says so once the row is closed and the old creature is saved again', async () => {
+  const told = []
+  await openRoom({ onSaveError: () => told.push('failed'), onSaveOk: () => told.push('ok') })
+  await edit()
+  const name = await screen.findByLabelText('Name')
+  refuseSave = true
+  rename(name, 'Grub')
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await screen.findByText(/over 100 KB/)
+  await waitFor(() => assert.equal(saves.length, 1), { timeout: 3000 })
+  await waitFor(() => assert.equal(screen.getByTestId('save-state').textContent, 'Saved'))
+  assert.equal(saves[0].content[0].monster.lab_record, undefined)
+  assert.ok(screen.getByText(/over 100 KB/))
+  assert.deepEqual(told, ['failed'])
+  fireEvent.change(screen.getByLabelText('encounter name'), { target: { value: 'A2' } })
+  await waitFor(() => assert.deepEqual(told, ['failed', 'ok']), { timeout: 3000 })
+  assert.equal(screen.queryByText(/over 100 KB/), null, 'gone with the next change saved')
+})
+
+test('an edit made just before a delete that fails is still saved', async () => {
+  const realConfirm = window.confirm
+  window.confirm = () => true
+  try {
+    await openRoom()
+    fireEvent.change(screen.getByLabelText('encounter name'), { target: { value: 'A2' } })
+    deleteFails = true
+    fireEvent.click(screen.getByRole('tab', { name: 'Config' }))
+    fireEvent.click(screen.getByRole('button', { name: /^delete/i }))
+    await waitFor(() => assert.equal(saves.at(-1)?.name, 'A2'), { timeout: 3000 })
+  } finally {
+    window.confirm = realConfirm
+  }
 })
 
 test('equipment is worked out on the creature as it is now, and refused pronouns leave their field', async () => {

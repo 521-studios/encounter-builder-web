@@ -275,6 +275,13 @@ test('whenSaved resolves with the save that has the edit, waits out a failure, a
     error = 'content[0]: lab_record must be an object'
     await save(400, 'g')
     assert.deepEqual(state.splice(0), ['e 400', 'f 400', 'g 400'])
+    // A move in the sidebar saves its own copy, without the edit still pending.
+    store.encounters.edit('c1', 'e1', rec({ name: 'moved' }), {})
+    store.encounters.whenSaved('c1', 'e1').catch((e) => state.push(`moved ${e.status}`))
+    status = 200
+    await store.encounters.update('c1', 'e1', rec())
+    await save(413, 'after the move')
+    assert.deepEqual(state.splice(0), ['moved 413', 'after the move 413'])
     await save(503, 'h')
     // Push and release cancel the autosave and save it themselves.
     await store.encounters.cancel('c1', 'e1')

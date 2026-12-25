@@ -274,7 +274,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
       syncedRef.current = sig
       onSaved && onSaved(saved)
     }
-    onSaveOk && onSaveOk(encounterId)
+    if (handlers !== undoing) onSaveOk?.(encounterId)
   }
   // gql1.8: the API adds a gear line per creature for loadout items added since the
   // last save, and the answer carries them. Take them into the working copy (where
@@ -300,6 +300,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // upload resolving seconds later) would otherwise revert edits made meanwhile.
   const autosave = { onSaved: onFlushSaved, onError: onFlushError }
   const retry = { onSaved: (saved) => onRetrySaved(saved), onError: onRetryError } // see saveFirst
+  const undoing = { onSaved: (saved) => onRetrySaved(saved, undoing), onError: onRetryError } // 94yz: a refused change was lost, so the banner stays too
   const patch = (fields, handlers = autosave) => {
     const next = { ...encRef.current, ...fields }
     encRef.current = next
@@ -331,12 +332,12 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // 94yz: change a row as it is now, resolving once that's saved. Monster Lab can finish a
   // change after this encounter closed, or was opened again: then the newest editor of it
   // takes the change, because that one has the latest edits.
-  rowUpdate.current = (id, fn) => {
+  rowUpdate.current = (id, fn, undo) => {
     if (enc.status === 'released' || !liveContent().some((c) => c.id === id)) return Promise.resolve()
-    patch({ content: liveContent().map((c) => (c.id === id ? { ...c, ...fn(c) } : c)) })
+    patch({ content: liveContent().map((c) => (c.id === id ? { ...c, ...fn(c) } : c)) }, undo ? undoing : autosave)
     return encounters.whenSaved(campaignId, encounterId)
   }
-  const updateContentItem = (id, fn) => (newest.get(encKey(campaignId, encounterId)) || rowUpdate).current(id, fn)
+  const updateContentItem = (...args) => (newest.get(encKey(campaignId, encounterId)) || rowUpdate).current(...args)
   const addContentItem = (item) => patch({ content: [...liveContent(), item] })
   // n4ol: removing an outcome also untags its rewards and clears a tick of it.
   const removeContentItem = (id) => patch(withoutResolution(enc, liveContent(), id))
@@ -522,6 +523,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
       onDeleted && onDeleted()
     } catch (e) {
       setError(errorMessage(e))
+      patch({}, retry) // the encounter stays, so the edit dropped above does too
     }
   }
 

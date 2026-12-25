@@ -58,7 +58,7 @@ export default function LabRow({ monster, stack, onUpdate, onOpenGear, onClose }
         if (!alive) return
         // Still called once the row has closed: a change can finish after that.
         const showIdentity = () => setIdentity({ pronouns: '', initiative: '', alignment: '', ...session.identity() })
-        const session = labSession({ ...p, monster, update: (fn) => latest.current(fn), hold: holdUnsaved, onUndone: showIdentity })
+        const session = labSession({ ...p, monster, update: (...args) => latest.current(...args), hold: holdUnsaved, onUndone: showIdentity })
         setOpened({ Lab, session, ...p })
         showIdentity()
       })

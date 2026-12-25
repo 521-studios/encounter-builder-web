@@ -384,7 +384,7 @@ export const store = {
     },
     async update(cid, id, input, opts) {
       const x = metaOf(encKey(cid, id))
-      const waiting = x.waiters.splice(0)
+      const waiting = x.dirty ? [] : x.waiters.splice(0) // an edit still pending isn't in input
       let rec
       try {
         rec = await backend().encounters.update(cid, id, input, opts)

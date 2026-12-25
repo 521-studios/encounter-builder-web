@@ -15,7 +15,8 @@ const content = ({ name, steps }) => JSON.stringify(sorted({ name, steps: steps.
 // monster: the row as it was opened. value: the record the editor opened with. rest: the
 // overrides that record can't hold. snapshot: the finished creature the row stood for.
 // adjusted: the template that an old elite/weak row's adjustment means, or null.
-// update(fn): changes the row; resolves once that's saved, rejects if it's refused.
+// update(fn, undo): changes the row; resolves once that's saved, rejects if it's refused. undo:
+// this puts a refused change back, so the refusal's error stays up.
 // hold(): marks a change as unsaved until the function it returns is called.
 // onUndone(): a refused change is gone, so identity() has gone back.
 export function labSession({ monster, value, rest, snapshot, adjusted = null, update, hold, onUndone = () => {} }) {
@@ -48,7 +49,7 @@ export function labSession({ monster, value, rest, snapshot, adjusted = null, up
       if (at === round) {
         round++
         ;({ made, edits } = landed)
-        update((row) => withFields(row, landed.fields)).catch(() => {}) // the save's own error shows
+        update((row) => withFields(row, landed.fields), true).catch(() => {}) // the save's own error shows
         onUndone()
       }
       throw e
