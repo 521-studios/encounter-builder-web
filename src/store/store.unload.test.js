@@ -178,3 +178,26 @@ test('chapter text and map edits made before either is saved both land; a cleare
   await store.chapters.flush('c1', 'ch1')
   assert.deepEqual(bodies[1], { name: 'C' }) // saved: nothing to carry
 })
+
+test('with no sign-in, a chapter rename keeps its saved map; a cleared party stays cleared', () => {
+  const map = { map_positions: { a: { x: 1, y: 2 } }, map_image: null }
+  const { id } = localStore.chapters.create({ name: 'A', party_level: 5, ...map })
+  assert.deepEqual(localStore.chapters.update(id, { name: 'B' }), { id, name: 'B', ...map })
+})
+
+test('once the GM agrees to lose a stuck save, closing does not ask again', async () => {
+  let land
+  globalThis.fetch = () => new Promise((r) => (land = r))
+  const stuck = store.encounters.update('c1', 'e1', { name: 'A' })
+  await settle()
+  assert.equal(close(), 'asked')
+  resetStore()
+  assert.equal(close(), 'closed')
+  land({ ok: true, status: 200, text: async () => '{}' })
+  await stuck
+  const next = store.encounters.update('c1', 'e1', { name: 'B' })
+  assert.equal(close(), 'asked') // the late answer didn't throw the count off
+  await settle()
+  land({ ok: true, status: 200, text: async () => '{}' })
+  await next
+})

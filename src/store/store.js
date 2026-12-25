@@ -13,9 +13,9 @@
 // still drives them; rtd8b moves that debounce into a flush layer so writes go
 // optimistic/async. The public api/{encounters,chapters,settings}.js modules are
 // thin re-exports of this store, so components are unchanged.
-import { request, writing } from '../api/client.js'
+import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
-import { localStore, localUnsaved } from './localStore.js'
+import { localStore, localUnsaved, keepOmitted } from './localStore.js'
 import { buildInput } from '../model.js'
 
 const enc = encodeURIComponent
@@ -145,6 +145,7 @@ export function resetStore(cid) {
   if (cid == null) {
     cache.clear()
     resetFlush()
+    forgetWrites()
     return
   }
   cache.delete(String(cid))
@@ -416,14 +417,10 @@ export const store = {
     update: async (cid, id, input, opts) => backend().chapters.update(cid, id, input, opts),
     remove: async (cid, id, opts) => backend().chapters.remove(cid, id, opts),
     // Optimistic edit for the chapter detail (full-replace PUT of the built input).
-    // The text and the map are saved by separate callers, each leaving out the other's
-    // fields (the API keeps those), so an unsaved record's are carried over. Not the
-    // party's: leaving that out clears it.
     edit(cid, id, input, handlers = {}) {
       const x = meta.get(chKey(cid, id))
-      const kept = {}
-      if (x?.dirty || x?.saving) for (const k of ['source', 'map_positions', 'map_image']) if (k in x.record) kept[k] = x.record[k]
-      flushEdit(chKey(cid, id), { ...kept, ...input }, {
+      const pending = x?.dirty || x?.saving ? x.record : null // or a text edit would replace an unsaved map one
+      flushEdit(chKey(cid, id), keepOmitted(pending, input), {
         persist: (rec) => backend().chapters.update(cid, id, rec),
         onSaved: handlers.onSaved,
         onError: handlers.onError,

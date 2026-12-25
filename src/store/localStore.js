@@ -74,6 +74,14 @@ export function resetLocalStore() {
   persist()
 }
 
+// A chapter update keeps these when they're left out, as the API does: the text and the
+// map are saved by separate callers. Leaving out the party's fields clears them.
+export function keepOmitted(prev, input) {
+  const kept = {}
+  for (const k of ['order', 'source', 'map_positions', 'map_image']) if (prev && k in prev) kept[k] = prev[k]
+  return { ...kept, ...input }
+}
+
 export const localStore = {
   // Single synthetic campaign, shaped like a lets-roll game row.
   games: () => [LOCAL_CAMPAIGN],
@@ -138,7 +146,7 @@ export const localStore = {
       return rec
     },
     update: (id, input = {}) => {
-      const rec = { ...input, id }
+      const rec = { ...keepOmitted(state.chapters[id], input), id }
       state.chapters[id] = rec
       persist()
       return rec

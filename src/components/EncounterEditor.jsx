@@ -246,10 +246,10 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // the write mechanics moved into the store.
   const onFlushSaved = (saved) => {
     setError(null)
-    onRetrySaved(saved)
+    onRetrySaved(saved, autosave)
   }
-  const onRetrySaved = (saved) => {
-    adoptAddedLines(saved)
+  const onRetrySaved = (saved, handlers = retry) => {
+    adoptAddedLines(saved, handlers)
     const sig = { name: saved.name, chapter_id: saved.chapter_id || '', status: saved.status }
     const prev = syncedRef.current
     if (prev.name !== sig.name || prev.chapter_id !== sig.chapter_id || prev.status !== sig.status) {
@@ -262,9 +262,9 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // last save, and the answer carries them. Take them into the working copy (where
   // the API put them: before the first pool header), or the next full-replace save
   // would delete them.
-  const adoptAddedLines = (saved) => {
+  const adoptAddedLines = (saved, handlers) => {
     const next = adoptAddedLines_(encRef.current?.content || [], saved?.content)
-    if (next) patch({ content: next })
+    if (next) patch({ content: next }, handlers)
   }
   const onFlushError = (e) => {
     setError(errorMessage(e))
@@ -280,11 +280,13 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // over the store's record with no local enc.
   // It merges into encRef, not this render's enc: an async caller (a room image
   // upload resolving seconds later) would otherwise revert edits made meanwhile.
-  const patch = (fields) => {
+  const autosave = { onSaved: onFlushSaved, onError: onFlushError }
+  const retry = { onSaved: (saved) => onRetrySaved(saved), onError: onRetryError } // see saveFirst
+  const patch = (fields, handlers = autosave) => {
     const next = { ...encRef.current, ...fields }
     encRef.current = next
     setEnc(next)
-    encounters.edit(campaignId, encounterId, next, { onSaved: onFlushSaved, onError: onFlushError })
+    encounters.edit(campaignId, encounterId, next, handlers)
   }
   const content = enc.content || []
   // A room with no monster/hazard/affliction item has no combat difficulty to show —
@@ -345,7 +347,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     try {
       await encounters.update(campaignId, encounterId, input)
     } catch (e) {
-      encounters.edit(campaignId, encounterId, encRef.current, { onSaved: onRetrySaved, onError: onRetryError })
+      patch({}, retry)
       throw e
     }
   }

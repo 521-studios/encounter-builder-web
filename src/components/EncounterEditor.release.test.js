@@ -102,6 +102,8 @@ for (const [what, enc, button] of [
     let offline = true
     globalThis.fetch = async (url, init = {}) => {
       if (init.method === 'PUT' && offline) throw new Error('offline')
+      // The API adds a creature's gear line, which the editor adopts and saves again.
+      if (init.method === 'PUT') return res({ ...enc, content: [...enc.content, { id: 't1', type: 'treasure', treasure: { ref: { game_id: 'i1' }, qty: 1 }, from_monster: 'm1' }] })
       return ok(url, init)
     }
     render(<EncounterEditor campaignId="c1" encounterId="e1" context={{ kind: 'run', runId: 'c1', letsRollGameId: 'g1', partyId: 'p1' }} onClose={() => {}} />)
@@ -109,6 +111,7 @@ for (const [what, enc, button] of [
     await screen.findByText(/offline/)
     assert.equal(flushState(encKey('c1', 'e1')), 'unsaved')
     offline = false
+    await act(() => store.encounters.flush('c1', 'e1'))
     await act(() => store.encounters.flush('c1', 'e1'))
     assert.equal(flushState(encKey('c1', 'e1')), 'saved')
     assert.ok(screen.getByText(/offline/)) // nothing was released or pushed

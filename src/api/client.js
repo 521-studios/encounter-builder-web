@@ -45,12 +45,13 @@ async function parseBody(res) {
 // Writes on their way (byy2: closing the tab asks while there are any).
 let writes = 0
 export const writing = () => writes > 0
+export const forgetWrites = () => (writes = 0) // the GM has agreed to lose them
 export async function asWrite(fn) {
   writes++
   try {
     return await fn()
   } finally {
-    writes--
+    writes = Math.max(0, writes - 1)
   }
 }
 
