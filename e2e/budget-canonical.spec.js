@@ -35,8 +35,9 @@ test('budget shows the canonical 4-PC band + normalized XP for a larger table', 
   await expect(page.getByTestId('canonical-threat')).toHaveText('Extreme') // 4-PC book-standard difficulty
   // Normalized award (a distinct metric from the band): 160 XP · 4/6 = ~107.
   await expect(canon).toContainText('~107 XP award (party-size–normalized)')
-  // The title badge's tooltip carries the same canonical note.
-  await expect(page.getByTestId('difficulty-badge')).toHaveAttribute('title', /Extreme at 4 PCs \(book standard\)/)
+  // The title badge's explanation carries the same canonical note.
+  await page.getByTestId('difficulty-badge').click()
+  await expect(page.getByTestId('threat-why')).toContainText('Extreme at 4 PCs (book standard)')
 
   // At the 4-PC standard the lens is redundant and hidden.
   await openTab(page, 'Config')

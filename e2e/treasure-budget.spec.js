@@ -44,7 +44,7 @@ test('encounter budget panel: difficulty band, treasure value, and over/under th
   await expect(page.getByTestId('encounter-threat')).toHaveText('Extreme')
   await expect(budget.locator('.treasure-chart thead th')).toHaveCount(5) // label + 4 bands
   // Book-style difficulty badge on the title: band + party level ("Extreme 1").
-  await expect(page.getByTestId('difficulty-badge')).toHaveText('Extreme, party level 1')
+  await expect(page.getByTestId('difficulty-badge')).toContainText('Extreme, party level 1')
   await expect(page.getByTestId('treasure-delta')).toContainText('under the Extreme target')
   const extremeCell = budget.locator('.treasure-chart td[data-band="extreme"]')
   await expect(extremeCell).toHaveAttribute('data-active', 'true')
