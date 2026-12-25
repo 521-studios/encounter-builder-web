@@ -13,6 +13,7 @@ let replayed
 let asked // every URL fetched
 let gear // the replayed creature's
 let gate // what a replay waits for
+let refusal // a replay's status when the server refuses it
 let saves // the encounters PUT
 const ELITE = { game_id: 'elite', name: 'Elite', edition: entry.edition, current_schema_version: '1.0' }
 const parts = (creature) => `--x\nname="patches"\n{"applied_patches":[]}\n--x\nname="creature"\n${JSON.stringify(creature)}\n--x--`
@@ -23,6 +24,7 @@ beforeEach(() => {
   gear = entry.stat_block.gear
   saves = []
   gate = null
+  refusal = null
   globalThis.fetch = async (url, opts = {}) => {
     asked.push(String(url))
     let body = { results: [], total: 0 }
@@ -35,13 +37,17 @@ beforeEach(() => {
       const ref = { base: rec.base, modifications: [...rec.steps.map(({ on, ...s }) => s), ...named] } // eslint-disable-line no-unused-vars
       body = { replay: 'done', json, ref, level: 1 }
     }
-    if (String(url).includes('type=monster_templates')) body = { results: [ELITE], total: 1 }
+    if (String(url).includes('type=monster_templates')) body = { results: [ELITE, { ...ELITE, game_id: 'weak', name: 'Weak' }], total: 2 }
     if (String(url).includes('/api/ml/replay')) await gate
     if (String(url).endsWith('/encounters/e1')) {
       if (opts.method === 'PUT') saves.push(JSON.parse(opts.body))
       body = saves.at(-1) || room
     }
     if (/\/(chapters|encounters)$/.test(String(url))) body = []
+    if (refusal && String(url).includes('/api/ml/replay')) {
+      const no = { error: 'too many changes' }
+      return { ok: false, status: refusal, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(no), json: async () => no }
+    }
     const text = String(url).endsWith('/templates/apply') ? parts(JSON.parse(opts.body).creature) : JSON.stringify(body)
     return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => text, json: async () => body }
   }
@@ -189,6 +195,36 @@ test('a change that finishes after the encounter was closed and opened again goe
   await store.encounters.flush('m1', 'e1')
   assert.equal(saves.at(-1).name, 'A2')
   assert.equal(saves.at(-1).content[0].monster.lab_record.name, 'Grub')
+})
+
+test('a change the server refuses to work out leaves nothing unsaved and the row as it was', async () => {
+  let open
+  const updates = []
+  render(line({ onUpdate: async (fn) => updates.push(fn(plain)) }))
+  show()
+  await edit()
+  const name = await screen.findByLabelText('Name')
+  refusal = 400
+  gate = new Promise((r) => (open = r))
+  rename(name, 'Grub')
+  await waitFor(() => assert.equal(anyHeld(), true))
+  open()
+  await waitFor(() => assert.equal(anyHeld(), false))
+  await waitFor(() => assert.equal(screen.getByLabelText('Name').value, entry.name))
+  assert.deepEqual(updates, [])
+})
+
+test('Weak takes the place of Elite in the row', async () => {
+  let row = { ...plain, adjustment: 'elite' }
+  render(line({ onUpdate: async (fn) => (row = fn(row)), monster: row }))
+  show()
+  await edit()
+  const weak = await screen.findByRole('button', { name: 'Weak' })
+  await waitFor(() => assert.equal(weak.disabled, false))
+  fireEvent.click(weak)
+  await waitFor(() => assert.deepEqual(row.lab_record?.steps.map((s) => s.params.name), ['Weak']))
+  assert.equal(row.adjustment, 'none')
+  assert.equal(anyHeld(), false)
 })
 
 test('equipment is worked out on the creature as it is now, and refused pronouns leave their field', async () => {
