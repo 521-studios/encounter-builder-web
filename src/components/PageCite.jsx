@@ -1,7 +1,6 @@
-import { useState } from 'react'
-import { api } from '../api/client.js'
-import { errorMessage } from '../api/errors.js'
+import { useEffect, useRef, useState } from 'react'
 import { moduleContext } from '../context.js'
+import { store, modKey } from '../store/store.js'
 
 // gql1.1: the page an element is printed on. The book is the module's (its
 // settings page), so a row carries only the page. Read-only once released.
@@ -22,27 +21,46 @@ export default function PageCite({ source, onChange, disabled, label }) {
   )
 }
 
-// The book a module is printed in; its rows' pages refer to it. Saved on blur.
-export function ModuleBook({ module, onChange }) {
-  const [book, setBook] = useState(module.source?.name || '')
-  const [error, setError] = useState(null)
-  const save = async () => {
-    const name = book.trim()
-    if (name === (module.source?.name || '')) return
-    setError(null)
-    try {
-      onChange(moduleContext(await api.updateModule(module.moduleId, { name: module.name, source: name ? { ...module.source, name } : null })))
-    } catch (e) {
-      setError(errorMessage(e))
-    }
+// A module's name, and the book it's printed in (its rows' pages refer to it).
+// The PUT replaces both, so every edit sends both; while the name is blank the
+// saved one goes instead, so a book edit isn't lost.
+export function ModuleFields({ module, onChange, onSaved, onSaveError, fresh }) {
+  const [value, setValue] = useState(() => {
+    const { name, source } = store.module.pending(module.id) || module // reopened before its save landed
+    return { name, book: source?.name || '' }
+  })
+  const nameRef = useRef(null)
+  useEffect(() => {
+    if (!fresh) return
+    nameRef.current.focus()
+    nameRef.current.select()
+  }, [fresh])
+  useEffect(() => () => store.module.flush(module.id), [module.id])
+
+  const commit = (fields) => {
+    const next = { ...value, ...fields }
+    setValue(next)
+    const name = next.name.trim() || module.name
+    const book = next.book.trim()
+    store.module.edit(module.id, { name, source: book ? { ...module.source, name: book } : null }, {
+      onSaved: (m) => {
+        onChange(moduleContext(m))
+        onSaved?.({ id: modKey(module.id) })
+      },
+      onError: () => onSaveError?.(`module “${name}”`, modKey(module.id)),
+    })
   }
   return (
-    <p className="module-book">
-      <label>
-        Book{' '}
-        <input aria-label="book" value={book} maxLength={200} placeholder="The book this module is printed in" onChange={(e) => setBook(e.target.value)} onBlur={save} />
+    <div className="module-fields">
+      <label className="field">
+        <span>Name</span>
+        <input aria-label="module name" ref={nameRef} value={value.name} maxLength={200} onChange={(e) => commit({ name: e.target.value })} />
       </label>
-      {error && <span className="error" role="alert"> {error}</span>}
-    </p>
+      {!value.name.trim() && <p className="error" role="alert">Name is required.</p>}
+      <label className="field">
+        <span>Book</span>
+        <input aria-label="book" value={value.book} maxLength={200} placeholder="The book this module is printed in" onChange={(e) => commit({ book: e.target.value })} />
+      </label>
+    </div>
   )
 }

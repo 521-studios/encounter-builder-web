@@ -29,7 +29,7 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
               search={search}
               levelFilter
               onSelect={(a) => set({ ref: { game_id: a.game_id } })}
-              placeholder="search a curse or disease…"
+              placeholder="search a curse, disease or poison…"
             />
             <WriteOwn kind="affliction" onPick={(ref) => set({ ref })} />
           </div>

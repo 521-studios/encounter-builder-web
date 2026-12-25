@@ -11,7 +11,7 @@ export default function MarkdownBlock({ block, editing, ariaLabel, released, sib
   const isEditing = !released && editing
   return (
     <div className={`text-block${box ? ' text-block--box' : ''}`} data-editing={isEditing || undefined}>
-      {!released && <RemoveButton className="remove-x-abs" label={box ? 'box text' : 'section'} onRemove={onRemove} />}
+      {!released && <RemoveButton className="remove-x-abs" label={box ? 'box text' : 'section'} confirm={Boolean(b.title?.trim() || b.body?.trim())} onRemove={onRemove} />}
       {isEditing ? (
         <>
           <input

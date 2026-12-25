@@ -201,7 +201,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       }
       case 'pool': {
         // A treasure-pool HEADER: the loot items that follow it (until the next pool)
-        // are its finds; a discovery gate reads "🔒 Skill DC N". A bare default pool
+        // are its finds; a discovery gate reads "found by Skill DC N". A bare default pool
         // (no name, no gate) is a positional no-op — nothing to print.
         const p = c.pool || {}
         const gate = p.gate
@@ -212,7 +212,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
             <h2 className="print-pool-head">
               {p.name || 'Treasure'}
               {hasGate && (
-                <span className="print-pool-gate"> — 🔒 {gate.skill || 'Skill'}{gate.dc ? ` DC ${gate.dc}` : ''}</span>
+                <span className="print-pool-gate"> — found by {gate.skill || 'Skill'}{gate.dc ? ` DC ${gate.dc}` : ''}</span>
               )}
             </h2>
           </div>
