@@ -246,6 +246,9 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // the write mechanics moved into the store.
   const onFlushSaved = (saved) => {
     setError(null)
+    onRetrySaved(saved)
+  }
+  const onRetrySaved = (saved) => {
     adoptAddedLines(saved)
     const sig = { name: saved.name, chapter_id: saved.chapter_id || '', status: saved.status }
     const prev = syncedRef.current
@@ -265,6 +268,9 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   }
   const onFlushError = (e) => {
     setError(errorMessage(e))
+    onRetryError()
+  }
+  const onRetryError = () => {
     onSaveError && onSaveError(`encounter “${encRef.current?.name || 'Untitled encounter'}”`, encounterId)
   }
 
@@ -333,12 +339,13 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const connectIncoming = (sourceId) => patch({ exits: [...exits, { ...emptyExit(), to_encounter_id: sourceId }] })
 
   // Release and push save explicitly. If that save fails, the edit goes back to autosave,
-  // so it's retried and still counts as unsaved (byy2).
+  // so it's retried and still counts as unsaved (byy2). The retry leaves the error up: the
+  // edit may land, but nothing was released or pushed.
   async function saveFirst(input) {
     try {
       await encounters.update(campaignId, encounterId, input)
     } catch (e) {
-      patch({})
+      encounters.edit(campaignId, encounterId, encRef.current, { onSaved: onRetrySaved, onError: onRetryError })
       throw e
     }
   }

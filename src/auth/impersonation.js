@@ -98,7 +98,10 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
     // Reload as the impersonator. The session is dropped only once the page really goes:
     // if the GM answers "stay" to unsaved edits, this page is still the impersonated one.
     leave(win) {
-      win.addEventListener('pagehide', () => storage.removeItem(KEY), { once: true })
+      win.addEventListener('pagehide', () => {
+        storage.removeItem(KEY)
+        ended = new Error('impersonation stopped') // a last-moment save mustn't go out as the impersonator
+      }, { once: true })
       win.location.reload()
     },
     // True once after a session was refused as ended (for a one-time notice).

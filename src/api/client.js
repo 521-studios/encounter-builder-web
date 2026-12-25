@@ -45,16 +45,18 @@ async function parseBody(res) {
 // Writes on their way (byy2: closing the tab asks while there are any).
 let writes = 0
 export const writing = () => writes > 0
-
-// tokenProvider is injectable for testing; defaults to the wired OIDC session.
-export async function request(method, path, opts) {
-  if (method === 'GET') return send(method, path, opts)
+export async function asWrite(fn) {
   writes++
   try {
-    return await send(method, path, opts)
+    return await fn()
   } finally {
     writes--
   }
+}
+
+// tokenProvider is injectable for testing; defaults to the wired OIDC session.
+export async function request(method, path, opts) {
+  return method === 'GET' ? send(method, path, opts) : asWrite(() => send(method, path, opts))
 }
 async function send(method, path, { body, tokenProvider = getToken, fetchImpl = fetch } = {}) {
   const token = await tokenProvider()

@@ -3,7 +3,7 @@
 // the bucket, not through CloudFront, so it needs no bearer or body hash. The
 // policy pins the content type and the 15MB cap. Display is same-origin
 // (/maps/<key>, served by CloudFront), so the url is derived from the key.
-import { request } from './client.js'
+import { request, asWrite } from './client.js'
 import { modBase } from '../store/store.js'
 
 export const MAP_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
@@ -18,12 +18,12 @@ export async function imageSize(file) {
 }
 
 export function uploadMapImage(campaignId, chapterId, file, opts) {
-  return uploadTo(`${modBase(campaignId)}/chapters/${encodeURIComponent(chapterId)}/map-image/upload-url`, file, opts)
+  return asWrite(() => uploadTo(`${modBase(campaignId)}/chapters/${encodeURIComponent(chapterId)}/map-image/upload-url`, file, opts))
 }
 
 // muz0.7: an encounter's own room image, overriding its crop of the chapter map.
 export function uploadEncounterImage(campaignId, encounterId, file, opts) {
-  return uploadTo(`${modBase(campaignId)}/encounters/${encodeURIComponent(encounterId)}/map-image/upload-url`, file, opts)
+  return asWrite(() => uploadTo(`${modBase(campaignId)}/encounters/${encodeURIComponent(encounterId)}/map-image/upload-url`, file, opts))
 }
 
 async function uploadTo(path, file, { requestImpl = request, fetchImpl = fetch, measure = imageSize } = {}) {

@@ -1,8 +1,10 @@
 import { test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { store, resetStore, guardUnload, onLeave, flushState, setKey } from './store.js'
+import { store, resetStore, guardUnload, onLeave, savedAll, flushState, setKey } from './store.js'
 import { localStore, resetLocalStore } from './localStore.js'
 import { setAnon } from '../api/anon.js'
+import { api } from '../api/client.js'
+import { uploadMapImage } from '../api/mapUpload.js'
 
 // byy2: an edit made just before the tab is hidden or closed is saved, or asked about.
 const realFetch = globalThis.fetch
@@ -118,4 +120,61 @@ test('with no sign-in and storage full, closing asks, until a write gets through
   store.encounters.edit('anon', id, { id, name: 'Newer' })
   assert.equal(close(), 'closed')
   await settle()
+})
+
+test('savedAll waits for a save already on its way, and says so when one fails or hangs', async () => {
+  const pending = []
+  globalThis.fetch = () => new Promise((ok, no) => pending.push({ ok: () => ok({ ok: true, status: 200, text: async () => '{}' }), no }))
+  store.settings.edit('c1', { party_level: 3 })
+  show('hidden')
+  await settle()
+  let done
+  const all = savedAll().then((r) => (done = r))
+  await settle()
+  assert.equal(done, undefined)
+  pending[0].ok()
+  assert.equal(await all, true)
+
+  console.error = () => {}
+  store.settings.edit('c1', { party_level: 4 })
+  const failing = savedAll()
+  await settle()
+  pending[1].no(new Error('offline'))
+  assert.equal(await failing, false)
+  assert.equal(await savedAll(20), false) // the retry never answers
+  pending[2].ok()
+  await settle()
+})
+
+test('loading asks nothing; a map image upload asks until it is done', async () => {
+  let answer
+  globalThis.fetch = () => new Promise((r) => (answer = r))
+  const loading = api.me()
+  await settle()
+  assert.equal(close(), 'closed')
+  answer({ ok: true, status: 200, text: async () => '{}' })
+  await loading
+
+  const uploading = uploadMapImage('c1', 'ch1', new File(['x'], 'm.png', { type: 'image/png' }), {
+    measure: async () => ({ width: 1, height: 1 }),
+    requestImpl: async () => ({ key: 'k', url: 'https://s3.test/', fields: {} }),
+    fetchImpl: () => new Promise((r) => (answer = r)),
+  })
+  await settle()
+  assert.equal(close(), 'asked')
+  answer({ ok: true })
+  await uploading
+  assert.equal(close(), 'closed')
+})
+
+test('chapter text and map edits made before either is saved both land; a cleared party stays cleared', async () => {
+  const bodies = []
+  globalThis.fetch = async (url, init) => (bodies.push(JSON.parse(init.body)), { ok: true, status: 200, text: async () => init.body })
+  store.chapters.edit('c1', 'ch1', { name: 'A', party_level: 5, map_positions: { a: { x: 1, y: 2 } }, map_image: null })
+  store.chapters.edit('c1', 'ch1', { name: 'B', source: { name: 'Book', page: 3 } })
+  await store.chapters.flush('c1', 'ch1')
+  assert.deepEqual(bodies[0], { map_positions: { a: { x: 1, y: 2 } }, map_image: null, name: 'B', source: { name: 'Book', page: 3 } })
+  store.chapters.edit('c1', 'ch1', { name: 'C' })
+  await store.chapters.flush('c1', 'ch1')
+  assert.deepEqual(bodies[1], { name: 'C' }) // saved: nothing to carry
 })

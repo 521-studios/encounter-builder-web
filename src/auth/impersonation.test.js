@@ -89,17 +89,18 @@ test('an ended session is dropped and reported once; other failures keep it', as
   await assert.rejects(imp.session('GM'), (e) => /has ended/.test(e.message) && !e.ended)
 })
 
-test('leave reloads, and drops the session only when the page goes', () => {
-  const { imp } = setup([])
+test('leave reloads, and drops the session only when the page goes', async () => {
+  const { imp, storage } = setup([])
   imp.take('#impersonation_ticket=T')
   const win = new EventTarget()
   let reloads = 0
   win.location = { reload: () => reloads++ }
   imp.leave(win)
   assert.equal(reloads, 1)
-  assert.equal(imp.active(), true) // the GM may answer "stay"
+  assert.ok(storage.getItem('eb.impersonation')) // the GM may answer "stay"
   win.dispatchEvent(new Event('pagehide'))
-  assert.equal(imp.active(), false)
+  assert.equal(storage.getItem('eb.impersonation'), null)
+  await assert.rejects(imp.session('GM'), /stopped/) // not as the impersonator
 })
 
 test('stop clears it', () => {

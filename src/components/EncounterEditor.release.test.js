@@ -1,8 +1,8 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react'
 import EncounterEditor from './EncounterEditor.jsx'
-import { resetStore, registerContext, flushState, encKey } from '../store/store.js'
+import { store, resetStore, registerContext, flushState, encKey } from '../store/store.js'
 import { setAnon } from '../api/anon.js'
 import { resetPartyTreasure } from '../partyTreasure.js'
 
@@ -27,7 +27,7 @@ function stub(enc, partyTreasure, calls = [], retryFails = false) {
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url)
     calls.push(`${init.method || 'GET'} ${u}`)
-    if (u.endsWith('/api/app/me')) return res({ sub: 'gm', party_treasure: partyTreasure })
+    if (u.endsWith('/api/app/me')) return res({ sub: 'gm', party_treasure: partyTreasure, combat_push: true })
     if (u.endsWith('/release/retry')) {
       if (retryFails) return res({ error: 'party-treasure is not configured' }, 503)
       return res({ ...enc, release_push: { at: 'x', ledger_id: 'e1', item_count: 2 } })
@@ -90,19 +90,28 @@ test('EncounterEditor: a failed Retry shows the error and keeps Retry available'
   assert.match(screen.getByTestId('release-receipt').textContent, /Not sent to the party pool: boom/)
 })
 
-test('EncounterEditor: when the save before a release fails, the edit goes back to autosave (byy2)', async (t) => {
-  t.mock.method(window, 'confirm', () => true)
-  const calls = []
-  stub({ ...base, status: 'complete' }, true, calls)
-  const ok = globalThis.fetch
-  globalThis.fetch = async (url, init = {}) => {
-    if (init.method !== 'PUT') return ok(url, init)
-    calls.push('PUT')
-    throw new Error('offline')
-  }
-  render(<EncounterEditor campaignId="c1" encounterId="e1" onClose={() => {}} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Release to party' }))
-  await screen.findByText(/offline/)
-  assert.equal(flushState(encKey('c1', 'e1')), 'unsaved')
-  assert.equal(calls.some((c) => c.endsWith('/release')), false)
-})
+for (const [what, enc, button] of [
+  ['release', { ...base, status: 'complete' }, 'Release to party'],
+  ['push', { ...base, status: 'prepared', content: [{ id: 'm1', type: 'monster', monster: { ref: { game_id: 'g1' }, count: 1 } }] }, 'Run in lets-roll'],
+]) {
+  test(`EncounterEditor: when the save before a ${what} fails, the edit is retried and the error stays (byy2)`, async (t) => {
+    t.mock.method(window, 'confirm', () => true)
+    const calls = []
+    stub(enc, true, calls)
+    const ok = globalThis.fetch
+    let offline = true
+    globalThis.fetch = async (url, init = {}) => {
+      if (init.method === 'PUT' && offline) throw new Error('offline')
+      return ok(url, init)
+    }
+    render(<EncounterEditor campaignId="c1" encounterId="e1" context={{ kind: 'run', runId: 'c1', letsRollGameId: 'g1', partyId: 'p1' }} onClose={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: button }))
+    await screen.findByText(/offline/)
+    assert.equal(flushState(encKey('c1', 'e1')), 'unsaved')
+    offline = false
+    await act(() => store.encounters.flush('c1', 'e1'))
+    assert.equal(flushState(encKey('c1', 'e1')), 'saved')
+    assert.ok(screen.getByText(/offline/)) // nothing was released or pushed
+    assert.equal(calls.some((c) => /POST .*(release|push)/.test(c)), false)
+  })
+}

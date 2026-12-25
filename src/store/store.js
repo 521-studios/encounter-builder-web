@@ -294,14 +294,21 @@ export function saveAll() {
   for (const fn of leaving) fn()
   return Promise.all([...meta].filter(([, x]) => x.dirty || x.saving).map(([key]) => flushNow(key)))
 }
+const unsaved = () => (isAnon() ? localUnsaved() : writing() || [...meta.values()].some((x) => x.dirty || x.saving))
+// Save before Stop or Sign out, without hanging on a stuck save. False when something is still unsaved.
+export async function savedAll(ms = 5000) {
+  let timer
+  await Promise.race([saveAll(), new Promise((r) => (timer = setTimeout(r, ms)))])
+  clearTimeout(timer)
+  return !unsaved()
+}
 export function guardUnload(win = window) {
   win.document.addEventListener('visibilitychange', () => {
     if (win.document.visibilityState === 'hidden') saveAll()
   })
   win.addEventListener('beforeunload', (e) => {
     saveAll()
-    const unsaved = isAnon() ? localUnsaved() : writing() || [...meta.values()].some((x) => x.dirty || x.saving)
-    if (unsaved) e.preventDefault()
+    if (unsaved()) e.preventDefault()
   })
 }
 // Returns the save already in flight (or a resolved promise): it can't be called
@@ -409,12 +416,19 @@ export const store = {
     update: async (cid, id, input, opts) => backend().chapters.update(cid, id, input, opts),
     remove: async (cid, id, opts) => backend().chapters.remove(cid, id, opts),
     // Optimistic edit for the chapter detail (full-replace PUT of the built input).
-    edit: (cid, id, input, handlers = {}) =>
-      flushEdit(chKey(cid, id), input, {
+    // The text and the map are saved by separate callers, each leaving out the other's
+    // fields (the API keeps those), so an unsaved record's are carried over. Not the
+    // party's: leaving that out clears it.
+    edit(cid, id, input, handlers = {}) {
+      const x = meta.get(chKey(cid, id))
+      const kept = {}
+      if (x?.dirty || x?.saving) for (const k of ['source', 'map_positions', 'map_image']) if (k in x.record) kept[k] = x.record[k]
+      flushEdit(chKey(cid, id), { ...kept, ...input }, {
         persist: (rec) => backend().chapters.update(cid, id, rec),
         onSaved: handlers.onSaved,
         onError: handlers.onError,
-      }),
+      })
+    },
     flush: (cid, id) => flushNow(chKey(cid, id)),
     cancel: (cid, id) => flushCancel(chKey(cid, id)),
   },
