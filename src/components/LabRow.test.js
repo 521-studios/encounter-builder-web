@@ -1,17 +1,24 @@
 import { test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import EncounterEditor from './EncounterEditor.jsx'
 import MonsterLine from './MonsterLine.jsx'
 import { setTokenProvider } from '../api/token.js'
-import { anyHeld } from '../store/store.js'
+import { anyHeld, registerContext, resetStore, store } from '../store/store.js'
 
 const entry = { ...JSON.parse(readFileSync(new URL('../../test/fixtures/boggard-hunter-lab.json', import.meta.url))), name: 'Boggard Hunter', 'game-id': 'hunter', schema_version: 1.4 }
 const realFetch = globalThis.fetch
 let replayed
+let gate // what a replay waits for
+let saves // the encounters PUT
+const ELITE = { game_id: 'elite', name: 'Elite', edition: entry.edition, current_schema_version: '1.0' }
+const parts = (creature) => `--x\nname="patches"\n{"applied_patches":[]}\n--x\nname="creature"\n${JSON.stringify(creature)}\n--x--`
 beforeEach(() => {
   setTokenProvider(async () => 't')
   replayed = []
+  saves = []
+  gate = null
   globalThis.fetch = async (url, opts = {}) => {
     let body = { results: [], total: 0 }
     if (String(url).includes('/entries/hunter')) body = entry
@@ -23,12 +30,20 @@ beforeEach(() => {
       const ref = { base: rec.base, modifications: [...rec.steps.map(({ on, ...s }) => s), ...named] } // eslint-disable-line no-unused-vars
       body = { replay: 'done', json, ref, level: 1 }
     }
-    const text = JSON.stringify(body)
+    if (String(url).includes('type=monster_templates')) body = { results: [ELITE], total: 1 }
+    if (String(url).includes('/api/ml/replay')) await gate
+    if (String(url).endsWith('/encounters/e1')) {
+      if (opts.method === 'PUT') saves.push(JSON.parse(opts.body))
+      body = saves.at(-1) || room
+    }
+    if (/\/(chapters|encounters)$/.test(String(url))) body = []
+    const text = String(url).endsWith('/templates/apply') ? parts(JSON.parse(opts.body).creature) : JSON.stringify(body)
     return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => text, json: async () => body }
   }
 })
 afterEach(() => {
   cleanup()
+  resetStore()
   globalThis.fetch = realFetch
 })
 
@@ -70,4 +85,100 @@ test('the editor opens in the row, changes it once the server has worked it out,
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   await screen.findByRole('button', { name: 'Edit creature' })
   assert.equal(updates.length, 1)
+})
+
+const edit = async (within_ = screen) => {
+  await waitFor(() => assert.equal(within_.getByRole('button', { name: 'Edit creature' }).disabled, false))
+  fireEvent.click(within_.getByRole('button', { name: 'Edit creature' }))
+}
+const rename = (field, value) => {
+  fireEvent.change(field, { target: { value } })
+  fireEvent.blur(field)
+}
+
+test('a kept record reopens as it was, and an old elite row opens with Elite on', async () => {
+  const lab_record = { name: 'Grub', base: { game_id: 'hunter', version: '1.4' }, steps: [] }
+  const json = { ...entry, name: 'Grub' }
+  render(line({ onUpdate: async () => {}, monster: { ...plain, lab_record, ref: { base: { game_id: 'hunter' }, modifications: [{ kind: 'set', params: { target: '/name', value: 'Grub' } }], json } } }))
+  show()
+  await edit()
+  assert.equal((await screen.findByLabelText('Name')).value, 'Grub')
+  cleanup()
+  let row = { ...plain, adjustment: 'elite' }
+  render(line({ onUpdate: async (fn) => (row = fn(row)), monster: row }))
+  show()
+  await edit()
+  assert.equal((await screen.findByRole('button', { name: 'Elite' })).getAttribute('aria-pressed'), 'true')
+  fireEvent.change(screen.getByLabelText('pronouns'), { target: { value: 'she/her' } })
+  assert.equal(row.adjustment, 'none')
+  assert.equal(row.ref.modifications[0].template_name, 'Elite', 'the template the adjustment meant')
+})
+
+test('opening one row closes the other', async () => {
+  const onUpdate = async () => {}
+  render(<><div data-testid="one">{line({ onUpdate })}</div><div data-testid="two">{line({ onUpdate, itemId: 'b' })}</div></>)
+  const [one, two] = ['one', 'two'].map((id) => within(screen.getByTestId(id)))
+  for (const r of [one, two]) {
+    fireEvent.click(r.getByRole('button', { name: /^show stat block/ }))
+    await edit(r)
+    await r.findByLabelText('Name')
+  }
+  assert.equal(one.queryByLabelText('Name'), null)
+  await one.findByRole('button', { name: 'Edit creature' })
+})
+
+test('adding an item in the editor opens the equipment list on a new, focused line', async () => {
+  let row = plain
+  const props = () => line({ monster: row, onUpdate: async () => {}, onChange: (m) => { row = m; view.rerender(props()) } })
+  const view = render(props())
+  show()
+  await edit()
+  await screen.findByLabelText('Name')
+  fireEvent.click(await screen.findByRole('button', { name: 'Add an item' }))
+  assert.equal(row.loadout.length, 1)
+  assert.ok(screen.getByTestId('loadout-line').contains(document.activeElement))
+})
+
+registerContext('m1', { moduleId: 'm1' })
+const room = { id: 'e1', name: 'A1', status: 'prepared', room_type: 'combat', exits: [], content: [{ id: 'a', type: 'monster', monster: plain }] }
+const openRoom = async () => {
+  render(<EncounterEditor campaignId="m1" context={{ kind: 'module' }} encounterId="e1" onClose={() => {}} />)
+  fireEvent.click(await screen.findByRole('tab', { name: 'Encounter' }))
+  await screen.findByRole('button', { name: /^show stat block/ })
+  show()
+}
+
+test('a change still being worked out counts as unsaved, and opening the row again waits for it', async () => {
+  let open
+  await openRoom()
+  await edit()
+  const name = await screen.findByLabelText('Name')
+  gate = new Promise((r) => (open = r))
+  rename(name, 'Grub')
+  await waitFor(() => assert.match(screen.getByTestId('save-state').textContent, /Unsaved/))
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await edit()
+  await screen.findByText('Opening the editor…')
+  open()
+  assert.equal((await screen.findByLabelText('Name')).value, 'Grub')
+  await store.encounters.flush('m1', 'e1')
+  assert.equal(saves.at(-1).content[0].monster.lab_record.name, 'Grub')
+})
+
+test('a change that finishes after the encounter was closed and opened again goes in with what was changed since', async () => {
+  let open
+  await openRoom()
+  await edit()
+  const name = await screen.findByLabelText('Name')
+  gate = new Promise((r) => (open = r))
+  rename(name, 'Grub')
+  await waitFor(() => assert.equal(anyHeld(), true))
+  cleanup()
+  await openRoom()
+  fireEvent.change(screen.getByLabelText('encounter name'), { target: { value: 'A2' } })
+  open()
+  await waitFor(() => assert.equal(anyHeld(), false))
+  await store.encounters.flush('m1', 'e1')
+  assert.equal(saves.at(-1).name, 'A2')
+  assert.equal(saves.at(-1).content[0].monster.lab_record.name, 'Grub')
 })

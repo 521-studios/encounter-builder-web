@@ -95,3 +95,20 @@ test('pronouns on an old elite row turn its adjustment into the template it mean
   assert.deepEqual(s.row().ref.modifications, [{ template_game_id: 'e', template_name: 'Elite' }, { instance_overrides: { pronouns: 'he/him' } }])
   assert.equal(s.row().ref.json.name, 'Elite')
 })
+
+test('two pending reports are one hold, and the editor going back by itself ends it', () => {
+  const s = setup()
+  s.session.onChange({ ...value, pending: true })
+  s.session.onChange({ ...value, pending: true })
+  assert.equal(s.held(), 1)
+  s.session.onRefused()
+  assert.equal(s.held(), 0)
+})
+
+test('refused pronouns go back in the fields too', async () => {
+  let undone
+  const s = setup({ rest: { pronouns: 'he/him' }, onUndone: () => (undone = s.session.identity()) })
+  s.session.setIdentity({ pronouns: 'x'.repeat(9) })
+  await s.settle(new Error('too big'))
+  assert.deepEqual(undone, { pronouns: 'he/him' })
+})

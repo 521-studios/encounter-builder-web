@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { applyTemplate, listTemplates } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
@@ -8,7 +8,7 @@ import { useGear } from '../useGear.js'
 import { overridesOf } from '../instanceOverrides.js'
 import { labSession } from '../labSession.js'
 import { oldRowRecord } from '../oldRow.js'
-import { holdUnsaved } from '../store/store.js'
+import { anyHeld, holdUnsaved, subscribeFlush } from '../store/store.js'
 
 const NO_STEPS = []
 
@@ -43,24 +43,32 @@ export default function LabRow({ monster, stack, onUpdate, onOpenGear, onClose }
   const [error, setError] = useState(null)
   const latest = useRef(onUpdate)
   latest.current = onUpdate
+  // A change made just before Done may still be on its way into this row.
+  const held = useSyncExternalStore(subscribeFlush, anyHeld)
+  const [started, setStarted] = useState(false)
+  useEffect(() => {
+    if (!held) setStarted(true) // in an effect, so the row's own change is in this render too
+  }, [held])
 
   useEffect(() => {
+    if (!started) return
     let alive = true
     Promise.all([import('../labEditor.js'), prepare(monster, stack)])
       .then(([{ default: Lab }, p]) => {
         if (!alive) return
         // Still called once the row has closed: a change can finish after that.
-        const session = labSession({ ...p, monster, update: (fn) => latest.current(fn), hold: holdUnsaved })
+        const showIdentity = () => setIdentity({ pronouns: '', initiative: '', alignment: '', ...session.identity() })
+        const session = labSession({ ...p, monster, update: (fn) => latest.current(fn), hold: holdUnsaved, onUndone: showIdentity })
         setOpened({ Lab, session, ...p })
-        setIdentity({ pronouns: '', initiative: '', ...p.rest })
+        showIdentity()
       })
       .catch((e) => alive && setError(errorMessage(e)))
     return () => {
       alive = false
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- read once, as the editor reads its value
+  }, [started]) // eslint-disable-line react-hooks/exhaustive-deps -- read once, as the editor reads its value
 
-  const { gear, docs } = useGear(opened && (monster.ref?.json || opened.snapshot), monster)
+  const { gear, docs } = useGear(opened && opened.session.creature(), monster)
 
   if (error) {
     return (
@@ -90,6 +98,7 @@ export default function LabRow({ monster, stack, onUpdate, onOpenGear, onClose }
       was={was}
       gear={{ steps: gear?.steps || NO_STEPS, onOpen: (entry) => onOpenGear(entry ? loadoutIndex(entry, docs?.items || []) : -1, !entry) }}
       onChange={session.onChange}
+      onRefused={session.onRefused}
       onClose={onClose}
     >
       <div className="lab-identity">

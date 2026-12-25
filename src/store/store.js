@@ -233,8 +233,10 @@ function runFlush(key) {
   x.inflight = flushLoop(x)
   return x.inflight
 }
-// 94yz: the server won't take this record, so sending it again is no use.
-const REFUSED = [400, 413, 422]
+// 94yz: the server won't take Monster Lab's record or a creature that big, so sending it again
+// is no use. Any other 400 or 422 is about something else in the encounter (no name yet, say),
+// and the change is saved once that's put right.
+const refused = (e) => e?.status === 413 || (e?.status === 400 && /lab_record/.test(e.body?.error))
 async function flushLoop(x) {
   let waiting = []
   x.saving = true
@@ -259,7 +261,7 @@ async function flushLoop(x) {
     x.dirty = true // retry on the next edit, not on a timer
     setFlushState(x, 'error')
     x.waiters = [...waiting, ...x.waiters]
-    if (REFUSED.includes(e?.status)) x.waiters.splice(0).forEach((w) => w.reject(e))
+    if (refused(e)) x.waiters.splice(0).forEach((w) => w.reject(e))
     x.onError && x.onError(e)
   } finally {
     x.saving = false
@@ -350,6 +352,7 @@ function flushCancel(key) {
     x.timer = null
   }
   x.dirty = false
+  x.waiters.splice(0).forEach((w) => w.resolve()) // the caller saves the record itself, or deletes it
   setFlushState(x, 'saved')
   return x.saving ? x.inflight : Promise.resolve()
 }

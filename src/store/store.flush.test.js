@@ -252,7 +252,8 @@ test('whenSaved resolves with the save that has the edit, waits out a failure, a
   console.error = () => {}
   try {
     let status = 503
-    stubFetch((url, o) => (status < 400 ? res({ ...JSON.parse(o.body), id: 'e1' }) : res({ error: 'no' }, status)))
+    let error = 'name is required'
+    stubFetch((url, o) => (status < 400 ? res({ ...JSON.parse(o.body), id: 'e1' }) : res({ error }, status)))
     const state = []
     const save = async (next, tag) => {
       status = next
@@ -267,7 +268,17 @@ test('whenSaved resolves with the save that has the edit, waits out a failure, a
     assert.deepEqual(state.splice(0), ['a saved', 'b saved'])
     await save(503, 'c')
     await save(413, 'd')
-    assert.deepEqual(state, ['c 413', 'd 413'])
+    assert.deepEqual(state.splice(0), ['c 413', 'd 413'])
+    await save(400, 'e')
+    await save(422, 'f')
+    assert.deepEqual(state, [], 'about something else in the encounter')
+    error = 'content[0]: lab_record must be an object'
+    await save(400, 'g')
+    assert.deepEqual(state.splice(0), ['e 400', 'f 400', 'g 400'])
+    await save(503, 'h')
+    await store.encounters.cancel('c1', 'e1')
+    await new Promise((r) => setTimeout(r))
+    assert.deepEqual(state, ['h saved'], 'whoever cancels saves it')
   } finally {
     console.error = realError
   }

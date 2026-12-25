@@ -206,6 +206,8 @@ test('jvbn: a Monster Lab creature cites the Lab and its base; the count stays w
   const { container } = render(<MonsterLine monster={lab} entryOf={entryOf} onChange={noop} onRemove={noop} />)
   assert.equal(container.querySelector('.monster-header-source').textContent, 'Monster Lab creature, based on Goblin Warrior (Bestiary pg.\u00a0192)')
   assert.match(container.querySelector('.monster-expand').textContent, /Rotting Captain\u00a0\(4\)$/)
+  const tweaked = render(<MonsterLine monster={{ ...lab, lab_record: { name: 'Goblin Warrior' } }} entryOf={entryOf} onChange={noop} onRemove={noop} />)
+  assert.match(tweaked.container.querySelector('.monster-header-source').textContent, /^Bestiary/, '94yz: changed in its row but not named: still the book')
   const scratch = { ref: { json: { name: 'Bog Thing', lab: { id: 'c1' } } }, count: 1, adjustment: 'none' }
   const r2 = render(<MonsterLine monster={scratch} entryOf={entryOf} onChange={noop} onRemove={noop} />)
   assert.equal(r2.container.querySelector('.monster-header-source').textContent, 'Monster Lab creature')

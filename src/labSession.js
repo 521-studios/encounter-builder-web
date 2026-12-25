@@ -17,7 +17,8 @@ const content = ({ name, steps }) => JSON.stringify(sorted({ name, steps: steps.
 // adjusted: the template that an old elite/weak row's adjustment means, or null.
 // update(fn): changes the row; resolves once that's saved, rejects if it's refused.
 // hold(): marks a change as unsaved until the function it returns is called.
-export function labSession({ monster, value, rest, snapshot, adjusted = null, update, hold }) {
+// onUndone(): a refused change is gone, so identity() has gone back.
+export function labSession({ monster, value, rest, snapshot, adjusted = null, update, hold, onUndone = () => {} }) {
   const original = pick(monster)
   const opened = content(value)
   let made = null // the last finished report, null while the row is as it was opened
@@ -48,9 +49,15 @@ export function labSession({ monster, value, rest, snapshot, adjusted = null, up
         round++
         ;({ made, edits } = landed)
         update((row) => withFields(row, landed.fields)).catch(() => {}) // the save's own error shows
+        onUndone()
       }
       throw e
     }
+  }
+
+  const letGo = () => {
+    release?.()
+    release = null
   }
 
   return {
@@ -62,10 +69,13 @@ export function labSession({ monster, value, rest, snapshot, adjusted = null, up
       }
       made = content(record) === opened ? null : record
       const saved = write()
-      release?.()
-      release = null
+      letGo()
       await saved
     },
+    // The editor went back by itself: no finished report is coming.
+    onRefused: letGo,
+    identity: () => ({ ...rest, ...edits }),
+    creature: () => made?.json || snapshot,
     setIdentity(changed) {
       edits = { ...edits, ...changed }
       write().catch(() => {})
