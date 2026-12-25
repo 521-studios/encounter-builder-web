@@ -26,21 +26,27 @@ export const baseLink = (entry) => (entry.links || []).find((l) => GEAR.has(l['g
 // by AoN link; the unpaired ones are equipped. Unpaired printed entries are unequipped
 // only once the loadout was seeded from the printed gear: before that an empty
 // loadout means "not set". A printed entry with no catalog link stays as printed.
+// One suit of armor and one shield are worn, the first in the loadout: when that one isn't
+// printed it is in `worn`, to go on in place of the printed one, and later ones don't pair.
 // ponytail: pairs by base item only, so a loadout longsword matches a printed
 // '+1 striking longsword' and the runes stay; compare runes when the seeding writes them.
 export function planGear(creature, items, seeded) {
   const printed = creature.stat_block?.gear || []
   const open = printed.filter(baseLink)
   const equips = []
+  const worn = new Map() // Armor or Shields -> its first loadout item, null when that one is printed
   for (const doc of items) {
-    if (!doc || !GEAR.has(doc['game-obj'])) continue // potions, wands: not stat-block gear
+    const kind = doc?.['game-obj']
+    if (!GEAR.has(kind)) continue // didn't load, or a potion or wand: not stat-block gear
     const keys = itemKeys(doc)
-    const i = open.findIndex((g) => keys.includes(key(baseLink(g)['game-obj'], baseLink(g).aonid)))
+    const i = worn.get(kind) ? -1 : open.findIndex((g) => keys.includes(key(baseLink(g)['game-obj'], baseLink(g).aonid)))
+    if (kind !== 'Weapons' && !worn.has(kind)) worn.set(kind, i >= 0 ? null : doc)
     if (i >= 0) open.splice(i, 1)
     else equips.push(doc)
   }
   return {
     equips,
+    worn: [...worn.values()].filter(Boolean),
     unequips: seeded ? open : [],
     notLinked: seeded ? printed.filter((g) => !(g.links || []).length).map((g) => g.name) : [],
   }
@@ -49,9 +55,10 @@ export function planGear(creature, items, seeded) {
 // Run the plan. Armor and shields come off before others go on (the engine won't put one
 // over another); weapons come off last, because a new Strike is based on a printed one.
 // unequips are [{ entry, doc }], the doc being the printed item's
-// catalog entry (the engine needs it to undo the item). Returns the creature, the
+// catalog entry (the engine needs it to undo the item). swaps is a Map from an armor or
+// shield in equips to the printed [{ entry, doc }] it may take the place of. Returns the creature, the
 // patches in the rules API's shape (for highlighting), and notes for the GM.
-export function runGear(tagged, equips, unequips) {
+export function runGear(tagged, equips, unequips, swaps = new Map()) {
   let doc = tagged
   const notes = []
   let n = 0
@@ -61,15 +68,34 @@ export function runGear(tagged, equips, unequips) {
     doc = r.creature
     return r
   }
-  const takeOff = ({ entry, doc: item }) => {
-    const r = step('unequip', { item, target: `/stat_block/gear/@${entry.lab_id}` })
+  const unequip = ({ entry, doc: item }) => step('unequip', { item, target: `/stat_block/gear/@${entry.lab_id}` })
+  const takeOff = (u) => {
+    const { entry } = u
+    const r = unequip(u)
     if (r.status !== 'applied') notes.push(`Couldn’t take off ${entry.name}: ${plain(r.reason)}`)
   }
   const isWeapon = ({ doc: item }) => item['game-obj'] === 'Weapons'
   unequips.filter((u) => !isWeapon(u)).forEach(takeOff)
+  // Take off whatever the engine says is in the way, by name: a creature can print two suits,
+  // and the data links religious symbols as Armor, which are not in the way. All or nothing.
+  const swap = (item, first) => {
+    const before = doc
+    const left = [...(swaps.get(item) || [])]
+    const off = []
+    for (let r = first; r.status !== 'applied'; r = step('equip', { item })) {
+      const i = left.findIndex(({ entry }) => r.reason.includes(` already has ${entry.name};`))
+      if (i < 0 || unequip(left[i]).status !== 'applied') {
+        doc = before
+        return false
+      }
+      off.push(left.splice(i, 1)[0].entry.name)
+    }
+    if (off.length) notes.push(`${item.name} replaces ${off.join(' and ')}`)
+    return true
+  }
   for (const item of equips) {
     const r = step('equip', { item })
-    if (r.status !== 'applied') notes.push(`Couldn’t add ${item.name}: ${plain(r.reason)}`)
+    if (!swap(item, r)) notes.push(`Couldn’t add ${item.name}: ${plain(r.reason)}`)
   }
   unequips.filter(isWeapon).forEach(takeOff)
   // The engine's diff pairs tagged items by lab_id (n5xn). A remove's path names a
@@ -151,7 +177,8 @@ async function printedDoc(link, edition, api) {
 
 // The async half: the catalog docs the cascade needs. items: one per loadout row,
 // null when it didn't load; printed: base link -> doc (or null) for each printed
-// weapon, armor or shield, fetched only once the loadout is seeded.
+// weapon, armor or shield that may come off: any once the loadout is seeded, before that
+// only armor or shields the loadout has one of.
 export async function loadGearDocs(creature, loadout, seeded, api) {
   const rows = loadout || []
   const items = await Promise.all(
@@ -159,11 +186,11 @@ export async function loadGearDocs(creature, loadout, seeded, api) {
   )
   const failed = rows.filter((li, i) => (li.ref?.json || gameIdOf(li)) && !items[i]).length
   const printed = new Map()
-  if (seeded)
-    for (const g of creature.stat_block?.gear || []) {
-      const l = baseLink(g)
-      if (l && !printed.has(key(l['game-obj'], l.aonid))) printed.set(key(l['game-obj'], l.aonid), await printedDoc(l, creature.edition, api))
-    }
+  const mayComeOff = (l) => seeded || (l['game-obj'] !== 'Weapons' && items.some((d) => d?.['game-obj'] === l['game-obj']))
+  for (const g of creature.stat_block?.gear || []) {
+    const l = baseLink(g)
+    if (l && mayComeOff(l) && !printed.has(key(l['game-obj'], l.aonid))) printed.set(key(l['game-obj'], l.aonid), await printedDoc(l, creature.edition, api))
+  }
   return { items, failed, printed, seeded: Boolean(seeded) }
 }
 
@@ -176,15 +203,18 @@ export function cascade(creature, docs) {
   const plan = planGear(tagged, docs.items, docs.seeded && !hold)
   const notes = hold ? ['Some equipment didn’t load, so the printed gear is shown as printed'] : []
   notes.push(...plan.notLinked.map((name) => `${name}: not in the rules data, shown as printed`))
+  const docOf = (entry) => docs.printed.get(key(baseLink(entry)['game-obj'], baseLink(entry).aonid))
   const unequips = []
   for (const entry of plan.unequips) {
-    const l = baseLink(entry)
-    const doc = docs.printed.get(key(l['game-obj'], l.aonid))
+    const doc = docOf(entry)
     if (doc) unequips.push({ entry, doc })
     else notes.push(`${entry.name}: not in the rules data, shown as printed`)
   }
   if (!plan.equips.length && !unequips.length && !notes.length) return null
-  const out = runGear(tagged, plan.equips, unequips)
+  const printed = (tagged.stat_block?.gear || []).filter(baseLink).map((entry) => ({ entry, doc: docOf(entry) }))
+  // Seeded, the plan already takes off what the loadout lacks.
+  const swaps = new Map(docs.seeded ? [] : plan.worn.map((item) => [item, printed.filter((p) => p.doc && baseLink(p.entry)['game-obj'] === item['game-obj'])]))
+  const out = runGear(tagged, plan.equips, unequips, swaps)
   return { ...out, notes: [...notes, ...out.notes] }
 }
 
