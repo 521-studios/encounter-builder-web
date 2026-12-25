@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cascadeGear, itemKeys, remapGroups } from './gearCascade.js'
-import { tag } from './engine.js'
+import { tag } from '@521studios/monster-lab/engine'
 
 // Trimmed from pfsrd2-data, as 521-engine's own equip tests are: the Bestiary Boggard
 // Warrior prints legacy links (club 2, javelin 71, studded leather 5).
@@ -35,9 +35,10 @@ const LONGSWORD = weapon('Longsword', 31, 'melee', '1d8', 'slashing')
 const CLUB_REMASTERED = weapon('Club', 357, 'melee', '1d6', 'bludgeoning', { alternate_link: { aonid: 2, 'game-obj': 'Weapons', alternate_type: 'legacy' } })
 const JAVELIN = weapon('Javelin', 71, 'ranged', '1d6', 'piercing')
 const STUDDED = { name: 'Studded Leather Armor', aonid: 5, 'game-obj': 'Armor', stat_block: { defense: { ac_bonus: { bonus_value: 2 }, dex_cap: { bonus_cap: 3 } } } }
+const CHAIN = { name: 'Chain Mail', aonid: 8, 'game-obj': 'Armor', stat_block: { defense: { ac_bonus: { bonus_value: 4 }, dex_cap: { bonus_cap: 1 } } } }
 const POTION = { name: 'Minor Healing Potion', aonid: 186, 'game-obj': 'Equipment', stat_block: {} }
 
-const docs = { longsword: LONGSWORD, club: CLUB_REMASTERED, javelin: JAVELIN, studded: STUDDED, potion: POTION }
+const docs = { longsword: LONGSWORD, club: CLUB_REMASTERED, javelin: JAVELIN, studded: STUDDED, chain: CHAIN, potion: POTION }
 const byAonid = { 'Armor:5': 'studded', 'Weapons:2': 'club-legacy' }
 function api(extra = {}) {
   const calls = []
@@ -87,6 +88,16 @@ test('once seeded, printed gear the loadout lacks comes off: the armor, and the 
   assert.ok(g.creature.stat_block.defense.ac.value < 17, 'studded leather off lowers AC')
   assert.equal(g.patches.applied_patches[0].operations.some((o) => o.op === 'remove'), false, 'a removed item marks nothing')
   assert.deepEqual(g.notes, [])
+})
+
+test('armor swaps for armor: the printed one comes off first; a second suit is noted, not stacked', async () => {
+  const swap = await cascadeGear(warrior(), [li('club'), li('javelin'), li('chain')], true, api())
+  assert.deepEqual(swap.notes, [])
+  assert.equal(swap.creature.stat_block.defense.ac.value, 19, 'studded leather +2 off, chain mail +4 on')
+  assert.deepEqual(swap.creature.stat_block.gear.map((x) => x.name), ['club', 'javelin', 'chain mail'])
+  const second = await cascadeGear(warrior(), [li('chain')], false, api())
+  assert.deepEqual(second.notes, ['Couldn’t add Chain Mail: the creature already has studded leather armor'])
+  assert.equal(second.creature.stat_block.defense.ac.value, 17)
 })
 
 test("not stat-block gear (a potion) is skipped silently; a printed entry with no link is noted when seeded", async () => {

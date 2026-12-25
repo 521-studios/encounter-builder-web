@@ -1,9 +1,9 @@
 // 5aq5: the creature's loadout changes its stat block. At render time the printed gear
 // is diffed against the loadout and the difference runs through 521-engine as equip and
-// unequip steps, equips first, after the templates (521-architect
+// unequip steps, after the templates (521-architect
 // encounter-lifecycle-bridge.md, "Gear in the stat block"). Display only: nothing is
 // stored, so the ref's json and the lets-roll push are unchanged.
-import { tag, apply, untagItems, diff } from './engine.js'
+import { tag, apply, untagItems, diff } from '@521studios/monster-lab/engine'
 import { gameIdOf } from './model.js'
 
 const GEAR = new Set(['Weapons', 'Armor', 'Shields'])
@@ -46,7 +46,9 @@ export function planGear(creature, items, seeded) {
   }
 }
 
-// Run the plan. unequips are [{ entry, doc }], the doc being the printed item's
+// Run the plan. Armor and shields come off before others go on (the engine won't put one
+// over another); weapons come off last, because a new Strike is based on a printed one.
+// unequips are [{ entry, doc }], the doc being the printed item's
 // catalog entry (the engine needs it to undo the item). Returns the creature, the
 // patches in the rules API's shape (for highlighting), and notes for the GM.
 export function runGear(tagged, equips, unequips) {
@@ -59,14 +61,17 @@ export function runGear(tagged, equips, unequips) {
     doc = r.creature
     return r
   }
+  const takeOff = ({ entry, doc: item }) => {
+    const r = step('unequip', { item, target: `/stat_block/gear/@${entry.lab_id}` })
+    if (r.status !== 'applied') notes.push(`Couldn’t take off ${entry.name}: ${plain(r.reason)}`)
+  }
+  const isWeapon = ({ doc: item }) => item['game-obj'] === 'Weapons'
+  unequips.filter((u) => !isWeapon(u)).forEach(takeOff)
   for (const item of equips) {
     const r = step('equip', { item })
     if (r.status !== 'applied') notes.push(`Couldn’t add ${item.name}: ${plain(r.reason)}`)
   }
-  for (const { entry, doc: item } of unequips) {
-    const r = step('unequip', { item, target: `/stat_block/gear/@${entry.lab_id}` })
-    if (r.status !== 'applied') notes.push(`Couldn’t take off ${entry.name}: ${plain(r.reason)}`)
-  }
+  unequips.filter(isWeapon).forEach(takeOff)
   // The engine's diff pairs tagged items by lab_id (n5xn). A remove's path names a
   // place in the block before it, so marking it would mark whatever now sits there.
   const operations = diff(tagged, doc).filter((o) => o.op !== 'remove')
@@ -79,7 +84,7 @@ export function runGear(tagged, equips, unequips) {
 }
 
 // The engine's reasons in the GM's words where they use ours.
-const plain = (reason) => String(reason).replace('has no weapon modes', 'has no attack in the rules data')
+const plain = (reason) => String(reason).replace('has no weapon modes', 'has no attack in the rules data').replace(/; take it off first, or swap it with replaces$/, '')
 
 // Earlier layers' patch paths (templates, overrides) point into the block before the
 // gear. Re-point them at the same items after it, by lab_id, so a Strike put in
