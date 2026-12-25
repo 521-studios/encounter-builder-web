@@ -246,7 +246,10 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // the write mechanics moved into the store.
   const onFlushSaved = (saved) => {
     setError(null)
-    adoptAddedLines(saved)
+    onRetrySaved(saved, autosave)
+  }
+  const onRetrySaved = (saved, handlers = retry) => {
+    adoptAddedLines(saved, handlers)
     const sig = { name: saved.name, chapter_id: saved.chapter_id || '', status: saved.status }
     const prev = syncedRef.current
     if (prev.name !== sig.name || prev.chapter_id !== sig.chapter_id || prev.status !== sig.status) {
@@ -259,12 +262,15 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // last save, and the answer carries them. Take them into the working copy (where
   // the API put them: before the first pool header), or the next full-replace save
   // would delete them.
-  const adoptAddedLines = (saved) => {
+  const adoptAddedLines = (saved, handlers) => {
     const next = adoptAddedLines_(encRef.current?.content || [], saved?.content)
-    if (next) patch({ content: next })
+    if (next) patch({ content: next }, handlers)
   }
   const onFlushError = (e) => {
     setError(errorMessage(e))
+    onRetryError()
+  }
+  const onRetryError = () => {
     onSaveError && onSaveError(`encounter “${encRef.current?.name || 'Untitled encounter'}”`, encounterId)
   }
 
@@ -274,11 +280,13 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // over the store's record with no local enc.
   // It merges into encRef, not this render's enc: an async caller (a room image
   // upload resolving seconds later) would otherwise revert edits made meanwhile.
-  const patch = (fields) => {
+  const autosave = { onSaved: onFlushSaved, onError: onFlushError }
+  const retry = { onSaved: (saved) => onRetrySaved(saved), onError: onRetryError } // see saveFirst
+  const patch = (fields, handlers = autosave) => {
     const next = { ...encRef.current, ...fields }
     encRef.current = next
     setEnc(next)
-    encounters.edit(campaignId, encounterId, next, { onSaved: onFlushSaved, onError: onFlushError })
+    encounters.edit(campaignId, encounterId, next, handlers)
   }
   const content = enc.content || []
   // A room with no monster/hazard/affliction item has no combat difficulty to show —
@@ -332,6 +340,18 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const incoming = incomingLinks(encounterId, siblingEncounters, exits)
   const connectIncoming = (sourceId) => patch({ exits: [...exits, { ...emptyExit(), to_encounter_id: sourceId }] })
 
+  // Release and push save explicitly. If that save fails, the edit goes back to autosave,
+  // so it's retried and still counts as unsaved (byy2). The retry leaves the error up: the
+  // edit may land, but nothing was released or pushed.
+  async function saveFirst(input) {
+    try {
+      await encounters.update(campaignId, encounterId, input)
+    } catch (e) {
+      patch({}, retry)
+      throw e
+    }
+  }
+
   // Release hands the loot to the party: it saves current edits first (so the
   // released encounter matches what the GM sees), then flips it to released —
   // after which the editor renders read-only.
@@ -345,7 +365,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     setError(null)
     setReleaseGaps(null)
     try {
-      await encounters.update(campaignId, encounterId, buildInput(enc))
+      await saveFirst(buildInput(enc))
       const result = await encounters.release(campaignId, encounterId, { force })
       setEnc(keyed(result))
       onSaved && onSaved(result)
@@ -424,7 +444,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     setError(null)
     try {
       const sent = encRef.current
-      await encounters.update(campaignId, encounterId, buildInput(sent))
+      await saveFirst(buildInput(sent))
       const result = await encounters.pushCombat(campaignId, encounterId)
       syncedRef.current = { name: result.name, chapter_id: result.chapter_id || '', status: result.status }
       if (encRef.current === sent) {

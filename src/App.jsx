@@ -23,6 +23,7 @@ import { emptyContentItem } from './model.js'
 import { parseLocation, urlFor } from './router.js'
 import { setAnon, isAnon } from './api/anon.js'
 import RunModuleButton from './components/RunModuleButton.jsx'
+import { savedAll, resetStore } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import ModuleList from './components/ModuleList.jsx'
 import { resolveContext, isPlay, runContext, refreshed } from './context.js'
@@ -31,6 +32,15 @@ import ChapterTree from './components/ChapterTree.jsx'
 import EncounterEditor from './components/EncounterEditor.jsx'
 import CampaignDetail from './components/CampaignDetail.jsx'
 import ChapterDetail from './components/ChapterDetail.jsx'
+
+// byy2: signing out drops the session first, so an edit that won't save has to be asked about here.
+async function signOut() {
+  if (!(await savedAll())) {
+    if (!window.confirm("Some changes haven't been saved. Sign out and lose them?")) return
+    resetStore()
+  }
+  return logout()
+}
 
 // The API clients pull the bearer from the live OIDC session.
 setTokenProvider(getAccessToken)
@@ -272,7 +282,7 @@ export default function App() {
             <span>
               Viewing as <strong>{impName}</strong> (impersonating).
             </span>
-            <button onClick={stopImpersonation}>Stop</button>
+            <button onClick={() => savedAll().then(stopImpersonation)}>Stop</button>
           </div>
         )}
         <header className="topbar">
@@ -287,7 +297,7 @@ export default function App() {
                   {imp ? <span className="as"> (as {impName})</span> : null}
                 </span>
               ) : null}
-              <button className="link" onClick={() => logout().catch((e) => setError(e.message || String(e)))}>Sign out</button>
+              <button className="link" onClick={() => signOut().catch((e) => setError(e.message || String(e)))}>Sign out</button>
             </span>
           ) : null}
         </header>

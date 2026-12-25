@@ -54,13 +54,17 @@ function load() {
 }
 
 let state = load()
+let unsaved = false
+export const localUnsaved = () => unsaved // the last write failed: closing the tab loses it
 
 function persist() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    unsaved = false
   } catch {
     // Quota/private mode: keep working from in-memory state; the session's work
     // just won't survive a reload. Non-fatal by design.
+    unsaved = true
   }
 }
 
@@ -68,6 +72,14 @@ function persist() {
 export function resetLocalStore() {
   state = emptyState()
   persist()
+}
+
+// A chapter update keeps these when they're left out, as the API does: the text and the
+// map are saved by separate callers. Leaving out the party's fields clears them.
+export function keepOmitted(prev, input) {
+  const kept = {}
+  for (const k of ['order', 'source', 'map_positions', 'map_image']) if (prev && k in prev) kept[k] = prev[k]
+  return { ...kept, ...input }
 }
 
 export const localStore = {
@@ -134,7 +146,7 @@ export const localStore = {
       return rec
     },
     update: (id, input = {}) => {
-      const rec = { ...input, id }
+      const rec = { ...keepOmitted(state.chapters[id], input), id }
       state.chapters[id] = rec
       persist()
       return rec

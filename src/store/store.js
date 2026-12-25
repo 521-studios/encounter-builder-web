@@ -13,9 +13,9 @@
 // still drives them; rtd8b moves that debounce into a flush layer so writes go
 // optimistic/async. The public api/{encounters,chapters,settings}.js modules are
 // thin re-exports of this store, so components are unchanged.
-import { request } from '../api/client.js'
+import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
-import { localStore } from './localStore.js'
+import { localStore, localUnsaved, keepOmitted } from './localStore.js'
 import { buildInput } from '../model.js'
 
 const enc = encodeURIComponent
@@ -145,6 +145,7 @@ export function resetStore(cid) {
   if (cid == null) {
     cache.clear()
     resetFlush()
+    forgetWrites()
     return
   }
   cache.delete(String(cid))
@@ -278,6 +279,39 @@ function flushNow(key) {
   }
   return runFlush(key)
 }
+// byy2: leaving the page. A save can't finish during unload (it awaits the token and the
+// body hash, and a run's save is two requests), so hidden tabs save at once, which is all
+// a phone gets, and closing with anything unsaved asks first. The save also starts then,
+// so it lands if the GM stays. With no sign-in the save is a synchronous localStorage
+// write, so only one that failed asks.
+//
+// onLeave: a component holding edits back from the store (the map's layout) hands them over.
+const leaving = new Set()
+export function onLeave(fn) {
+  leaving.add(fn)
+  return () => leaving.delete(fn)
+}
+export function saveAll() {
+  for (const fn of leaving) fn()
+  return Promise.all([...meta].filter(([, x]) => x.dirty || x.saving).map(([key]) => flushNow(key)))
+}
+const unsaved = () => (isAnon() ? localUnsaved() : writing() || [...meta.values()].some((x) => x.dirty || x.saving))
+// Save before Stop or Sign out, without hanging on a stuck save. False when something is still unsaved.
+export async function savedAll(ms = 5000) {
+  let timer
+  await Promise.race([saveAll(), new Promise((r) => (timer = setTimeout(r, ms)))])
+  clearTimeout(timer)
+  return !unsaved()
+}
+export function guardUnload(win = window) {
+  win.document.addEventListener('visibilitychange', () => {
+    if (win.document.visibilityState === 'hidden') saveAll()
+  })
+  win.addEventListener('beforeunload', (e) => {
+    saveAll()
+    if (unsaved()) e.preventDefault()
+  })
+}
 // Returns the save already in flight (or a resolved promise): it can't be called
 // back, so a caller deleting the record awaits it, or its PUT can land after the
 // DELETE and 404 (h1dc).
@@ -383,12 +417,15 @@ export const store = {
     update: async (cid, id, input, opts) => backend().chapters.update(cid, id, input, opts),
     remove: async (cid, id, opts) => backend().chapters.remove(cid, id, opts),
     // Optimistic edit for the chapter detail (full-replace PUT of the built input).
-    edit: (cid, id, input, handlers = {}) =>
-      flushEdit(chKey(cid, id), input, {
+    edit(cid, id, input, handlers = {}) {
+      const x = meta.get(chKey(cid, id))
+      const pending = x?.dirty || x?.saving ? x.record : null // or a text edit would replace an unsaved map one
+      flushEdit(chKey(cid, id), keepOmitted(pending, input), {
         persist: (rec) => backend().chapters.update(cid, id, rec),
         onSaved: handlers.onSaved,
         onError: handlers.onError,
-      }),
+      })
+    },
     flush: (cid, id) => flushNow(chKey(cid, id)),
     cancel: (cid, id) => flushCancel(chKey(cid, id)),
   },

@@ -42,8 +42,24 @@ async function parseBody(res) {
   }
 }
 
+// Writes on their way (byy2: closing the tab asks while there are any).
+let writes = 0
+export const writing = () => writes > 0
+export const forgetWrites = () => (writes = 0) // the GM has agreed to lose them
+export async function asWrite(fn) {
+  writes++
+  try {
+    return await fn()
+  } finally {
+    writes = Math.max(0, writes - 1)
+  }
+}
+
 // tokenProvider is injectable for testing; defaults to the wired OIDC session.
-export async function request(method, path, { body, tokenProvider = getToken, fetchImpl = fetch } = {}) {
+export async function request(method, path, opts) {
+  return method === 'GET' ? send(method, path, opts) : asWrite(() => send(method, path, opts))
+}
+async function send(method, path, { body, tokenProvider = getToken, fetchImpl = fetch } = {}) {
   const token = await tokenProvider()
   const bodyStr = body !== undefined ? JSON.stringify(body) : undefined
   const headers = buildHeaders(token, { json: bodyStr !== undefined })

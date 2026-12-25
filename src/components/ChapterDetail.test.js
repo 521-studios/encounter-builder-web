@@ -1,8 +1,8 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react'
 import ChapterDetail, { mapSaveFields, mergeMapPatch } from './ChapterDetail.jsx'
-import { resetStore, store } from '../store/store.js'
+import { resetStore, store, saveAll, flushState, chKey } from '../store/store.js'
 import { setAnon } from '../api/anon.js'
 
 // ChapterDetail routes settings/encounters through the store's api backend → client.js
@@ -303,4 +303,53 @@ test('0gok: the chapter table gives a haunt room its type and threat, an empty h
   fireEvent.click(screen.getByRole('tab', { name: 'Summary' }))
   await screen.findByText('Haunt · Trivial')
   assert.deepEqual([...document.querySelectorAll('.rollup-table tbody tr')].map((r) => r.cells[1].textContent), ['Haunt · Trivial', 'Hazard', 'Social'])
+})
+
+// byy2: the map holds its layout back until it unmounts, so leaving the page must collect it.
+test('ChapterDetail: a dragged room is saved when the tab is hidden or closed, once', async () => {
+  const puts = []
+  mountChapterDetail({ initialTab: 'map', encounters: [
+    { id: 'a', chapter_id: 'ch1', name: 'A1', content: [], exits: [{ to_encounter_id: 'b' }] },
+    { id: 'b', chapter_id: 'ch1', name: 'A2', content: [], exits: [] },
+  ] })
+  const get = globalThis.fetch
+  globalThis.fetch = async (url, init = {}) => {
+    if (init.method !== 'PUT') return get(url, init)
+    puts.push(JSON.parse(init.body))
+    return res(puts.at(-1))
+  }
+  await waitFor(() => assert.ok(document.querySelector('.react-flow__node')))
+  await act(() => new Promise((r) => setTimeout(r, 50)))
+  const mouse = (t, type, x) => fireEvent(t, new window.MouseEvent(type, { bubbles: true, clientX: x, clientY: x, button: 0, view: window }))
+  await act(async () => {
+    mouse(document.querySelector('.react-flow__node'), 'mousedown', 10)
+    mouse(window, 'mousemove', 60)
+    mouse(window, 'mousemove', 110)
+    await new Promise((r) => setTimeout(r, 30)) // or React Flow's auto-pan loop outlives the mouseup
+    mouse(window, 'mouseup', 110)
+  })
+  assert.equal(puts.length, 0)
+  await act(() => saveAll())
+  assert.equal(puts.length, 1)
+  assert.ok(puts[0].map_positions.a)
+  await act(() => saveAll())
+  assert.equal(puts.length, 1) // nothing new since
+})
+
+test('ChapterDetail: deleting a chapter drops an edit that would not save; a refused delete keeps it', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  t.mock.method(window, 'confirm', () => true)
+  let deleteStatus = 500
+  mountChapterDetail()
+  const get = globalThis.fetch
+  globalThis.fetch = async (url, init = {}) =>
+    init.method === 'PUT' ? res({ error: 'x' }, 500) : init.method === 'DELETE' ? res(null, deleteStatus) : get(url, init)
+  await screen.findByRole('tablist')
+  fireEvent.change(screen.getByLabelText('chapter name'), { target: { value: 'Renamed' } })
+  fireEvent.click(screen.getByRole('button', { name: /^Delete/ }))
+  await screen.findByRole('alert')
+  assert.equal(flushState(chKey('c1', 'ch1')), 'error')
+  deleteStatus = 200
+  fireEvent.click(screen.getByRole('button', { name: /^Delete/ }))
+  await waitFor(() => assert.equal(flushState(chKey('c1', 'ch1')), 'saved'))
 })

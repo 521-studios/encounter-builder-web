@@ -32,6 +32,7 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
   }
   const save = (s) => storage.setItem(KEY, JSON.stringify(s))
   let inflight = null
+  let ended = null // the refusal, for the rest of this page: its calls must fail, not go out as the impersonator
 
   async function exchange(s, actorToken) {
     const res = await fetchImpl(await tokenEndpoint(), {
@@ -71,11 +72,12 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
       const left = rest.toString()
       return left ? `#${left}` : ''
     },
-    active: () => !!load()?.ticket,
+    active: () => !!ended || !!load()?.ticket,
     // The live session ({token, sub, act}), exchanging when the token is missing or
     // within 30 s of expiry. null when not impersonating. If auth-service says the
     // session is over, it's dropped and marked ended; other errors propagate.
     async session(actorToken) {
+      if (ended) throw ended
       const s = load()
       if (!s?.ticket) return null
       if (s.token && s.exp - now() > 30_000) return s
@@ -87,11 +89,21 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
         if (e.ended) {
           storage.removeItem(KEY)
           storage.setItem(ENDED, '1')
+          ended = new Error(e.message) // no .ended: one reload is enough
         }
         throw e
       }
     },
     stop: () => storage.removeItem(KEY),
+    // Reload as the impersonator. The session is dropped only once the page really goes:
+    // if the GM answers "stay" to unsaved edits, this page is still the impersonated one.
+    leave(win) {
+      win.addEventListener('pagehide', () => {
+        storage.removeItem(KEY)
+        ended = new Error('impersonation stopped') // a last-moment save mustn't go out as the impersonator
+      }, { once: true })
+      win.location.reload()
+    },
     // True once after a session was refused as ended (for a one-time notice).
     takeEnded() {
       const was = storage.getItem(ENDED) === '1'

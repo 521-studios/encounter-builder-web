@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import { ReactFlow, Background, Controls, MiniMap, Handle, Position, useNodesState, useInternalNode, useReactFlow, useNodesInitialized, EdgeLabelRenderer } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import { onLeave } from '../store/store.js'
 import { buildChapterGraph, boundaryPoint, sideText, edgeStroke, midPoint, seedPositions, reseedBends, reseedNodes, insertWaypoint, withBends, layoutSnapshot } from '../chapterGraph.js'
 import { ROOM_TYPE_LABELS } from '../model.js'
 
@@ -417,7 +418,7 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
 
   // Drags (rooms, ports, bends) only mutate local state; mark the layout dirty and flush
   // ONE save of the full layout (live nodes + bends, gone ones pruned) on unmount —
-  // leaving the Map tab or closing the chapter — instead of a PUT per drag.
+  // leaving the Map tab, closing the chapter, hiding or closing the tab — instead of a PUT per drag.
 
   // muz0.4: each edge's bend points, re-seeded when the graph structure changes.
   const [waypoints, setWaypoints] = useState({})
@@ -435,8 +436,17 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
   }, [])
   const saveRef = useRef(onPositionsChange)
   saveRef.current = onPositionsChange
-  useEffect(() => () => {
-    if (dirtyRef.current && saveRef.current) saveRef.current(layoutSnapshot(latestRef.current.nodes, latestRef.current.waypoints))
+  useEffect(() => {
+    const save = () => {
+      if (!dirtyRef.current || !saveRef.current) return
+      dirtyRef.current = false
+      saveRef.current(layoutSnapshot(latestRef.current.nodes, latestRef.current.waypoints))
+    }
+    const off = onLeave(save) // hiding or closing the tab (byy2)
+    return () => {
+      off()
+      save()
+    }
   }, [])
 
   // Passages (rooms) + boundary exits (room → port) both render via PassageEdge.
