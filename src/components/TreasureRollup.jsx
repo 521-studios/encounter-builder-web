@@ -18,7 +18,7 @@ export default function TreasureRollup({
   loadError = false,
   onReload,
 }) {
-  const { totalCp, totalTargetCp, totalXp, rows, anyIncomplete, loading, failedCount, onRetry } = rollup
+  const { totalCp, totalTargetCp, totalXp, rows, anyIncomplete, anyTargetMin, loading, failedCount, onRetry } = rollup
   const [collapsed, setCollapsed] = useState(false)
   const over = totalCp >= totalTargetCp
   const delta = Math.abs(totalCp - totalTargetCp)
@@ -49,7 +49,7 @@ export default function TreasureRollup({
             {anyIncomplete ? ' (floor)' : ''}
             {' vs '}
             <strong>{formatGp(totalTargetCp)}</strong> budgeted
-            {totalTargetCp > 0 && (
+            {totalTargetCp > 0 && (loading || !anyTargetMin) && (
               <span data-testid="rollup-delta">{' — '}{formatGp(delta)} {over ? 'over' : 'under'}</span>
             )}
             {' · '}

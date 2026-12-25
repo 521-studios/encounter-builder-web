@@ -112,3 +112,15 @@ export function encounterThreat(xpSum, partySize = BASE_PARTY) {
   }
   return 'trivial'
 }
+
+// 3qik: the band when some challenge's XP can't be counted (uncounted). The known XP
+// then gives only a minimum (threatMin), or nothing at all when it is 0 (threatUnknown).
+export function threatOf(xp, partySize, uncounted) {
+  const threat = encounterThreat(xp, partySize)
+  return { threat, threatMin: Boolean(uncounted) && xp > 0 && threat !== 'extreme', threatUnknown: Boolean(uncounted) && xp <= 0 }
+}
+export function bandLabel({ threat, threatMin, threatUnknown }) {
+  if (threatUnknown) return 'Threat unknown'
+  return threatMin ? `${BAND_LABELS[threat]} or higher` : BAND_LABELS[threat]
+}
+export const bandClass = ({ threat, threatUnknown }) => `difficulty-badge difficulty-badge--${threatUnknown ? 'noncombat' : threat}`

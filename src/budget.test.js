@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { treasureValueCp, treasureStanding, encounterXp, hazardXp, afflictionXp, awardXp, refGameId, gameIdsInEncounter } from './budget.js'
+import { treasureValueCp, treasureStanding, encounterXp, hazardXp, xpText, afflictionXp, awardXp, refGameId, gameIdsInEncounter } from './budget.js'
 
 // Minimal fake entries keyed by game_id.
 const ITEMS = {
@@ -14,8 +14,8 @@ const CREATURES = {
 }
 // Hazards are flat under `hazard` (not stat_block) — level lives there.
 const HAZARDS = {
-  'Hazards:noose': { hazard: { level: 2 } },
-  'Hazards:drawbridge': { hazard: { level: 1 } },
+  'Hazards:noose': { hazard: { level: 2, complexity: 'Complex' } },
+  'Hazards:drawbridge': { hazard: { level: 1, complexity: 'Complex' } },
 }
 // Afflictions are flat under `affliction`; a Varies-level one has level_text, no level.
 const AFFLICTIONS = {
@@ -173,7 +173,6 @@ test('hazardXp: a simple hazard is worth a fifth of a complex one (kyke)', () =>
   const xp = (c, lvl) => hazardXp([{ ref: { game_id: 'H' }, count: 1 }], 2, of(c, lvl)).xp
   assert.deepEqual([-2, -1, 0, 1, 2, 3, 4, 5, 6].map((l) => xp('Simple', l)), [2, 3, 4, 6, 8, 12, 16, 24, 32])
   assert.equal(xp('Complex', 2), 40)
-  assert.equal(xp(undefined, 2), 40) // no complexity (weather): full
 })
 
 test('hazardXp reports a hazard whose entry/level cannot be read as unknown', () => {
@@ -326,7 +325,7 @@ test('rollupEncounters folds hazard XP into each row (a Hazard N counts like a C
   const entryOf = (id) =>
     ({
       'M:1': { stat_block: { creature_type: { level: 5 } } }, // Creature 5 vs PL 5 = 40
-      'Hazards:1': { hazard: { level: 5 } }, // Hazard 5 vs PL 5 = 40 (flat under `hazard`)
+      'Hazards:1': { hazard: { level: 5, complexity: 'Complex' } }, // Hazard 5 vs PL 5 = 40 (flat under `hazard`)
     })[id] || null
   const partyFor = () => ({ level: 5, size: 4 })
   const r = rollupEncounters(
@@ -434,7 +433,7 @@ test('rollupEncounters flags incomplete rows (unpriced/unknown) and tolerates em
   )
   assert.equal(r.rows[0].incomplete, true)
   assert.equal(r.anyIncomplete, true)
-  assert.deepEqual(rollupEncounters([], entryOf, partyFor), { totalCp: 0, totalTargetCp: 0, totalXp: 0, rows: [], anyIncomplete: false })
+  assert.deepEqual(rollupEncounters([], entryOf, partyFor), { totalCp: 0, totalTargetCp: 0, totalXp: 0, rows: [], anyIncomplete: false, anyTargetMin: false })
 })
 
 test('rollupByChapter: one row per chapter with XP/treasure summed, + a trailing Unsorted row', () => {
@@ -483,7 +482,7 @@ test('rollupByChapter: no Unsorted row when every encounter is in a chapter; emp
   const chapters = [{ id: 'c1', name: 'One' }]
   const s = rollupByChapter(chapters, [{ id: 'e', name: 'A', chapter_id: 'c1', monsters: [], treasure: [], currency: {} }], entryOf, partyFor)
   assert.deepEqual(s.rows.map((r) => r.name), ['One']) // no Unsorted row
-  assert.deepEqual(rollupByChapter([], [], entryOf, partyFor), { totalCp: 0, totalTargetCp: 0, totalXp: 0, rows: [], anyIncomplete: false })
+  assert.deepEqual(rollupByChapter([], [], entryOf, partyFor), { totalCp: 0, totalTargetCp: 0, totalXp: 0, rows: [], anyIncomplete: false, anyTargetMin: false })
 })
 
 test('rollupEncounters resolves party per-encounter, not once for all rows', () => {
@@ -601,4 +600,47 @@ test('jvbn: a Monster Lab creature\'s base is fetched (for "based on"); an EB-te
   const ids = [...gameIdsInEncounter(enc)]
   assert.ok(ids.includes('Monsters:lab'))
   assert.ok(!ids.includes('Monsters:eb'))
+})
+
+// 3qik: Frozen Den: a level-2 creature and two level-0 hazards against four level-1 PCs.
+const den = (complexity, printed) => ({
+  id: 'den', name: 'Frozen Den',
+  content: [
+    { id: 'm', type: 'monster', monster: { ref: { json: { stat_block: { creature_type: { level: 2 } } } }, count: 1 } },
+    { id: 'h', type: 'hazard', monster: { ref: { game_id: 'ice' }, count: 2, complexity } },
+  ],
+  entryOf: (id) => (id === 'ice' ? { hazard: { level: 0, complexity: printed } } : null),
+})
+const roll = (e) => rollupEncounters([e], e.entryOf, () => ({ level: 1, size: 4 }))
+
+test('3qik: a hazard with no complexity is left out of XP and makes the threat a minimum', () => {
+  const r = roll(den())
+  assert.deepEqual([r.rows[0].xp, r.rows[0].threat, r.rows[0].threatMin, r.anyTargetMin], [60, 'low', true, true])
+  const h = hazardXp([den().content[1].monster], 1, den().entryOf)
+  assert.deepEqual([h.xp, h.unrated, h.unknown.length], [0, 2, 0])
+  assert.equal(xpText(60, h.unrated), '60 XP + 2 hazards of unknown complexity')
+})
+
+test("3qik: the GM's pick counts, and wins over the data's own value", () => {
+  assert.deepEqual([roll(den('simple')).rows[0].xp, roll(den('simple')).rows[0].threatMin], [72, false])
+  assert.equal(roll(den('complex')).rows[0].xp, 120)
+  assert.equal(roll(den('simple', 'Complex')).rows[0].xp, 72)
+  assert.equal(roll(den(undefined, 'Complex')).rows[0].xp, 120)
+})
+
+test('3qik: only an unknown hazard → threat unknown; No XP, a far lower hazard and an unpicked row change nothing', () => {
+  const only = (monster, level = 0) => {
+    const e = { id: 'e', content: [{ id: 'h', type: 'hazard', monster: { count: 1, ref: { game_id: 'ice' }, ...monster } }] }
+    return rollupEncounters([e], () => ({ hazard: { level } }), () => ({ level: 10, size: 4 })).rows[0]
+  }
+  assert.equal(only({}, 10).threatUnknown, true)
+  assert.equal(only({ no_xp: true }, 10).threatUnknown, false)
+  assert.equal(only({}, 1).threatUnknown, false) // worth 0 XP either way
+  assert.equal(only({ ref: { game_id: '' } }).threatUnknown, false)
+})
+
+test('3qik: a chapter holding a minimum-threat room has a minimum target too', () => {
+  const e = { ...den(), chapter_id: 'c' }
+  const r = rollupByChapter([{ id: 'c', name: 'One' }], [e], e.entryOf, () => ({ level: 1, size: 4 }))
+  assert.deepEqual([r.rows[0].targetMin, r.anyTargetMin], [true, true])
 })

@@ -5,7 +5,7 @@ import { encounters as encountersApi } from '../api/encounters.js'
 import { errorMessage } from '../api/errors.js'
 import { flushState, subscribeFlush, chKey, SAVE_LABEL } from '../store/store.js'
 import { resolveParty, partyFields } from '../party.js'
-import { BAND_LABELS } from '../pf2eRules.js'
+import ThreatShort from './ThreatShort.jsx'
 import { isCombatRoom, roomTypeLabel } from '../model.js'
 import { naturalSort } from '../sort.js'
 import { useRollup } from '../useRollup.js'
@@ -251,7 +251,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
             rowLabel="Encounter"
             secondaryLabel="Type / difficulty"
             // egmm: an untyped (Combat) room with nothing to fight is "—", not a fight.
-            secondaryOf={(r) => (!isCombatRoom(r.roomType) ? roomTypeLabel(r.roomType) : r.challenges ? BAND_LABELS[r.threat] : '—')}
+            secondaryOf={(r) => (!isCombatRoom(r.roomType) ? roomTypeLabel(r.roomType) : r.challenges ? <ThreatShort band={rollup.loading ? { threat: r.threat } : r} /> : '—')}
             emptyLabel="No encounters in this chapter yet."
             loadError={encountersError}
             onReload={() => setReloadKey((k) => k + 1)}
