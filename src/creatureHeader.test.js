@@ -19,8 +19,8 @@ test('creatureHeader reads level, source (book+page), and Perception-based initi
   assert.equal(h.initiative, 'Perception +5')
 })
 
-test('creatureHeader shifts level for elite (+1) and weak (-1)', () => {
-  assert.equal(creatureHeader(entry, { adjustment: 'elite' }).level, 0)
+test('creatureHeader shifts level for elite and weak as the templates do', () => {
+  assert.equal(creatureHeader(entry, { adjustment: 'elite' }).level, 1)
   assert.equal(creatureHeader(entry, { adjustment: 'weak' }).level, -2)
 })
 
@@ -77,7 +77,7 @@ test('creatureHeader falls back to the base entry when a ref.json snapshot yield
 })
 
 test('creatureHeader honors a level-0 resolved snapshot (0 is a valid level, not a falsy fallback)', () => {
-  // A weak template on a level-1 creature resolves to Creature 0. `snapLevel != null`
+  // A changed creature can resolve to Creature 0. `snapLevel != null`
   // must keep useSnapshot true — guards against a refactor to a truthiness check that
   // would silently fall back to the base entry for level 0.
   const monster = {

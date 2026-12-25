@@ -30,7 +30,7 @@ test('MonsterLine omits "(1)" for a single creature and shifts level for elite',
   const monster = { ref: { game_id: 'Monsters:1' }, count: 1, nickname: '', adjustment: 'elite' }
   const { container } = render(<MonsterLine monster={monster} entryOf={entryOf} onChange={noop} onRemove={noop} />)
   assert.doesNotMatch(container.textContent, /\(1\)/)
-  assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 0') // -1 + elite(+1)
+  assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 1') // elite moves -1 by 2
 })
 
 test('MonsterLine shows the search picker (no header) when no monster is chosen', () => {
@@ -189,7 +189,7 @@ test('syys: an elite or weak creature says so in its header, like the book (ELIT
   const elite = { ref: { game_id: 'Monsters:1' }, count: 1, nickname: '', adjustment: 'elite' }
   render(<MonsterLine monster={elite} entryOf={entryOf} onChange={noop} onRemove={noop} />)
   assert.ok(screen.getByRole('button', { name: 'show stat block for Elite Goblin Warrior' }))
-  assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 0')
+  assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 1')
 })
 
 test('syys: a typed name replaces the whole title; the templated book name shows under it', () => {
