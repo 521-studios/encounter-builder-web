@@ -62,6 +62,11 @@ test('TreasureBudget marks the canonical band a minimum when monster XP is incom
   assert.match(screen.getByTestId('budget-canonical').textContent, /difficulty Low or higher ·/)
 })
 
+test('TreasureBudget marks the canonical band a floor while entries load', () => {
+  render(<TreasureBudget budget={budget({ xp: 60, threat: 'trivial', canonical: { threat: 'low' }, xpPer4: 40, loading: true })} partyLevel={1} partySize={6} />)
+  assert.match(screen.getByTestId('budget-canonical').textContent, /Low \(floor\)/)
+})
+
 test('TreasureBudget hides the canonical lens when the table IS 4 PCs (no redundancy)', () => {
   render(
     <TreasureBudget

@@ -130,3 +130,15 @@ test('a network failure shows the error and stays on the page', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Delete run Tuesday group' }))
   await waitFor(() => assert.ok(screen.getByTestId('delete-error').textContent))
 })
+
+test('3qik: the campaign Summary names the hazards each chapter XP leaves out', async () => {
+  const content = [
+    { id: 'm', type: 'monster', monster: { ref: { json: { stat_block: { creature_type: { level: 1 } } } }, count: 1 } },
+    { id: 'h', type: 'hazard', monster: { ref: { json: { name: 'Ice', hazard: { level: 0 } } }, count: 2 } },
+  ]
+  stub()
+  const empty = globalThis.fetch
+  globalThis.fetch = async (url, init) => (String(url).endsWith('/encounters') ? res([{ id: 'e1', name: 'Den', content }]) : empty(url, init))
+  mount(run)
+  assert.ok(await screen.findByRole('cell', { name: '40 XP + 2 hazards of unknown complexity' }))
+})
