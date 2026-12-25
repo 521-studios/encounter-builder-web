@@ -119,11 +119,11 @@ test('a creature changed in the Lab marks what differs from the book, and lists 
   json.stat_block.defense.ac.value += 2
   json.stat_block.statistics.skills.splice(0, 0, { ...json.stat_block.statistics.skills[0], name: 'Warfare Lore', value: 31 })
   const monster = {
-    ref: { base: { game_id: 'hunter' }, modifications: [{ kind: 'template', id: '01A', v: 1, params: { game_id: 'T:elite', name: 'Elite' } }], json },
+    ref: { base: { game_id: 'hunter', version: '1.4' }, modifications: [{ kind: 'template', id: '01A', v: 1, params: { game_id: 'T:elite', name: 'Elite' } }], json },
     count: 1,
     loadout: [],
   }
-  answers({ '/entries/hunter/full': book, '/entries/T:elite/full': { name: 'Elite' } })
+  answers({ '/entries/hunter/full?version=1.4': book, '/entries/hunter/full': 500, '/entries/T:elite/full': { name: 'Elite' } })
   const { container, unmount } = render(<MonsterView monster={monster} onChange={() => {}} disabled print />)
   await waitFor(() => assert.ok(changed(container).length))
   const marks = changed(container).join('|')
@@ -145,10 +145,17 @@ test('a creature changed in the Lab marks what differs from the book, and lists 
   await new Promise((done) => setTimeout(done, 50))
   assert.doesNotMatch(plain.container.textContent, /Could not load/, 'without the book it only goes unmarked')
   assert.deepEqual(changed(plain.container), [])
+  assert.ok(await screen.findByText(/changes aren’t marked/))
+  assert.match(plain.container.textContent, /Elite Template/, 'named even when its text is missing')
+
+  answers({ '/entries/hunter/full': book })
+  plain.rerender(<MonsterView monster={{ ref: { game_id: 'hunter' }, adjustment: 'none', count: 1, loadout: [] }} onChange={() => {}} disabled />)
+  await waitFor(() => assert.doesNotMatch(plain.container.textContent, /Warfare Lore/))
+  assert.doesNotMatch(plain.container.textContent, /Elite Template|aren’t marked/, 'nothing left of the creature before')
 })
 
 // 9bvc
-test('a row with the old Elite adjustment shows Elite numbers, and a change keeps them as a template', async () => {
+for (const [adjustment, name] of [['elite', 'Elite'], ['weak', 'Weak']]) test(`a row with the old ${name} adjustment shows ${name} numbers, and a change keeps them as a template`, async () => {
   const book = hunter()
   const elite = hunter()
   elite.stat_block.defense.ac.value += 2
@@ -157,20 +164,26 @@ test('a row with the old Elite adjustment shows Elite numbers, and a change keep
   const part = (name, v) => `--b\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${JSON.stringify(v)}\r\n`
   answers({
     '/entries/hunter/full': book,
-    '/entries/T:elite/full': { name: 'Elite' },
+    '/entries/T:it/full': { name },
     '/templates/apply': async () => {
       await screen.findByText(/Creature 7/) // the plain block is up
       early.push(screen.queryByLabelText('pronouns'))
       return `${part('patches', patches)}${part('creature', elite)}--b--`
     },
-    'type=monster_templates': { results: [{ game_id: 'T:other', name: 'Elite', edition: 'neither' }, { game_id: 'T:elite', name: 'Elite', edition: book.edition }], total: 2 },
+    'type=monster_templates': { results: [{ game_id: 'T:other', name, edition: 'neither' }, { game_id: 'T:it', name, edition: book.edition }], total: 2 },
   })
   const changes = []
-  const { container } = render(<MonsterView monster={{ ref: { game_id: 'hunter' }, adjustment: 'elite', count: 1, loadout: [] }} onChange={(m) => changes.push(m)} />)
+  const { container } = render(<MonsterView monster={{ ref: { game_id: 'hunter' }, adjustment, count: 1, loadout: [] }} onChange={(m) => changes.push(m)} />)
   await waitFor(() => assert.match(changed(container).join('|'), new RegExp(String(elite.stat_block.defense.ac.value))))
   assert.deepEqual(changes, [], 'opening it changes nothing')
   assert.deepEqual(early, [null], 'nothing to edit until the template is on')
   fireEvent.change(await screen.findByLabelText('pronouns'), { target: { value: 'she/her' } })
   assert.equal(changes[0].adjustment, 'none')
-  assert.deepEqual(changes[0].ref.modifications.map((m) => m.template_game_id).filter(Boolean), ['T:elite'])
+  assert.deepEqual(changes[0].ref.modifications.map((m) => m.template_game_id).filter(Boolean), ['T:it'])
+})
+
+test('an old Elite row whose template is missing says so, not the plain numbers', async () => {
+  answers({ '/entries/hunter/full': hunter() })
+  const { container } = render(<MonsterView monster={{ ref: { game_id: 'hunter' }, adjustment: 'elite', count: 1, loadout: [] }} onChange={() => {}} />)
+  await waitFor(() => assert.match(container.textContent, /Could not load stat block: couldn’t find the elite template/))
 })

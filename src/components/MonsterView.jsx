@@ -92,7 +92,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   const [ready, setReady] = useState(false) // every template is back on
   const [stack, setStack] = useState([]) // [{ template:{game_id,name}, patches, creature, templateData }]
   const [overrides, setOverrides] = useState(() => overridesOf(ref))
-  const [made, setMade] = useState(null) // a Lab creature's { marks, templates }: how it differs from the book
+  const [made, setMade] = useState(null) // a Lab creature's { marks (null when the book's entry didn't load), templates }
   const [layer, setLayer] = useState(null) // { patches, creature } of the overrides' tweaks, or null
   const [templates, setTemplates] = useState([])
   const [busy, setBusy] = useState(false)
@@ -138,7 +138,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
         // 9bvc: a row from before templates says Elite or Weak in `adjustment`.
         if (!lab && ref.game_id && ['elite', 'weak'].includes(monster.adjustment)) {
           const t = (await listTemplates({ get: pfsrd2.templatesGet, edition: b.edition })).find((x) => x.name.toLowerCase() === monster.adjustment && x.edition === b.edition)
-          if (!t) throw new Error(`no ${monster.adjustment} template`)
+          if (!t) throw new Error(`couldn’t find the ${monster.adjustment} template`)
           mods = [{ template_game_id: t.game_id, template_name: t.name }]
         }
         for (const m of mods) {
@@ -167,12 +167,13 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
         return
       }
       if (!lab || !baseGameId) return
-      // The creature is already drawn, so without these it only goes unmarked.
-      const get = (id) => pfsrd2.entryFull(id).catch(() => null)
+      // The creature is already drawn, so without these it only goes unmarked. The book's entry is
+      // the version the Lab built on: another one can differ for reasons of its own.
+      const get = (id, version) => pfsrd2.templatesGet(`/entries/${id}/full${version ? `?version=${encodeURIComponent(version)}` : ''}`).catch(() => null)
       const changes = templateMods(ref)
       const used = changes.filter((m) => m.kind === 'template' && m.params?.game_id)
-      const [book, ...templates] = await Promise.all([get(baseGameId), ...used.map((m) => get(m.params.game_id))])
-      if (alive) setMade({ marks: book && bookMarks(book, ref.json, changes.length === 1 && used.length ? used[0].params.name : 'Monster Lab'), templates: templates.filter(Boolean) })
+      const [book, ...templates] = await Promise.all([get(baseGameId, ref.base?.version), ...used.map((m) => get(m.params.game_id, m.params.version))])
+      if (alive) setMade({ marks: book && bookMarks(book, ref.json, changes.length === 1 && used.length ? used[0].params.name : 'Monster Lab'), templates: templates.map((t, i) => t || { name: used[i].params.name }) })
     })()
     return () => {
       alive = false
@@ -309,6 +310,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
         </>
       )}
       {layerError && <p className="error">Could not apply the overrides' tweaks: {layerError}</p>}
+      {made && !made.marks && <p className="muted">The book’s entry didn’t load, so changes aren’t marked.</p>}
       <GearNotes notes={gear?.notes} />
       <div className="statblock">
         <CreatureStatBlock
