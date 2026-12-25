@@ -276,9 +276,16 @@ test('whenSaved resolves with the save that has the edit, waits out a failure, a
     await save(400, 'g')
     assert.deepEqual(state.splice(0), ['e 400', 'f 400', 'g 400'])
     await save(503, 'h')
+    // Push and release cancel the autosave and save it themselves.
     await store.encounters.cancel('c1', 'e1')
+    status = 400
+    await assert.rejects(store.encounters.update('c1', 'e1', rec()))
     await new Promise((r) => setTimeout(r))
-    assert.deepEqual(state, ['h saved'], 'whoever cancels saves it')
+    assert.deepEqual(state, [], 'the edit goes back to autosave, which will be refused')
+    status = 200
+    await store.encounters.update('c1', 'e1', rec())
+    await new Promise((r) => setTimeout(r))
+    assert.deepEqual(state, ['h saved'])
   } finally {
     console.error = realError
   }

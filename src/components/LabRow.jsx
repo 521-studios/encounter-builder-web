@@ -77,7 +77,13 @@ export default function LabRow({ monster, stack, onUpdate, onOpenGear, onClose }
       </p>
     )
   }
-  if (!opened) return <p className="muted" role="status">Opening the editor…</p>
+  if (!opened) {
+    return (
+      <p className="muted">
+        <span role="status">{started ? 'Opening the editor…' : 'Finishing your last change…'}</span> <button type="button" onClick={onClose}>Close</button>
+      </p>
+    )
+  }
 
   const { Lab, value, was, session } = opened
   const field = (name, props) => (

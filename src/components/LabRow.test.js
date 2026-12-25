@@ -10,6 +10,8 @@ import { anyHeld, registerContext, resetStore, store } from '../store/store.js'
 const entry = { ...JSON.parse(readFileSync(new URL('../../test/fixtures/boggard-hunter-lab.json', import.meta.url))), name: 'Boggard Hunter', 'game-id': 'hunter', schema_version: 1.4 }
 const realFetch = globalThis.fetch
 let replayed
+let asked // every URL fetched
+let gear // the replayed creature's
 let gate // what a replay waits for
 let saves // the encounters PUT
 const ELITE = { game_id: 'elite', name: 'Elite', edition: entry.edition, current_schema_version: '1.0' }
@@ -17,15 +19,18 @@ const parts = (creature) => `--x\nname="patches"\n{"applied_patches":[]}\n--x\nn
 beforeEach(() => {
   setTokenProvider(async () => 't')
   replayed = []
+  asked = []
+  gear = entry.stat_block.gear
   saves = []
   gate = null
   globalThis.fetch = async (url, opts = {}) => {
+    asked.push(String(url))
     let body = { results: [], total: 0 }
     if (String(url).includes('/entries/hunter')) body = entry
     if (String(url).includes('/api/ml/replay')) {
       const rec = JSON.parse(opts.body)
       replayed.push(rec)
-      const json = { ...entry, name: rec.name }
+      const json = { ...entry, name: rec.name, stat_block: { ...entry.stat_block, gear } }
       const named = rec.name === entry.name ? [] : [{ kind: 'set', params: { target: '/name', value: rec.name } }] // as the server says it
       const ref = { base: rec.base, modifications: [...rec.steps.map(({ on, ...s }) => s), ...named] } // eslint-disable-line no-unused-vars
       body = { replay: 'done', json, ref, level: 1 }
@@ -158,7 +163,10 @@ test('a change still being worked out counts as unsaved, and opening the row aga
   await waitFor(() => assert.match(screen.getByTestId('save-state').textContent, /Unsaved/))
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   await edit()
-  await screen.findByText('Opening the editor…')
+  await screen.findByText('Finishing your last change…')
+  fireEvent.click(within(document.querySelector('.monster-view')).getByRole('button', { name: 'Close' }))
+  await edit()
+  await screen.findByText('Finishing your last change…')
   open()
   assert.equal((await screen.findByLabelText('Name')).value, 'Grub')
   await store.encounters.flush('m1', 'e1')
@@ -181,4 +189,21 @@ test('a change that finishes after the encounter was closed and opened again goe
   await store.encounters.flush('m1', 'e1')
   assert.equal(saves.at(-1).name, 'A2')
   assert.equal(saves.at(-1).content[0].monster.lab_record.name, 'Grub')
+})
+
+test('equipment is worked out on the creature as it is now, and refused pronouns leave their field', async () => {
+  let refuse = false
+  const onUpdate = async () => {
+    if (refuse) throw Object.assign(new Error('too big'), { status: 413 })
+  }
+  render(line({ onUpdate, monster: { ...plain, loadout_seeded: true } }))
+  show()
+  await edit()
+  gear = [{ name: 'whip', links: [{ name: 'whip', aonid: 4242, 'game-obj': 'Weapons' }] }]
+  rename(await screen.findByLabelText('Name'), 'Grub')
+  fireEvent.change(screen.getByLabelText('pronouns'), { target: { value: 'she/her' } })
+  await waitFor(() => assert.ok(asked.some((u) => u.includes('4242')), 'the new item is looked up'))
+  refuse = true
+  fireEvent.change(screen.getByLabelText('pronouns'), { target: { value: 'they/them' } })
+  await waitFor(() => assert.equal(screen.getByLabelText('pronouns').value, 'she/her'))
 })

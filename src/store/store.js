@@ -352,7 +352,6 @@ function flushCancel(key) {
     x.timer = null
   }
   x.dirty = false
-  x.waiters.splice(0).forEach((w) => w.resolve()) // the caller saves the record itself, or deletes it
   setFlushState(x, 'saved')
   return x.saving ? x.inflight : Promise.resolve()
 }
@@ -384,7 +383,16 @@ export const store = {
       return rec
     },
     async update(cid, id, input, opts) {
-      const rec = await backend().encounters.update(cid, id, input, opts)
+      const x = metaOf(encKey(cid, id))
+      const waiting = x.waiters.splice(0)
+      let rec
+      try {
+        rec = await backend().encounters.update(cid, id, input, opts)
+      } catch (e) {
+        x.waiters.unshift(...waiting) // the caller hands the edit back to autosave, which settles them
+        throw e
+      }
+      waiting.forEach((w) => w.resolve())
       slice(cid).encounters.set(String(id), rec)
       return rec
     },
