@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { renderHook, cleanup, waitFor } from '@testing-library/react'
+import { renderHook, cleanup, waitFor, act } from '@testing-library/react'
 import { useEncounterBudget } from './useEncounterBudget.js'
 import { pfsrd2 } from './api/pfsrd2.js'
 
@@ -82,5 +82,47 @@ test('3qik: the threat is a minimum only once the entries have loaded', async ()
     assert.deepEqual(seen(), ['low', true, 2, 0])
   } finally {
     pfsrd2.entryFull = real
+  }
+})
+
+test("h9kj: a table's creature is fetched for its row and leaves the budget alone, even when it fails", async () => {
+  const real = pfsrd2.entryFull
+  const warn = console.warn
+  console.warn = () => {}
+  let down = true
+  let gobFails
+  const asked = []
+  pfsrd2.entryFull = async (g) => {
+    asked.push(g)
+    if (down && g === 'gob') await new Promise((_, no) => (gobFails = () => no(new Error('down'))))
+    if (down) throw new Error('down')
+    return { name: g, stat_block: { creature_type: { level: 5 } } }
+  }
+  try {
+    const row = (game_id) => ({ min: 1, max: 1, text: '', monster: { ref: { game_id }, count: 1 } })
+    const enc = {
+      content: [
+        { id: 'm', type: 'monster', monster: { ref: { game_id: 'orc' }, count: 1 } },
+        { id: 't', type: 'table', table: { rows: [row('gob'), row('orc'), { min: 2, max: 2, text: 'Wind' }] } },
+        { id: 'new', type: 'table' },
+      ],
+    }
+    const { result } = renderHook(() => useEncounterBudget(enc, 5, 4))
+    const budget = () => [result.current.xp, result.current.unknownCount, result.current.failedCount]
+    await waitFor(() => assert.equal(result.current.failedOf('orc'), true))
+    assert.equal(result.current.loading, false, 'gob is still loading')
+    gobFails()
+    await waitFor(() => assert.equal(result.current.failedOf('gob'), true))
+    assert.deepEqual(budget(), [0, 1, 1])
+    assert.deepEqual(asked, ['orc', 'gob'])
+    down = false
+    act(() => result.current.onRetry())
+    await waitFor(() => assert.equal(result.current.entryOf('gob')?.name, 'gob'))
+    assert.equal(result.current.failedOf('gob'), false)
+    await waitFor(() => assert.equal(result.current.entryOf('orc')?.name, 'orc'))
+    assert.deepEqual(budget(), [40, 0, 0])
+  } finally {
+    pfsrd2.entryFull = real
+    console.warn = warn
   }
 })
