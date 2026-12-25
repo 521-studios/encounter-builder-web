@@ -429,5 +429,11 @@ export const store = {
         onError: handlers.onError,
       }),
     flush: (cid) => flushNow(modKey(cid)),
+    cancel: (cid) => flushCancel(modKey(cid)),
+    // The edit that hasn't been saved yet (waiting, in flight or failed), or null.
+    pending: (cid) => {
+      const x = meta.get(modKey(cid))
+      return x && (x.dirty || x.saving) ? x.record : null
+    },
   },
 }

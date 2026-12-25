@@ -92,15 +92,60 @@ test('module fields: a failed save shows in the header and reaches the app banne
   await waitFor(() => assert.deepEqual(saved, [{ id: modKey('module:m1') }]), { timeout: 3000 }) // clears that banner
 })
 
-test('module fields: Delete module saves a pending rename first, so none lands after it', async () => {
-  const { writes } = stub()
-  window.confirm = () => true
-  let gone = false
-  const { unmount } = await mount({ onDeleted: () => (gone = true) })
+test('module fields: the header label covers the settings too, worst state first', async () => {
+  console.error = () => {}
+  stub({ putStatus: 500 })
+  await mount()
+  const label = () => screen.getByTestId('settings-saved').textContent
+  type('party level', '3')
+  assert.equal(label(), 'Unsaved…')
+  await waitFor(() => assert.equal(label(), 'Save failed'), { timeout: 3000 })
   type('module name', 'Vault')
-  fireEvent.click(screen.getByRole('button', { name: /^Delete module/ }))
-  await waitFor(() => assert.ok(gone))
-  unmount()
-  await new Promise((r) => setTimeout(r, 900))
-  assert.deepEqual(writes.map((w) => w[0]), ['PUT', 'DELETE'])
+  assert.equal(label(), 'Save failed') // over the name's "unsaved"
 })
+
+test('module fields: the header says Saving while a save is out', async () => {
+  stub()
+  await mount()
+  const get = globalThis.fetch
+  let answer
+  globalThis.fetch = (url, init) => (init.method === 'PUT' ? new Promise((r) => (answer = () => r(res({ id: 'm1', name: 'Vault' })))) : get(url, init))
+  type('module name', 'Vault')
+  await waitFor(() => assert.ok(answer), { timeout: 3000 })
+  type('party level', '3')
+  assert.equal(screen.getByTestId('settings-saved').textContent, 'Saving…')
+  answer()
+})
+
+test('module fields: reopened before a rename is saved, they show it and a book edit keeps it', async () => {
+  console.error = () => {}
+  const { writes, server } = stub({ putStatus: 500 })
+  const { unmount } = await mount()
+  type('module name', 'Vault')
+  unmount()
+  await waitFor(() => assert.equal(writes.length, 1), { timeout: 500 })
+  server.putStatus = 200
+  const again = await mount() // the campaign prop still has the old name
+  assert.equal(screen.getByLabelText('module name').value, 'Vault')
+  type('book', 'New Book')
+  again.unmount()
+  await waitFor(() => assert.equal(writes.length, 2), { timeout: 500 })
+  assert.deepEqual(writes[1][2], { name: 'Vault', source: { name: 'New Book', page: 4 } })
+})
+
+for (const putStatus of [200, 500]) {
+  test(`module fields: Delete module saves pending edits first and none lands after it (PUT ${putStatus})`, async () => {
+    console.error = () => {}
+    const { writes } = stub({ putStatus })
+    window.confirm = () => true
+    let gone = false
+    const { unmount } = await mount({ onDeleted: () => (gone = true) })
+    type('module name', 'Vault')
+    type('party level', '3')
+    fireEvent.click(screen.getByRole('button', { name: /^Delete module/ }))
+    await waitFor(() => assert.ok(gone))
+    unmount()
+    await new Promise((r) => setTimeout(r, 900))
+    assert.deepEqual(writes.map((w) => `${w[0]} ${w[1]}`), ['PUT /modules/m1/settings', 'PUT /modules/m1', 'DELETE /modules/m1'])
+  })
+}

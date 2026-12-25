@@ -25,7 +25,10 @@ export default function PageCite({ source, onChange, disabled, label }) {
 // The PUT replaces both, so every edit sends both; while the name is blank the
 // saved one goes instead, so a book edit isn't lost.
 export function ModuleFields({ module, onChange, onSaved, onSaveError, fresh }) {
-  const [value, setValue] = useState({ name: module.name, book: module.source?.name || '' })
+  const [value, setValue] = useState(() => {
+    const { name, source } = store.module.pending(module.id) || module // reopened before its save landed
+    return { name, book: source?.name || '' }
+  })
   const nameRef = useRef(null)
   useEffect(() => {
     if (!fresh) return

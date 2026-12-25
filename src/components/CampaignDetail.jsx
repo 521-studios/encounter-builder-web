@@ -41,7 +41,6 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   // Autosave via the store's flush layer (rtd8b-2). Settings carry no per-record
   // id, so onSaved stamps campaign.id explicitly — that's the id onSaveError keys
   // the banner on, so App's same-record clear can match. 3kni.
-  // One label covers the settings and the module's own fields: the worst of the two.
   const saveState = useSyncExternalStore(subscribeFlush, () => {
     const states = [setKey(campaign.id), modKey(campaign.id)].map(flushState)
     return ['error', 'saving', 'unsaved'].find((s) => states.includes(s)) || 'saved'
@@ -137,6 +136,8 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         // Save pending edits first: after the delete they'd 404, and if it's refused they're kept.
         await Promise.all([settingsApi.flush(campaign.id), store.module.flush(campaign.id)])
         await api.deleteModule(campaign.moduleId)
+        settingsApi.cancel(campaign.id) // drop one that failed, or leaving retries it
+        store.module.cancel(campaign.id)
       }
       onDeleted && onDeleted()
     } catch (e) {
