@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { formatGp } from '@521studios/pfsrd2-display'
 import {
   isCombatRoom,
+  hasThreat,
   roomTypeLabel,
   gameIdOf,
   isCustomTreasure,
@@ -75,7 +76,7 @@ function afflictionLabel(a, entryOf) {
 export default function EncounterPrintSheet({ enc, budget, effectiveParty, siblings = [], onClose }) {
   // egmm: a Combat room with no creature/hazard/affliction gets no difficulty; other types show their name.
   const challenges = migrateContent(enc).some((c) => c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction')
-  const combat = isCombatRoom(budget.roomType) && challenges
+  const rated = hasThreat(budget.roomType) && challenges
   const exits = enc.exits || []
   // Walk the single ordered content list — the post-ugom source of truth — so the
   // sheet mirrors the GM's arrangement (prose, creatures, gated treasure pools, …)
@@ -287,10 +288,12 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       <header className="print-head">
         <h1 className="print-name">{enc.name || 'Untitled encounter'}</h1>
         <p className="print-meta">
-          {(combat || !isCombatRoom(budget.roomType)) && (
+          {(rated || !isCombatRoom(budget.roomType)) && (
             <>
               <span className="print-difficulty" data-testid="print-difficulty">
-                {combat ? `${bandLabel(budget)}, party level ${effectiveParty.level}` : roomTypeLabel(budget.roomType)}
+                {rated
+                  ? `${isCombatRoom(budget.roomType) ? '' : `${roomTypeLabel(budget.roomType)} room · `}${bandLabel(budget)}, party level ${effectiveParty.level}`
+                  : roomTypeLabel(budget.roomType)}
               </span>
               {' · '}
             </>

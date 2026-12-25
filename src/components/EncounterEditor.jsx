@@ -10,6 +10,7 @@ import {
   ROOM_TYPES,
   ROOM_TYPE_LABELS,
   isCombatRoom,
+  hasThreat,
   usesRoomTools,
   roomTypeLabel,
   buildInput,
@@ -36,7 +37,7 @@ import { usePartyTreasure, useCombatPush, receipt } from '../partyTreasure.js'
 import { config } from '../config.js'
 import { naturalSort } from '../sort.js'
 import { BAND_LABELS, BASE_PARTY, treasureBudget, bandLabel, bandClass } from '../pf2eRules.js'
-import { treasureStanding, xpText } from '../budget.js'
+import { treasureStanding, xpText, noXpText } from '../budget.js'
 import ThreatShort from './ThreatShort.jsx'
 import { formatGp } from '@521studios/pfsrd2-display'
 import { useEncounterBudget } from '../useEncounterBudget.js'
@@ -92,6 +93,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const [siblingsLoaded, setSiblingsLoaded] = useState(false) // the picker list finished loading (so an unresolved exit is genuinely deleted, not just still-loading)
   const [campaignSettings, setCampaignSettings] = useState(null) // party inheritance base (null = loading)
   const [partyContextError, setPartyContextError] = useState(false) // chapters/settings load failed
+  const [showThreat, setShowThreat] = useState(false) // fnr8: the badge toggles what its threat is made of
   const [showBudget, setShowBudget] = useState(false) // the treasure chip toggles the full budget table
   const [showRoomTools, setShowRoomTools] = useState(false) // ztiq: the GM asked for the dungeon tools on a one-off
   const focusChapter = useRef(false) // s4n3: the reveal link unmounts on click; hand focus to Chapter
@@ -283,6 +285,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // suppress the "Trivial 1" band and fall back to the room-type label.
   const hasChallenges = content.some((c) => c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction')
   const combat = isCombatRoom(budget.roomType) && hasChallenges
+  const rated = hasThreat(budget.roomType) && hasChallenges // 0gok: a hazard or haunt room has a threat too
   const status = canonicalStatus(enc.status)
   // ztiq: a one-off encounter (no chapters in the campaign, no dungeon field in use)
   // shows only what it needs; the room tools appear once chapters exist or on request.
@@ -517,7 +520,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           }}
         >
           <span className="editor-strip-name">{enc.name || 'Untitled encounter'}</span>
-          {isCombatRoom(budget.roomType) && hasChallenges && (
+          {rated && (
             <span className={bandClass(budget)}><ThreatShort band={budget} /></span>
           )}
           <span className="sr-only">: back to the encounter header</span>
@@ -548,34 +551,30 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               ))}
             </span>
           )}
-          {isCombatRoom(budget.roomType) && hasChallenges ? (
-            <span
-              className={bandClass(budget)}
-              data-testid="difficulty-badge"
-              title={
-                (budget.threatUnknown ? 'Threat unknown' : `${bandLabel(budget)}: encounter threat for a level-${effectiveParty.level} party (from monster XP)`) +
-                (budget.unrated ? ` · ${xpText(budget.xp, budget.unrated)}` : '') +
-                (effectiveParty.size !== BASE_PARTY
-                  ? ` · ${bandLabel(budget.canonical)} at ${BASE_PARTY} PCs (book standard)`
-                  : '') +
-                (budget.noXpRows ? ` · ${budget.noXpRows} ${budget.noXpRows === 1 ? 'row' : 'rows'} not counted (No XP)` : '')
-              }
-            >
-              {bandLabel(budget)}, party level {effectiveParty.level}
-            </span>
+          {rated ? (
+            <>
+              <button
+                type="button"
+                className={`${bandClass(budget)} threat-toggle`}
+                data-testid="difficulty-badge"
+                aria-expanded={showThreat}
+                aria-controls={showThreat ? 'threat-why' : undefined}
+                onClick={() => setShowThreat((s) => !s)}
+              >
+                {bandLabel(budget)}, party level {effectiveParty.level}
+                <span aria-hidden="true">{showThreat ? ' ▴' : ' ▾'}</span>
+              </button>
+              {!combat && <span className="room-type" data-testid="room-type-label">{roomTypeLabel(budget.roomType)} room</span>}
+            </>
           ) : isCombatRoom(budget.roomType) ? null /* egmm: nothing to fight, no badge */ : (
-            <span
-              className="difficulty-badge difficulty-badge--noncombat"
-              data-testid="difficulty-badge"
-              title={`${roomTypeLabel(budget.roomType)} room — no combat difficulty`}
-            >
+            <span className="difficulty-badge difficulty-badge--noncombat" data-testid="difficulty-badge">
               {roomTypeLabel(budget.roomType)}
             </span>
           )}
           {/* gql1.3: the book's threat, beside EB's band when they differ, or alone
               where EB computes none (social, chase). Never fed into XP. */}
-          {enc.printed_threat && enc.printed_threat !== (combat && !budget.threatMin && !budget.threatUnknown ? budget.threat : null) && (
-            <span className={`difficulty-badge difficulty-badge--${enc.printed_threat}`} data-testid="printed-threat" title="The threat the book prints for this encounter">
+          {enc.printed_threat && enc.printed_threat !== (rated && !budget.threatMin && !budget.threatUnknown ? budget.threat : null) && (
+            <span className={`difficulty-badge difficulty-badge--${enc.printed_threat}`} data-testid="printed-threat">
               Book: {BAND_LABELS[enc.printed_threat]}
             </span>
           )}
@@ -586,7 +585,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
             aria-expanded={showBudget}
             title={
               treasureTargetGp == null
-                ? `Treasure in this encounter: ${formatGp(budget.cp)}${treasureStand.floor ? ' (floor)' : ''} — click for the full table`
+                ? `Treasure in this encounter: ${formatGp(budget.cp)}${treasureStand.floor ? ' (floor)' : ''}${rated && !combat ? `, no target for ${roomTypeLabel(budget.roomType).toLowerCase()} rooms` : ''} — click for the full table`
                 : `Treasure in this encounter: ${formatGp(budget.cp)}${treasureStand.floor ? ' (floor)' : ''} vs ${BAND_LABELS[budget.threat]} target ${formatGp(treasureTargetGp * 100)} — click for the full table`
             }
             onClick={() => setShowBudget((s) => !s)}
@@ -637,6 +636,16 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           </span>
         </div>
 
+        {rated && showThreat && (
+          <ul id="threat-why" className="threat-why muted" data-testid="threat-why">
+            <li>{xpText(budget.xp, budget.unrated)} for {effectiveParty.size} PCs at level {effectiveParty.level}</li>
+            {budget.unrated > 0 && !released && <li>Pick Simple or Complex on {budget.unrated > 1 ? 'each' : 'the'} hazard to count its XP</li>}
+            {budget.unknownCount > 0 && !budget.loading && <li>{budget.unknownCount} row{budget.unknownCount > 1 ? 's have' : ' has'} no readable level</li>}
+            {bandLabel(budget.canonical) !== bandLabel(budget) && <li>{bandLabel(budget.canonical)} at {BASE_PARTY} PCs (book standard)</li>}
+            {budget.noXpRows > 0 && <li>{noXpText(budget.noXpRows)}</li>}
+            {enc.printed_threat && <li>The book prints {BAND_LABELS[enc.printed_threat]}</li>}
+          </ul>
+        )}
         {released && <p className="muted">Released — read-only.</p>}
         {play && status !== 'prepared' && <ResolutionTicks enc={enc} xp={budget.xp} totalXp={budget.totalXp} disabled={released} onChange={(resolutions) => patch({ resolutions })} />}
         {(status === 'complete' || status === 'skipped' || (released && enc.closeout_notes)) && (

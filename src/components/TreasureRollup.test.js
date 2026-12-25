@@ -65,3 +65,11 @@ test('3qik: a minimum target gets no over/under once loaded, and the XP names wh
   rerender(<TreasureRollup rollup={{ ...rollup, loading: true }} title="T" secondaryOf={secondaryOf} />)
   assert.ok(screen.getByTestId('rollup-delta')) // as before while entries load, so it doesn't flicker
 })
+
+test('fnr8: the rollup says how many rows are left out as No XP, and nothing when none are', () => {
+  const rollup = { ...base, totalNoXp: 1, rows: [{ id: 'e1', name: 'A', cp: 0, targetCp: 0 }] }
+  const { rerender } = render(<TreasureRollup rollup={rollup} title="T" secondaryOf={secondaryOf} />)
+  assert.match(screen.getByTestId('rollup-no-xp').textContent, /1 row not counted \(No XP\)/)
+  rerender(<TreasureRollup rollup={{ ...rollup, totalNoXp: 0 }} title="T" secondaryOf={secondaryOf} />)
+  assert.equal(screen.queryByTestId('rollup-no-xp'), null)
+})

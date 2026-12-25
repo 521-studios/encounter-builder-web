@@ -902,6 +902,10 @@ button.chapter-name:hover { color: var(--gold); }
   padding: 0.1rem 0.5rem; border-radius: var(--radius); white-space: nowrap;
   background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--fg);
 }
+.threat-toggle { font-family: inherit; line-height: inherit; border: 0; cursor: pointer; }
+@media (pointer: coarse) { .threat-toggle { min-height: 44px; } }
+.threat-why { margin: 0; padding-left: 1.2rem; font-size: 0.85rem; }
+.room-type { font-size: 0.82rem; white-space: nowrap; color: var(--muted); }
 .gated-badge { font-size: 0.82rem; white-space: nowrap; color: var(--muted); }
 .difficulty-badge--trivial, .difficulty-badge--noncombat { background: color-mix(in srgb, var(--muted) 25%, transparent); }
 .difficulty-badge--severe, .difficulty-badge--extreme { background: color-mix(in srgb, var(--danger) 28%, transparent); }

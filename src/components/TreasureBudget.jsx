@@ -1,7 +1,7 @@
 import { formatGp } from '@521studios/pfsrd2-display'
 import { treasureBudget, TREASURE_BANDS, BAND_LABELS, BASE_PARTY, bandLabel } from '../pf2eRules.js'
-import { isCombatRoom, roomTypeLabel } from '../model.js'
-import { xpText } from '../budget.js'
+import { isCombatRoom, hasThreat, roomTypeLabel } from '../model.js'
+import { xpText, noXpText } from '../budget.js'
 
 // The encounter's treasure-vs-budget panel: presents the computed budget (from
 // useEncounterBudget — treasure value + difficulty band) against the Table 5-3
@@ -9,12 +9,12 @@ import { xpText } from '../budget.js'
 // loot marked over/under its target. Fetching lives in the hook so the difficulty
 // badge on the title can share it.
 export default function TreasureBudget({ budget, partyLevel, partySize, hasChallenges = true }) {
-  const { cp, xp, awardXp = 0, totalXp = xp, combatXpReplaced = false, roomType = 'combat', threat, threatMin, threatUnknown, canonical, unrated = 0, totalUnrated = 0, xpPer4, loading, unpricedCount, unknownCount, failedCount, onRetry } = budget
+  const { cp, xp, awardXp = 0, totalXp = xp, combatXpReplaced = false, roomType = 'combat', threat, threatMin, threatUnknown, canonical, unrated = 0, totalUnrated = 0, noXpRows = 0, xpPer4, loading, unpricedCount, unknownCount, failedCount, onRetry } = budget
 
-  // Non-combat rooms (hazard/haunt/social/knowledge/…) have no meaningful combat
-  // difficulty band or treasure target — the panel drops the band, the Table 5-3
-  // chart, and the canonical lens, and just shows the room type + any loot/XP.
-  // p0rv: a Combat room with nothing to fight has no difficulty either (as the badge, egmm).
+  // p0rv: a room with nothing to face has no difficulty (as the badge, egmm), nor does a
+  // social/knowledge/… room: the panel shows its type + any loot/XP. A hazard or haunt
+  // room has a difficulty but no treasure target (0gok), so no Table 5-3 chart.
+  const rated = hasThreat(roomType) && hasChallenges
   const combat = isCombatRoom(roomType) && hasChallenges
 
   // The treasure total is a floor whenever some lines couldn't be valued (still
@@ -31,9 +31,9 @@ export default function TreasureBudget({ budget, partyLevel, partySize, hasChall
     <section className="treasure-budget" data-testid="treasure-budget">
       <h3 className="budget-title">Budget — party level {partyLevel}, {partySize} PCs</h3>
       <p className="budget-summary">
-        {combat ? (
+        {rated ? (
           <>
-            Difficulty <strong data-testid="encounter-threat">{bandLabel(budget)}</strong>
+            {!combat && `${roomTypeLabel(roomType)} room · `}Difficulty <strong data-testid="encounter-threat">{bandLabel(budget)}</strong>
             {' '}({xpText(xp, unrated)})
           </>
         ) : (
@@ -42,13 +42,14 @@ export default function TreasureBudget({ budget, partyLevel, partySize, hasChall
             {totalXp > 0 || totalUnrated ? ` (${xpText(totalXp, totalUnrated)})` : ''}
           </>
         )}
-        {combat && combatXpReplaced ? (
+        {rated && combatXpReplaced ? (
           <span data-testid="award-xp"> · resolved without the fight: {totalXp} XP instead</span>
         ) : (
-          combat && awardXp > 0 && <span data-testid="award-xp"> + {awardXp} non-combat = {totalXp} XP total</span>
+          rated && awardXp > 0 && <span data-testid="award-xp"> + {awardXp} non-combat = {totalXp} XP total</span>
         )}
         {' · '}Treasure <strong data-testid="treasure-value">{formatGp(cp)}</strong>
         {incomplete && cp > 0 ? ' (floor)' : ''}
+        {rated && !combat && <span data-testid="treasure-no-target"> (no target for {roomTypeLabel(roomType).toLowerCase()} rooms)</span>}
         {combat && target != null && (
           <span data-testid="treasure-delta">
             {' — '}
@@ -68,7 +69,7 @@ export default function TreasureBudget({ budget, partyLevel, partySize, hasChall
           6 is a Low the book intended for 4); the XP AWARD is the raw XP rescaled to
           a 4-PC budget (difficulty-preserving), the number GMs track by hand. Their
           implied bands can differ — they answer different questions. */}
-      {combat && partySize !== BASE_PARTY && (
+      {rated && partySize !== BASE_PARTY && (
         <p className="budget-canonical" data-testid="budget-canonical">
           At {BASE_PARTY} PCs (book standard): difficulty{' '}
           <strong data-testid="canonical-threat">{bandLabel(canonical)}</strong>
@@ -119,14 +120,15 @@ export default function TreasureBudget({ budget, partyLevel, partySize, hasChall
         </p>
       )}
       {loading && <p className="muted">Loading entries…</p>}
-      {(unpricedCount > 0 || unknownCount > 0 || unrated > 0) && (
+      {(unpricedCount > 0 || unknownCount > 0 || unrated > 0 || noXpRows > 0) && (
         <p className="muted budget-flags" data-testid="budget-flags">
           {unpricedCount > 0 &&
             `${unpricedCount} treasure line${unpricedCount > 1 ? 's' : ''} not valued (runed/derived, “Varies”, or unloaded) — total is a floor. `}
           {unknownCount > 0 &&
             `${unknownCount} row${unknownCount > 1 ? 's have' : ' has'} no readable level (XP may be low). `}
           {unrated > 0 &&
-            `${unrated} hazard${unrated > 1 ? 's have' : ' has'} no complexity in the rules data, so ${unrated > 1 ? 'their' : 'its'} XP isn’t counted. Pick Simple or Complex on the hazard.`}
+            `${unrated} hazard${unrated > 1 ? 's have' : ' has'} no complexity in the rules data, so ${unrated > 1 ? 'their' : 'its'} XP isn’t counted. Pick Simple or Complex on the hazard. `}
+          {noXpRows > 0 && `${noXpText(noXpRows)}.`}
         </p>
       )}
     </section>
