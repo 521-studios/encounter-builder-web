@@ -54,13 +54,17 @@ function load() {
 }
 
 let state = load()
+let unsaved = false
+export const localUnsaved = () => unsaved // the last write failed: closing the tab loses it
 
 function persist() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    unsaved = false
   } catch {
     // Quota/private mode: keep working from in-memory state; the session's work
     // just won't survive a reload. Non-fatal by design.
+    unsaved = true
   }
 }
 

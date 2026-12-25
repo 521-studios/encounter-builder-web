@@ -12,8 +12,9 @@ function memStorage() {
 function setup(responses) {
   const calls = []
   let t = 1_000_000
+  const storage = memStorage()
   const imp = createImpersonation({
-    storage: memStorage(),
+    storage,
     clientId: 'encounter-builder-web',
     tokenEndpoint: async () => 'https://auth/oauth/token',
     now: () => t,
@@ -23,7 +24,7 @@ function setup(responses) {
       return { ok: status === 200, status, json: async () => body }
     },
   })
-  return { imp, calls, advance: (ms) => (t += ms) }
+  return { imp, storage, calls, advance: (ms) => (t += ms) }
 }
 
 test('claims and ticketFrom', () => {
@@ -72,7 +73,7 @@ test('exchanges once, reuses until near expiry, then exchanges again', async () 
 })
 
 test('an ended session is dropped and reported once; other failures keep it', async () => {
-  const { imp } = setup([
+  const { imp, storage } = setup([
     [500, {}],
     [400, { error: 'invalid_grant', error_description: 'impersonation session has ended' }],
   ])
@@ -80,10 +81,25 @@ test('an ended session is dropped and reported once; other failures keep it', as
   await assert.rejects(imp.session('GM'), (e) => !e.ended)
   assert.equal(imp.active(), true)
   await assert.rejects(imp.session('GM'), /has ended/)
-  assert.equal(imp.active(), false)
+  assert.equal(storage.getItem('eb.impersonation'), null)
   assert.equal(imp.takeEnded(), true)
   assert.equal(imp.takeEnded(), false)
-  assert.equal(await imp.session('GM'), null)
+  // byy2: the GM can stay on this page, and its calls must not go out as the impersonator.
+  assert.equal(imp.active(), true)
+  await assert.rejects(imp.session('GM'), (e) => /has ended/.test(e.message) && !e.ended)
+})
+
+test('leave reloads, and drops the session only when the page goes', () => {
+  const { imp } = setup([])
+  imp.take('#impersonation_ticket=T')
+  const win = new EventTarget()
+  let reloads = 0
+  win.location = { reload: () => reloads++ }
+  imp.leave(win)
+  assert.equal(reloads, 1)
+  assert.equal(imp.active(), true) // the GM may answer "stay"
+  win.dispatchEvent(new Event('pagehide'))
+  assert.equal(imp.active(), false)
 })
 
 test('stop clears it', () => {

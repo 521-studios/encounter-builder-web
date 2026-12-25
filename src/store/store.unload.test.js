@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { store, resetStore, guardUnload, flushState, setKey, encKey } from './store.js'
+import { store, resetStore, guardUnload, onLeave, flushState, setKey } from './store.js'
 import { localStore, resetLocalStore } from './localStore.js'
 import { setAnon } from '../api/anon.js'
 
@@ -70,20 +70,52 @@ test('closing after a failed save asks, and tries again', async () => {
   assert.equal(flushState(setKey('c1')), 'saved')
 })
 
-test('with no sign-in, closing writes to localStorage without asking, unless a write had failed', async (t) => {
+test('a release or push save (outside autosave) asks while it is on its way', async () => {
+  let land
+  globalThis.fetch = () => new Promise((r) => (land = r))
+  const saving = store.encounters.update('c1', 'e1', { name: 'A' })
+  await settle()
+  assert.equal(close(), 'asked')
+  land({ ok: true, status: 200, text: async () => '{}' })
+  await saving
+  assert.equal(close(), 'closed')
+})
+
+test('a component holding edits back hands them over when the page is left, until it is gone', async () => {
+  const off = onLeave(() => store.settings.edit('c1', { party_level: 3 }))
+  assert.equal(close(), 'asked')
+  await settle()
+  assert.equal(puts.length, 1)
+  off()
+  assert.equal(close(), 'closed')
+})
+
+test('with no sign-in, closing writes every edit to localStorage without asking', async () => {
   setAnon(true)
   const { id } = localStore.encounters.create({ name: 'Old' })
+  const ch = localStore.chapters.create({ name: 'Old' })
   store.encounters.edit('anon', id, { id, name: 'New' })
+  store.chapters.edit('anon', ch.id, { name: 'New' })
+  store.settings.edit('anon', { party_level: 7 })
   assert.equal(close(), 'closed')
-  assert.equal(localStore.encounters.get(id).name, 'New') // already there, before any await
+  // Already there, before any await.
+  const stored = JSON.parse(localStorage.getItem('eb:anon:v1'))
+  assert.equal(stored.encounters[id].name, 'New')
+  assert.equal(stored.chapters[ch.id].name, 'New')
+  assert.match(JSON.stringify(stored.settings), /"party_level":7/)
   await settle()
+})
 
-  console.error = () => {}
-  const full = t.mock.method(localStore.encounters, 'update', () => { throw new Error('quota') })
-  store.encounters.edit('anon', id, { id, name: 'Newer' })
-  show('hidden')
+test('with no sign-in and storage full, closing asks, until a write gets through', async (t) => {
+  setAnon(true)
+  const { id } = localStore.encounters.create({ name: 'Old' })
+  const full = t.mock.method(Object.getPrototypeOf(localStorage), 'setItem', () => { throw new Error('QuotaExceededError') })
+  store.encounters.edit('anon', id, { id, name: 'New' })
+  assert.equal(close(), 'asked')
   await settle()
-  assert.equal(flushState(encKey('anon', id)), 'error')
   assert.equal(close(), 'asked')
   full.mock.restore()
+  store.encounters.edit('anon', id, { id, name: 'Newer' })
+  assert.equal(close(), 'closed')
+  await settle()
 })

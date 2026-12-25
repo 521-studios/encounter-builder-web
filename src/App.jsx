@@ -23,6 +23,7 @@ import { emptyContentItem } from './model.js'
 import { parseLocation, urlFor } from './router.js'
 import { setAnon, isAnon } from './api/anon.js'
 import RunModuleButton from './components/RunModuleButton.jsx'
+import { saveAll } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import ModuleList from './components/ModuleList.jsx'
 import { resolveContext, isPlay, runContext, refreshed } from './context.js'
@@ -272,7 +273,7 @@ export default function App() {
             <span>
               Viewing as <strong>{impName}</strong> (impersonating).
             </span>
-            <button onClick={stopImpersonation}>Stop</button>
+            <button onClick={() => saveAll().then(stopImpersonation)}>Stop</button>
           </div>
         )}
         <header className="topbar">
@@ -287,7 +288,7 @@ export default function App() {
                   {imp ? <span className="as"> (as {impName})</span> : null}
                 </span>
               ) : null}
-              <button className="link" onClick={() => logout().catch((e) => setError(e.message || String(e)))}>Sign out</button>
+              <button className="link" onClick={() => saveAll().then(logout).catch((e) => setError(e.message || String(e)))}>Sign out</button>
             </span>
           ) : null}
         </header>

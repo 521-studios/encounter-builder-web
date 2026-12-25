@@ -100,8 +100,7 @@ export async function getImpersonation() {
 }
 
 export function stopImpersonation() {
-  impersonation.stop()
-  window.location.reload()
+  impersonation.leave(window)
 }
 
 // An email for the header and banner. /userinfo answers an impersonated token as the target.

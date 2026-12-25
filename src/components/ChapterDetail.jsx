@@ -169,7 +169,9 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
   async function del() {
     if (!window.confirm(`Delete chapter "${value.name.trim() || 'Untitled chapter'}"? Its encounters move to Unsorted.`)) return
     try {
+      await chaptersApi.flush(campaignId, chapter.id) // kept if the delete is refused
       await chaptersApi.remove(campaignId, chapter.id)
+      chaptersApi.cancel(campaignId, chapter.id) // drop one that failed, or every tab hide retries it
       onDeleted && onDeleted()
     } catch (e) {
       setError(errorMessage(e))

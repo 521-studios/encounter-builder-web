@@ -13,9 +13,9 @@
 // still drives them; rtd8b moves that debounce into a flush layer so writes go
 // optimistic/async. The public api/{encounters,chapters,settings}.js modules are
 // thin re-exports of this store, so components are unchanged.
-import { request } from '../api/client.js'
+import { request, writing } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
-import { localStore } from './localStore.js'
+import { localStore, localUnsaved } from './localStore.js'
 import { buildInput } from '../model.js'
 
 const enc = encodeURIComponent
@@ -282,19 +282,26 @@ function flushNow(key) {
 // body hash, and a run's save is two requests), so hidden tabs save at once, which is all
 // a phone gets, and closing with anything unsaved asks first. The save also starts then,
 // so it lands if the GM stays. With no sign-in the save is a synchronous localStorage
-// write, so only one that already failed asks.
+// write, so only one that failed asks.
+//
+// onLeave: a component holding edits back from the store (the map's layout) hands them over.
+const leaving = new Set()
+export function onLeave(fn) {
+  leaving.add(fn)
+  return () => leaving.delete(fn)
+}
+export function saveAll() {
+  for (const fn of leaving) fn()
+  return Promise.all([...meta].filter(([, x]) => x.dirty || x.saving).map(([key]) => flushNow(key)))
+}
 export function guardUnload(win = window) {
-  const saveAll = () => {
-    for (const [key, x] of meta) if (x.dirty) flushNow(key)
-  }
   win.document.addEventListener('visibilitychange', () => {
     if (win.document.visibilityState === 'hidden') saveAll()
   })
   win.addEventListener('beforeunload', (e) => {
-    const unsaved = [...meta.values()].filter((x) => x.dirty || x.saving)
-    const ask = isAnon() ? unsaved.some((x) => x.state === 'error') : unsaved.length > 0
     saveAll()
-    if (ask) e.preventDefault()
+    const unsaved = isAnon() ? localUnsaved() : writing() || [...meta.values()].some((x) => x.dirty || x.saving)
+    if (unsaved) e.preventDefault()
   })
 }
 // Returns the save already in flight (or a resolved promise): it can't be called

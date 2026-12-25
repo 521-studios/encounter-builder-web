@@ -332,6 +332,17 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const incoming = incomingLinks(encounterId, siblingEncounters, exits)
   const connectIncoming = (sourceId) => patch({ exits: [...exits, { ...emptyExit(), to_encounter_id: sourceId }] })
 
+  // Release and push save explicitly. If that save fails, the edit goes back to autosave,
+  // so it's retried and still counts as unsaved (byy2).
+  async function saveFirst(input) {
+    try {
+      await encounters.update(campaignId, encounterId, input)
+    } catch (e) {
+      patch({})
+      throw e
+    }
+  }
+
   // Release hands the loot to the party: it saves current edits first (so the
   // released encounter matches what the GM sees), then flips it to released —
   // after which the editor renders read-only.
@@ -345,7 +356,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     setError(null)
     setReleaseGaps(null)
     try {
-      await encounters.update(campaignId, encounterId, buildInput(enc))
+      await saveFirst(buildInput(enc))
       const result = await encounters.release(campaignId, encounterId, { force })
       setEnc(keyed(result))
       onSaved && onSaved(result)
@@ -424,7 +435,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     setError(null)
     try {
       const sent = encRef.current
-      await encounters.update(campaignId, encounterId, buildInput(sent))
+      await saveFirst(buildInput(sent))
       const result = await encounters.pushCombat(campaignId, encounterId)
       syncedRef.current = { name: result.name, chapter_id: result.chapter_id || '', status: result.status }
       if (encRef.current === sent) {
