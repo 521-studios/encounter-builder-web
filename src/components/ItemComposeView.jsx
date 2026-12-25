@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ItemCard,
   ItemSlotPicker,
@@ -11,6 +11,7 @@ import {
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
 import { buildItemRef, materialPriceCp } from '../itemRef.js'
+import { applyNamed, rankPriceCp, rankVariant } from '../itemQuery.js'
 import { variantIndex } from '../variants.js'
 
 // Injectable dependencies — the async client/library calls and the two library
@@ -25,6 +26,8 @@ const defaultDeps = {
   SlotPicker: ItemSlotPicker,
   Card: ItemCard,
 }
+
+const applyMessage = (e) => (e.status === 409 ? `Not allowed: ${e.body || 'ineligible'}` : errorMessage(e))
 
 // A treasure item with rune/material/spell composition — the item analog of
 // MonsterView. The library owns the machinery (eligible/apply + the ItemSlotPicker);
@@ -50,6 +53,11 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null) // FATAL: the base item couldn't load — nothing to show
   const [applyError, setApplyError] = useState(null) // non-fatal: a customize/apply refusal, shown inline
+  // The line as it is now, for writes that follow an await (a qty typed meanwhile stays).
+  const latest = useRef({ treasure, onChange })
+  useEffect(() => {
+    latest.current = { treasure, onChange }
+  })
 
   // Load the base item and rebuild the applied-effect stack from the ref by
   // re-applying each stored modification (mirrors MonsterView). Deriving fresh gives
@@ -63,6 +71,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     setEligibility(null)
     setError(null)
     setApplyError(null)
+    setBusy(false)
     ;(async () => {
       try {
         const b = await api.entryFull(baseGameId)
@@ -103,8 +112,12 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         // highlighted changes, from the rebuilt stack) plus a Customize button to
         // re-open the panel. Auto-expanding every treasure line's rune browser (and
         // eagerly fetching eligibility for each) would be cluttered and slow.
+        if (treasure._compose && !disabled) await composeNamed(b, treasure._compose, () => alive)
       } catch (e) {
-        if (alive) setError(errorMessage(e))
+        if (!alive) return
+        setError(`${treasure._compose ? `${treasure._compose.name}: ` : ''}${errorMessage(e)}`)
+        // Still a picked item: stop waiting to compose, so the line saves.
+        if (treasure._compose) latest.current.onChange({ ...latest.current.treasure, _compose: undefined })
       }
     })()
     return () => {
@@ -131,19 +144,6 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     return g && typeof g.price_cp === 'number' ? g.price_cp : null
   }
 
-  // The copper price of a spell placed in a scroll/wand holder: the holder entry
-  // carries a price variant per spell rank (Magic Scroll → {spell_rank:3, price:"30 gp"}),
-  // so the composed item's price IS that rank's variant price (non-additive — the
-  // generic holder has no standalone price). null for a holder with no matching rank
-  // variant (out of range), which leaves the line unpriced rather than mis-valuing it.
-  // Staves don't come here (componentPricing). (qeai)
-  function holderRankPriceCp(rank) {
-    if (rank == null) return null
-    const variants = base?.stat_block?.variants || []
-    const v = variants.find((x) => x.spell_rank === rank)
-    return v ? itemPriceCp(base, v.name) : null
-  }
-
   // How an applied component prices into the treasure total ({price_cp, price_mode}):
   // a graded precious material (materialPriceCp) adds to the base price, or replaces
   // it when the GM ticks the picker's replace box (`price: 'replace'`; Devon, 7r9w); a rune adds
@@ -156,16 +156,42 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     }
     if (spellRank == null) return { price_cp: gradePriceCp(effectGameId, grade), price_mode: 'add' }
     if (eligibility?.spells?.holder === 'staff') return { price_cp: 0, price_mode: 'add' }
-    return { price_cp: holderRankPriceCp(spellRank), price_mode: 'set' }
+    return { price_cp: rankPriceCp(base, spellRank), price_mode: 'set' }
   }
 
   // The base item's price in copper, summed with the applied runes' prices to give the
   // composed total that buildItemRef stores for the treasure budget. Honors the selected
   // variant like the non-derived budget path (budget.js itemPriceCp(entry, line.variant)).
-  const basePriceCp = base ? itemPriceCp(base, treasure.variant || undefined) : null
-
   function persist(nextStack, nextName) {
-    onChange({ ...treasure, ref: buildItemRef(baseGameId, nextStack, nextName, basePriceCp) })
+    const { treasure: line, onChange: change } = latest.current
+    const basePriceCp = base ? itemPriceCp(base, line.variant || undefined) : null
+    change({ ...line, ref: buildItemRef(baseGameId, nextStack, nextName, basePriceCp) })
+  }
+
+  // n5qd: a line picked by its book name ("+1 striking pick", "scroll of mending") gets
+  // its runes or spell on the base item just loaded (b), then is saved once.
+  async function composeNamed(b, want, isAlive) {
+    setBusy(true)
+    const { stack: next, error: failure } = await applyNamed(b, want, {
+      eligible: () => fetchEligible({ get: api.templatesGet, itemGameId: baseGameId }),
+      apply: (item, e) =>
+        applyItemEffect({ post: api.applyItemPost, itemGameId: baseGameId, item, effectGameId: e.game_id, grade: e.grade }),
+      isAlive,
+    })
+    if (!isAlive()) return
+    const { treasure: line, onChange: change } = latest.current
+    const nextName = failure ? '' : want.name // a part-made item keeps its own name
+    const variant = (want.spell && rankVariant(b, want.spell.rank)?.name) || line.variant
+    setStack(next)
+    setName(nextName)
+    setApplyError(failure && `Couldn't make ${want.name}. ${applyMessage(failure)}`)
+    setBusy(false)
+    change({
+      ...line,
+      variant,
+      _compose: undefined,
+      ref: buildItemRef(baseGameId, next, nextName, itemPriceCp(b, variant || undefined)),
+    })
   }
 
   async function startCustomize() {
@@ -220,7 +246,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     } catch (e) {
       // A boundary refusal (409) is a GM-facing "not allowed", not a crash — surface it
       // inline (the compose panel + item card stay put) rather than replacing the view.
-      setApplyError(e.status === 409 ? `Not allowed: ${e.body || 'ineligible'}` : errorMessage(e))
+      setApplyError(applyMessage(e))
     }
     setBusy(false)
   }
@@ -248,10 +274,11 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   if (error) return <p className="error">Could not load item: {error}</p>
   if (!current) return <p className="muted">Loading item…</p>
 
-  const needsPick = variants.length > 1 && vIndex < 0 && !disabled && !customizing
+  const needsPick = variants.length > 1 && vIndex < 0 && !disabled && !customizing && !busy
   return (
     <div className="itemcard">
-      {!disabled && !customizing && (
+      {busy && !customizing && <p className="muted" role="status">Adding {treasure._compose?.name || 'runes'}…</p>}
+      {!disabled && !customizing && !busy && (
         <button type="button" className="link" data-testid="customize-item" onClick={startCustomize}>
           Customize
         </button>
@@ -280,6 +307,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
       {needsPick ? <p className="variant-hint">Choose a version below to lock this item in.</p> : null}
       <Card
         data={current}
+        heading={name.trim() || undefined}
         patches={mergeItemPatches(stack)}
         variant={vIndex}
         onVariantChange={
@@ -290,9 +318,13 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
                 // A composed line bakes its price into ref.price_cp, which the budget reads
                 // directly (ignoring line.variant) — so re-derive it against the newly chosen
                 // variant's base price. A pristine line is budgeted via line.variant, so its
-                // ref is untouched. (4den)
+                // ref is untouched. (4den) A scroll's or wand's spell costs what the chosen
+                // rank does ('set'), so it follows the version too.
+                const versionCp = base ? itemPriceCp(base, variantName || undefined) : null
+                const next = stack.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
+                setStack(next)
                 const ref = stack.length
-                  ? buildItemRef(baseGameId, stack, name, base ? itemPriceCp(base, variantName || undefined) : null)
+                  ? buildItemRef(baseGameId, next, name, versionCp)
                   : treasure.ref
                 onChange({ ...treasure, variant: variantName, ref })
               }
