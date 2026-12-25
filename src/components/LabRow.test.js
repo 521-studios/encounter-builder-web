@@ -246,25 +246,42 @@ test('a refused change still says so once the row is closed and the old creature
   refusals = [TOO_BIG]
   rename(name, 'Grub')
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-  await screen.findByText(/over 100 KB/)
+  await screen.findByText(/too big to save/)
   await waitFor(() => assert.equal(saves.length, 1), { timeout: 3000 })
   await waitFor(() => assert.equal(screen.getByTestId('save-state').textContent, 'Saved'))
   assert.equal(saves[0].content[0].monster.lab_record, undefined)
-  assert.ok(screen.getByText(/over 100 KB/))
-  assert.deepEqual(told, ['failed'])
+  assert.ok(screen.getByText(/too big to save/))
+  assert.ok(screen.getByText('That wasn’t saved: that change makes the creature too big to save.'))
+  assert.deepEqual(told, [], 'the page’s banner would say it twice')
   fireEvent.change(screen.getByLabelText('encounter name'), { target: { value: 'A2' } })
-  await waitFor(() => assert.deepEqual(told, ['failed', 'ok']), { timeout: 3000 })
-  assert.equal(screen.queryByText(/over 100 KB/), null, 'gone with the next change saved')
+  await waitFor(() => assert.deepEqual(told, ['ok']), { timeout: 3000 })
+  assert.equal(screen.queryByText(/too big to save/), null, 'gone with the next change saved')
+})
+
+test('a change refused after the GM left the encounter is told by the page', async () => {
+  const told = []
+  await openRoom({ onSaveError: (what) => told.push(what) })
+  await edit()
+  const name = await screen.findByLabelText('Name')
+  refusals = [TOO_BIG]
+  rename(name, 'Grub')
+  await waitFor(() => assert.equal(anyHeld(), true))
+  cleanup()
+  await waitFor(() => assert.equal(told.length, 1), { timeout: 4000 })
+  await store.encounters.flush('m1', 'e1')
 })
 
 test('when the old creature cannot be saved back either, the error says why', async () => {
-  await openRoom()
+  const told = []
+  await openRoom({ onSaveError: () => told.push('failed') })
   await edit()
   const name = await screen.findByLabelText('Name')
   refusals = [TOO_BIG, [403, 'not your module']]
   rename(name, 'Grub')
-  await screen.findAllByText(/over 100 KB/) // the editor and the page both say it
+  await screen.findAllByText(/too big to save/) // the editor and the page both say it
+  await screen.findByText('That wasn\'t saved: that change makes the creature too big to save. This is what is saved.')
   await screen.findAllByText(/not your module/, {}, { timeout: 3000 })
+  assert.deepEqual(told, ['failed'], 'any other failed save still raises the banner')
   await store.encounters.flush('m1', 'e1')
   assert.equal(saves.at(-1).content[0].monster.lab_record, undefined, 'saved on the next try')
 })

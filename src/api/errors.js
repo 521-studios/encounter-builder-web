@@ -5,6 +5,7 @@
 // `error_description` (public-api.md §2), so that wins when present.
 export function errorMessage(e) {
   const b = e && e.body
+  if (/lab_record is over/.test(b?.error)) return 'that change makes the creature too big to save'
   if (b && typeof b === 'object' && (b.error_description || b.error)) return b.error_description || b.error
   return (e && e.message) || String(e)
 }
