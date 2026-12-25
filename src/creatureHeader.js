@@ -1,4 +1,5 @@
 import { creatureLevel } from '@521studios/pfsrd2-display'
+import { adjustedLevel } from './pf2eRules.js'
 
 // Book-style collapsed-header fields for a monster line, read from its resolved
 // pfsrd2 entry — the stat header the Paizo APs print before the full block:
@@ -33,10 +34,7 @@ export function creatureHeader(entry, monster = {}) {
     // Base entry (pristine ref, or a fallback from an unusable snapshot) + the legacy
     // elite/weak adjustment shift.
     const base = creatureLevel(c)
-    let shift = 0
-    if (monster.adjustment === 'elite') shift = 1
-    else if (monster.adjustment === 'weak') shift = -1
-    level = base == null ? null : base + shift
+    level = base == null ? null : adjustedLevel(base, monster.adjustment)
   }
 
   // Mirror the library's shape tolerance (creatureLevel: entry.stat_block || entry),

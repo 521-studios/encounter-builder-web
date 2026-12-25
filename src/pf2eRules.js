@@ -77,14 +77,20 @@ export function treasureTotalForLevel(level, partySize = BASE_PARTY) {
   return row ? Math.round((row.total * partySize) / BASE_PARTY) : null
 }
 
-// creatureXp: one creature's XP contribution. adjustment shifts its level by
-// elite (+1) / weak (-1) before comparing to the party level. A null level
+// adjustedLevel: a creature's level once it's elite or weak. Both editions' templates move it
+// by 1, but by 2 for an elite creature of level -1 or 0 and a weak one of level 1.
+export function adjustedLevel(level, adjustment) {
+  if (adjustment === 'elite') return level + (level <= 0 ? 2 : 1)
+  if (adjustment === 'weak') return level - (level === 1 ? 2 : 1)
+  return level
+}
+
+// creatureXp: one creature's XP contribution, at its elite or weak level. A null level
 // contributes 0 defensively — but callers that must *flag* an unreadable level
 // (see budget.js#encounterXp) check for it themselves; this 0 is not that signal.
 export function creatureXp(creatureLevel, partyLevel, adjustment = 'none') {
   if (creatureLevel == null) return 0
-  const shift = adjustment === 'elite' ? 1 : adjustment === 'weak' ? -1 : 0
-  const rel = creatureLevel + shift - partyLevel
+  const rel = adjustedLevel(creatureLevel, adjustment) - partyLevel
   if (rel < -4) return 0
   if (rel > 4) return CREATURE_XP_BY_REL[4]
   return CREATURE_XP_BY_REL[rel]

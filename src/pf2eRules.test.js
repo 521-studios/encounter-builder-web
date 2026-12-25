@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { treasureBudget, treasureTotalForLevel, creatureXp, budgetFor, encounterThreat, TREASURE_BY_LEVEL } from './pf2eRules.js'
+import { treasureBudget, treasureTotalForLevel, creatureXp, adjustedLevel, budgetFor, encounterThreat, TREASURE_BY_LEVEL } from './pf2eRules.js'
 
 test('treasureTotalForLevel returns the per-level total, party-scaled', () => {
   assert.equal(treasureTotalForLevel(5), 1350)
@@ -30,6 +30,15 @@ test('creatureXp maps level-relative-to-party via Table 10-2', () => {
   assert.equal(creatureXp(5, 5), 40) // party level = 40
   assert.equal(creatureXp(1, 5), 10) // PL-4
   assert.equal(creatureXp(9, 5), 160) // PL+4
+})
+
+test('adjustedLevel moves by 2 at the levels the templates single out (qxet)', () => {
+  assert.deepEqual([-1, 0, 1, 2].map((l) => adjustedLevel(l, 'elite')), [1, 2, 2, 3])
+  assert.deepEqual([-1, 0, 1, 2].map((l) => adjustedLevel(l, 'weak')), [-2, -1, -1, 1])
+  assert.equal(adjustedLevel(0, 'none'), 0)
+  assert.equal(adjustedLevel(1), 1)
+  assert.equal(creatureXp(-1, 1, 'elite'), 40)
+  assert.equal(creatureXp(1, 1, 'weak'), 20)
 })
 
 test('creatureXp applies elite (+1) / weak (-1) before comparing', () => {
