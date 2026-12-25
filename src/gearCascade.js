@@ -56,9 +56,10 @@ export function planGear(creature, items, seeded) {
 // swapping a shield keeps the creature's own Shield Block, which taking it off would remove.
 // unequips are [{ entry, doc }], the doc being the printed item's catalog entry (the engine
 // needs it to undo the item). swaps is a Map from an armor or shield in equips to the
-// printed [{ entry, doc }] it may take the place of. Returns the creature, the patches in
-// the rules API's shape (for highlighting), and notes for the GM.
-export function runGear(tagged, equips, unequips, swaps = new Map()) {
+// printed [{ entry, doc }] it may take the place of. docOf gives a printed entry's catalog
+// doc. Returns the creature, the patches in the rules API's shape (for highlighting), and
+// notes for the GM.
+export function runGear(tagged, equips, unequips, swaps, docOf) {
   let doc = tagged
   const notes = []
   const steps = [] // the ones that applied, for Monster Lab's editor to draw (94yz)
@@ -71,7 +72,17 @@ export function runGear(tagged, equips, unequips, swaps = new Map()) {
     steps.push({ kind, params })
     return r
   }
-  const unequip = ({ entry, doc: item }) => step('unequip', { item, target: `/stat_block/gear/@${entry.lab_id}` })
+  // 88jq: a creature can print two suits, and its AC counts one. To take one off the engine
+  // needs the catalog entry of each other suit still on.
+  const worn = (item, off) => {
+    if (item['game-obj'] !== 'Armor') return {}
+    const others = doc.stat_block.gear
+      .filter((g) => g.lab_id !== off.lab_id && baseLink(g)?.['game-obj'] === 'Armor')
+      .map((g) => [g.lab_id, docOf(g) || equips.find((d) => itemKeys(d).includes(key('Armor', baseLink(g).aonid)))])
+      .filter(([, d]) => d)
+    return others.length ? { worn: Object.fromEntries(others) } : {}
+  }
+  const unequip = ({ entry, doc: item }) => step('unequip', { item, target: `/stat_block/gear/@${entry.lab_id}`, ...worn(item, entry) })
   // Put an item on in place of whatever the engine says is in the way, by name: a creature can
   // print two suits, and the data links religious symbols as Armor, which are not in the way.
   // All or nothing: returns the engine's reason when it can't.
@@ -85,17 +96,18 @@ export function runGear(tagged, equips, unequips, swaps = new Map()) {
       const inWay = (swaps.get(item) || []).find((p) => !off.includes(p) && reason.includes(` already has ${p.entry.name};`))
       const held = doc
       const heldSteps = steps.length
-      if (!inWay || unequip(inWay).status !== 'applied') {
+      const taken = inWay && unequip(inWay)
+      if (taken?.status !== 'applied') {
         doc = before
         steps.length = had
-        return reason
+        return taken?.reason || reason
       }
       off.push(inWay)
       r = step('equip', { item })
       if (r.status !== 'applied') continue
       doc = held
       steps.length = heldSteps
-      r = step('equip', { item, replaces: inWay.entry.lab_id, replaced: inWay.doc })
+      r = step('equip', { item, replaces: inWay.entry.lab_id, replaced: inWay.doc, ...worn(item, inWay.entry) })
     }
     if (off.length) notes.push(`${item.name} replaces ${off.map((p) => p.entry.name).join(' and ')}`)
     off.forEach((p) => swapped.add(p.entry))
@@ -105,17 +117,14 @@ export function runGear(tagged, equips, unequips, swaps = new Map()) {
     const reason = equip(item)
     if (reason) notes.push(`Couldn’t add ${item.name}: ${plain(reason)}`)
   }
-  const gone = [] // printed entries taken off, not swapped
   for (const u of unequips) {
     if (swapped.has(u.entry)) continue
     const r = unequip(u)
     if (r.status !== 'applied') notes.push(`Couldn’t take off ${u.entry.name}: ${plain(r.reason)}`)
-    else gone.push(u.entry)
   }
-  // 2303: the engine takes off one Strike, so an entry that is two weapons (a shield with a
-  // boss, a musket with a bayonet) leaves the other's.
+  // 2303: a swap leaves the Strike of a weapon attached to the old shield (its boss or spikes).
   const strikes = (doc.stat_block?.offense?.offensive_actions || []).map((a) => a.attack?.weapon?.toLowerCase())
-  for (const entry of [...swapped, ...gone])
+  for (const entry of swapped)
     for (const l of entry.links)
       if (GEAR.has(l['game-obj']) && strikes.includes(l.name.toLowerCase()))
         notes.push(`${entry.name} came off, but its ${l.name} attack is still listed`)
@@ -132,7 +141,7 @@ export function runGear(tagged, equips, unequips, swaps = new Map()) {
 }
 
 // The engine's reasons in the GM's words where they use ours.
-const plain = (reason) => String(reason).replace('has no weapon modes', 'has no attack in the rules data').replace(/; take it off first, or swap it with replaces$/, '')
+const plain = (reason) => String(reason).replace('has no weapon modes', 'has no attack in the rules data').replace(/; take it off first, or swap it with replaces$/, '').replace(/, and its AC counts one suit: .*$/, ', which isn’t in the rules data or didn’t load')
 
 // Earlier layers' patch paths (templates, overrides) point into the block before the
 // gear. Re-point them at the same items after it, by lab_id, so a Strike put in
@@ -238,7 +247,7 @@ export function cascade(creature, docs) {
   if (!plan.equips.length && !unequips.length && !notes.length) return null
   const printed = (tagged.stat_block?.gear || []).filter(baseLink).map((entry) => ({ entry, doc: docOf(entry) }))
   const swaps = new Map(hold ? [] : plan.worn.map((item) => [item, printed.filter((p) => p.doc && baseLink(p.entry)['game-obj'] === item['game-obj'])]))
-  const out = runGear(tagged, plan.equips, unequips, swaps)
+  const out = runGear(tagged, plan.equips, unequips, swaps, docOf)
   return { ...out, notes: [...notes, ...out.notes] }
 }
 
