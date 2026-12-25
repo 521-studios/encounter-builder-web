@@ -32,7 +32,7 @@ export function ModuleFields({ module, onChange, onSaved, onSaveError, fresh }) 
   const nameRef = useRef(null)
   useEffect(() => {
     if (!fresh) return
-    nameRef.current.focus() // a new module opens with its name ready to type over
+    nameRef.current.focus()
     nameRef.current.select()
   }, [fresh])
   useEffect(() => () => store.module.flush(module.id), [module.id])

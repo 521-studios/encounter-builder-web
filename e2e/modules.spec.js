@@ -12,7 +12,6 @@ test('create a module and author an encounter in it, no lets-roll game needed', 
   const name = `Module ${Date.now()}`
   await page.getByRole('button', { name: 'Create module' }).click()
 
-  // b5vd: it opens on its settings page with the name selected, ready to type over.
   await expect(page.getByLabel('module name')).toBeFocused()
   await page.keyboard.type(name)
   await expect(page.getByTestId('campaign-switcher')).toContainText(name)

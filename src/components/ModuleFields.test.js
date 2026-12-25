@@ -46,7 +46,7 @@ test('module fields: only a fresh module opens with its name selected', async ()
   cleanup()
   await mount({ fresh: true })
   const name = screen.getByLabelText('module name')
-  assert.equal(document.activeElement, name)
+  await waitFor(() => assert.equal(document.activeElement, name))
   assert.equal(name.selectionEnd - name.selectionStart, 'Untitled module'.length)
 })
 
@@ -139,13 +139,17 @@ for (const putStatus of [200, 500]) {
     const { writes } = stub({ putStatus })
     window.confirm = () => true
     let gone = false
-    const { unmount } = await mount({ onDeleted: () => (gone = true) })
+    const cleared = []
+    const { unmount } = await mount({ onDeleted: () => (gone = true), onSaved: (s) => cleared.push(s.id) })
     type('module name', 'Vault')
     type('party level', '3')
     fireEvent.click(screen.getByRole('button', { name: /^Delete module/ }))
     await waitFor(() => assert.ok(gone))
     unmount()
     await new Promise((r) => setTimeout(r, 900))
-    assert.deepEqual(writes.map((w) => `${w[0]} ${w[1]}`), ['PUT /modules/m1/settings', 'PUT /modules/m1', 'DELETE /modules/m1'])
+    const sent = writes.map((w) => `${w[0]} ${w[1]}`)
+    assert.equal(sent.pop(), 'DELETE /modules/m1')
+    assert.deepEqual(sent.sort(), ['PUT /modules/m1', 'PUT /modules/m1/settings']) // sent together, in either order
+    assert.ok(cleared.includes('module:m1') && cleared.includes(modKey('module:m1')))
   })
 }

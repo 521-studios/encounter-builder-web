@@ -349,7 +349,7 @@ export default function App() {
           onOpen={(c, { fresh } = {}) => {
             setLinkedGame('')
             setCampaign(c)
-            if (fresh) setView({ kind: 'campaign', fresh }) // a new module opens where it's named
+            if (fresh) setView({ kind: 'campaign', fresh })
             else backToEmpty()
           }}
         />

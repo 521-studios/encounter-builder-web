@@ -35,13 +35,15 @@ test('a rename still waiting to save goes first, so the run gets the new name', 
     calls.push(`${init.method} ${String(url).replace(/^.*\/api\/app/, '')}`)
     return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'r9', module_id: 'm1', name: 'Vault' }) }
   }
-  store.module.edit('module:m1', { name: 'Vault', source: null })
+  store.module.edit('module:m1', { name: 'Vault', source: { name: 'New Book' } })
   let opened
   render(<RunModuleButton module={mod} onStarted={(r) => (opened = r)} />)
   fireEvent.click(screen.getByTestId('run-module'))
   await waitFor(() => assert.ok(opened))
   assert.deepEqual(calls, ['PUT /modules/m1', 'POST /runs'])
   assert.equal(opened.moduleName, 'Vault')
+  assert.deepEqual(opened.moduleSource, { name: 'New Book' })
+  assert.equal(store.module.pending('module:m1'), null) // saved, so nothing overrides the module
   resetStore()
 })
 

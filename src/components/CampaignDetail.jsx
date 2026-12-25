@@ -138,6 +138,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         await api.deleteModule(campaign.moduleId)
         settingsApi.cancel(campaign.id) // drop one that failed, or leaving retries it
         store.module.cancel(campaign.id)
+        for (const id of [campaign.id, modKey(campaign.id)]) onSaved?.({ id }) // and its save-failed banner
       }
       onDeleted && onDeleted()
     } catch (e) {
