@@ -12,6 +12,7 @@ import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
 import { buildMonsterRef, labRefWithOverrides } from '../monsterRef.js'
 import { fromMonsterLab } from '../creatureHeader.js'
+import { bookMarks } from '../bookMarks.js'
 import {
   OVERRIDES_TEMPLATE_NAME,
   overridesOf,
@@ -91,6 +92,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   const [ready, setReady] = useState(false) // every template is back on
   const [stack, setStack] = useState([]) // [{ template:{game_id,name}, patches, creature, templateData }]
   const [overrides, setOverrides] = useState(() => overridesOf(ref))
+  const [made, setMade] = useState(null) // a Lab creature's { marks, templates }: how it differs from the book
   const [layer, setLayer] = useState(null) // { patches, creature } of the overrides' tweaks, or null
   const [templates, setTemplates] = useState([])
   const [busy, setBusy] = useState(false)
@@ -115,6 +117,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
     setBase(null)
     setReady(false)
     setStack([])
+    setMade(null)
     setLayer(null)
     setError(null)
     setLayerError(null)
@@ -131,7 +134,14 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
         setBase(b)
         let current = b
         const rebuilt = []
-        for (const m of lab ? [] : templateMods(ref)) {
+        let mods = lab ? [] : templateMods(ref)
+        // 9bvc: a row from before templates says Elite or Weak in `adjustment`.
+        if (!lab && ref.game_id && ['elite', 'weak'].includes(monster.adjustment)) {
+          const t = (await listTemplates({ get: pfsrd2.templatesGet, edition: b.edition })).find((x) => x.name.toLowerCase() === monster.adjustment && x.edition === b.edition)
+          if (!t) throw new Error(`no ${monster.adjustment} template`)
+          mods = [{ template_game_id: t.game_id, template_name: t.name }]
+        }
+        for (const m of mods) {
           const applied = await applyTemplate({
             post: pfsrd2.applyTemplatePost,
             get: pfsrd2.templatesGet,
@@ -154,7 +164,15 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
         setReady(true)
       } catch (e) {
         if (alive) setError(errorMessage(e))
+        return
       }
+      if (!lab || !baseGameId) return
+      // The creature is already drawn, so without these it only goes unmarked.
+      const get = (id) => pfsrd2.entryFull(id).catch(() => null)
+      const changes = templateMods(ref)
+      const used = changes.filter((m) => m.kind === 'template' && m.params?.game_id)
+      const [book, ...templates] = await Promise.all([get(baseGameId), ...used.map((m) => get(m.params.game_id))])
+      if (alive) setMade({ marks: book && bookMarks(book, ref.json, changes.length === 1 && used.length ? used[0].params.name : 'Monster Lab'), templates: templates.filter(Boolean) })
     })()
     return () => {
       alive = false
@@ -181,7 +199,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
 
   // Write the stack + overrides back onto the monster ref (pristine when both are empty).
   function persist(nextStack, nextOverrides, resolved) {
-    onChange({ ...latest.current, ref: buildMonsterRef(baseGameId, nextStack, nextOverrides, resolved) })
+    onChange({ ...latest.current, adjustment: 'none', ref: buildMonsterRef(baseGameId, nextStack, nextOverrides, resolved) }) // the stack has it now
   }
 
   // The stack below the overrides changed (or their tweaks did): persist at once with
@@ -256,7 +274,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   if (!current) return <p className="muted">Loading stat block…</p>
 
   const nick = (monster.nickname || '').trim()
-  const layers = layer ? [...stack, { template: { name: OVERRIDES_TEMPLATE_NAME }, patches: layer.patches }] : stack
+  const layers = [...stack, ...(made?.marks ? [made.marks] : []), ...(layer ? [{ template: { name: OVERRIDES_TEMPLATE_NAME }, patches: layer.patches }] : [])]
   // The gear moves items around: earlier layers' highlights follow their items.
   const groups = gear
     ? [...(gear.remap(mergePatches(layers)) || []), ...(mergePatches([{ template: { name: 'Equipment' }, patches: gear.patches }]) || [])]
@@ -271,7 +289,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
         </button>
       )}
       {/* Templates and overrides rebuild the ref from a catalog base, which a custom creature lacks. */}
-      {!disabled && !onEdit && baseGameId && !lab && (
+      {ready && !disabled && !onEdit && baseGameId && !lab && (
         <>
           <TemplatePicker
             templates={templates}
@@ -296,7 +314,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
         <CreatureStatBlock
           data={nick ? { ...shown, name: nick } : shown}
           patches={groups?.length ? groups : null}
-          appliedTemplates={appliedTemplates(stack)}
+          appliedTemplates={made?.templates.length ? made.templates : appliedTemplates(stack)}
           onLoadMonster={print ? undefined : setOtherEdition}
           imageBaseUrl="/api/pfsrd2/images"
         />
