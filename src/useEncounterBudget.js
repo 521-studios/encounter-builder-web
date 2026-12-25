@@ -1,5 +1,5 @@
 import { useEntries } from './useEntries.js'
-import { treasureValueCp, encounterXp, hazardXp, afflictionXp, awardXp, xpUncounted, gameIdsInEncounter } from './budget.js'
+import { treasureValueCp, encounterXp, hazardXp, afflictionXp, awardXp, xpUncounted, noXpRows, gameIdsInEncounter } from './budget.js'
 import { threatOf, BASE_PARTY } from './pf2eRules.js'
 import { contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, activeEncounter, combatXpReplaced } from './model.js'
 
@@ -55,7 +55,7 @@ export function useEncounterBudget(full, partyLevel, partySize) {
     combatXpReplaced: combatXpReplaced(full),
     roomType: encounter.room_type || 'combat', // non-combat rooms suppress the band below
     // kjiv: rows the GM left out of XP (f3vv), so the badge can say why it differs from the book.
-    noXpRows: [contentMonsters(encounter), contentHazards(encounter), contentAfflictions(encounter)].flat().filter((x) => x?.no_xp).length,
+    noXpRows: noXpRows(encounter),
     ...threatOf(xp, partySize, uncounted), // threat, threatMin, threatUnknown
     canonical,
     unrated: loading ? 0 : unrated,

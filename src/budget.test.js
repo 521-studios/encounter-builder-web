@@ -433,7 +433,7 @@ test('rollupEncounters flags incomplete rows (unpriced/unknown) and tolerates em
   )
   assert.equal(r.rows[0].incomplete, true)
   assert.equal(r.anyIncomplete, true)
-  assert.deepEqual(rollupEncounters([], entryOf, partyFor), { totalCp: 0, totalTargetCp: 0, totalXp: 0, totalUnrated: 0, rows: [], anyIncomplete: false, anyTargetMin: false })
+  assert.deepEqual(rollupEncounters([], entryOf, partyFor), { totalCp: 0, totalTargetCp: 0, totalXp: 0, totalUnrated: 0, totalNoXp: 0, rows: [], anyIncomplete: false, anyTargetMin: false })
 })
 
 test('rollupByChapter: one row per chapter with XP/treasure summed, + a trailing Unsorted row', () => {
@@ -482,7 +482,7 @@ test('rollupByChapter: no Unsorted row when every encounter is in a chapter; emp
   const chapters = [{ id: 'c1', name: 'One' }]
   const s = rollupByChapter(chapters, [{ id: 'e', name: 'A', chapter_id: 'c1', monsters: [], treasure: [], currency: {} }], entryOf, partyFor)
   assert.deepEqual(s.rows.map((r) => r.name), ['One']) // no Unsorted row
-  assert.deepEqual(rollupByChapter([], [], entryOf, partyFor), { totalCp: 0, totalTargetCp: 0, totalXp: 0, totalUnrated: 0, rows: [], anyIncomplete: false, anyTargetMin: false })
+  assert.deepEqual(rollupByChapter([], [], entryOf, partyFor), { totalCp: 0, totalTargetCp: 0, totalXp: 0, totalUnrated: 0, totalNoXp: 0, rows: [], anyIncomplete: false, anyTargetMin: false })
 })
 
 test('rollupEncounters resolves party per-encounter, not once for all rows', () => {
@@ -663,4 +663,14 @@ test('3qik: a picked creature or affliction that cannot be read makes the threat
     assert.equal(min(type, { game_id: 'gone' }), true, type)
     assert.equal(min(type, { game_id: '' }), false, type)
   }
+})
+
+test('0gok: a hazard or haunt room has a threat, no treasure target, and never makes the target a minimum', () => {
+  const enc = (id, room_type, complexity) => ({ id, room_type, content: [{ id: 'h', type: 'hazard', monster: { ref: { game_id: 'ice' }, count: 1, complexity } }, { id: 'n', type: 'monster', monster: { ref: { game_id: 'ice' }, count: 1, no_xp: true } }] })
+  const roll = (...encs) => rollupEncounters(encs, () => ({ hazard: { level: 1 } }), () => ({ level: 1, size: 4 }))
+  const r = roll(enc('a', 'hazard', 'complex'), enc('b', 'haunt'), enc('c', 'social', 'complex'))
+  assert.deepEqual(r.rows.map((x) => [x.threat, Boolean(x.threatUnknown), x.targetCp]), [['trivial', false, 0], ['trivial', true, 0], [null, false, 0]])
+  assert.equal(r.anyTargetMin, false)
+  assert.equal(roll(enc('d', 'combat')).anyTargetMin, true)
+  assert.equal(r.totalNoXp, 3)
 })

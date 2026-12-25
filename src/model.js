@@ -60,8 +60,7 @@ export function coinCp(coin) {
 }
 
 // Room/area type. `combat` (default) is the builder's original unit and the only
-// type with a meaningful difficulty band + treasure target; the others are
-// non-combat rooms (the band is suppressed for them).
+// type with a treasure target; see hasThreat for the ones with a difficulty band.
 export const ROOM_TYPES = ['combat', 'hazard', 'haunt', 'exploration', 'social', 'knowledge', 'empty']
 export const ROOM_TYPE_LABELS = {
   combat: 'Combat',
@@ -103,6 +102,12 @@ export function statusRollup(encounters) {
 
 export function isCombatRoom(roomType) {
   return !roomType || roomType === 'combat'
+}
+
+// 0gok: room types whose challenges add up to a threat, as the books print one on
+// hazard and haunt rooms too. Only a combat room also gets a treasure target.
+export function hasThreat(roomType) {
+  return isCombatRoom(roomType) || roomType === 'hazard' || roomType === 'haunt'
 }
 
 // ztiq: does this encounter already use a dungeon tool (chapter, room type, exits,
