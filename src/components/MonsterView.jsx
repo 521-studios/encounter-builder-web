@@ -169,7 +169,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
       if (!lab || !baseGameId) return
       // The creature is already drawn, so without these it only goes unmarked. The book's entry is
       // the version the Lab built on: another one can differ for reasons of its own.
-      const get = (id, version) => pfsrd2.templatesGet(`/entries/${id}/full${version ? `?version=${encodeURIComponent(version)}` : ''}`).catch(() => null)
+      const get = (id, version) => pfsrd2.entryFull(id, { version }).catch(() => null)
       const changes = templateMods(ref)
       const used = changes.filter((m) => m.kind === 'template' && m.params?.game_id)
       const [book, ...templates] = await Promise.all([get(baseGameId, ref.base?.version), ...used.map((m) => get(m.params.game_id, m.params.version))])

@@ -119,11 +119,11 @@ test('a creature changed in the Lab marks what differs from the book, and lists 
   json.stat_block.defense.ac.value += 2
   json.stat_block.statistics.skills.splice(0, 0, { ...json.stat_block.statistics.skills[0], name: 'Warfare Lore', value: 31 })
   const monster = {
-    ref: { base: { game_id: 'hunter', version: '1.4' }, modifications: [{ kind: 'template', id: '01A', v: 1, params: { game_id: 'T:elite', name: 'Elite' } }], json },
+    ref: { base: { game_id: 'hunter', version: '1.4' }, modifications: [{ kind: 'template', id: '01A', v: 1, params: { game_id: 'T:elite', version: '1.0', name: 'Elite' } }], json },
     count: 1,
     loadout: [],
   }
-  answers({ '/entries/hunter/full?version=1.4': book, '/entries/hunter/full': 500, '/entries/T:elite/full': { name: 'Elite' } })
+  answers({ '/entries/hunter/full?version=1.4': book, '/entries/hunter/full': 500, '/entries/T:elite/full?version=1.0': { name: 'Elite', edition: 'remastered', description: 'x' }, '/entries/T:elite/full': { name: 'Latest' } })
   const { container, unmount } = render(<MonsterView monster={monster} onChange={() => {}} disabled print />)
   await waitFor(() => assert.ok(changed(container).length))
   const marks = changed(container).join('|')
@@ -131,6 +131,7 @@ test('a creature changed in the Lab marks what differs from the book, and lists 
   assert.match(marks, /31/)
   assert.ok(!changed(container).some((t) => t.includes(`+${book.stat_block.statistics.skills[0].value}`)), 'a skill that only moved along is not marked')
   assert.match(container.textContent, /Elite Template/)
+  assert.doesNotMatch(container.textContent, /aren’t marked|Latest/)
   assert.ok(screen.getAllByTitle('Modified by Elite').length)
   unmount()
 

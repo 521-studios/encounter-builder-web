@@ -103,9 +103,10 @@ export const pfsrd2 = {
     const data = await request('GET', `/api/pfsrd2/search/facets?${params.toString()}`, opts)
     return data.categories
   },
-  // Full creature entry (with schema_version) for CreatureStatBlock.
-  entryFull: (gameId, opts = {}) =>
-    request('GET', `/api/pfsrd2/entries/${gameIdPath(gameId)}/full`, opts),
+  // Full creature entry (with schema_version) for CreatureStatBlock. version: that schema's
+  // entry, else the latest.
+  entryFull: (gameId, { version, ...opts } = {}) =>
+    request('GET', `/api/pfsrd2/entries/${gameIdPath(gameId)}/full${version ? `?version=${encodeURIComponent(version)}` : ''}`, opts),
   // A stat-block link's catalog entry (5aq5): { entry, versions }, or { matches: [...] }
   // when several entries share the AoN id.
   entryByAonid: (gameObj, aonid, opts = {}) =>

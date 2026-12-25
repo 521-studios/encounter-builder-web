@@ -23,6 +23,9 @@ test('bookMarks: something taken off leaves no mark, on itself or on what moves 
   assert.deepEqual(ops((sb) => { sb.offense.offensive_actions.shift() }), [], 'the next Melee is another weapon')
   const swap = (sb) => { const [club] = sb.offense.offensive_actions; club.attack.weapon = 'maul'; club.attack.damage[0].formula = '1d12+7' }
   assert.deepEqual(ops(swap), ['add /stat_block/offense/offensive_actions/0'], 'a swapped Strike is new as a whole, and the next one is as printed')
-  const caster = (levels) => ({ stat_block: { offense: { offensive_actions: [{ name: 'Spells', spells: { spell_list: levels.map((level) => ({ type: 'stat_block_section', subtype: 'spell_list', level, spells: [{ name: `s${level}` }] })) } }] } } })
-  assert.deepEqual(bookMarks(caster([3, 2, 1]), caster([2, 1]), 'x').patches.applied_patches[0].operations, [])
+  // greatclub for greatclub: the engine puts the new one after the tongue
+  assert.deepEqual(ops((sb) => { swap(sb); const L = sb.offense.offensive_actions; L[0].attack.weapon = 'greatclub'; L.splice(1, 0, L.shift()) }), ['add /stat_block/offense/offensive_actions/1'])
+  const caster = (levels) => ({ stat_block: { offense: { offensive_actions: [{ name: 'Spells', spells: { spell_list: levels.map(([level_text, flag]) => ({ type: 'stat_block_section', subtype: 'spell_list', level_text, [flag]: true, spells: [{ name: level_text + flag }] })) } }] } } })
+  const ranks = [['3rd'], ['2nd', 'cantrips'], ['2nd', 'constant'], ['2nd'], ['1st']]
+  for (const off of [0, 1, 2]) assert.deepEqual(bookMarks(caster(ranks), caster(ranks.toSpliced(off, 1)), 'x').patches.applied_patches[0].operations, [])
 })
