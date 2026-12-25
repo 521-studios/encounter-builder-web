@@ -36,7 +36,7 @@ test('a Monster Lab creature based on a published one draws from its json, with 
   const { container } = render(<MonsterView monster={monster} onChange={(m) => changes.push(m)} />)
   await waitFor(() => assert.match(container.textContent, /Altered Hunter/))
   assert.equal(container.textContent.includes('Could not load stat block'), false)
-  assert.deepEqual(calls.filter((c) => c.startsWith('POST') || c.includes('/entries/hunter')), [], 'no base fetch, no template apply')
+  assert.deepEqual(calls.filter((c) => c.startsWith('POST')), [], 'no template apply')
   assert.equal(screen.queryByTestId('template-select'), null, "EB's template picker would drop the Lab's Mods")
   assert.equal(screen.getByTestId('lab-templates-note').textContent, 'Templates for this creature are added in Monster Lab')
   assert.deepEqual(changes, [], "the Lab's ref is never rewritten")
@@ -97,4 +97,94 @@ test("the other edition's link opens its stat block, and print has no link", asy
   const printed = render(<MonsterView monster={monster} onChange={() => {}} disabled print />)
   await waitFor(() => assert.match(printed.container.textContent, /\(Legacy\)/))
   assert.doesNotMatch(printed.container.textContent, /→/)
+})
+
+const answers = (routes) => {
+  setTokenProvider(async () => 't')
+  globalThis.fetch = async (url, opts = {}) => {
+    const hit = Object.entries(routes).find(([k]) => String(url).includes(k))
+    if (hit?.[1] === 500) return { ok: false, status: 500, headers: new Headers(), text: async () => '{}', json: async () => ({}) }
+    const body = hit ? (typeof hit[1] === 'function' ? await hit[1](opts) : hit[1]) : { results: [], total: 0 }
+    const text = typeof body === 'string' ? body : JSON.stringify(body)
+    return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => text, json: async () => JSON.parse(text) }
+  }
+}
+const hunter = () => JSON.parse(readFileSync(new URL('../../test/fixtures/boggard-hunter-lab.json', import.meta.url)))
+const changed = (el) => [...el.querySelectorAll('.Monster__changed, .Monster__added')].map((x) => x.textContent)
+
+// 2f45
+test('a creature changed in the Lab marks what differs from the book, and lists its templates', async () => {
+  const book = hunter()
+  const json = hunter()
+  json.stat_block.defense.ac.value += 2
+  json.stat_block.statistics.skills.splice(0, 0, { ...json.stat_block.statistics.skills[0], name: 'Warfare Lore', value: 31 })
+  const monster = {
+    ref: { base: { game_id: 'hunter', version: '1.4' }, modifications: [{ kind: 'template', id: '01A', v: 1, params: { game_id: 'T:elite', version: '1.0', name: 'Elite' } }], json },
+    count: 1,
+    loadout: [],
+  }
+  answers({ '/entries/hunter/full?version=1.4': book, '/entries/hunter/full': 500, '/entries/T:elite/full?version=1.0': { name: 'Elite', edition: 'remastered', description: 'x' }, '/entries/T:elite/full': { name: 'Latest' } })
+  const { container, unmount } = render(<MonsterView monster={monster} onChange={() => {}} disabled print />)
+  await waitFor(() => assert.ok(changed(container).length))
+  const marks = changed(container).join('|')
+  assert.match(marks, new RegExp(String(json.stat_block.defense.ac.value)))
+  assert.match(marks, /31/)
+  assert.ok(!changed(container).some((t) => t.includes(`+${book.stat_block.statistics.skills[0].value}`)), 'a skill that only moved along is not marked')
+  assert.match(container.textContent, /Elite Template/)
+  assert.doesNotMatch(container.textContent, /aren’t marked|Latest/)
+  assert.ok(screen.getAllByTitle('Modified by Elite').length)
+  unmount()
+
+  const two = { ...monster, ref: { ...monster.ref, modifications: [...monster.ref.modifications, { kind: 'bonus', id: '01B', v: 1, params: {} }] } }
+  const both = render(<MonsterView monster={two} onChange={() => {}} disabled />)
+  assert.ok((await screen.findAllByTitle('Modified by Monster Lab')).length, 'one of several changes is not credited with all')
+  both.unmount()
+
+  answers({ '/entries/': 500 })
+  const plain = render(<MonsterView monster={monster} onChange={() => {}} disabled />)
+  await waitFor(() => assert.match(plain.container.textContent, /Warfare Lore/))
+  await new Promise((done) => setTimeout(done, 50))
+  assert.doesNotMatch(plain.container.textContent, /Could not load/, 'without the book it only goes unmarked')
+  assert.deepEqual(changed(plain.container), [])
+  assert.ok(await screen.findByText(/changes aren’t marked/))
+  assert.match(plain.container.textContent, /Elite Template/, 'named even when its text is missing')
+
+  answers({ '/entries/hunter/full': book })
+  plain.rerender(<MonsterView monster={{ ref: { game_id: 'hunter' }, adjustment: 'none', count: 1, loadout: [] }} onChange={() => {}} disabled />)
+  await waitFor(() => assert.doesNotMatch(plain.container.textContent, /Warfare Lore/))
+  assert.doesNotMatch(plain.container.textContent, /Elite Template|aren’t marked/, 'nothing left of the creature before')
+})
+
+// 9bvc
+for (const [adjustment, name] of [['elite', 'Elite'], ['weak', 'Weak']]) test(`a row with the old ${name} adjustment shows ${name} numbers, and a change keeps them as a template`, async () => {
+  const book = hunter()
+  const elite = hunter()
+  elite.stat_block.defense.ac.value += 2
+  const patches = { applied_patches: [{ change_category: 'ac', operations: [{ op: 'replace', path: '/stat_block/defense/ac/value', value: elite.stat_block.defense.ac.value }] }] }
+  const early = []
+  const part = (name, v) => `--b\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${JSON.stringify(v)}\r\n`
+  answers({
+    '/entries/hunter/full': book,
+    '/entries/T:it/full': { name },
+    '/templates/apply': async () => {
+      await screen.findByText(/Creature 7/) // the plain block is up
+      early.push(screen.queryByLabelText('pronouns'))
+      return `${part('patches', patches)}${part('creature', elite)}--b--`
+    },
+    'type=monster_templates': { results: [{ game_id: 'T:other', name, edition: 'neither' }, { game_id: 'T:it', name, edition: book.edition }], total: 2 },
+  })
+  const changes = []
+  const { container } = render(<MonsterView monster={{ ref: { game_id: 'hunter' }, adjustment, count: 1, loadout: [] }} onChange={(m) => changes.push(m)} />)
+  await waitFor(() => assert.match(changed(container).join('|'), new RegExp(String(elite.stat_block.defense.ac.value))))
+  assert.deepEqual(changes, [], 'opening it changes nothing')
+  assert.deepEqual(early, [null], 'nothing to edit until the template is on')
+  fireEvent.change(await screen.findByLabelText('pronouns'), { target: { value: 'she/her' } })
+  assert.equal(changes[0].adjustment, 'none')
+  assert.deepEqual(changes[0].ref.modifications.map((m) => m.template_game_id).filter(Boolean), ['T:it'])
+})
+
+test('an old Elite row whose template is missing says so, not the plain numbers', async () => {
+  answers({ '/entries/hunter/full': hunter() })
+  const { container } = render(<MonsterView monster={{ ref: { game_id: 'hunter' }, adjustment: 'elite', count: 1, loadout: [] }} onChange={() => {}} />)
+  await waitFor(() => assert.match(container.textContent, /Could not load stat block: couldn’t find the elite template/))
 })
