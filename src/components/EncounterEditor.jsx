@@ -779,7 +779,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               <button type="button" onClick={() => setReleaseGaps(null)}>
                 Keep editing
               </button>
-              <button type="button" className="link" onClick={() => release(true)} disabled={releasing}>
+              <button type="button" className="link" onClick={() => release(true)} disabled={releasing || saveState === 'saving'}>
                 Release anyway
               </button>
             </div>

@@ -118,3 +118,32 @@ for (const [what, enc, button] of [
     assert.equal(calls.some((c) => /POST .*(release|push)/.test(c)), false)
   })
 }
+
+// k9do: a save still on its way could land after the release's own save and overwrite it.
+test('EncounterEditor: neither release button works while a save is on its way (k9do)', async (t) => {
+  t.mock.method(window, 'confirm', () => true)
+  const calls = []
+  const enc = { ...base, status: 'complete' }
+  stub(enc, true, calls)
+  const ok = globalThis.fetch
+  let land
+  let gate
+  globalThis.fetch = async (url, init = {}) => {
+    if (init.method === 'PUT') await gate
+    if (/\/release$/.test(String(url))) return res({ incomplete: [{ item_id: 'x', type: 'treasure', missing: ['name'] }] }, 422)
+    return ok(url, init)
+  }
+  render(<EncounterEditor campaignId="c1" encounterId="e1" onClose={() => {}} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Release to party' }))
+  const anyway = await screen.findByRole('button', { name: 'Release anyway' })
+  await waitFor(() => assert.equal(anyway.disabled, false))
+  gate = new Promise((r) => (land = r))
+  fireEvent.change(screen.getByLabelText('encounter name'), { target: { value: 'A2' } })
+  act(() => void store.encounters.flush('c1', 'e1'))
+  assert.equal(anyway.disabled, true)
+  assert.equal(screen.getByRole('button', { name: 'Release to party' }).disabled, true)
+  land()
+  await waitFor(() => assert.equal(anyway.disabled, false))
+  fireEvent.click(anyway)
+  await waitFor(() => assert.ok(calls.some((c) => c.endsWith('/release?force=true'))))
+})
