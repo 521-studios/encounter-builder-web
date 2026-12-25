@@ -53,7 +53,7 @@ export function labSession({ monster, value, rest, snapshot, adjusted = null, up
         update((row) => withFields(row, landed.fields), true).catch(() => {}) // the save's own error shows
         onUndone()
       }
-      throw Object.assign(new Error(errorMessage(e)), { status: e.status }) // the editor shows this as it is
+      throw new Error(errorMessage(e)) // the editor shows this as it is
     }
   }
 
