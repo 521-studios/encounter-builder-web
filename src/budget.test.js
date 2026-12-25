@@ -674,3 +674,11 @@ test('0gok: a hazard or haunt room has a threat, no treasure target, and never m
   assert.equal(roll(enc('d', 'combat')).anyTargetMin, true)
   assert.equal(r.totalNoXp, 3)
 })
+
+test('fnr8: No XP rows add up across chapters, but not where a resolution replaces the fight', () => {
+  const row = { id: 'n', type: 'monster', monster: { ref: { game_id: 'x' }, count: 1, no_xp: true } }
+  const a = { id: 'a', chapter_id: 'c', content: [row] }
+  const solved = { id: 's', resolutions: ['r'], content: [row, { id: 'r', type: 'resolution', resolution: { replaces_combat_xp: true } }] }
+  const r = rollupByChapter([{ id: 'c', name: 'One' }], [a, { ...a, id: 'b', chapter_id: '' }, solved], () => null, () => ({ level: 1, size: 4 }))
+  assert.equal(r.totalNoXp, 2)
+})

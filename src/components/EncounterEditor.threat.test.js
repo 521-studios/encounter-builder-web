@@ -31,7 +31,7 @@ test('3qik: a minimum threat shows in the badge and strip, with no treasure verd
   assert.equal(screen.queryByTestId('threat-why'), null)
   fireEvent.click(badge)
   assert.equal(badge.getAttribute('aria-expanded'), 'true')
-  assert.deepEqual([...screen.getByTestId('threat-why').children].map((li) => li.textContent), ['60 XP + 2 hazards of unknown complexity for 4 PCs at level 1', 'The book prints Low'])
+  assert.deepEqual([...screen.getByTestId('threat-why').children].map((li) => li.textContent), ['60 XP + 2 hazards of unknown complexity for 4 PCs at level 1', 'Pick Simple or Complex on the hazard to count its XP', 'The book prints Low'])
   assert.equal(screen.queryByTestId('treasure-flag'), null)
   assert.equal(screen.getByTestId('printed-threat').textContent, 'Book: Low') // "Low or higher" doesn't say the same
   document.documentElement.style.setProperty('--app-head-h', '107px')
@@ -63,6 +63,7 @@ test('0gok: a haunt room shows its threat and its type, but no treasure target',
   assert.match(screen.getByTestId('treasure-chip').title, /no target for haunt rooms/)
   fireEvent.click(badge)
   assert.match(screen.getByTestId('threat-why').textContent, /60 XP for 5 PCs at level 1.*Low at 4 PCs.*1 row not counted \(No XP\)/)
+  assert.equal(badge.getAttribute('aria-controls'), screen.getByTestId('threat-why').id)
   fireEvent.click(screen.getByTestId('treasure-chip'))
   assert.match(screen.getByTestId('treasure-no-target').textContent, /no target for haunt rooms/)
   assert.equal(container.querySelector('.treasure-budget .treasure-chart'), null)
@@ -76,4 +77,10 @@ test('0gok: an empty hazard room and a social room keep their plain type badge',
   cleanup(); resetStore()
   await open([creature], { room_type: 'social' })
   assert.equal(screen.getByTestId('difficulty-badge').textContent, 'Social')
+})
+
+test('0gok: a hazard room hides the book threat when it matches the computed one', async () => {
+  await open([creature], { room_type: 'hazard' })
+  assert.match(screen.getByTestId('difficulty-badge').textContent, /^Low, party level 1/)
+  assert.equal(screen.queryByTestId('printed-threat'), null)
 })

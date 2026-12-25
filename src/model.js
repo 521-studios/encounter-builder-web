@@ -71,8 +71,6 @@ export const ROOM_TYPE_LABELS = {
   knowledge: 'Knowledge',
   empty: 'Empty',
 }
-// A room shows its combat difficulty band + treasure target only when it's combat
-// (empty/unset defaults to combat, matching the API).
 // Encounter lifecycle (we5k.2.1): prepared → executing → complete → released.
 // Non-combat encounters skip executing; skipped closes out one the party never
 // ran. Rows saved before the lifecycle say draft/run; read those as

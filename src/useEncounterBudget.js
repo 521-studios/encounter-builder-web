@@ -53,7 +53,7 @@ export function useEncounterBudget(full, partyLevel, partySize) {
     // earned awards; the band above stays the fight's.
     totalXp: (combatXpReplaced(full) ? 0 : xp) + award,
     combatXpReplaced: combatXpReplaced(full),
-    roomType: encounter.room_type || 'combat', // non-combat rooms suppress the band below
+    roomType: encounter.room_type || 'combat',
     // kjiv: rows the GM left out of XP (f3vv), so the badge can say why it differs from the book.
     noXpRows: noXpRows(encounter),
     ...threatOf(xp, partySize, uncounted), // threat, threatMin, threatUnknown

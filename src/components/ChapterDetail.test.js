@@ -294,3 +294,13 @@ test('3qik: the chapter table shortens a minimum band to "Low+"', async () => {
   assert.ok(await screen.findByText('Low+'))
   assert.ok(screen.getByText('Low or higher'))
 })
+
+test('0gok: the chapter table gives a haunt room its type and threat, an empty hazard or social room its type only', async () => {
+  const content = [{ id: 'h', type: 'hazard', monster: { ref: { json: { name: 'Ice', hazard: { level: 5, complexity: 'Simple' } } }, count: 1 } }]
+  const room = (id, room_type, c) => ({ id, name: id, chapter_id: 'ch1', room_type, content: c })
+  mountChapterDetail({ encounters: [room('e1', 'haunt', content), room('e2', 'hazard', []), room('e3', 'social', content)] })
+  await screen.findByRole('tablist')
+  fireEvent.click(screen.getByRole('tab', { name: 'Summary' }))
+  await screen.findByText('Haunt · Trivial')
+  assert.deepEqual([...document.querySelectorAll('.rollup-table tbody tr')].map((r) => r.cells[1].textContent), ['Haunt · Trivial', 'Hazard', 'Social'])
+})

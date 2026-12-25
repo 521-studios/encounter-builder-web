@@ -305,3 +305,9 @@ test('3qik: the print heading says the threat is a minimum; a replaced fight lea
   rerender(sheet({ totalUnrated: 0 }))
   assert.doesNotMatch(meta(), /unknown complexity/)
 })
+
+test('0gok: a hazard room prints its type and its threat', () => {
+  const enc = { ...baseEnc, room_type: 'hazard', content: [{ id: 'h', type: 'hazard', monster: { ref: { json: { name: 'Pit', hazard: { name: 'Pit', level: 1 } } }, count: 1 } }] }
+  render(<EncounterPrintSheet enc={enc} budget={{ ...budget, roomType: 'hazard' }} effectiveParty={effectiveParty} onClose={noop} />)
+  assert.equal(screen.getByTestId('print-difficulty').textContent, 'Hazard room · Moderate, party level 1')
+})
