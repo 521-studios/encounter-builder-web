@@ -182,8 +182,10 @@ test("a weapon the engine can't equip is noted, not dropped", async () => {
   assert.match(g.notes[0], /^Couldn’t add Broken Bow: /)
 })
 
-test("a loadout item that doesn't load is skipped (its card shows the error)", async () => {
-  assert.equal(await cascadeGear(warrior(), [li('nope')], false, api()), null)
+test("a loadout item that doesn't load is noted, and the rest still goes on", async () => {
+  const g = await cascadeGear(warrior(), [li('nope'), li('longsword')], false, api())
+  assert.deepEqual(g.notes, ['Some equipment didn’t load, so it isn’t in the stat block'])
+  assert.deepEqual(weapons(g.creature), ['club', 'longsword', 'javelin'])
 })
 
 test('once seeded, a loadout row that fails to load holds the printed gear (it could be any of it)', async () => {

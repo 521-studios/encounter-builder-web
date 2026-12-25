@@ -217,7 +217,7 @@ export function cascade(creature, docs) {
   const hold = docs.seeded && docs.failed > 0
   const tagged = tag(creature, 'base')
   const plan = planGear(tagged, docs.items, docs.seeded && !hold)
-  const notes = hold ? ['Some equipment didn’t load, so the printed gear is shown as printed'] : []
+  const notes = docs.failed ? [`Some equipment didn’t load, so ${hold ? 'the printed gear is shown as printed' : 'it isn’t in the stat block'}`] : []
   notes.push(...plan.notLinked.map((name) => `${name}: not in the rules data, shown as printed`))
   const docOf = (entry) => docs.printed.get(key(baseLink(entry)['game-obj'], baseLink(entry).aonid))
   const unequips = []
