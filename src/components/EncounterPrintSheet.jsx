@@ -18,7 +18,8 @@ import {
   monsterTitle,
   objectStatLine,
 } from '../model.js'
-import { BAND_LABELS } from '../pf2eRules.js'
+import { bandLabel } from '../pf2eRules.js'
+import { hazardComplexity, xpText } from '../budget.js'
 import { creatureHeader } from '../creatureHeader.js'
 import WikiMarkdown from './WikiMarkdown.jsx'
 import TreasureBudget from './TreasureBudget.jsx'
@@ -137,7 +138,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
           <div className="print-entry" data-testid="print-hazard" key={key}>
             <h3 className="print-entry-head">
               {name}{count > 1 ? `\u00a0(${count})` : ''}
-              {level != null && <span className="print-entry-level"> — HAZARD {level}</span>}
+              {level != null && <span className="print-entry-level"> — HAZARD {level}{lineEntry(h, entryOf) && !hazardComplexity(h, entryOf) ? ', complexity unknown' : ''}</span>}
             </h3>
             <HazardView gameId={gid} json={h.ref?.json} />
           </div>
@@ -289,13 +290,13 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
           {(combat || !isCombatRoom(budget.roomType)) && (
             <>
               <span className="print-difficulty" data-testid="print-difficulty">
-                {combat ? `${BAND_LABELS[budget.threat]}, party level ${effectiveParty.level}` : roomTypeLabel(budget.roomType)}
+                {combat ? `${bandLabel(budget)}, party level ${effectiveParty.level}` : roomTypeLabel(budget.roomType)}
               </span>
               {' · '}
             </>
           )}
           Treasure {formatGp(budget.cp)}
-          {budget.totalXp > 0 ? ` · ${budget.totalXp} XP` : ''}
+          {budget.totalXp > 0 || budget.totalUnrated ? ` · ${xpText(budget.totalXp, budget.totalUnrated)}` : ''}
           {' · '}{effectiveParty.size} PCs
         </p>
       </header>

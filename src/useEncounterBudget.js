@@ -1,6 +1,6 @@
 import { useEntries } from './useEntries.js'
-import { treasureValueCp, encounterXp, hazardXp, afflictionXp, awardXp, gameIdsInEncounter } from './budget.js'
-import { encounterThreat, BASE_PARTY } from './pf2eRules.js'
+import { treasureValueCp, encounterXp, hazardXp, afflictionXp, awardXp, xpUncounted, gameIdsInEncounter } from './budget.js'
+import { threatOf, BASE_PARTY } from './pf2eRules.js'
 import { contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, activeEncounter, combatXpReplaced } from './model.js'
 
 // useEncounterBudget computes an encounter's treasure value (copper) + difficulty
@@ -17,11 +17,12 @@ export function useEncounterBudget(full, partyLevel, partySize) {
 
   const { cp, unpriced } = treasureValueCp(contentTreasure(encounter), contentCurrency(encounter), entryOf)
   const { xp: mXp, unknown: mUnknown } = encounterXp(contentMonsters(encounter), partyLevel, entryOf)
-  const { xp: hXp, unknown: hUnknown } = hazardXp(contentHazards(encounter), partyLevel, entryOf)
+  const { xp: hXp, unknown: hUnknown, unrated } = hazardXp(contentHazards(encounter), partyLevel, entryOf)
   const { xp: aXp, unknown: aUnknown } = afflictionXp(contentAfflictions(encounter), partyLevel, entryOf)
   const xp = mXp + hXp + aXp
   const unknown = [...mUnknown, ...hUnknown, ...aUnknown]
-  const threat = encounterThreat(xp, partySize)
+  // Not while entries load, or every badge would flicker through "or higher".
+  const uncounted = !loading && xpUncounted(unknown, unrated)
   // Non-combat XP awards advance the party (added to the total XP the GM tracks)
   // but never shift the combat difficulty band or treasure budget above.
   const award = awardXp(encounter)
@@ -29,7 +30,7 @@ export function useEncounterBudget(full, partyLevel, partySize) {
   // Canonical lens for comparing against a published module (whose printed band
   // assumes the 4-PC standard). TWO DISTINCT normalizations — the panel shows them
   // as separate metrics, not one figure:
-  //   canonicalThreat — the same (size-independent) raw XP classified at 4-PC
+  //   canonical — the same (size-independent) raw XP classified at 4-PC
   //     thresholds: this roster's difficulty BAND for a 4-PC party, directly
   //     comparable to a module's printed band. Roster-fixed.
   //   xpPer4 — the raw XP rescaled to a 4-PC budget ("4-PC-equivalent" award), the
@@ -39,7 +40,7 @@ export function useEncounterBudget(full, partyLevel, partySize) {
   //     never re-classified into a band.
   // The two answer different questions and their implied bands can differ; only
   // shown when the table isn't already 4 PCs.
-  const canonicalThreat = encounterThreat(xp, BASE_PARTY)
+  const canonical = threatOf(xp, BASE_PARTY, uncounted)
   const xpPer4 = partySize ? Math.round((xp * BASE_PARTY) / partySize) : xp
 
   return {
@@ -55,8 +56,10 @@ export function useEncounterBudget(full, partyLevel, partySize) {
     roomType: encounter.room_type || 'combat', // non-combat rooms suppress the band below
     // kjiv: rows the GM left out of XP (f3vv), so the badge can say why it differs from the book.
     noXpRows: [contentMonsters(encounter), contentHazards(encounter), contentAfflictions(encounter)].flat().filter((x) => x?.no_xp).length,
-    threat,
-    canonicalThreat,
+    ...threatOf(xp, partySize, uncounted), // threat, threatMin, threatUnknown
+    canonical,
+    unrated: loading ? 0 : unrated,
+    totalUnrated: loading || combatXpReplaced(full) ? 0 : unrated, // the ones missing from totalXp
     xpPer4,
     loading,
     unpricedCount: unpriced.length,

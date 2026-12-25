@@ -108,3 +108,25 @@ test('HazardLine: clearing the count keeps the last one until a number is typed'
   fireEvent.change(box, { target: { value: '0' } })
   assert.equal(changes.length, 1)
 })
+
+test('3qik: a hazard with no complexity asks for one; a saved pick can be cleared', () => {
+  const edits = []
+  const bare = { name: 'Collapsing Ice', hazard: { level: 1 } }
+  const line = (hazard, e, props) => <HazardLine hazard={{ ref: { game_id: 'h' }, count: 1, ...hazard }} entryOf={() => e} onChange={(h) => edits.push(h)} onRemove={noop} {...props} />
+  const { rerender } = render(line({}, bare))
+  const select = () => screen.queryByLabelText('hazard complexity')
+  assert.equal(select().value, '')
+  fireEvent.change(select(), { target: { value: 'simple' } })
+  assert.equal(edits.at(-1).complexity, 'simple')
+
+  rerender(line({ complexity: 'simple' }, entry)) // the data has since gained Complex
+  fireEvent.change(select(), { target: { value: '' } })
+  assert.equal(edits.at(-1).complexity, undefined)
+
+  rerender(line({}, entry))
+  assert.equal(select(), null) // the data says: nothing to ask
+  rerender(line({}, null))
+  assert.equal(select(), null) // still loading
+  rerender(line({ ref: { json: { name: 'Mine', hazard: { level: 1 } } } }, null))
+  assert.equal(select(), null) // a custom block has its own field
+})

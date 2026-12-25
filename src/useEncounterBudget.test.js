@@ -1,7 +1,8 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { renderHook, cleanup } from '@testing-library/react'
+import { renderHook, cleanup, waitFor } from '@testing-library/react'
 import { useEncounterBudget } from './useEncounterBudget.js'
+import { pfsrd2 } from './api/pfsrd2.js'
 
 afterEach(() => cleanup())
 
@@ -62,4 +63,24 @@ test('kjiv: noXpRows counts monster, hazard and affliction rows left out of XP',
   const { result } = renderHook(() => useEncounterBudget(enc, 5, 4))
   assert.equal(result.current.noXpRows, 3)
   assert.equal(result.current.unknownCount, 1) // the No XP rows aren't unknown either
+})
+
+test('3qik: the threat is a minimum only once the entries have loaded', async () => {
+  const real = pfsrd2.entryFull
+  pfsrd2.entryFull = async () => ({ hazard: { level: 5 } })
+  try {
+    const content = [
+      { id: 'm', type: 'monster', monster: { ref: { json: { stat_block: { creature_type: { level: 6 } } } }, count: 1 } },
+      { id: 'h', type: 'hazard', monster: { ref: { game_id: 'bare' }, count: 2 } },
+    ]
+    const solved = { content: [...content, { id: 'r', type: 'resolution', resolution: { replaces_combat_xp: true } }], resolutions: ['r'] }
+    const { result, rerender } = renderHook(({ enc }) => useEncounterBudget(enc, 5, 4), { initialProps: { enc: { content } } })
+    const seen = () => [result.current.threat, result.current.threatMin, result.current.unrated, result.current.totalUnrated]
+    assert.deepEqual(seen(), ['low', false, 0, 0]) // loading
+    await waitFor(() => assert.deepEqual(seen(), ['low', true, 2, 2]))
+    rerender({ enc: solved })
+    assert.deepEqual(seen(), ['low', true, 2, 0])
+  } finally {
+    pfsrd2.entryFull = real
+  }
 })

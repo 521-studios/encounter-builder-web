@@ -35,8 +35,9 @@ import { resolveParty } from '../party.js'
 import { usePartyTreasure, useCombatPush, receipt } from '../partyTreasure.js'
 import { config } from '../config.js'
 import { naturalSort } from '../sort.js'
-import { BAND_LABELS, BASE_PARTY, treasureBudget } from '../pf2eRules.js'
-import { treasureStanding } from '../budget.js'
+import { BAND_LABELS, BASE_PARTY, treasureBudget, bandLabel, bandClass } from '../pf2eRules.js'
+import { treasureStanding, xpText } from '../budget.js'
+import ThreatShort from './ThreatShort.jsx'
 import { formatGp } from '@521studios/pfsrd2-display'
 import { useEncounterBudget } from '../useEncounterBudget.js'
 import { VariantsEditor, VariantPicker } from './Variants.jsx'
@@ -189,7 +190,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // The header treasure chip shows the encounter's ACTUAL loot value with a low/on/high
   // flag against the difficulty's budget target (null target = Trivial / non-combat, so
   // no flag). The value is a "floor" while items are still loading/unpriced.
-  const treasureTargetGp = isCombatRoom(budget.roomType)
+  const treasureTargetGp = isCombatRoom(budget.roomType) && !budget.threatMin && !budget.threatUnknown
     ? treasureBudget(effectiveParty.level, budget.threat, effectiveParty.size)
     : null
   const treasureIncomplete = budget.loading || budget.failedCount > 0 || budget.unpricedCount > 0 || budget.unknownCount > 0
@@ -517,7 +518,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
         >
           <span className="editor-strip-name">{enc.name || 'Untitled encounter'}</span>
           {isCombatRoom(budget.roomType) && hasChallenges && (
-            <span className={`difficulty-badge difficulty-badge--${budget.threat}`}>{BAND_LABELS[budget.threat]}</span>
+            <span className={bandClass(budget)}><ThreatShort band={budget} /></span>
           )}
           <span className="sr-only">: back to the encounter header</span>
         </button>
@@ -549,17 +550,18 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           )}
           {isCombatRoom(budget.roomType) && hasChallenges ? (
             <span
-              className={`difficulty-badge difficulty-badge--${budget.threat}`}
+              className={bandClass(budget)}
               data-testid="difficulty-badge"
               title={
-                `${BAND_LABELS[budget.threat]} encounter for a level-${effectiveParty.level} party (from monster XP)` +
+                (budget.threatUnknown ? 'Threat unknown' : `${bandLabel(budget)}: encounter threat for a level-${effectiveParty.level} party (from monster XP)`) +
+                (budget.unrated ? ` · ${xpText(budget.xp, budget.unrated)}` : '') +
                 (effectiveParty.size !== BASE_PARTY
-                  ? ` · ${BAND_LABELS[budget.canonicalThreat]} at ${BASE_PARTY} PCs (book standard)`
+                  ? ` · ${bandLabel(budget.canonical)} at ${BASE_PARTY} PCs (book standard)`
                   : '') +
                 (budget.noXpRows ? ` · ${budget.noXpRows} ${budget.noXpRows === 1 ? 'row' : 'rows'} not counted (No XP)` : '')
               }
             >
-              {BAND_LABELS[budget.threat]}, party level {effectiveParty.level}
+              {bandLabel(budget)}, party level {effectiveParty.level}
             </span>
           ) : isCombatRoom(budget.roomType) ? null /* egmm: nothing to fight, no badge */ : (
             <span
@@ -572,7 +574,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           )}
           {/* gql1.3: the book's threat, beside EB's band when they differ, or alone
               where EB computes none (social, chase). Never fed into XP. */}
-          {enc.printed_threat && enc.printed_threat !== (isCombatRoom(budget.roomType) && hasChallenges ? budget.threat : null) && (
+          {enc.printed_threat && enc.printed_threat !== (combat && !budget.threatMin && !budget.threatUnknown ? budget.threat : null) && (
             <span className={`difficulty-badge difficulty-badge--${enc.printed_threat}`} data-testid="printed-threat" title="The threat the book prints for this encounter">
               Book: {BAND_LABELS[enc.printed_threat]}
             </span>

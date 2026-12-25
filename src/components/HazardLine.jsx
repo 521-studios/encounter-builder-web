@@ -7,6 +7,7 @@ import HazardView from './HazardView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
 import { citation } from '../creatureHeader.js'
+import { hazardComplexity } from '../budget.js'
 
 // One hazard row — the encounter's SEPARATE "add hazard" slot (not the monster
 // search). Before a hazard is chosen, a pfsrd2 search over hazards + weather hazards
@@ -70,6 +71,19 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
           <EntryPending gameId={gameId} what={hazard.nickname?.trim() || 'hazard'} failed={failed} onRetry={onRetry} />
         ) : (
           citation(entry.sources) && <div className="monster-header-source">{citation(entry.sources)}</div>
+        )
+      }
+      controls={
+        // 3qik: asked only when the data doesn't say; a saved pick stays clearable once it does.
+        entry != null && !custom && (hazard.complexity || !hazardComplexity(hazard, entryOf)) && (
+          <label className="monster-count">
+            complexity
+            <select aria-label="hazard complexity" value={hazard.complexity || ''} onChange={(e) => set({ complexity: e.target.value || undefined })}>
+              <option value="">Unknown</option>
+              <option value="simple">Simple</option>
+              <option value="complex">Complex</option>
+            </select>
+          </label>
         )
       }
       startOpen={custom && customBlockEmpty(hazard.ref.json, 'hazard')}

@@ -56,3 +56,12 @@ test('TreasureRollup shows the empty label, and the load-error alert over it', (
   assert.ok(screen.getByTestId('rollup-load-error'))
   assert.equal(screen.queryByTestId('rollup-empty'), null) // load error wins over the empty label
 })
+
+test('3qik: a minimum target gets no over/under once loaded, and the XP names what it leaves out', () => {
+  const rollup = { ...base, totalCp: 5000, totalTargetCp: 3500, totalXp: 132, totalUnrated: 3, anyTargetMin: true, rows: [{ id: 'e1', name: 'A', secondary: 'x', cp: 5000, targetCp: 3500 }] }
+  const { rerender } = render(<TreasureRollup rollup={rollup} title="T" secondaryOf={secondaryOf} />)
+  assert.equal(screen.queryByTestId('rollup-delta'), null)
+  assert.equal(screen.getByTestId('rollup-xp').textContent, '132 XP + 3 hazards of unknown complexity')
+  rerender(<TreasureRollup rollup={{ ...rollup, loading: true }} title="T" secondaryOf={secondaryOf} />)
+  assert.ok(screen.getByTestId('rollup-delta')) // as before while entries load, so it doesn't flicker
+})

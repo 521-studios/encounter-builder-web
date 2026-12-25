@@ -17,7 +17,7 @@ const budget = {
   totalXp: 80,
   roomType: 'combat',
   threat: 'moderate',
-  canonicalThreat: 'moderate',
+  canonical: { threat: 'moderate' },
   xpPer4: 80,
   loading: false,
   unpricedCount: 0,
@@ -281,9 +281,9 @@ test('gql1.7: custom hazards and afflictions print from their ref.json, without 
     }
     render(<EncounterPrintSheet enc={enc} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
     const hz = screen.getAllByTestId('print-hazard')
-    assert.equal(hz[0].querySelector('h3').textContent, 'Rigged Floor\u00a0(2) — HAZARD 3')
+    assert.equal(hz[0].querySelector('h3').textContent, 'Rigged Floor\u00a0(2) — HAZARD 3, complexity unknown')
     assert.match(hz[0].textContent, /Loose boards\./)
-    assert.equal(hz[1].querySelector('h3').textContent, 'Custom hazard — HAZARD 1')
+    assert.equal(hz[1].querySelector('h3').textContent, 'Custom hazard — HAZARD 1, complexity unknown')
     const af = screen.getAllByTestId('print-affliction')
     assert.equal(af[0].querySelector('h3').textContent, 'Bog Rot — Disease 2')
     assert.match(af[0].textContent, /sickened 1/)
@@ -292,4 +292,16 @@ test('gql1.7: custom hazards and afflictions print from their ref.json, without 
   } finally {
     pfsrd2.entryFull = real
   }
+})
+
+test('3qik: the print heading says the threat is a minimum; a replaced fight leaves no hazards out', () => {
+  const enc = { ...baseEnc, content: [{ id: 'h', type: 'hazard', monster: { ref: { json: { name: 'Ice', hazard: { level: 0 } } }, count: 1, complexity: 'simple' } }] }
+  const sheet = (over) => <EncounterPrintSheet enc={enc} budget={{ ...budget, xp: 60, totalXp: 60, threat: 'low', threatMin: true, unrated: 2, totalUnrated: 2, ...over }} effectiveParty={effectiveParty} onClose={noop} />
+  const { rerender } = render(sheet())
+  assert.equal(screen.getByTestId('print-difficulty').textContent, 'Low or higher, party level 1')
+  const meta = () => document.querySelector('.print-meta').textContent
+  assert.match(meta(), /60 XP \+ 2 hazards of unknown complexity/)
+  assert.equal(screen.getByTestId('print-hazard').querySelector('h3').textContent, 'Ice — HAZARD 0') // picked: no suffix
+  rerender(sheet({ totalUnrated: 0 }))
+  assert.doesNotMatch(meta(), /unknown complexity/)
 })
