@@ -1,12 +1,20 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { bookItemLine, parseItemName, resolveRunes, searchBookItems } from './itemQuery.js'
-import { treasureLineInput } from './model.js'
+import { monsterInput, treasureLineInput } from './model.js'
+import LoadoutView from './components/LoadoutView.jsx'
+import TreasureLine from './components/TreasureLine.jsx'
 import ItemComposeView from './components/ItemComposeView.jsx'
 
-afterEach(() => cleanup())
+const realFetch = globalThis.fetch
+const realWarn = console.warn
+afterEach(() => {
+  cleanup()
+  globalThis.fetch = realFetch
+  console.warn = realWarn
+})
 
 const grades = (...gs) => gs.map(([level, price_cp]) => ({ level, price_cp }))
 const ELIGIBLE = {
@@ -100,26 +108,80 @@ test('search: a scroll of a spell, at the spell’s rank and in its edition; no 
   assert.deepEqual(rows.map((r) => [r.name, r.level, r.price, r.compose.base]), [['Scroll of Quench', 3, '12 gp', 'scroll-l']])
 })
 
-test('search: catalog rows still show when composing fails, and come first', async () => {
+test('search: a failed lookup is logged and costs only its own rows; catalog rows come first', async () => {
+  const warned = []
+  console.warn = (...a) => warned.push(a)
   const wand = { game_id: 'w', name: 'Wand of Quenching' }
   const api = fakeApi({ items: { 'wand of quench': [wand] } })
   api.suggestSpells = async () => { throw new Error('down') }
   assert.deepEqual(await searchBookItems('wand of quench', {}, api), [wand])
+  assert.equal(warned.length, 1)
+
+  const eligible = async (path) => {
+    if (path.includes('/pick/')) throw new Error('500')
+    return ELIGIBLE
+  }
+  const light = { game_id: 'light', name: 'Light Pick', type: 'weapons', edition: 'remastered', price_cp: 40 }
+  const rows = await searchBookItems('+1 ghost touch pick', {}, fakeApi({ items: { pick: [PICK, light] }, eligible }))
+  assert.deepEqual(rows.map((r) => [r.name, r.edition]), [['+1 Ghost Touch Pick', 'legacy'], ['+1 Ghost Touch Light Pick', 'remastered']])
+  assert.equal(warned.length, 2)
+})
+
+test('search: property runes are checked per item, plain ones per kind; at most five bases', async () => {
+  const bases = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ game_id: id, name: `Pick ${id}`, type: 'weapons', edition: 'remastered', price_cp: 1 }))
+  const paths = []
+  const eligible = (path) => {
+    paths.push(path)
+    return path.includes('/a/') ? { runes: { ...ELIGIBLE.runes, property: [] } } : ELIGIBLE
+  }
+  const api = fakeApi({ items: { pick: bases }, eligible })
+  assert.deepEqual((await searchBookItems('+1 ghost touch pick', {}, api)).map((r) => r.game_id), ['b', 'c', 'd', 'e'])
+  assert.equal(paths.length, 5)
+  paths.length = 0
+  assert.equal((await searchBookItems('+1 pick', {}, api)).length, 5)
+  assert.equal(paths.length, 1)
+})
+
+test('search: levelMax, unpriced parts, and the greater tier in the name', async () => {
+  const api = fakeApi({ items: { pick: [PICK], club: [{ game_id: 'club', name: 'Club', type: 'weapons', edition: 'remastered' }] } })
+  assert.equal((await searchBookItems('+1 striking pick', { levelMax: '3' }, api)).length, 0)
+  assert.equal((await searchBookItems('+1 striking pick', { levelMax: '4' }, api)).length, 1)
+  const [club] = await searchBookItems('+1 club', {}, api)
+  assert.deepEqual([club.name, club.price, club.price_cp], ['+1 Club', undefined, undefined])
+  assert.equal((await searchBookItems('+2 greater striking pick', {}, api))[0].name, '+2 Greater Striking Pick')
+})
+
+test('search: no focus spells, rituals or ranks the scroll has no version for', async () => {
+  const spells = [
+    { game_id: 'f', name: 'F', level: 1, edition: 'remastered', traits: ['Focus'] },
+    { game_id: 'r', name: 'R', level: 1, edition: 'remastered', traits: ['Ritual'] },
+    { game_id: 'nine', name: 'Nine', level: 9, edition: 'remastered' },
+    { game_id: 'ok', name: 'Ok', level: 1, edition: 'remastered' },
+  ]
+  const rows = await searchBookItems('scroll of xx', {}, fakeApi({ items: { 'magic scroll': [SCROLL] }, spells }))
+  assert.deepEqual(rows.map((r) => r.name), ['Scroll of Ok'])
+})
+
+test('resolveRunes: the longest matching property name wins', () => {
+  const property = [{ game_id: 'short', name: 'Ghost', grades: grades([1, 1]) }, ...ELIGIBLE.runes.property]
+  assert.deepEqual(resolveRunes({ runes: { ...ELIGIBLE.runes, property } }, { property: 'ghost touch' }).map((r) => r.game_id), ['gt'])
 })
 
 test('a picked row’s line names the base item; _compose is never sent', () => {
   const line = bookItemLine({ game_id: 'quench', compose: { base: 'scroll', name: 'Scroll of Quench' } })
   assert.equal(line.ref.game_id, 'scroll')
-  assert.equal('_compose' in treasureLineInput({ ...line, qty: 1 }), false)
+  // Until the spell is on, the row saves as unfilled, and a gear line not at all.
+  assert.deepEqual(treasureLineInput({ ...line, qty: 1 }), { ref: { game_id: '' }, variant: '', qty: 1 })
+  assert.equal(monsterInput({ ref: { game_id: 'm' }, loadout: [{ ...line, qty: 1 }] }).loadout, undefined)
   assert.deepEqual(bookItemLine({ game_id: 'p', matched_variant: 'Minor' }), { ref: { game_id: 'p' }, variant: 'Minor', _compose: undefined })
 })
 
 // The view applies what the picked name asked for.
-function mountLine(compose, { base, apply }) {
+function mountLine(compose, { base, apply, eligible = async () => ELIGIBLE, entryFull = async () => base, disabled = false }) {
   const seen = { posts: [], lines: [] }
   const deps = {
-    api: { entryFull: async () => base, templatesGet: async () => ELIGIBLE, applyItemPost: null },
-    fetchEligible: async () => ELIGIBLE,
+    api: { entryFull, templatesGet: async () => ELIGIBLE, applyItemPost: null },
+    fetchEligible: eligible,
     applyItemEffect: async (a) => (seen.posts.push([a.effectGameId, a.grade]), apply(a)),
     SlotPicker: () => null,
     // Like the library's card: a chosen version's name heads it.
@@ -127,9 +189,10 @@ function mountLine(compose, { base, apply }) {
   }
   // As in the editor, a change comes back as the new line.
   const onChange = (t) => (seen.lines.push(t), rerender(el(t)))
-  const el = (treasure) => createElement(ItemComposeView, { treasure, deps, onChange })
+  const el = (treasure) => createElement(ItemComposeView, { treasure, deps, onChange, disabled })
   const line = { ref: { game_id: 'b' }, qty: 1, variant: '', _compose: compose }
-  const { rerender } = render(el(line))
+  const { rerender, unmount } = render(el(line))
+  Object.assign(seen, { unmount, setLine: (t) => rerender(el(t)) })
   rerender(el({ ...line, qty: 3 })) // a qty typed while the runes are being added
   return seen
 }
@@ -163,7 +226,93 @@ test('ItemComposeView: a refused rune is said, the ones before it stay, under th
       return { item: WEAPON, patches: [] }
     },
   })
-  assert.equal((await screen.findByTestId('apply-error')).textContent, 'Not allowed: not eligible')
+  assert.equal((await screen.findByTestId('apply-error')).textContent, "Couldn't make +1 Striking Pick. Not allowed: not eligible")
   const [line] = seen.lines
   assert.deepEqual([line.ref.modifications.length, line.ref.json.name, line._compose], [1, 'Pick', undefined])
+})
+
+test('ItemComposeView: runes that do not fit are said; a base that cannot load stops waiting', async () => {
+  const none = mountLine(RUNED, { base: WEAPON, eligible: async () => ({ runes: {} }) })
+  assert.equal((await screen.findByTestId('apply-error')).textContent, "Couldn't make +1 Striking Pick. These runes don't fit this item.")
+  assert.deepEqual([none.posts, none.lines[0].ref, none.lines[0]._compose], [[], { game_id: 'b' }, undefined])
+  cleanup()
+  const lost = mountLine(RUNED, { entryFull: async () => { throw new Error('gone') } })
+  await screen.findByText(/Could not load item/)
+  assert.deepEqual([lost.lines.length, lost.lines[0].ref, lost.lines[0]._compose], [1, { game_id: 'b' }, undefined])
+})
+
+test('ItemComposeView: says it is adding, with Customize hidden; unmounting part-way writes nothing', async () => {
+  let go
+  const gate = new Promise((r) => (go = r))
+  const apply = async () => (await gate, { item: SCROLL_FULL, patches: [] })
+  const seen = mountLine(RUNED, { base: SCROLL_FULL, apply })
+  assert.equal((await screen.findByText(/Adding/)).textContent, 'Adding +1 Striking Pick…')
+  assert.equal(screen.queryByTestId('customize-item'), null)
+  assert.equal(document.querySelector('.variant-hint'), null)
+  await waitFor(() => assert.equal(seen.posts.length, 1))
+  seen.unmount()
+  go()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual([seen.posts.length, seen.lines], [1, []]) // the second rune is never asked for
+})
+
+test('ItemComposeView: another base picked part-way is not left busy or overwritten', async () => {
+  const seen = mountLine(RUNED, { base: WEAPON, apply: () => new Promise(() => {}) })
+  await waitFor(() => assert.equal(seen.posts.length, 1))
+  seen.setLine({ ref: { game_id: 'other' }, qty: 1, variant: '' })
+  await screen.findByTestId('customize-item')
+  assert.equal(screen.queryByText(/Adding/), null)
+  assert.deepEqual(seen.lines, [])
+})
+
+test('ItemComposeView: a read-only line is never composed', async () => {
+  const seen = mountLine(RUNED, { base: WEAPON, disabled: true })
+  await screen.findByTestId('card')
+  await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual([seen.posts, seen.lines], [[], []])
+})
+
+test('Customize: a version and qty changed while a rune is applied are kept, and price the item', async () => {
+  const base = { name: 'Staff', stat_block: { variants: [{ name: 'A', price: { value: 10, currency: 'gp' } }, { name: 'B', price: { value: 500, currency: 'gp' } }] } }
+  let go
+  const gate = new Promise((r) => (go = r))
+  const lines = []
+  const deps = {
+    api: { entryFull: async () => base },
+    fetchEligible: async () => ELIGIBLE,
+    applyItemEffect: async () => (await gate, { item: base, patches: [] }),
+    SlotPicker: ({ onApply }) => createElement('button', { onClick: () => onApply({ game_id: 'gt', name: 'Ghost Touch' }, { grade: 4 }) }, 'apply'),
+    Card: () => createElement('div', { 'data-testid': 'card' }),
+  }
+  const el = (treasure) => createElement(ItemComposeView, { treasure, deps, onChange: (t) => lines.push(t) })
+  const line = { ref: { game_id: 'b' }, qty: 1, variant: 'A' }
+  const { rerender } = render(el(line))
+  fireEvent.click(await screen.findByTestId('customize-item'))
+  fireEvent.click(await screen.findByText('apply'))
+  rerender(el({ ...line, qty: 2, variant: 'B' }))
+  go()
+  await waitFor(() => assert.equal(lines.length, 1))
+  assert.deepEqual([lines[0].qty, lines[0].variant, lines[0].ref.price_cp], [2, 'B', 57500])
+})
+
+// The real pickers, over a fake API.
+async function pickRow(element) {
+  globalThis.fetch = async (url) => {
+    const u = new URL(String(url), 'http://x')
+    const body = u.pathname.endsWith('/eligible') ? ELIGIBLE : u.searchParams.get('q') === 'pick' ? [PICK] : []
+    return { ok: true, status: 200, text: async () => JSON.stringify(body) }
+  }
+  render(element)
+  fireEvent.change(screen.getByTestId('item-search'), { target: { value: '+1 striking pick' } })
+  fireEvent.click(await screen.findByTestId('item-search-result', {}, { timeout: 2000 }))
+}
+test('the treasure and equipment pickers offer the composed row and pass it on', async () => {
+  let line
+  const empty = { ref: { game_id: '' }, qty: 2, variant: '' }
+  await pickRow(createElement(TreasureLine, { treasure: empty, creatures: [], onChange: (t) => (line = t), onRemove: () => {} }))
+  assert.deepEqual([line.ref.game_id, line.qty, line._compose.name], ['pick', 2, '+1 Striking Pick'])
+  cleanup()
+  let loadout
+  await pickRow(createElement(LoadoutView, { loadout: [{ ...empty, _key: 'k' }], onChange: (l) => (loadout = l) }))
+  assert.deepEqual([loadout[0].ref.game_id, loadout[0].qty, loadout[0]._compose.name], ['pick', 2, '+1 Striking Pick'])
 })

@@ -357,6 +357,8 @@ export function treasureLineInput(line) {
     [value_tiers.crit_success, value_tiers.success, value_tiers.failure, value_tiers.crit_failure].some(
       (n) => typeof n === 'number',
     )
+  // Its runes or spell aren't on yet (n5qd): save the row as unfilled, never as the plain base item.
+  if (_compose) Object.assign(rest, { ref: { game_id: '' }, variant: '' })
   return hasTier ? { ...rest, value_tiers } : rest
 }
 
@@ -910,7 +912,7 @@ export function loadoutItemInput(item) {
 // their _keys). Loadout is omitted when empty so the wire stays minimal.
 export function monsterInput(m) {
   const { _key, loadout, ...rest } = m
-  const lo = (loadout || []).filter(hasRef).map(loadoutItemInput)
+  const lo = (loadout || []).filter((x) => hasRef(x) && !x._compose).map(loadoutItemInput)
   return lo.length ? { ...rest, loadout: lo } : rest
 }
 

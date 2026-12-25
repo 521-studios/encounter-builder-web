@@ -11,7 +11,7 @@ import {
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
 import { buildItemRef, materialPriceCp } from '../itemRef.js'
-import { rankVariant, resolveRunes } from '../itemQuery.js'
+import { applyNamed, rankPriceCp, rankVariant } from '../itemQuery.js'
 import { variantIndex } from '../variants.js'
 
 // Injectable dependencies — the async client/library calls and the two library
@@ -114,7 +114,10 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         // eagerly fetching eligibility for each) would be cluttered and slow.
         if (treasure._compose && !disabled) await composeNamed(b, treasure._compose, () => alive)
       } catch (e) {
-        if (alive) setError(errorMessage(e))
+        if (!alive) return
+        setError(errorMessage(e))
+        // Still a picked item: stop waiting to compose, so the line saves.
+        if (treasure._compose) latest.current.onChange({ ...latest.current.treasure, _compose: undefined })
       }
     })()
     return () => {
@@ -146,18 +149,6 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     return g && typeof g.price_cp === 'number' ? g.price_cp : null
   }
 
-  // The copper price of a spell placed in a scroll/wand holder: the holder entry
-  // carries a price variant per spell rank (Magic Scroll → {spell_rank:3, price:"30 gp"}),
-  // so the composed item's price IS that rank's variant price (non-additive — the
-  // generic holder has no standalone price). null for a holder with no matching rank
-  // variant (out of range), which leaves the line unpriced rather than mis-valuing it.
-  // Staves don't come here (componentPricing). (qeai)
-  function holderRankPriceCp(rank, item = base) {
-    if (rank == null) return null
-    const v = rankVariant(item, rank)
-    return v ? itemPriceCp(item, v.name) : null
-  }
-
   // How an applied component prices into the treasure total ({price_cp, price_mode}):
   // a graded precious material (materialPriceCp) adds to the base price, or replaces
   // it when the GM ticks the picker's replace box (`price: 'replace'`; Devon, 7r9w); a rune adds
@@ -170,64 +161,35 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     }
     if (spellRank == null) return { price_cp: gradePriceCp(effectGameId, grade), price_mode: 'add' }
     if (eligibility?.spells?.holder === 'staff') return { price_cp: 0, price_mode: 'add' }
-    return { price_cp: holderRankPriceCp(spellRank), price_mode: 'set' }
+    return { price_cp: rankPriceCp(base, spellRank), price_mode: 'set' }
   }
 
   // The base item's price in copper, summed with the applied runes' prices to give the
   // composed total that buildItemRef stores for the treasure budget. Honors the selected
   // variant like the non-derived budget path (budget.js itemPriceCp(entry, line.variant)).
-  const basePriceCp = base ? itemPriceCp(base, treasure.variant || undefined) : null
-
   function persist(nextStack, nextName) {
     const { treasure: line, onChange: change } = latest.current
+    const basePriceCp = base ? itemPriceCp(base, line.variant || undefined) : null
     change({ ...line, ref: buildItemRef(baseGameId, nextStack, nextName, basePriceCp) })
   }
 
-  // n5qd: a line picked by its book name ("+1 striking pick", "scroll of mending"): put
-  // the runes or spell on the base item just loaded (b), and save once. If one is refused,
-  // the ones before it stay and the item keeps its own name.
+  // n5qd: a line picked by its book name ("+1 striking pick", "scroll of mending") gets
+  // its runes or spell on the base item just loaded (b), then is saved once.
   async function composeNamed(b, want, isAlive) {
     setBusy(true)
-    const next = []
-    let refusal = null
-    try {
-      let effects
-      if (want.spell) {
-        effects = [{ ...want.spell, price_cp: holderRankPriceCp(want.spell.rank, b), price_mode: 'set' }]
-      } else {
-        effects = resolveRunes(await fetchEligible({ get: api.templatesGet, itemGameId: baseGameId }), want.runes)
-        if (!effects) throw new Error(`These runes don't fit this item: ${want.name}`)
-      }
-      for (const e of effects) {
-        if (!isAlive()) return
-        const res = await applyItemEffect({
-          post: api.applyItemPost,
-          itemGameId: baseGameId,
-          item: next.length ? next[next.length - 1].item : b,
-          effectGameId: e.game_id,
-          grade: e.grade,
-        })
-        next.push({
-          effect: { game_id: e.game_id, name: e.name },
-          applied: res.applied || e.name,
-          grade: e.grade ?? null,
-          form: null,
-          price_cp: e.price_cp,
-          price_mode: e.price_mode || 'add',
-          item: res.item,
-          patches: res.patches,
-        })
-      }
-    } catch (e) {
-      refusal = applyMessage(e)
-    }
+    const { stack: next, error: failure } = await applyNamed(b, want, {
+      eligible: () => fetchEligible({ get: api.templatesGet, itemGameId: baseGameId }),
+      apply: (item, e) =>
+        applyItemEffect({ post: api.applyItemPost, itemGameId: baseGameId, item, effectGameId: e.game_id, grade: e.grade }),
+      isAlive,
+    })
     if (!isAlive()) return
     const { treasure: line, onChange: change } = latest.current
-    const nextName = refusal ? '' : want.name
+    const nextName = failure ? '' : want.name // a part-made item keeps its own name
     const variant = (want.spell && rankVariant(b, want.spell.rank)?.name) || line.variant
     setStack(next)
     setName(nextName)
-    setApplyError(refusal)
+    setApplyError(failure && `Couldn't make ${want.name}. ${applyMessage(failure)}`)
     setBusy(false)
     change({
       ...line,

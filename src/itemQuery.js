@@ -57,9 +57,13 @@ export function resolveRunes(eligibility, { potency, fundamental, property = '' 
   return out.every(Boolean) ? out : null
 }
 
-// Each side of a legacy/remastered pair composed by `make` (null drops that side).
-async function bothEditions(row, make) {
+const lookupFailed = (e) => (console.warn('Book-name item search: a lookup failed', e), null)
+
+// Each side of a legacy/remastered pair composed by `make` (null, or a failed lookup,
+// drops that side).
+async function bothEditions(row, makeRow) {
   const { alternate, ...main } = row
+  const make = (r) => makeRow(r).catch(lookupFailed)
   const [a, b] = await Promise.all([make(main), alternate ? make(alternate) : null])
   if (a) return b ? { ...a, alternate: b } : a
   return b
@@ -122,7 +126,7 @@ async function heldSpellRows({ holder, rest }, filters, api) {
     if (!rank) return null
     const base = sides.find((h) => h.edition === s.edition) || main
     const name = `${title(holder)} of ${s.name}`
-    const cp = itemPriceCp(item, rank.name)
+    const cp = rankPriceCp(item, s.level)
     return {
       game_id: s.game_id, // the row's identity in the list; compose.base is the item picked
       name,
@@ -138,6 +142,40 @@ async function heldSpellRows({ holder, rest }, filters, api) {
 
 // The scroll's or wand's variant for a spell rank.
 export const rankVariant = (item, rank) => (item?.stat_block?.variants || []).find((v) => v.spell_rank === rank)
+export function rankPriceCp(item, rank) {
+  const v = rank == null ? null : rankVariant(item, rank)
+  return v ? itemPriceCp(item, v.name) : null
+}
+
+// applyNamed puts a row's `compose` runes or spell on its base item, one at a time, and
+// returns ItemComposeView's stack. On a refusal, `error` is set and `stack` holds what
+// went on before it. eligible() and apply(item, effect) are the API calls.
+export async function applyNamed(base, want, { eligible, apply, isAlive }) {
+  const stack = []
+  try {
+    const effects = want.spell
+      ? [{ ...want.spell, price_cp: rankPriceCp(base, want.spell.rank), price_mode: 'set' }]
+      : resolveRunes(await eligible(), want.runes)
+    if (!effects) throw new Error("These runes don't fit this item.")
+    for (const e of effects) {
+      if (!isAlive()) break
+      const res = await apply(stack.length ? stack[stack.length - 1].item : base, e)
+      stack.push({
+        effect: { game_id: e.game_id, name: e.name },
+        applied: res.applied || e.name,
+        grade: e.grade ?? null,
+        form: null,
+        price_cp: e.price_cp,
+        price_mode: e.price_mode || 'add',
+        item: res.item,
+        patches: res.patches,
+      })
+    }
+  } catch (error) {
+    return { stack, error }
+  }
+  return { stack, error: null }
+}
 
 export async function searchBookItems(q, filters = {}, api = pfsrd2) {
   const parsed = parseItemName(q)
@@ -148,9 +186,9 @@ export async function searchBookItems(q, filters = {}, api = pfsrd2) {
   const [plain, composed] = await Promise.all([
     api.suggestItems(q, filters),
     // The plain rows still show if composing fails.
-    (parsed.holder ? heldSpellRows : runedRows)(parsed, others, api).catch(() => []),
+    (parsed.holder ? heldSpellRows : runedRows)(parsed, others, api).catch(lookupFailed),
   ])
-  return [...(plain || []), ...composed.filter((r) => r && inRange(r))]
+  return [...(plain || []), ...(composed || []).filter((r) => r && inRange(r))]
 }
 
 // The line fields for a picked search row. `_compose` is client-only: ItemComposeView
