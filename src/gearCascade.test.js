@@ -156,6 +156,19 @@ test("not stat-block gear (a potion) is skipped silently; a printed entry with n
   assert.deepEqual(g.creature.stat_block.gear.map((x) => x.name), ['club', 'tattered cloak'])
 })
 
+test("nxpz: a printed item whose lookup fails didn't load; one with no entry isn't in the rules data", async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const gear = [link('club', 2, 'Weapons'), link('spiked gauntlet', 999, 'Weapons')]
+  const notes = async (extra) => (await cascadeGear(warrior(gear), [li('club')], true, api(extra))).notes
+  const down = async () => {
+    throw Object.assign(new Error('try again later'), { status: 503 })
+  }
+  assert.deepEqual(await notes({ entryByAonid: down }), ['spiked gauntlet: didn’t load, shown as printed'])
+  assert.deepEqual(await notes({ entryByAonid: async () => ({ matches: [] }) }), ['spiked gauntlet: not in the rules data, shown as printed'])
+  const found = async () => ({ entry: { game_id: 'gauntlet', edition: 'legacy' } })
+  assert.deepEqual(await notes({ entryByAonid: found, entryFull: async (id) => (id === 'gauntlet' ? down() : docs[id]) }), ['spiked gauntlet: didn’t load, shown as printed'])
+})
+
 test('a printed item the data API cannot resolve is noted and left as printed', async () => {
   const gear = [link('club', 2, 'Weapons'), link('spiked gauntlet', 999, 'Weapons')]
   const g = await cascadeGear(warrior(gear), [li('club')], true, api())

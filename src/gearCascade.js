@@ -176,20 +176,23 @@ export function remapPath(path, before, after) {
 }
 
 // A printed entry's catalog doc, by its base link; prefers the creature's edition
-// when the data API returns several. null when it resolves to nothing.
+// when the data API returns several. null when the rules data has none, undefined when
+// the lookup failed.
 async function printedDoc(link, edition, api) {
   try {
     const r = await api.entryByAonid(link['game-obj'], link.aonid)
     const all = r.matches ? r.matches.map((m) => m.entry) : [r.entry]
     const e = all.find((x) => x.edition === edition) || all[0]
-    return await api.entryFull(e.game_id)
-  } catch {
-    return null
+    return e ? await api.entryFull(e.game_id) : null
+  } catch (err) {
+    if (err.status === 404) return null
+    console.warn(`printed item ${key(link['game-obj'], link.aonid)} not loaded:`, err)
+    return undefined
   }
 }
 
 // The async half: the catalog docs the cascade needs. items: one per loadout row,
-// null when it didn't load; printed: base link -> doc (or null) for each printed
+// null when it didn't load; printed: base link -> printedDoc's answer for each printed
 // weapon, armor or shield that may come off: any once the loadout is seeded, before that
 // only armor or shields the loadout has one of.
 export async function loadGearDocs(creature, loadout, seeded, api) {
@@ -221,7 +224,7 @@ export function cascade(creature, docs) {
   for (const entry of plan.unequips) {
     const doc = docOf(entry)
     if (doc) unequips.push({ entry, doc })
-    else notes.push(`${entry.name}: not in the rules data, shown as printed`)
+    else notes.push(`${entry.name}: ${doc === null ? 'not in the rules data' : 'didn’t load'}, shown as printed`)
   }
   if (!plan.equips.length && !unequips.length && !notes.length) return null
   const printed = (tagged.stat_block?.gear || []).filter(baseLink).map((entry) => ({ entry, doc: docOf(entry) }))
