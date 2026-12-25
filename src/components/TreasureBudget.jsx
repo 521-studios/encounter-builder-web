@@ -9,7 +9,7 @@ import { xpText } from '../budget.js'
 // loot marked over/under its target. Fetching lives in the hook so the difficulty
 // badge on the title can share it.
 export default function TreasureBudget({ budget, partyLevel, partySize, hasChallenges = true }) {
-  const { cp, xp, awardXp = 0, totalXp = xp, combatXpReplaced = false, roomType = 'combat', threat, threatMin, threatUnknown, canonical, unrated = 0, xpPer4, loading, unpricedCount, unknownCount, failedCount, onRetry } = budget
+  const { cp, xp, awardXp = 0, totalXp = xp, combatXpReplaced = false, roomType = 'combat', threat, threatMin, threatUnknown, canonical, unrated = 0, totalUnrated = 0, xpPer4, loading, unpricedCount, unknownCount, failedCount, onRetry } = budget
 
   // Non-combat rooms (hazard/haunt/social/knowledge/…) have no meaningful combat
   // difficulty band or treasure target — the panel drops the band, the Table 5-3
@@ -20,10 +20,6 @@ export default function TreasureBudget({ budget, partyLevel, partySize, hasChall
   // The treasure total is a floor whenever some lines couldn't be valued (still
   // loading, a failed fetch, or a genuinely unpriceable derived/"Varies" item).
   const incomplete = loading || failedCount > 0 || unpricedCount > 0 || unknownCount > 0
-  // The XP (and thus both bands + the normalized figure) is a floor only when
-  // monster XP itself is incomplete — an unpriced treasure line doesn't affect it.
-  const xpIncomplete = loading || failedCount > 0 || unknownCount > 0 || unrated > 0
-
   // null for a Trivial encounter; and a minimum band has only a minimum target, so no over/under (3qik)
   const target = threatMin || threatUnknown ? null : treasureBudget(partyLevel, threat, partySize)
   // "Over" is safe on a floor (true value ≥ the shown floor); "under" is only
@@ -43,7 +39,7 @@ export default function TreasureBudget({ budget, partyLevel, partySize, hasChall
         ) : (
           <>
             Room <strong data-testid="room-type">{roomTypeLabel(roomType)}</strong>
-            {totalXp > 0 || unrated ? ` (${xpText(totalXp, unrated)})` : ''}
+            {totalXp > 0 || totalUnrated ? ` (${xpText(totalXp, totalUnrated)})` : ''}
           </>
         )}
         {combat && combatXpReplaced ? (
@@ -76,7 +72,7 @@ export default function TreasureBudget({ budget, partyLevel, partySize, hasChall
         <p className="budget-canonical" data-testid="budget-canonical">
           At {BASE_PARTY} PCs (book standard): difficulty{' '}
           <strong data-testid="canonical-threat">{bandLabel(canonical)}</strong>
-          {xpIncomplete && xp > 0 && !canonical.threatMin ? ' (floor)' : ''}
+          {loading && xp > 0 ? ' (floor)' : ''}
           {' · '}~{xpPer4} XP award (party-size–normalized)
         </p>
       )}
@@ -128,7 +124,7 @@ export default function TreasureBudget({ budget, partyLevel, partySize, hasChall
           {unpricedCount > 0 &&
             `${unpricedCount} treasure line${unpricedCount > 1 ? 's' : ''} not valued (runed/derived, “Varies”, or unloaded) — total is a floor. `}
           {unknownCount > 0 &&
-            `${unknownCount} monster${unknownCount > 1 ? 's have' : ' has'} no readable level (XP may be low). `}
+            `${unknownCount} row${unknownCount > 1 ? 's have' : ' has'} no readable level (XP may be low). `}
           {unrated > 0 &&
             `${unrated} hazard${unrated > 1 ? 's have' : ' has'} no complexity in the rules data, so ${unrated > 1 ? 'their' : 'its'} XP isn’t counted. Pick Simple or Complex on the hazard.`}
         </p>

@@ -296,7 +296,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
             </>
           )}
           Treasure {formatGp(budget.cp)}
-          {budget.totalXp > 0 || budget.unrated ? ` · ${xpText(budget.totalXp, budget.unrated)}` : ''}
+          {budget.totalXp > 0 || budget.totalUnrated ? ` · ${xpText(budget.totalXp, budget.totalUnrated)}` : ''}
           {' · '}{effectiveParty.size} PCs
         </p>
       </header>

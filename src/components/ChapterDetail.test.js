@@ -21,12 +21,12 @@ const chapter = { id: 'ch1', name: 'Chapter One', order: 0, party_level: 5, part
 
 // Mount with settings + an empty encounters list stubbed; the tab structure doesn't
 // need populated encounters (empty renders each panel's empty state).
-function mountChapterDetail(extra = {}) {
+function mountChapterDetail({ encounters = [], ...extra } = {}) {
   setAnon(false)
   globalThis.fetch = async (url) => {
     const u = String(url)
     if (u.endsWith('/settings')) return res({ party_level: 3, party_size: 4 })
-    if (u.endsWith('/encounters')) return res([])
+    if (u.endsWith('/encounters')) return res(encounters)
     return res({})
   }
   render(<ChapterDetail campaignId="c1" chapter={chapter} onClose={() => {}} onOpenEncounter={() => {}} {...extra} />)
@@ -281,4 +281,16 @@ test('ChapterDetail: a party edit during an upload is not reverted by the image 
   } finally {
     delete globalThis.createImageBitmap
   }
+})
+
+test('3qik: the chapter table shortens a minimum band to "Low+"', async () => {
+  const content = [
+    { id: 'm', type: 'monster', monster: { ref: { json: { stat_block: { creature_type: { level: 6 } } } }, count: 1 } },
+    { id: 'h', type: 'hazard', monster: { ref: { json: { name: 'Ice', hazard: { level: 5 } } }, count: 1 } },
+  ]
+  mountChapterDetail({ encounters: [{ id: 'e1', name: 'Den', chapter_id: 'ch1', content }] })
+  await screen.findByRole('tablist')
+  fireEvent.click(screen.getByRole('tab', { name: 'Summary' }))
+  assert.ok(await screen.findByText('Low+'))
+  assert.ok(screen.getByText('Low or higher'))
 })

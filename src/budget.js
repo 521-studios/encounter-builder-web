@@ -210,6 +210,7 @@ export function rollupEncounters(encounters, entryOf, partyFor) {
   let totalCp = 0
   let totalTargetCp = 0
   let totalXp = 0
+  let totalUnrated = 0
   for (const full of encounters || []) {
     const enc = activeEncounter(full) // gql1.4: one variant's rows, not every subtier's
     const { level, size } = partyFor(enc)
@@ -225,12 +226,14 @@ export function rollupEncounters(encounters, entryOf, partyFor) {
     const { threat, threatMin, threatUnknown } = combat ? threatOf(xp, size, xpUncounted(unknown, unrated)) : { threat: null } // creatures + hazards, no awards
     const targetGp = combat ? treasureBudget(level, threat, size) : null // null for Trivial / non-combat
     const targetCp = targetGp == null ? 0 : targetGp * 100
+    const left = combatXpReplaced(full) ? 0 : unrated // hazards missing from encXp
     const encXp = (combatXpReplaced(full) ? 0 : xp) + awardXp(enc) // advancement XP: earned awards; n4ol may replace combat XP
     rows.push({
       id: enc.id,
       name: enc.name,
       cp,
       xp: encXp,
+      unrated: left,
       threat,
       threatMin,
       threatUnknown,
@@ -243,8 +246,9 @@ export function rollupEncounters(encounters, entryOf, partyFor) {
     totalCp += cp
     totalTargetCp += targetCp
     totalXp += encXp
+    totalUnrated += left
   }
-  return { totalCp, totalTargetCp, totalXp, rows, anyIncomplete: rows.some((r) => r.incomplete), anyTargetMin: rows.some((r) => r.challenges && (r.threatMin || r.threatUnknown)) }
+  return { totalCp, totalTargetCp, totalXp, totalUnrated, rows, anyIncomplete: rows.some((r) => r.incomplete), anyTargetMin: rows.some((r) => r.challenges && (r.threatMin || r.threatUnknown)) }
 }
 
 // rollupByChapter summarizes a whole campaign one row PER CHAPTER (not per
@@ -267,12 +271,14 @@ export function rollupByChapter(chapters, encounters, entryOf, partyFor) {
   let totalCp = 0
   let totalTargetCp = 0
   let totalXp = 0
+  let totalUnrated = 0
   const pushRow = (id, name, encs) => {
     const r = rollupEncounters(encs, entryOf, partyFor)
-    rows.push({ id, name, xp: r.totalXp, cp: r.totalCp, targetCp: r.totalTargetCp, incomplete: r.anyIncomplete, targetMin: r.anyTargetMin })
+    rows.push({ id, name, xp: r.totalXp, unrated: r.totalUnrated, cp: r.totalCp, targetCp: r.totalTargetCp, incomplete: r.anyIncomplete, targetMin: r.anyTargetMin })
     totalCp += r.totalCp
     totalTargetCp += r.totalTargetCp
     totalXp += r.totalXp
+    totalUnrated += r.totalUnrated
   }
 
   for (const ch of chapters || []) pushRow(ch.id, ch.name, byChapter.get(ch.id) || [])
@@ -280,7 +286,7 @@ export function rollupByChapter(chapters, encounters, entryOf, partyFor) {
   const unsorted = list.filter((e) => !e.chapter_id || !chapterIds.has(e.chapter_id))
   if (unsorted.length) pushRow('', 'Unsorted', unsorted)
 
-  return { totalCp, totalTargetCp, totalXp, rows, anyIncomplete: rows.some((r) => r.incomplete), anyTargetMin: rows.some((r) => r.targetMin) }
+  return { totalCp, totalTargetCp, totalXp, totalUnrated, rows, anyIncomplete: rows.some((r) => r.incomplete), anyTargetMin: rows.some((r) => r.targetMin) }
 }
 
 // gameIdsInEncounter: the distinct entry ids an encounter references (monsters +

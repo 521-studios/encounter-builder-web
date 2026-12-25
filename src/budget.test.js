@@ -433,7 +433,7 @@ test('rollupEncounters flags incomplete rows (unpriced/unknown) and tolerates em
   )
   assert.equal(r.rows[0].incomplete, true)
   assert.equal(r.anyIncomplete, true)
-  assert.deepEqual(rollupEncounters([], entryOf, partyFor), { totalCp: 0, totalTargetCp: 0, totalXp: 0, rows: [], anyIncomplete: false, anyTargetMin: false })
+  assert.deepEqual(rollupEncounters([], entryOf, partyFor), { totalCp: 0, totalTargetCp: 0, totalXp: 0, totalUnrated: 0, rows: [], anyIncomplete: false, anyTargetMin: false })
 })
 
 test('rollupByChapter: one row per chapter with XP/treasure summed, + a trailing Unsorted row', () => {
@@ -482,7 +482,7 @@ test('rollupByChapter: no Unsorted row when every encounter is in a chapter; emp
   const chapters = [{ id: 'c1', name: 'One' }]
   const s = rollupByChapter(chapters, [{ id: 'e', name: 'A', chapter_id: 'c1', monsters: [], treasure: [], currency: {} }], entryOf, partyFor)
   assert.deepEqual(s.rows.map((r) => r.name), ['One']) // no Unsorted row
-  assert.deepEqual(rollupByChapter([], [], entryOf, partyFor), { totalCp: 0, totalTargetCp: 0, totalXp: 0, rows: [], anyIncomplete: false, anyTargetMin: false })
+  assert.deepEqual(rollupByChapter([], [], entryOf, partyFor), { totalCp: 0, totalTargetCp: 0, totalXp: 0, totalUnrated: 0, rows: [], anyIncomplete: false, anyTargetMin: false })
 })
 
 test('rollupEncounters resolves party per-encounter, not once for all rows', () => {
@@ -643,4 +643,24 @@ test('3qik: a chapter holding a minimum-threat room has a minimum target too', (
   const e = { ...den(), chapter_id: 'c' }
   const r = rollupByChapter([{ id: 'c', name: 'One' }], [e], e.entryOf, () => ({ level: 1, size: 4 }))
   assert.deepEqual([r.rows[0].targetMin, r.anyTargetMin], [true, true])
+})
+
+test('3qik: the rollup counts left-out hazards, in non-combat rooms too, but not where a resolution replaces the fight', () => {
+  const e = den()
+  const trap = { ...e, id: 't', room_type: 'hazard' }
+  const solved = { ...e, id: 's', resolutions: ['r'], content: [...e.content, { id: 'r', type: 'resolution', resolution: { replaces_combat_xp: true } }] }
+  const party = () => ({ level: 1, size: 4 })
+  const r = rollupEncounters([e, trap, solved], e.entryOf, party)
+  assert.deepEqual(r.rows.map((x) => x.unrated), [2, 2, 0])
+  assert.deepEqual([r.totalXp, r.totalUnrated], [120, 4])
+  const c = rollupByChapter([], [e, trap, solved], e.entryOf, party)
+  assert.deepEqual([c.rows[0].unrated, c.totalUnrated], [4, 4])
+})
+
+test('3qik: a picked creature or affliction that cannot be read makes the threat a minimum; an unpicked one does not', () => {
+  const min = (type, ref) => rollupEncounters([{ id: 'e', content: [...den('simple').content, { id: 'x', type, monster: { ref, count: 1 } }] }], den().entryOf, () => ({ level: 1, size: 4 })).rows[0].threatMin
+  for (const type of ['monster', 'affliction', 'hazard']) {
+    assert.equal(min(type, { game_id: 'gone' }), true, type)
+    assert.equal(min(type, { game_id: '' }), false, type)
+  }
 })

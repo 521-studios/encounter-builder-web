@@ -59,6 +59,7 @@ export function useEncounterBudget(full, partyLevel, partySize) {
     ...threatOf(xp, partySize, uncounted), // threat, threatMin, threatUnknown
     canonical,
     unrated: loading ? 0 : unrated,
+    totalUnrated: loading || combatXpReplaced(full) ? 0 : unrated, // the ones missing from totalXp
     xpPer4,
     loading,
     unpricedCount: unpriced.length,

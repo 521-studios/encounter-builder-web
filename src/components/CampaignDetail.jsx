@@ -10,6 +10,7 @@ import { treasureTotalForLevel } from '../pf2eRules.js'
 import { useChapterSummary } from '../useRollup.js'
 import PartyFields from './PartyFields.jsx'
 import TreasureRollup from './TreasureRollup.jsx'
+import { xpText } from '../budget.js'
 import RunLink from './RunLink.jsx'
 import { ModuleBook } from './PageCite.jsx'
 import { RunVariantAll, setAllVariants } from './Variants.jsx'
@@ -193,7 +194,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         title="Summary"
         rowLabel="Chapter"
         secondaryLabel="XP"
-        secondaryOf={(r) => `${r.xp} XP`}
+        secondaryOf={(r) => xpText(r.xp, r.unrated)}
         referenceCp={referenceCp}
         emptyLabel="No encounters yet."
         loadError={rollupError}

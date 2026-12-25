@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatGp } from '@521studios/pfsrd2-display'
+import { xpText } from '../budget.js'
 
 // A treasure/XP rollup, always visible and collapsible by clicking its title
 // (consistent with the rest of the app). Presentational: the `rollup` is computed
@@ -18,7 +19,7 @@ export default function TreasureRollup({
   loadError = false,
   onReload,
 }) {
-  const { totalCp, totalTargetCp, totalXp, rows, anyIncomplete, anyTargetMin, loading, failedCount, onRetry } = rollup
+  const { totalCp, totalTargetCp, totalXp, totalUnrated, rows, anyIncomplete, anyTargetMin, loading, failedCount, onRetry } = rollup
   const [collapsed, setCollapsed] = useState(false)
   const over = totalCp >= totalTargetCp
   const delta = Math.abs(totalCp - totalTargetCp)
@@ -53,7 +54,7 @@ export default function TreasureRollup({
               <span data-testid="rollup-delta">{' — '}{formatGp(delta)} {over ? 'over' : 'under'}</span>
             )}
             {' · '}
-            <strong data-testid="rollup-xp">{totalXp} XP</strong>
+            <strong data-testid="rollup-xp">{xpText(totalXp, totalUnrated)}</strong>
           </p>
           {referenceCp != null && (
             <p className="muted">For reference, a full level’s treasure is {formatGp(referenceCp)}.</p>
