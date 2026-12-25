@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ItemCard,
   ItemSlotPicker,
@@ -11,6 +11,7 @@ import {
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
 import { buildItemRef, materialPriceCp } from '../itemRef.js'
+import { rankVariant, resolveRunes } from '../itemQuery.js'
 import { variantIndex } from '../variants.js'
 
 // Injectable dependencies — the async client/library calls and the two library
@@ -25,6 +26,8 @@ const defaultDeps = {
   SlotPicker: ItemSlotPicker,
   Card: ItemCard,
 }
+
+const applyMessage = (e) => (e.status === 409 ? `Not allowed: ${e.body || 'ineligible'}` : errorMessage(e))
 
 // A treasure item with rune/material/spell composition — the item analog of
 // MonsterView. The library owns the machinery (eligible/apply + the ItemSlotPicker);
@@ -50,6 +53,11 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null) // FATAL: the base item couldn't load — nothing to show
   const [applyError, setApplyError] = useState(null) // non-fatal: a customize/apply refusal, shown inline
+  // The line as it is now, for writes that follow an await (a qty typed meanwhile stays).
+  const latest = useRef({ treasure, onChange })
+  useEffect(() => {
+    latest.current = { treasure, onChange }
+  })
 
   // Load the base item and rebuild the applied-effect stack from the ref by
   // re-applying each stored modification (mirrors MonsterView). Deriving fresh gives
@@ -63,6 +71,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     setEligibility(null)
     setError(null)
     setApplyError(null)
+    setBusy(false)
     ;(async () => {
       try {
         const b = await api.entryFull(baseGameId)
@@ -103,6 +112,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         // highlighted changes, from the rebuilt stack) plus a Customize button to
         // re-open the panel. Auto-expanding every treasure line's rune browser (and
         // eagerly fetching eligibility for each) would be cluttered and slow.
+        if (treasure._compose && !disabled) await composeNamed(b, treasure._compose, () => alive)
       } catch (e) {
         if (alive) setError(errorMessage(e))
       }
@@ -116,6 +126,11 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const current = customizedItem(base, stack, name)
   const variants = (current?.stat_block && current.stat_block.variants) || []
   const vIndex = variantIndex(variants, treasure.variant)
+  // The card heads a chosen version with the version's name; a named item keeps its own
+  // ("Scroll of Mending", not "1st-rank Scroll").
+  const card = name.trim() && vIndex >= 0
+    ? { ...current, stat_block: { ...current.stat_block, variants: variants.map((v, i) => (i === vIndex ? { ...v, name: name.trim() } : v)) } }
+    : current
 
   // The copper price of an applied rune at a chosen grade, from the loaded eligibility
   // (grades now carry price_cp). The picker passes grade = the grade's LEVEL; a
@@ -137,11 +152,10 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   // generic holder has no standalone price). null for a holder with no matching rank
   // variant (out of range), which leaves the line unpriced rather than mis-valuing it.
   // Staves don't come here (componentPricing). (qeai)
-  function holderRankPriceCp(rank) {
+  function holderRankPriceCp(rank, item = base) {
     if (rank == null) return null
-    const variants = base?.stat_block?.variants || []
-    const v = variants.find((x) => x.spell_rank === rank)
-    return v ? itemPriceCp(base, v.name) : null
+    const v = rankVariant(item, rank)
+    return v ? itemPriceCp(item, v.name) : null
   }
 
   // How an applied component prices into the treasure total ({price_cp, price_mode}):
@@ -165,7 +179,62 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const basePriceCp = base ? itemPriceCp(base, treasure.variant || undefined) : null
 
   function persist(nextStack, nextName) {
-    onChange({ ...treasure, ref: buildItemRef(baseGameId, nextStack, nextName, basePriceCp) })
+    const { treasure: line, onChange: change } = latest.current
+    change({ ...line, ref: buildItemRef(baseGameId, nextStack, nextName, basePriceCp) })
+  }
+
+  // n5qd: a line picked by its book name ("+1 striking pick", "scroll of mending"): put
+  // the runes or spell on the base item just loaded (b), and save once. If one is refused,
+  // the ones before it stay and the item keeps its own name.
+  async function composeNamed(b, want, isAlive) {
+    setBusy(true)
+    const next = []
+    let refusal = null
+    try {
+      let effects
+      if (want.spell) {
+        effects = [{ ...want.spell, price_cp: holderRankPriceCp(want.spell.rank, b), price_mode: 'set' }]
+      } else {
+        effects = resolveRunes(await fetchEligible({ get: api.templatesGet, itemGameId: baseGameId }), want.runes)
+        if (!effects) throw new Error(`These runes don't fit this item: ${want.name}`)
+      }
+      for (const e of effects) {
+        if (!isAlive()) return
+        const res = await applyItemEffect({
+          post: api.applyItemPost,
+          itemGameId: baseGameId,
+          item: next.length ? next[next.length - 1].item : b,
+          effectGameId: e.game_id,
+          grade: e.grade,
+        })
+        next.push({
+          effect: { game_id: e.game_id, name: e.name },
+          applied: res.applied || e.name,
+          grade: e.grade ?? null,
+          form: null,
+          price_cp: e.price_cp,
+          price_mode: e.price_mode || 'add',
+          item: res.item,
+          patches: res.patches,
+        })
+      }
+    } catch (e) {
+      refusal = applyMessage(e)
+    }
+    if (!isAlive()) return
+    const { treasure: line, onChange: change } = latest.current
+    const nextName = refusal ? '' : want.name
+    const variant = (want.spell && rankVariant(b, want.spell.rank)?.name) || line.variant
+    setStack(next)
+    setName(nextName)
+    setApplyError(refusal)
+    setBusy(false)
+    change({
+      ...line,
+      variant,
+      _compose: undefined,
+      ref: buildItemRef(baseGameId, next, nextName, itemPriceCp(b, variant || undefined)),
+    })
   }
 
   async function startCustomize() {
@@ -220,7 +289,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     } catch (e) {
       // A boundary refusal (409) is a GM-facing "not allowed", not a crash — surface it
       // inline (the compose panel + item card stay put) rather than replacing the view.
-      setApplyError(e.status === 409 ? `Not allowed: ${e.body || 'ineligible'}` : errorMessage(e))
+      setApplyError(applyMessage(e))
     }
     setBusy(false)
   }
@@ -248,10 +317,11 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   if (error) return <p className="error">Could not load item: {error}</p>
   if (!current) return <p className="muted">Loading item…</p>
 
-  const needsPick = variants.length > 1 && vIndex < 0 && !disabled && !customizing
+  const needsPick = variants.length > 1 && vIndex < 0 && !disabled && !customizing && !busy
   return (
     <div className="itemcard">
-      {!disabled && !customizing && (
+      {busy && !customizing && <p className="muted" role="status">Adding {treasure._compose?.name || 'runes'}…</p>}
+      {!disabled && !customizing && !busy && (
         <button type="button" className="link" data-testid="customize-item" onClick={startCustomize}>
           Customize
         </button>
@@ -279,7 +349,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
       )}
       {needsPick ? <p className="variant-hint">Choose a version below to lock this item in.</p> : null}
       <Card
-        data={current}
+        data={card}
         patches={mergeItemPatches(stack)}
         variant={vIndex}
         onVariantChange={

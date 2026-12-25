@@ -347,11 +347,11 @@ export function hasTreasureContent(line) {
 // would blank the omitted fields). Client-only _key/_name are stripped;
 // half-filled rows without a ref are dropped. `status` is included only when
 // present (release is a separate endpoint).
-// Serialize a treasure line for the API: drop the client-only _key and an empty
+// Serialize a treasure line for the API: drop the client-only _key and _compose, and an empty
 // value_tiers (all tiers null) — the API rejects value_tiers with no tier set, so an
 // in-progress "variable value" toggle isn't sent until the GM enters a number.
 export function treasureLineInput(line) {
-  const { _key, value_tiers, ...rest } = line
+  const { _key, _compose, value_tiers, ...rest } = line
   const hasTier =
     value_tiers &&
     [value_tiers.crit_success, value_tiers.success, value_tiers.failure, value_tiers.crit_failure].some(

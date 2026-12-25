@@ -3,6 +3,7 @@ import { ItemSearch } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
 import { SALE_CLASSES, TREASURE_STATES, gameIdOf, customTreasureRef, isCustomTreasure, gpToCp, cpToGp } from '../model.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
+import { bookItemLine, searchBookItems } from '../itemQuery.js'
 import ItemComposeView from './ItemComposeView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 
@@ -18,7 +19,7 @@ import RemoveButton from './RemoveButton.jsx'
 const SALE_LABEL = { normal: 'half (item)', pure_treasure: 'full value (gem, art, coin)' }
 
 export default function TreasureLine({ treasure, creatures, play = true, disabled, onChange, onRemove }) {
-  const searchItems = useEditionSearch(pfsrd2.suggestItems) // fe1z/wf91: the module's edition first
+  const searchItems = useEditionSearch(searchBookItems) // fe1z/wf91: the module's edition first
   // On a phone the picker's level, category and trait filters fold behind
   // "Filters (n)", as on the display site (fm8k); desktop CSS hides the toggle.
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -202,7 +203,7 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
                 suggestTraits={pfsrd2.suggestItemTraits}
                 loadFacets={pfsrd2.loadItemFacets}
                 levelFilter
-                onSelect={(it) => set({ ref: { game_id: it.game_id }, variant: it.matched_variant || '' })}
+                onSelect={(it) => set(bookItemLine(it))}
                 placeholder="search an item…"
               />
             </div>
