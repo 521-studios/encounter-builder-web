@@ -188,3 +188,25 @@ test('an old Elite row whose template is missing says so, not the plain numbers'
   const { container } = render(<MonsterView monster={{ ref: { game_id: 'hunter' }, adjustment: 'elite', count: 1, loadout: [] }} onChange={() => {}} />)
   await waitFor(() => assert.match(container.textContent, /Could not load stat block: couldn’t find the elite template/))
 })
+
+// c59n: a creature on a table keeps the picker.
+test('a template list or a template that fails says so inline, and the stat block stays', async () => {
+  const list = { results: [{ game_id: 'T:it', name: 'Elite', edition: hunter().edition }], total: 1 }
+  const row = { ref: { game_id: 'hunter' }, adjustment: 'none', count: 1, loadout: [] }
+  answers({ '/entries/hunter/full': hunter(), 'type=monster_templates': 500 })
+  const { unmount } = render(<MonsterView monster={row} onChange={() => {}} />)
+  await screen.findByText(/The templates didn’t load/)
+  assert.ok(screen.getByText(/^Perception/))
+  unmount()
+
+  const changes = []
+  answers({ '/entries/hunter/full': hunter(), '/templates/apply': 500, 'type=monster_templates': list })
+  render(<MonsterView monster={row} onChange={(m) => changes.push(m)} />)
+  await screen.findByRole('option', { name: 'Elite' })
+  assert.equal(screen.queryByText(/The templates didn’t load/), null)
+  fireEvent.change(screen.getByTestId('template-select'), { target: { value: 'T:it' } })
+  assert.match((await screen.findByRole('alert')).textContent, /^Could not add the Elite template: ./)
+  assert.ok(screen.getByText(/^Perception/))
+  assert.deepEqual(changes, [], 'the row is as it was')
+  assert.equal(screen.getByTestId('template-select').disabled, false, 'it can be tried again')
+})
