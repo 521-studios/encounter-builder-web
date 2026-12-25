@@ -129,11 +129,6 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const current = customizedItem(base, stack, name)
   const variants = (current?.stat_block && current.stat_block.variants) || []
   const vIndex = variantIndex(variants, treasure.variant)
-  // The card heads a chosen version with the version's name; a named item keeps its own
-  // ("Scroll of Mending", not "1st-rank Scroll").
-  const card = name.trim() && vIndex >= 0
-    ? { ...current, stat_block: { ...current.stat_block, variants: variants.map((v, i) => (i === vIndex ? { ...v, name: name.trim() } : v)) } }
-    : current
 
   // The copper price of an applied rune at a chosen grade, from the loaded eligibility
   // (grades now carry price_cp). The picker passes grade = the grade's LEVEL; a
@@ -311,7 +306,8 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
       )}
       {needsPick ? <p className="variant-hint">Choose a version below to lock this item in.</p> : null}
       <Card
-        data={card}
+        data={current}
+        heading={name.trim() || undefined}
         patches={mergeItemPatches(stack)}
         variant={vIndex}
         onVariantChange={
@@ -322,9 +318,13 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
                 // A composed line bakes its price into ref.price_cp, which the budget reads
                 // directly (ignoring line.variant) — so re-derive it against the newly chosen
                 // variant's base price. A pristine line is budgeted via line.variant, so its
-                // ref is untouched. (4den)
+                // ref is untouched. (4den) A scroll's or wand's spell costs what the chosen
+                // rank does ('set'), so it follows the version too.
+                const versionCp = base ? itemPriceCp(base, variantName || undefined) : null
+                const next = stack.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
+                setStack(next)
                 const ref = stack.length
-                  ? buildItemRef(baseGameId, stack, name, base ? itemPriceCp(base, variantName || undefined) : null)
+                  ? buildItemRef(baseGameId, next, name, versionCp)
                   : treasure.ref
                 onChange({ ...treasure, variant: variantName, ref })
               }

@@ -32,3 +32,24 @@ for (const [query, row, meta] of [
     expect(apiErrors, 'no API request should return 4xx/5xx').toEqual([])
   })
 }
+
+test('a scroll picked by name can be made a higher rank: its name stays, its price follows', async ({ page, baseURL }) => {
+  await login(page, baseURL)
+  await openFirstCampaign(page)
+  const name = `Heightened scroll ${Date.now()}`
+  await createEncounter(page, name)
+  await addContent(page, 'Treasure')
+  await page.locator('.item-search [data-testid="item-search"]').first().fill('scroll of mending')
+  await page.locator('.item-search [data-testid="item-search-result"][data-name="Scroll of Mending"]').click()
+  const cardName = page.locator('.treasure-line-wrap .itemcard .Monster__name')
+  await expect(cardName).toHaveText('Scroll of Mending')
+  await page.getByRole('button', { name: 'change version' }).click()
+  await expect(page.locator('.Monster__variant-name').first()).toHaveText('1st-rank Scroll')
+  await page.locator('.Monster__variant-name', { hasText: '3rd-rank Scroll' }).click()
+  await expect(page.getByText('Treasure: 30 gp')).toBeVisible()
+  await expect(page.getByTestId('save-state')).toHaveText('Saved')
+  await page.reload()
+  await openEncounter(page, name)
+  await expect(cardName).toHaveText('Scroll of Mending')
+  await expect(page.getByText('Treasure: 30 gp')).toBeVisible()
+})

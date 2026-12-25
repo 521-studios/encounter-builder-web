@@ -6,6 +6,8 @@ import { bookItemLine, parseItemName, resolveRunes, searchBookItems } from './it
 import { monsterInput, treasureLineInput } from './model.js'
 import LoadoutView from './components/LoadoutView.jsx'
 import TreasureLine from './components/TreasureLine.jsx'
+import { ItemCard } from '@521studios/pfsrd2-display'
+import { treasureValueCp } from './budget.js'
 import ItemComposeView from './components/ItemComposeView.jsx'
 
 const realFetch = globalThis.fetch
@@ -43,8 +45,8 @@ const SCROLL_FULL = {
   name: 'Magic Scroll',
   stat_block: {
     variants: [
-      { name: '1st-rank Scroll', spell_rank: 1, level: 1, price: { value: 4, currency: 'gp' } },
-      { name: '2nd-rank Scroll', spell_rank: 2, level: 3, price: { value: 12, currency: 'gp' } },
+      { name: '1st-rank Scroll', spell_rank: 1, level: 1, price: { value: 4, currency: 'gp', text: '4 gp' } },
+      { name: '2nd-rank Scroll', spell_rank: 2, level: 3, price: { value: 12, currency: 'gp', text: '12 gp' } },
     ],
   },
 }
@@ -177,20 +179,19 @@ test('a picked row’s line names the base item; _compose is never sent', () => 
 })
 
 // The view applies what the picked name asked for.
-function mountLine(compose, { base, apply, eligible = async () => ELIGIBLE, entryFull = async () => base, disabled = false }) {
+function mountLine(compose, { base, apply, eligible = async () => ELIGIBLE, entryFull = async () => base, disabled = false, Card, saved }) {
   const seen = { posts: [], lines: [] }
   const deps = {
     api: { entryFull, templatesGet: async () => ELIGIBLE, applyItemPost: null },
     fetchEligible: eligible,
     applyItemEffect: async (a) => (seen.posts.push([a.effectGameId, a.grade]), apply(a)),
-    SlotPicker: () => null,
-    // Like the library's card: a chosen version's name heads it.
-    Card: ({ data, variant }) => createElement('div', { 'data-testid': 'card' }, data.stat_block.variants?.[variant]?.name ?? data.name),
+    SlotPicker: ({ onNameChange }) => createElement('button', { onClick: () => onNameChange('Renamed') }, 'rename'),
+    Card: Card || (({ data, heading }) => createElement('div', { 'data-testid': 'card' }, heading || data.name)),
   }
   // As in the editor, a change comes back as the new line.
   const onChange = (t) => (seen.lines.push(t), rerender(el(t)))
   const el = (treasure) => createElement(ItemComposeView, { treasure, deps, onChange, disabled })
-  const line = { ref: { game_id: 'b' }, qty: 1, variant: '', _compose: compose }
+  const line = saved || { ref: { game_id: 'b' }, qty: 1, variant: '', _compose: compose }
   const { rerender, unmount } = render(el(line))
   Object.assign(seen, { unmount, setLine: (t) => rerender(el(t)) })
   rerender(el({ ...line, qty: 3 })) // a qty typed while the runes are being added
@@ -327,4 +328,37 @@ test('ItemComposeView: a failed load writes nothing for a plain line, or once un
   left.unmount()
   await new Promise((r) => setTimeout(r, 20))
   assert.deepEqual(left.lines, [])
+})
+
+test('the real card: changing a scroll’s version keeps its name, lists the real versions, and re-prices the line', async () => {
+  const want = { name: 'Scroll of Quench', spell: { game_id: 'quench', name: 'Quench', rank: 1 } }
+  const opts = { base: SCROLL_FULL, apply: async () => ({ item: SCROLL_FULL, patches: [] }), Card: ItemCard }
+  const heading = () => document.querySelector('.Monster__name').textContent
+  const listed = () => [...document.querySelectorAll('.Monster__variant-name')].map((n) => n.textContent)
+  const total = (line) => treasureValueCp([{ ...line, qty: 1 }], null, () => null)
+  const seen = mountLine(want, opts)
+  await waitFor(() => assert.equal(heading(), 'Scroll of Quench'))
+  assert.deepEqual(total(seen.lines.at(-1)), { cp: 400, unpriced: [] })
+
+  const choose = (name) => {
+    fireEvent.click(screen.getByText('change version'))
+    assert.deepEqual([heading(), listed()], ['Scroll of Quench', ['1st-rank Scroll', '2nd-rank Scroll']])
+    fireEvent.click(screen.getByText(name))
+    assert.equal(heading(), 'Scroll of Quench')
+  }
+  choose('2nd-rank Scroll')
+  const saved = seen.lines.at(-1)
+  assert.deepEqual([saved.variant, total(saved).cp], ['2nd-rank Scroll', 1200])
+  assert.match(document.querySelector('.Monster').textContent, /Item 3.*12 gp/)
+
+  // After a reload the price holds, and the version can still be changed back.
+  cleanup()
+  const again = mountLine(undefined, { ...opts, saved })
+  await waitFor(() => assert.equal(heading(), 'Scroll of Quench'))
+  choose('1st-rank Scroll')
+  assert.equal(total(again.lines.at(-1)).cp, 400)
+  // A later edit keeps the new version's price.
+  fireEvent.click(screen.getByTestId('customize-item'))
+  fireEvent.click(await screen.findByText('rename'))
+  assert.deepEqual([again.lines.at(-1).ref.json.name, total(again.lines.at(-1)).cp], ['Renamed', 400])
 })
