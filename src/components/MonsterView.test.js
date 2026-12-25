@@ -103,8 +103,8 @@ const answers = (routes) => {
   setTokenProvider(async () => 't')
   globalThis.fetch = async (url, opts = {}) => {
     const hit = Object.entries(routes).find(([k]) => String(url).includes(k))
-    if (hit?.[1] === 500) return { ok: false, status: 500, headers: new Headers(), text: async () => '{}', json: async () => ({}) }
     const body = hit ? (typeof hit[1] === 'function' ? await hit[1](opts) : hit[1]) : { results: [], total: 0 }
+    if (body === 500) return { ok: false, status: 500, headers: new Headers(), text: async () => '{}', json: async () => ({}) }
     const text = typeof body === 'string' ? body : JSON.stringify(body)
     return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => text, json: async () => JSON.parse(text) }
   }
@@ -187,4 +187,85 @@ test('an old Elite row whose template is missing says so, not the plain numbers'
   answers({ '/entries/hunter/full': hunter() })
   const { container } = render(<MonsterView monster={{ ref: { game_id: 'hunter' }, adjustment: 'elite', count: 1, loadout: [] }} onChange={() => {}} />)
   await waitFor(() => assert.match(container.textContent, /Could not load stat block: couldn’t find the elite template/))
+})
+
+// c59n: a creature on a table keeps the picker.
+test('a template list or a template that fails says so inline, and the stat block stays', async () => {
+  const list = { results: [{ game_id: 'T:it', name: 'Elite', edition: hunter().edition }], total: 1 }
+  const row = { ref: { game_id: 'hunter' }, adjustment: 'none', count: 1, loadout: [] }
+  answers({ '/entries/hunter/full': hunter(), 'type=monster_templates': 500 })
+  const { unmount } = render(<MonsterView monster={row} onChange={() => {}} />)
+  await screen.findByText(/The templates didn’t load/)
+  assert.ok(screen.getByText(/^Perception/))
+  unmount()
+
+  const changes = []
+  answers({ '/entries/hunter/full': hunter(), '/templates/apply': 500, 'type=monster_templates': list })
+  render(<MonsterView monster={row} onChange={(m) => changes.push(m)} />)
+  await screen.findByRole('option', { name: 'Elite' })
+  assert.equal(screen.queryByText(/The templates didn’t load/), null)
+  fireEvent.change(screen.getByTestId('template-select'), { target: { value: 'T:it' } })
+  assert.match((await screen.findByRole('alert')).textContent, /^Could not add the Elite template. Try again.$/)
+  assert.ok(screen.getByText(/^Perception/))
+  assert.deepEqual(changes, [], 'the row is as it was')
+  assert.equal(screen.getByTestId('template-select').disabled, false, 'it can be tried again')
+})
+
+test('a failed template leaves the tweaks error up, each goes once it works, and nothing is removed mid-add', async () => {
+  const part = (name, v) => `--b\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${JSON.stringify(v)}\r\n`
+  const ok = `${part('patches', { applied_patches: [] })}${part('creature', hunter())}--b--`
+  const template = (name) => ({ game_id: `T:${name}`, name, edition: hunter().edition })
+  let addsFail = false
+  let tweaksFail = false
+  let gate = null
+  answers({
+    '/entries/hunter/full': hunter(),
+    'type=monster_templates': { results: [template('Elite'), template('Weak')], total: 2 },
+    '/templates/apply': async ({ body }) => {
+      const adding = /"T:(Elite|Weak)"/.test(body)
+      if (adding) await gate
+      return (adding ? addsFail : tweaksFail) ? 500 : ok
+    },
+  })
+  let row = { ref: { game_id: 'hunter' }, adjustment: 'none', count: 1, loadout: [] }
+  render(<MonsterView monster={row} onChange={(m) => (row = m)} />)
+  await screen.findByRole('option', { name: 'Elite' })
+  const add = (name) => fireEvent.change(screen.getByTestId('template-select'), { target: { value: `T:${name}` } })
+  const tags = () => screen.queryAllByTestId('template-tag').map((t) => t.textContent.replace('×', ''))
+  const settled = () => waitFor(() => assert.equal(screen.getByTestId('template-select').disabled, false))
+  add('Elite')
+  await waitFor(() => assert.deepEqual(tags(), ['Elite']))
+  await settled()
+
+  tweaksFail = true
+  fireEvent.click(screen.getByRole('button', { name: '+ tweak' }))
+  fireEvent.change(screen.getByLabelText('tweak 1 stat'), { target: { value: 'AC' } })
+  fireEvent.change(screen.getByLabelText('tweak 1 amount'), { target: { value: '2' } })
+  await screen.findByText(/^Could not apply the overrides’ tweaks/)
+  addsFail = true
+  add('Weak')
+  await screen.findByText('Could not add the Weak template. Try again.')
+  assert.ok(screen.getByText(/^Could not apply the overrides’ tweaks/), 'still true')
+
+  tweaksFail = addsFail = false
+  let open
+  gate = new Promise((r) => (open = r))
+  add('Weak')
+  await waitFor(() => assert.equal(screen.getByTestId('template-select').disabled, true))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Elite' }))
+  assert.deepEqual(tags(), ['Elite'])
+  open()
+  await waitFor(() => assert.deepEqual(tags(), ['Elite', 'Weak']))
+  await settled()
+  assert.deepEqual(screen.queryAllByRole('alert'), [])
+  gate = new Promise((r) => (open = r))
+  add('Elite')
+  await waitFor(() => assert.equal(screen.getByTestId('template-select').disabled, true))
+  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+  assert.deepEqual(tags(), ['Elite', 'Weak'])
+  open()
+  await settled()
+  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+  assert.deepEqual(tags(), [])
+  assert.deepEqual(row.ref.modifications.map((m) => m.template_game_id).filter(Boolean), [])
 })
