@@ -12,8 +12,8 @@
     "e2e:install": "playwright install --with-deps chromium"
   },
   "dependencies": {
-    "@521studios/monster-lab": "git+https://github.com/521-studios/monster-lab.git#2a47c229051508e825da37891fe9ee42c2f41869",
-    "@521studios/pfsrd2-display": "git+https://github.com/521-studios/pfsrd2-display.git#2f174a2759e61350ae8a975c3d5142b5e5dce1ac",
+    "@521studios/monster-lab": "git+https://github.com/521-studios/monster-lab.git#5b28bd9e0db71b0ced4cfc20657937b23bc64e85",
+    "@521studios/pfsrd2-display": "git+https://github.com/521-studios/pfsrd2-display.git#a544ae179b7be2ec5a4ab163a0fdd3e14117eb50",
     "@xyflow/react": "^12.11.3",
     "oidc-client-ts": "^3.1.0",
     "react": "^18.3.1",
