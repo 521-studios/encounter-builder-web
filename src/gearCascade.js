@@ -107,7 +107,7 @@ export function runGear(tagged, equips, unequips, swaps, docOf) {
       if (r.status !== 'applied') continue
       doc = held
       steps.length = heldSteps
-      r = step('equip', { item, replaces: inWay.entry.lab_id, replaced: inWay.doc, ...worn(item, inWay.entry) })
+      r = step('equip', { item, replaces: inWay.entry.lab_id, replaced: inWay.doc })
     }
     if (off.length) notes.push(`${item.name} replaces ${off.map((p) => p.entry.name).join(' and ')}`)
     off.forEach((p) => swapped.add(p.entry))

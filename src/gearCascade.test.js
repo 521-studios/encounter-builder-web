@@ -114,6 +114,10 @@ test('a swap takes off both of two printed suits, never a religious symbol (link
   assert.deepEqual(g.notes, ["Chain Mail replaces explorer's clothing and studded leather armor"])
   assert.deepEqual(g.creature.stat_block.gear.map((x) => x.name), ['religious symbol', 'chain mail'])
   assert.equal(g.creature.stat_block.defense.ac.value, 19)
+  // Seeded without it, the symbol comes off after the new armor is on.
+  const off = await cascadeGear(warrior([gear[0]]), [li('chain')], true, api())
+  assert.deepEqual([off.notes, off.creature.stat_block.gear.map((x) => x.name)], [[], ['chain mail']])
+  assert.equal(off.creature.stat_block.defense.ac.value, 21)
   // One of the two can't be taken off: neither is, and the note says what is in the way.
   delete byAonid['Armor:5']
   const held = await cascadeGear(warrior(gear), [li('chain')], false, api())
