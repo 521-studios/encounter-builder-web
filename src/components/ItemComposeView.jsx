@@ -6,10 +6,12 @@ import {
   applyItemEffect,
   mergeItemPatches,
   customizedItem,
+  entryKey,
   itemPriceCp,
 } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
+import { baseIds, idsOf, refGameId } from '../ids.js'
 import { buildItemRef, materialPriceCp } from '../itemRef.js'
 import { applyNamed, rankPriceCp, rankVariant } from '../itemQuery.js'
 import { variantIndex } from '../variants.js'
@@ -33,8 +35,8 @@ const applyMessage = (e) => (e.status === 409 ? `Not allowed: ${e.body || 'ineli
 // MonsterView. The library owns the machinery (eligible/apply + the ItemSlotPicker);
 // this wires it to the web (signed POST) and persists the result as a derived
 // ContentRef on the treasure line:
-//   pristine  { game_id }
-//   derived   { base:{game_id}, modifications:[{effect_game_id,effect_name,grade}], json:<resolved> }
+//   pristine  { entry_id, game_id }
+//   derived   { base:{entry_id,game_id}, modifications:[{effect_entry_id,effect_game_id,effect_name,grade}], json:<resolved> }
 //
 // The applied-effect stack is reconstructed on mount by re-applying the stored
 // modifications, so remove/clear, the custom name, and change-highlighting survive a
@@ -43,10 +45,11 @@ const applyMessage = (e) => (e.status === 409 ? `Not allowed: ${e.body || 'ineli
 export default function ItemComposeView({ treasure, onChange, disabled, deps = defaultDeps }) {
   const { api, applyItemEffect, fetchEligible, SlotPicker, Card } = deps
   const ref = treasure.ref || {}
-  const baseGameId = ref.base?.game_id || ref.game_id || ''
+  const baseGameId = refGameId(ref)
+  const ids = baseIds(ref)
 
   const [base, setBase] = useState(null)
-  const [stack, setStack] = useState([]) // [{ effect:{game_id,name}, grade, item, patches }]
+  const [stack, setStack] = useState([]) // [{ effect:{entry_id,game_id,name}, grade, item, patches }]
   const [name, setName] = useState('')
   const [eligibility, setEligibility] = useState(null)
   const [customizing, setCustomizing] = useState(false)
@@ -80,11 +83,12 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         let current = b
         const rebuilt = []
         for (const m of ref.modifications || []) {
+          const effect = idsOf(m, { from: 'effect_' })
           const res = await applyItemEffect({
             post: api.applyItemPost,
             itemGameId: baseGameId,
             item: current,
-            effectGameId: m.effect_game_id,
+            effectGameId: entryKey(effect),
             grade: m.grade ?? undefined,
             // A material re-applies with its shield form and price mode, so the API
             // re-prices the card as it was composed (7r9w).
@@ -92,8 +96,8 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
             price: m.price_mode === 'replace-base' ? 'replace' : undefined,
           })
           rebuilt.push({
-            effect: { game_id: m.effect_game_id, name: m.effect_name || m.effect_game_id },
-            applied: res.applied || m.effect_name || m.effect_game_id, // label for the picker tag + patch attribution
+            effect: { ...effect, name: m.effect_name || entryKey(effect) },
+            applied: res.applied || m.effect_name || entryKey(effect), // label for the picker tag + patch attribution
             grade: m.grade ?? null,
             form: m.form ?? null,
             price_cp: typeof m.price_cp === 'number' ? m.price_cp : null, // persisted component price (4den)
@@ -135,10 +139,10 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   // single-grade rune may apply with no level, so fall back to its only grade. null when
   // the rune/grade or its price can't be resolved, which leaves the whole line unpriced
   // rather than undercounting. (4den)
-  function gradePriceCp(effectGameId, gradeLevel) {
+  function gradePriceCp(effect, gradeLevel) {
     const runes = eligibility?.runes
     if (!runes) return null
-    const rune = [...(runes.fundamental || []), ...(runes.property || [])].find((r) => r.game_id === effectGameId)
+    const rune = [...(runes.fundamental || []), ...(runes.property || [])].find((r) => entryKey(r) === entryKey(effect))
     const grades = rune?.grades || []
     const g = (gradeLevel != null && grades.find((x) => x.level === gradeLevel)) || (grades.length === 1 ? grades[0] : null)
     return g && typeof g.price_cp === 'number' ? g.price_cp : null
@@ -150,11 +154,11 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   // its grade price to the base; a scroll/wand spell sets the whole price to the
   // holder's rank variant; a staff is tier-priced by its base variant
   // (Greater/Major/True), so its spells add nothing (76bn).
-  function componentPricing(effectGameId, grade, spellRank, gradePrice, price) {
+  function componentPricing(effect, grade, spellRank, gradePrice, price) {
     if (gradePrice) {
       return { price_cp: materialPriceCp(gradePrice, base), price_mode: price === 'replace' ? 'replace-base' : 'add' }
     }
-    if (spellRank == null) return { price_cp: gradePriceCp(effectGameId, grade), price_mode: 'add' }
+    if (spellRank == null) return { price_cp: gradePriceCp(effect, grade), price_mode: 'add' }
     if (eligibility?.spells?.holder === 'staff') return { price_cp: 0, price_mode: 'add' }
     return { price_cp: rankPriceCp(base, spellRank), price_mode: 'set' }
   }
@@ -165,7 +169,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   function persist(nextStack, nextName) {
     const { treasure: line, onChange: change } = latest.current
     const basePriceCp = base ? itemPriceCp(base, line.variant || undefined) : null
-    change({ ...line, ref: buildItemRef(baseGameId, nextStack, nextName, basePriceCp) })
+    change({ ...line, ref: buildItemRef(ids, nextStack, nextName, basePriceCp) })
   }
 
   // n5qd: a line picked by its book name ("+1 striking pick", "scroll of mending") gets
@@ -175,7 +179,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     const { stack: next, error: failure } = await applyNamed(b, want, {
       eligible: () => fetchEligible({ get: api.templatesGet, itemGameId: baseGameId }),
       apply: (item, e) =>
-        applyItemEffect({ post: api.applyItemPost, itemGameId: baseGameId, item, effectGameId: e.game_id, grade: e.grade }),
+        applyItemEffect({ post: api.applyItemPost, itemGameId: baseGameId, item, effectGameId: entryKey(e), grade: e.grade }),
       isAlive,
     })
     if (!isAlive()) return
@@ -190,7 +194,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
       ...line,
       variant,
       _compose: undefined,
-      ref: buildItemRef(baseGameId, next, nextName, itemPriceCp(b, variant || undefined)),
+      ref: buildItemRef(ids, next, nextName, itemPriceCp(b, variant || undefined)),
     })
   }
 
@@ -214,7 +218,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   // switches pricing from additive rune grades to the holder's per-rank variant price.
   // gradePrice is the chosen /eligible grade_prices row for a graded material (76bn);
   // price is the picker's 'add' | 'replace' for it (7r9w).
-  async function applyEffect(effectGameId, effectName, grade, spellRank = null, gradePrice = null, price = undefined) {
+  async function applyEffect(effect, grade, spellRank = null, gradePrice = null, price = undefined) {
     const form = gradePrice?.form || undefined
     const currentItem = stack.length ? stack[stack.length - 1].item : base
     setBusy(true)
@@ -224,7 +228,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         post: api.applyItemPost,
         itemGameId: baseGameId,
         item: currentItem,
-        effectGameId,
+        effectGameId: entryKey(effect),
         grade,
         form,
         price,
@@ -232,11 +236,11 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
       const next = [
         ...stack,
         {
-          effect: { game_id: effectGameId, name: effectName },
-          applied: res.applied || effectName, // the resolved label (e.g. "Weapon Potency (+1)")
+          effect: { ...idsOf(effect), name: effect.name },
+          applied: res.applied || effect.name, // the resolved label (e.g. "Weapon Potency (+1)")
           grade: grade ?? null,
           form: form ?? null,
-          ...componentPricing(effectGameId, grade, spellRank, gradePrice, price), // price_cp + price_mode (4den/qeai/76bn/7r9w)
+          ...componentPricing(effect, grade, spellRank, gradePrice, price), // price_cp + price_mode (4den/qeai/76bn/7r9w)
           item: res.item,
           patches: res.patches,
         },
@@ -295,10 +299,10 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
           onNameChange={onNameChange}
           stack={stack}
           loading={busy}
-          onApply={(candidate, { grade, gradePrice, price }) => applyEffect(candidate.game_id, candidate.name, grade, null, gradePrice, price)}
+          onApply={(candidate, { grade, gradePrice, price }) => applyEffect(candidate, grade, null, gradePrice, price)}
           // The spell search row carries `level` = the spell's rank, which prices the
           // scroll/wand by its matching rank variant (qeai).
-          onApplySpell={(spell) => applyEffect(spell.game_id, spell.name, undefined, spell.level ?? null)}
+          onApplySpell={(spell) => applyEffect(spell, undefined, spell.level ?? null)}
           onRemoveLast={onRemoveLast}
           onClearAll={onClearAll}
           searchSpells={api.suggestSpells}
@@ -324,7 +328,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
                 const next = stack.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
                 setStack(next)
                 const ref = stack.length
-                  ? buildItemRef(baseGameId, next, name, versionCp)
+                  ? buildItemRef(ids, next, name, versionCp)
                   : treasure.ref
                 onChange({ ...treasure, variant: variantName, ref })
               }

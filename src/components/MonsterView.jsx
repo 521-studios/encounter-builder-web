@@ -6,10 +6,12 @@ import {
   applyTemplate,
   mergePatches,
   appliedTemplates,
+  entryKey,
   parseMultipartResponse,
 } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
+import { baseIds, idsOf, refGameId } from '../ids.js'
 import { buildMonsterRef, labRefWithOverrides } from '../monsterRef.js'
 import { fromMonsterLab } from '../creatureHeader.js'
 import { bookMarks } from '../bookMarks.js'
@@ -39,8 +41,8 @@ async function applyOverrides(creature, ov) {
 // The monster stat block with template application. The library owns the
 // machinery (list/apply/merge + the picker); this component wires it to the web
 // (signed fetch) and persists the result as a derived ContentRef on the monster:
-//   pristine  { game_id }
-//   derived   { base:{game_id}, modifications:[{template_game_id,template_name}…,
+//   pristine  { entry_id, game_id }
+//   derived   { base:{entry_id,game_id}, modifications:[{template_entry_id,template_game_id,template_name}…,
 //               {instance_overrides}?], json:<resolved> }
 //
 // The applied-template stack is reconstructed on mount by re-applying the stored
@@ -67,7 +69,7 @@ export default function MonsterView({ onUpdate, onOpenGear, ...props }) {
     }
   }, [editing])
   const ref = props.monster.ref || {}
-  const inLab = Boolean(onUpdate) && !props.disabled && Boolean(ref.base?.game_id || ref.game_id)
+  const inLab = Boolean(onUpdate) && !props.disabled && Boolean(refGameId(ref))
   return (
     <div className="monster-view">
       {editing && inLab ? (
@@ -81,7 +83,7 @@ export default function MonsterView({ onUpdate, onOpenGear, ...props }) {
 
 function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   const ref = monster.ref || {}
-  const baseGameId = ref.base?.game_id || ref.game_id || ''
+  const baseGameId = refGameId(ref)
   // h1hn.35: a Monster Lab creature is drawn from its json. Its Mods are the Lab's
   // ({kind, …}), which EB can't re-apply, so EB offers no templates or stat tweaks:
   // the Lab is where it changes. h1hn.36: identity overrides (pronouns, alignment,
@@ -90,7 +92,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
 
   const [base, setBase] = useState(null)
   const [ready, setReady] = useState(false) // every template is back on
-  const [stack, setStack] = useState([]) // [{ template:{game_id,name}, patches, creature, templateData }]
+  const [stack, setStack] = useState([]) // [{ template:{entry_id,game_id,name}, patches, creature, templateData }]
   const [overrides, setOverrides] = useState(() => overridesOf(ref))
   const [made, setMade] = useState(null) // a Lab creature's { marks (null when the book's entry didn't load), templates }
   const [layer, setLayer] = useState(null) // { patches, creature } of the overrides' tweaks, or null
@@ -138,20 +140,21 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
         const rebuilt = []
         let mods = lab ? [] : templateMods(ref)
         // 9bvc: a row from before templates says Elite or Weak in `adjustment`.
-        if (!lab && ref.game_id && ['elite', 'weak'].includes(monster.adjustment)) {
+        if (!lab && entryKey(ref) && ['elite', 'weak'].includes(monster.adjustment)) {
           const t = (await listTemplates({ get: pfsrd2.templatesGet, edition: b.edition })).find((x) => x.name.toLowerCase() === monster.adjustment && x.edition === b.edition)
           if (!t) throw new Error(`couldn’t find the ${monster.adjustment} template`)
-          mods = [{ template_game_id: t.game_id, template_name: t.name }]
+          mods = [{ ...idsOf(t, { to: 'template_' }), template_name: t.name }]
         }
         for (const m of mods) {
+          const ids = idsOf(m, { from: 'template_' })
           const applied = await applyTemplate({
             post: pfsrd2.applyTemplatePost,
             get: pfsrd2.templatesGet,
             creature: current,
-            templateGameId: m.template_game_id,
+            templateGameId: entryKey(ids),
           })
           rebuilt.push({
-            template: { game_id: m.template_game_id, name: m.template_name || m.template_game_id },
+            template: { ...ids, name: m.template_name || entryKey(ids) },
             patches: applied.patches,
             creature: applied.creature,
             templateData: applied.templateData,
@@ -173,8 +176,8 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
       // the version the Lab built on: another one can differ for reasons of its own.
       const get = (id, version) => pfsrd2.entryFull(id, { version }).catch(() => null)
       const changes = templateMods(ref)
-      const used = changes.filter((m) => m.kind === 'template' && m.params?.game_id)
-      const [book, ...templates] = await Promise.all([get(baseGameId, ref.base?.version), ...used.map((m) => get(m.params.game_id, m.params.version))])
+      const used = changes.filter((m) => m.kind === 'template' && entryKey(m.params))
+      const [book, ...templates] = await Promise.all([get(baseGameId, ref.base?.version), ...used.map((m) => get(entryKey(m.params), m.params.version))])
       if (alive) setMade({ marks: book && bookMarks(book, ref.json, changes.length === 1 && used.length ? used[0].params.name : 'Monster Lab'), templates: templates.map((t, i) => t || { name: used[i].params.name }) })
     })()
     return () => {
@@ -202,7 +205,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
 
   // Write the stack + overrides back onto the monster ref (pristine when both are empty).
   function persist(nextStack, nextOverrides, resolved) {
-    onChange({ ...latest.current, adjustment: 'none', ref: buildMonsterRef(baseGameId, nextStack, nextOverrides, resolved) }) // the stack has it now
+    onChange({ ...latest.current, adjustment: 'none', ref: buildMonsterRef(baseIds(ref), nextStack, nextOverrides, resolved) }) // the stack has it now
   }
 
   // The stack below the overrides changed (or their tweaks did): persist at once with
@@ -233,12 +236,12 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
         post: pfsrd2.applyTemplatePost,
         get: pfsrd2.templatesGet,
         creature: top,
-        templateGameId: template.game_id,
+        templateGameId: entryKey(template),
       })
       const next = [
         ...stack,
         {
-          template: { game_id: template.game_id, name: template.name },
+          template: { ...idsOf(template), name: template.name },
           patches: applied.patches,
           creature: applied.creature,
           templateData: applied.templateData,

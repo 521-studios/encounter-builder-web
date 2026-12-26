@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { buildItemRef, materialPriceCp } from './itemRef.js'
 
 test('an empty stack yields a pristine ref', () => {
-  assert.deepEqual(buildItemRef('weapons:1', []), { game_id: 'weapons:1' })
-  assert.deepEqual(buildItemRef('weapons:1', null), { game_id: 'weapons:1' })
+  assert.deepEqual(buildItemRef({ game_id: 'weapons:1' }, []), { game_id: 'weapons:1' })
+  assert.deepEqual(buildItemRef({ game_id: 'weapons:1' }, null), { game_id: 'weapons:1' })
 })
 
 test('a non-empty stack yields a derived ref with base, modifications (grade carried), and the last resolved json', () => {
@@ -12,7 +12,7 @@ test('a non-empty stack yields a derived ref with base, modifications (grade car
     { effect: { game_id: 'equipment:pot', name: 'Weapon Potency' }, grade: 2, item: { name: 'Rapier', v: 1 } },
     { effect: { game_id: 'equipment:strk', name: 'Striking' }, grade: null, item: { name: 'Rapier', v: 2 } },
   ]
-  assert.deepEqual(buildItemRef('weapons:1', stack), {
+  assert.deepEqual(buildItemRef({ game_id: 'weapons:1' }, stack), {
     base: { game_id: 'weapons:1' },
     modifications: [
       { effect_game_id: 'equipment:pot', effect_name: 'Weapon Potency', grade: 2, price_cp: null, price_mode: 'add' },
@@ -27,19 +27,19 @@ test("a 'set' component (a scroll/wand spell) IS the whole price — base + othe
   // spell whose rank variant is 30 gp. The composed total is that rank price, not
   // base(null)+spell — which would leave it unpriced.
   const stack = [{ effect: { game_id: 's:fireball', name: 'Fireball' }, grade: null, price_cp: 3000, price_mode: 'set', item: {} }]
-  const ref = buildItemRef('equipment:scroll', stack, '', null) // base has no price
+  const ref = buildItemRef({ game_id: 'equipment:scroll' }, stack, '', null) // base has no price
   assert.equal(ref.price_cp, 3000)
   assert.equal(ref.modifications[0].price_mode, 'set')
 })
 
 test("a 'set' component with no resolved price leaves the line unpriced (no matching rank variant)", () => {
   const stack = [{ effect: { game_id: 's:x', name: 'Spell' }, grade: null, price_cp: null, price_mode: 'set', item: {} }]
-  assert.equal(buildItemRef('equipment:staff', stack, '', 5000).price_cp, undefined) // base priced, but the 'set' part isn't
+  assert.equal(buildItemRef({ game_id: 'equipment:staff' }, stack, '', 5000).price_cp, undefined) // base priced, but the 'set' part isn't
 })
 
 test('modifications default to add mode; a mix of add components stays additive', () => {
   const stack = [{ effect: { game_id: 'e:x', name: 'X' }, grade: null, price_cp: 200, item: {} }] // no price_mode key
-  const ref = buildItemRef('w:1', stack, '', 100)
+  const ref = buildItemRef({ game_id: 'w:1' }, stack, '', 100)
   assert.equal(ref.modifications[0].price_mode, 'add')
   assert.equal(ref.price_cp, 300)
 })
@@ -49,7 +49,7 @@ test('buildItemRef sums base + component prices into ref.price_cp when all parts
     { effect: { game_id: 'e:pot', name: 'Weapon Potency' }, grade: 2, price_cp: 3500, item: {} }, // 35 gp
     { effect: { game_id: 'e:strk', name: 'Striking' }, grade: 4, price_cp: 6500, item: {} }, // 65 gp
   ]
-  const ref = buildItemRef('weapons:1', stack, '', 100) // base 1 gp = 100 cp
+  const ref = buildItemRef({ game_id: 'weapons:1' }, stack, '', 100) // base 1 gp = 100 cp
   assert.equal(ref.price_cp, 100 + 3500 + 6500) // 10100 cp = 101 gp
   assert.equal(ref.modifications[0].price_cp, 3500)
   assert.equal(ref.modifications[1].price_cp, 6500)
@@ -59,26 +59,26 @@ test('buildItemRef omits ref.price_cp when a component (or the base) has no pric
   const priced = { effect: { game_id: 'e:pot', name: 'P' }, grade: 2, price_cp: 3500, item: {} }
   const unpriced = { effect: { game_id: 'e:prop', name: 'Prop' }, grade: null, price_cp: null, item: {} }
   // A single unpriced component leaves the whole line unpriced (no undercount).
-  assert.equal(buildItemRef('w:1', [priced, unpriced], '', 100).price_cp, undefined)
+  assert.equal(buildItemRef({ game_id: 'w:1' }, [priced, unpriced], '', 100).price_cp, undefined)
   // A missing base price does the same, even if every component is priced.
-  assert.equal(buildItemRef('w:1', [priced], '', null).price_cp, undefined)
+  assert.equal(buildItemRef({ game_id: 'w:1' }, [priced], '', null).price_cp, undefined)
 })
 
 test('a custom name overlays onto the resolved json without mutating it; blank name is ignored', () => {
   const last = { name: 'Rapier', stat_block: {} }
   const stack = [{ effect: { game_id: 'equipment:pot', name: 'Weapon Potency' }, grade: 2, item: last }]
 
-  const named = buildItemRef('weapons:1', stack, '  Sting  ')
+  const named = buildItemRef({ game_id: 'weapons:1' }, stack, '  Sting  ')
   assert.equal(named.json.name, 'Sting') // trimmed + overlaid
   assert.equal(last.name, 'Rapier') // original untouched
 
-  const blank = buildItemRef('weapons:1', stack, '   ')
+  const blank = buildItemRef({ game_id: 'weapons:1' }, stack, '   ')
   assert.equal(blank.json.name, 'Rapier') // blank falls back to the resolved name
 })
 
 test('a grade of 0 or undefined normalizes to null in modifications', () => {
   const stack = [{ effect: { game_id: 'e:x', name: 'X' }, item: {} }] // no grade key
-  assert.equal(buildItemRef('w:1', stack).modifications[0].grade, null)
+  assert.equal(buildItemRef({ game_id: 'w:1' }, stack).modifications[0].grade, null)
 })
 
 // pfsrd2's material price ruling, as relayed (76bn). gp → cp ×100.
@@ -121,10 +121,10 @@ test("a 'replace-base' material replaces the base price and runes still add on t
     { effect: { game_id: 'm:cold', name: 'Cold Iron Weapon' }, grade: 'low', price_cp: 4400, price_mode: 'replace-base', item: { name: 'Longsword' } },
     { effect: { game_id: 'r:pot', name: 'Weapon Potency' }, grade: 2, price_cp: 3500, price_mode: 'add', item: { name: 'Longsword' } },
   ]
-  assert.equal(buildItemRef('w:ls', stack, '', 100).price_cp, 7900) // 44 gp + 35 gp, not 1 gp + …
-  assert.equal(buildItemRef('w:ls', stack, '', null).price_cp, 7900) // the replaced base needn't be priced
+  assert.equal(buildItemRef({ game_id: 'w:ls' }, stack, '', 100).price_cp, 7900) // 44 gp + 35 gp, not 1 gp + …
+  assert.equal(buildItemRef({ game_id: 'w:ls' }, stack, '', null).price_cp, 7900) // the replaced base needn't be priced
   stack[0].price_cp = null
-  assert.equal(buildItemRef('w:ls', stack, '', 100).price_cp, undefined) // unpriceable material → unpriced line
+  assert.equal(buildItemRef({ game_id: 'w:ls' }, stack, '', 100).price_cp, undefined) // unpriceable material → unpriced line
 })
 
 test('materialPriceCp: armor by item_category alone, and a text-only numeric Bulk', () => {
@@ -136,11 +136,11 @@ test('materialPriceCp: armor by item_category alone, and a text-only numeric Bul
 test("replace-base combinations: alone, under 'set', with an unpriced rune, two materials", () => {
   const mat = (cp) => ({ effect: { game_id: 'm', name: 'M' }, price_cp: cp, price_mode: 'replace-base', item: {} })
   const rune = (cp) => ({ effect: { game_id: 'r', name: 'R' }, price_cp: cp, price_mode: 'add', item: {} })
-  const ref = buildItemRef('w', [mat(4400)], '', 100)
+  const ref = buildItemRef({ game_id: 'w' }, [mat(4400)], '', 100)
   assert.equal(ref.price_cp, 4400)
   assert.equal(ref.modifications[0].price_mode, 'replace-base') // round-trips in the ref
   const set = { effect: { game_id: 's', name: 'S' }, price_cp: 3000, price_mode: 'set', item: {} }
-  assert.equal(buildItemRef('w', [mat(4400), set], '', 100).price_cp, 3000) // 'set' still wins
-  assert.equal(buildItemRef('w', [mat(4400), rune(null)], '', 100).price_cp, undefined) // unpriced rune → unpriced
-  assert.equal(buildItemRef('w', [mat(4400), mat(9680)], '', 100).price_cp, undefined) // two materials → unpriced, not summed
+  assert.equal(buildItemRef({ game_id: 'w' }, [mat(4400), set], '', 100).price_cp, 3000) // 'set' still wins
+  assert.equal(buildItemRef({ game_id: 'w' }, [mat(4400), rune(null)], '', 100).price_cp, undefined) // unpriced rune → unpriced
+  assert.equal(buildItemRef({ game_id: 'w' }, [mat(4400), mat(9680)], '', 100).price_cp, undefined) // two materials → unpriced, not summed
 })

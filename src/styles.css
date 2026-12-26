@@ -616,7 +616,7 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
    order as every other site, so EB no longer reorders them. The × on an unpicked
    search row sits at the row's top, not centred on the open results. */
 .ItemSearch__input, .CreatureSearch__input { margin-bottom: 6px; }
-.ItemSearch__filters, .CreatureSearch__filters { margin-bottom: 0; }
+.ItemSearch__filters, .CreatureSearch__filters { margin: 0; }
 /* The treasure picker's filters fold behind a toggle on a phone (TreasureLine). */
 .item-search .filters-toggle { display: none; }
 @media (max-width: 40rem) {

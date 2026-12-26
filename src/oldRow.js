@@ -4,8 +4,10 @@
 // becomes the Lab's alignment step on a legacy creature. Pronouns, the initiative note and
 // any alignment the Lab can't hold stay Encounter Builder's, in `overrides`.
 import { tag } from '@521studios/monster-lab/engine'
+import { entryKey } from '@521studios/pfsrd2-display'
 import { activeTweaks, fixedTarget, hasOverrides, overridesOf, templateMods } from './instanceOverrides.js'
 import { fromMonsterLab } from './creatureHeader.js'
+import { baseIds, idsOf } from './ids.js'
 
 const STAT_NAMES = { perception: 'Perception', ac: 'AC', fort: 'Fortitude', ref: 'Reflex', will: 'Will' }
 const ALIGNMENT = '/stat_block/creature_type/alignment'
@@ -31,14 +33,14 @@ const versionOf = (entry) => {
 }
 
 // base: the row's catalog entry. stack: MonsterView's applied templates
-// [{ template: { game_id, name }, creature, templateData }]. templates: the template list
+// [{ template: { entry_id, game_id, name }, creature, templateData }]. templates: the template list
 // for the creature's edition (search rows). Returns { record, overrides }, or null for a
 // creature with no catalog entry, which the Lab can't open. Throws when a template can't
 // be named to the Lab or the entry hasn't loaded, so a row is never converted in part.
 export function oldRowRecord({ monster, base, stack = [], templates = [] }) {
   const ref = monster.ref || {}
-  const baseId = ref.base?.game_id || ref.game_id
-  if (!baseId) return null
+  const ids = baseIds(ref)
+  if (!entryKey(ids)) return null
   if (!base) throw new Error('This creature hasn’t loaded')
   const lab = fromMonsterLab(ref)
   const mods = templateMods(ref)
@@ -53,13 +55,13 @@ export function oldRowRecord({ monster, base, stack = [], templates = [] }) {
     name = mods.find(isName)?.params.value || name
     steps = mods.filter((m) => !isName(m)).map((m) => ({ ...m, on: true }))
   } else if (mods.length) {
-    if (stack.length !== mods.length || stack.some((s, i) => s.template.game_id !== mods[i].template_game_id)) throw new Error('The templates on this creature haven’t loaded')
+    if (stack.length !== mods.length || stack.some((s, i) => entryKey(s.template) !== entryKey(idsOf(mods[i], { from: 'template_' })))) throw new Error('The templates on this creature haven’t loaded')
     for (const { template, creature, templateData } of stack) {
       const s = templateStep(step, template, versionOf(templateData), templates)
       steps.push(s)
       layers.push({ creature, origin: s.id })
     }
-  } else if (ref.game_id && ['elite', 'weak'].includes(monster.adjustment)) {
+  } else if (entryKey(ref) && ['elite', 'weak'].includes(monster.adjustment)) {
     const t = templates.find((x) => x.name.toLowerCase() === monster.adjustment && x.edition === base.edition)
     if (!t) throw new Error(`Couldn’t find the ${monster.adjustment} template`)
     steps.push(templateStep(step, t, null, templates))
@@ -77,15 +79,17 @@ export function oldRowRecord({ monster, base, stack = [], templates = [] }) {
   for (const { stat, delta } of activeTweaks(ov)) steps.push(step('bonus', { ...tweakTarget(stat, layers), amount: delta, on: 'value' }))
 
   return {
-    record: { name, base: { game_id: base['game-id'] || baseId, version: ref.base?.version || ref.version || versionOf(base) }, steps },
+    // No entry_id in base: Monster Lab's API refuses a base with one until quck.5.7.
+    record: { name, base: { game_id: base['game-id'] || ids.game_id, version: ref.base?.version || ref.version || versionOf(base) }, steps },
     overrides: hasOverrides(rest) ? rest : null,
   }
 }
 
-function templateStep(step, { game_id, name }, loaded, templates) {
-  const version = loaded || templates.find((t) => t.game_id === game_id)?.current_schema_version
+function templateStep(step, template, loaded, templates) {
+  const { name } = template
+  const version = loaded || templates.find((t) => entryKey(t) === entryKey(template))?.current_schema_version
   if (!version) throw new Error(`Couldn’t load the ${name} template`)
-  return step('template', { game_id, version: String(version), name })
+  return step('template', { ...idsOf(template), version: String(version), name })
 }
 
 // What a tweak changes. A skill is named by its lab_id in the first layer that has it, so

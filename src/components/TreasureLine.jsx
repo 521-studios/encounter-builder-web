@@ -25,7 +25,7 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [filterCount, setFilterCount] = useState(0)
   const set = (fields) => onChange({ ...treasure, ...fields })
-  const gameId = gameIdOf(treasure) // pristine game_id, or a templated ref's base.game_id
+  const gameId = gameIdOf(treasure)
   const custom = isCustomTreasure(treasure) // freeform item (name + gp), not in the catalog
   const setCustom = (fields) => set({ ref: { json: { ...treasure.ref.json, ...fields } } })
   const dangling = Boolean(treasure.from_creature) && !(creatures || []).some((c) => c.key === treasure.from_creature)

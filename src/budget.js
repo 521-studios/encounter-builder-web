@@ -5,13 +5,8 @@
 import { itemPriceCp, creatureLevel, coinsToCp } from '@521studios/pfsrd2-display'
 import { creatureXp, threatOf, treasureBudget } from './pf2eRules.js'
 import { fromMonsterLab } from './creatureHeader.js'
+import { refGameId } from './ids.js'
 import { lineEntry, gameIdOf, treasureMoving, isCustomTreasure, isCombatRoom, hasThreat, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry, activeEncounter, combatXpReplaced } from './model.js'
-
-// refGameId: the game_id a monster/treasure ref resolves to — a pristine ref, or
-// a derived (templated/runed) ref's base.game_id.
-export function refGameId(ref) {
-  return (ref && (ref.game_id || (ref.base && ref.base.game_id))) || ''
-}
 
 // A derived ref (a runed weapon, a templated monster) carries a base + edits; its
 // resolved price/level isn't the base entry's, so we flag rather than mis-value.

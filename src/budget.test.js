@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { treasureValueCp, treasureStanding, encounterXp, hazardXp, xpText, afflictionXp, awardXp, refGameId, gameIdsInEncounter } from './budget.js'
+import { treasureValueCp, treasureStanding, encounterXp, hazardXp, xpText, afflictionXp, awardXp, gameIdsInEncounter } from './budget.js'
+import { refGameId } from './ids.js'
 
 // Minimal fake entries keyed by game_id.
 const ITEMS = {

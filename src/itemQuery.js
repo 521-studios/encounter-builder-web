@@ -1,5 +1,6 @@
-import { fetchEligible, formatGp, itemPriceCp } from '@521studios/pfsrd2-display'
+import { entryKey, fetchEligible, formatGp, itemPriceCp } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from './api/pfsrd2.js'
+import { idsOf } from './ids.js'
 
 // n5qd: adventures print composed items by name ("+1 striking pick", "scroll of
 // mending"), which the catalog doesn't hold. searchBookItems is suggestItems plus rows
@@ -32,13 +33,13 @@ export function parseItemName(q) {
 }
 
 // resolveRunes finds the named runes among an item's /eligible ones, in the order they
-// must be applied (potency makes the property slots): [{ game_id, name, grade, price_cp }],
+// must be applied (potency makes the property slots): [{ entry_id, game_id, name, grade, price_cp }],
 // or null when any of them can't go on this item.
 export function resolveRunes(eligibility, { potency, fundamental, property = '' }) {
   const { fundamental: fund = [], property: props = [] } = eligibility?.runes || {}
   const graded = (rune, tier) => {
     const g = [...(rune?.grades || [])].sort((a, b) => a.level - b.level)[tier]
-    return g ? { game_id: rune.game_id, name: rune.name, grade: g.level, price_cp: g.price_cp ?? null } : null
+    return g ? { ...idsOf(rune), name: rune.name, grade: g.level, price_cp: g.price_cp ?? null } : null
   }
   const out = []
   // Exact names, so "Mythic Striking" never stands in for "Striking".
@@ -91,8 +92,8 @@ async function runedRows({ runes, rest }, filters, api) {
   // its kind, so one lookup per kind and edition does.
   const lookups = new Map()
   const eligible = (r) => {
-    const key = property ? r.game_id : `${r.type}/${r.edition}`
-    if (!lookups.has(key)) lookups.set(key, fetchEligible({ get: api.templatesGet, itemGameId: r.game_id }))
+    const key = property ? entryKey(r) : `${r.type}/${r.edition}`
+    if (!lookups.has(key)) lookups.set(key, fetchEligible({ get: api.templatesGet, itemGameId: entryKey(r) }))
     return lookups.get(key)
   }
   return Promise.all(bases.slice(0, MAX_BASES).map((row) => bothEditions(row, async (r) => {
@@ -107,7 +108,7 @@ async function runedRows({ runes, rest }, filters, api) {
       level: Math.max(r.level ?? 0, ...found.map((f) => f.grade)),
       price: cp == null ? undefined : formatGp(cp),
       price_cp: cp ?? undefined,
-      compose: { base: r.game_id, name, runes: wants },
+      compose: { base: idsOf(r), name, runes: wants },
     }
   })))
 }
@@ -118,7 +119,7 @@ async function heldSpellRows({ holder, rest }, filters, api) {
   if (!found) return []
   const { alternate, ...main } = found
   const sides = [main, alternate].filter(Boolean)
-  const item = await api.entryFull(main.game_id) // its variants carry the level and price per rank
+  const item = await api.entryFull(entryKey(main)) // its variants carry the level and price per rank
   // Neither holds a cantrip, focus spell or ritual.
   const holdable = spells.filter((s) => !s.traits?.some((t) => ['Cantrip', 'Focus', 'Ritual'].includes(t)))
   return Promise.all(holdable.map((row) => bothEditions(row, async (s) => {
@@ -128,14 +129,14 @@ async function heldSpellRows({ holder, rest }, filters, api) {
     const name = `${title(holder)} of ${s.name}`
     const cp = rankPriceCp(item, s.level)
     return {
-      game_id: s.game_id, // the row's identity in the list; compose.base is the item picked
+      ...idsOf(s), // the row's identity in the list; compose.base is the item picked
       name,
       type: base.type,
       level: rank.level,
       edition: s.edition,
       price: cp == null ? undefined : formatGp(cp),
       price_cp: cp ?? undefined,
-      compose: { base: base.game_id, name, spell: { game_id: s.game_id, name: s.name, rank: s.level } },
+      compose: { base: idsOf(base), name, spell: { ...idsOf(s), name: s.name, rank: s.level } },
     }
   })))
 }
@@ -161,7 +162,7 @@ export async function applyNamed(base, want, { eligible, apply, isAlive }) {
       if (!isAlive()) break
       const res = await apply(stack.length ? stack[stack.length - 1].item : base, e)
       stack.push({
-        effect: { game_id: e.game_id, name: e.name },
+        effect: { ...idsOf(e), name: e.name },
         applied: res.applied || e.name,
         grade: e.grade ?? null,
         form: null,
@@ -195,7 +196,7 @@ export async function searchBookItems(q, filters = {}, api = pfsrd2) {
 // applies it and clears it, and it is stripped before saving.
 export function bookItemLine(row) {
   return {
-    ref: { game_id: row.compose?.base || row.game_id },
+    ref: idsOf(row.compose?.base || row),
     variant: row.matched_variant || '',
     _compose: row.compose,
   }

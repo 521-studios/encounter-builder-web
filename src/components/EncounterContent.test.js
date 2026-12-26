@@ -104,7 +104,7 @@ test('EncounterContent: a gear line twinned with printed treasure offers to use 
   mount({
     content: [
       { id: 'pt', type: 'treasure', treasure: { _key: 'a', ref, qty: 1 } },
-      { id: 'g1', type: 'treasure', treasure: { _key: 'b', ref, qty: 1, from_creature: 'm:1' } },
+      { id: 'g1', type: 'treasure', treasure: { _key: 'b', ref: { entry_id: 'w1', ...ref }, qty: 1, from_creature: 'm:1' } }, // a newer copy
     ],
     onSetItem: (id, f) => sets.push([id, f.treasure?.from_creature]),
     onRemove: (id) => removed.push(id),

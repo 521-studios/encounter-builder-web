@@ -83,8 +83,8 @@ test('resolveRunes: tiers, exact names, several property runes, and null when on
 test('search: a runed weapon row carries the composed level and price, in both editions', async () => {
   const [row, ...more] = await searchBookItems('+1 striking pick', {}, fakeApi({ items: { pick: [PICK, { game_id: 'x', name: 'Oozepick', type: 'equipment' }] } }))
   assert.deepEqual(more, [])
-  assert.deepEqual([row.name, row.level, row.price, row.compose.base], ['+1 Striking Pick', 4, '100.7 gp', 'pick'])
-  assert.deepEqual([row.alternate.name, row.alternate.compose.base], ['+1 Striking Pick', 'pick-l'])
+  assert.deepEqual([row.name, row.level, row.price, row.compose.base], ['+1 Striking Pick', 4, '100.7 gp', { game_id: 'pick' }])
+  assert.deepEqual([row.alternate.name, row.alternate.compose.base], ['+1 Striking Pick', { game_id: 'pick-l' }])
 })
 
 test('search: leading words that are property runes; an edition without the rune is dropped', async () => {
@@ -107,7 +107,7 @@ test('search: a scroll of a spell, at the spell’s rank and in its edition; no 
     { game_id: 'light', name: 'Light', level: 1, edition: 'remastered', traits: ['Cantrip'] },
   ]
   const rows = await searchBookItems('scroll of quench', {}, fakeApi({ items: { 'magic scroll': [SCROLL] }, spells }))
-  assert.deepEqual(rows.map((r) => [r.name, r.level, r.price, r.compose.base]), [['Scroll of Quench', 3, '12 gp', 'scroll-l']])
+  assert.deepEqual(rows.map((r) => [r.name, r.level, r.price, r.compose.base]), [['Scroll of Quench', 3, '12 gp', { game_id: 'scroll-l' }]])
 })
 
 test('search: a failed lookup is logged and costs only its own rows; catalog rows come first', async () => {
@@ -170,7 +170,7 @@ test('resolveRunes: the longest matching property name wins', () => {
 })
 
 test('a picked row’s line names the base item; _compose is never sent', () => {
-  const line = bookItemLine({ game_id: 'quench', compose: { base: 'scroll', name: 'Scroll of Quench' } })
+  const line = bookItemLine({ game_id: 'quench', compose: { base: { game_id: 'scroll' }, name: 'Scroll of Quench' } })
   assert.equal(line.ref.game_id, 'scroll')
   // Until the spell is on, the row saves as unfilled, and a gear line not at all.
   assert.deepEqual(treasureLineInput({ ...line, qty: 1 }), { ref: { game_id: '' }, variant: '', qty: 1 })
