@@ -116,9 +116,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   }, [])
   const ovRef = useRef(overrides)
   const seq = useRef(0)
-  const { changes, own } = useOutsideChanges(monster.ref)
-  const loads = useRef(changes)
-  loads.current = changes
+  const { changes, latest: latestChanges, own } = useOutsideChanges(monster.ref)
 
   // Load the base creature and rebuild the applied-template stack from the ref by
   // re-applying each stored modification (N sequential /templates/apply calls per
@@ -248,7 +246,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   async function onApply(template) {
     setBusy(true)
     setAddError(null)
-    const from = loads.current
+    const from = latestChanges.current
     try {
       const applied = await applyTemplate({
         post: pfsrd2.applyTemplatePost,
@@ -256,7 +254,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
         creature: top,
         templateGameId: entryKey(template),
       })
-      if (loads.current !== from) throw new Error('the creature changed meanwhile')
+      if (latestChanges.current !== from) throw new Error('the creature changed meanwhile')
       const next = [
         ...stack,
         {

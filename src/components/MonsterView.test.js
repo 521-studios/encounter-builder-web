@@ -45,12 +45,14 @@ test('a Monster Lab creature based on a published one draws from its json, with 
 // h1hn.36: identity overrides on a Lab creature, with no stat tweaks; the write keeps the Lab's Mods and json.
 test('a Monster Lab creature takes identity overrides, kept after its Mods', async () => {
   setTokenProvider(async () => 't')
-  globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => '{"results":[],"total":0}', json: async () => ({ results: [], total: 0 }) })
+  const asked = []
+  globalThis.fetch = async (url) => asked.push(url) && ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => '{"results":[],"total":0}', json: async () => ({ results: [], total: 0 }) })
   const json = JSON.parse(readFileSync(new URL('../../test/fixtures/boggard-hunter-lab.json', import.meta.url)))
   const mods = [{ kind: 'bonus', id: '01B', v: 1, params: {} }]
   const monster = { ref: { base: { game_id: 'hunter' }, modifications: [...mods, { instance_overrides: { pronouns: 'he/him' } }], json }, count: 1, loadout: [] }
   const changes = []
-  render(<MonsterView monster={monster} onChange={(m) => changes.push(m)} />)
+  const view = (m) => <MonsterView monster={m} onChange={(x) => changes.push(x)} />
+  const { rerender } = render(view(monster))
   const alignment = await screen.findByLabelText('alignment')
   assert.equal(screen.getByLabelText('pronouns').value, 'he/him', 'stored overrides load')
   assert.equal(screen.queryByText('+ tweak'), null, 'no stat tweaks on a Lab row')
@@ -59,6 +61,9 @@ test('a Monster Lab creature takes identity overrides, kept after its Mods', asy
   assert.deepEqual(ref.modifications, [...mods, { instance_overrides: { pronouns: 'he/him', alignment: 'CE', initiative: '' } }])
   assert.equal(ref.json, json, "the Lab's block is kept")
   assert.deepEqual(ref.base, { game_id: 'hunter' })
+  const before = asked.length
+  rerender(view(changes.at(-1)))
+  assert.deepEqual(asked.slice(before), [], 'its own edit does not load the creature again')
 })
 
 // kdv8: "→ Remastered" opens that edition's block to read, which links back; the row's

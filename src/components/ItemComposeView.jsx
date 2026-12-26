@@ -15,7 +15,6 @@ import { baseIds, idsOf, refGameId } from '../ids.js'
 import { buildItemRef, materialPriceCp } from '../itemRef.js'
 import { applyAtRank, applyNamed, heldSpellRank, rankPriceCp, rankVariant, reapplyStack, versionRank } from '../itemQuery.js'
 import { variantIndex } from '../variants.js'
-import { same } from '../mergeLate.js'
 import { useOutsideChanges } from '../useOutsideChanges.js'
 
 // Injectable dependencies — the async client/library calls and the two library
@@ -66,7 +65,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const latest = useRef()
   latest.current = { treasure, onChange, name }
 
-  const { changes, own, reload } = useOutsideChanges(treasure.ref)
+  const { changes, latest: latestChanges, own } = useOutsideChanges(treasure.ref)
   const ownRef = (...args) => own(buildItemRef(...args))
 
   // Load the base item and rebuild the applied-effect stack from the ref by
@@ -99,8 +98,6 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         })
         const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne)
         if (!alive) return
-        // An effect this view was adding was saved meanwhile: load that.
-        if (!same(latest.current.treasure.ref, ref)) return reload()
         setStack(rebuilt)
         // A stored custom name (in ref.json) that differs from the base seeds the field.
         const storedName = ref.json?.name
@@ -260,6 +257,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     const chosen = latest.current.treasure.variant || ''
     const chosenRank = versionRank(base, chosen)
     const raisedTo = spellRank != null && chosenRank > spellRank ? chosenRank : undefined
+    const from = latestChanges.current
     setBusy(true)
     setApplyError(null)
     try {
@@ -268,6 +266,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         { item: currentItem, effectGameId: entryKey(effect), grade, form, price },
         raisedTo,
       )
+      if (latestChanges.current !== from) throw new Error(`Could not add ${effect.name}: the item changed meanwhile. Try again.`)
       const next = [
         ...stack,
         {

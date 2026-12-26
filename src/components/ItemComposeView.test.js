@@ -764,22 +764,20 @@ test('an effect still being added when the view closes (room left, equipment hid
   assert.equal(lines.at(-1)?.ref.modifications.length, 1)
 })
 
-test('an effect that lands while a change from outside is loading is shown, and kept by the next edit (cs7c)', async () => {
+test('an effect still being added when the item is changed from outside says so, and that change stays (cs7c)', async () => {
   const lines = []
   const waiting = []
   const { deps } = scrollDeps({ apply: (args, ans) => new Promise((done) => waiting.push(() => done(ans(args.rank)))) })
-  const line = { ref: { game_id: 'scroll' } }
   const view = (t) => <ItemComposeView treasure={t} onChange={(x) => lines.push(x)} deps={deps} />
-  const { rerender } = render(view(line))
+  const { rerender } = render(view({ ref: { game_id: 'scroll' } }))
   await cardSays('empty')
   fireEvent.click(screen.getByTestId('customize-item'))
   fireEvent.click(await screen.findByText('applySpell'))
-  rerender(view(composedScroll('', 1))) // changed from outside: loads again, applying its spell
+  rerender(view(composedScroll('', 1))) // loads again, applying its spell
   await waitFor(() => assert.equal(waiting.length, 2))
-  await act(async () => waiting[0]()) // this view's own spell is saved first
-  rerender(view(lines.at(-1)))
+  await act(async () => waiting[0]()) // this view's own spell, made without it
   await act(async () => waiting[1]())
-  await waitFor(() => assert.equal(waiting.length, 3)) // so what was loading is out of date: load that one
-  await act(async () => waiting[2]())
   await cardSays('rank 1')
+  assert.match(screen.getByTestId('apply-error').textContent, /^Could not add Mending: the item changed meanwhile/)
+  assert.deepEqual(lines, [])
 })
