@@ -218,6 +218,7 @@ test('a change the server refuses to work out leaves nothing unsaved and the row
   gate = new Promise((r) => (open = r))
   rename(name, 'Grub')
   await waitFor(() => assert.equal(anyHeld(), true))
+  assert.equal(screen.queryByTestId('lab-failing'), null, 'not failing yet')
   open()
   await waitFor(() => assert.equal(anyHeld(), false))
   await waitFor(() => assert.equal(screen.getByLabelText('Name').value, entry.name))
@@ -240,6 +241,25 @@ for (const [end, status] of [['answers', null], ['refuses the change', 400]]) {
     assert.equal(anyHeld(), false)
   })
 }
+
+test('closed and opened again while Monster Lab keeps failing, the row and the save state still say so', async () => {
+  await openRoom()
+  await edit()
+  const name = await screen.findByLabelText('Name')
+  refusal = 503
+  rename(name, 'Grub')
+  await screen.findByTestId('lab-failing', {}, { timeout: 8000 })
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  assert.equal(screen.queryByTestId('lab-failing'), null)
+  assert.equal(screen.getByTestId('save-state').textContent, 'Unsaved: Monster Lab isn’t answering')
+  await edit()
+  await screen.findByText('Finishing your last change…')
+  screen.getByTestId('lab-failing')
+  refusal = null
+  assert.equal((await screen.findByLabelText('Name', {}, { timeout: 8000 })).value, 'Grub')
+  assert.equal(screen.queryByTestId('lab-failing'), null)
+  assert.doesNotMatch(screen.getByTestId('save-state').textContent, /Monster Lab/)
+})
 
 test('Weak takes the place of Elite in the row', async () => {
   let row = { ...plain, adjustment: 'elite' }

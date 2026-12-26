@@ -296,18 +296,24 @@ function flushNow(key) {
 const whenSaved = (key) => new Promise((resolve, reject) => metaOf(key).waiters.push({ resolve, reject }))
 
 // 94yz: a change that isn't in the store yet (Monster Lab is still working it out) counts as
-// unsaved. Returns what ends that.
+// unsaved. Returns what ends that; its stall() says that Monster Lab isn't answering.
 const held = new Set()
 export function holdUnsaved() {
   const h = {}
   held.add(h)
   notifyFlush()
-  return () => {
+  const end = () => {
     held.delete(h)
     notifyFlush()
   }
+  end.stall = () => {
+    h.stalled = true
+    notifyFlush()
+  }
+  return end
 }
 export const anyHeld = () => held.size > 0
+export const anyStalled = () => [...held].some((h) => h.stalled)
 
 // byy2: leaving the page. A save can't finish during unload (it awaits the token and the
 // body hash, and a run's save is two requests), so hidden tabs save at once, which is all

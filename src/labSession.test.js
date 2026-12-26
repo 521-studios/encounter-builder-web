@@ -12,16 +12,17 @@ function setup(opts = {}) {
   let row = { count: 2, ref: { game_id: 'gob' }, adjustment: 'none', nickname: 'Bob', ...opts.monster }
   const waiting = []
   let held = 0
+  let stalls = 0
   const session = labSession({
     monster: row, value, rest: {}, snapshot: json, ...opts,
     update: (fn) => {
       row = fn(row)
       return new Promise((resolve, reject) => waiting.push({ resolve, reject }))
     },
-    hold: () => { held++; return () => held-- },
+    hold: () => { held++; return Object.assign(() => held--, { stall: () => stalls++ }) },
   })
   const settle = async (e) => { waiting.splice(0).forEach((w) => (e ? w.reject(e) : w.resolve())); await new Promise((r) => setTimeout(r)) }
-  return { session, settle, row: () => row, held: () => held, waiting }
+  return { session, settle, row: () => row, held: () => held, stalls: () => stalls, waiting }
 }
 
 test('a pending report is only counted as unsaved; the finished one is stored with its record', async () => {
@@ -100,7 +101,10 @@ test('two pending reports are one hold, and the editor going back by itself ends
   const s = setup()
   s.session.onChange({ ...value, pending: true })
   s.session.onChange({ ...value, pending: true })
+  assert.equal(s.stalls(), 0)
+  s.session.onChange({ ...value, pending: true, failing: 'offline' })
   assert.equal(s.held(), 1)
+  assert.equal(s.stalls(), 1)
   s.session.onRefused()
   assert.equal(s.held(), 0)
 })

@@ -8,7 +8,7 @@ import { useGear } from '../useGear.js'
 import { overridesOf } from '../instanceOverrides.js'
 import { labSession } from '../labSession.js'
 import { oldRowRecord } from '../oldRow.js'
-import { anyHeld, holdUnsaved, subscribeFlush } from '../store/store.js'
+import { anyHeld, anyStalled, holdUnsaved, subscribeFlush } from '../store/store.js'
 
 const NO_STEPS = []
 
@@ -41,11 +41,11 @@ export default function LabRow({ monster, stack, onUpdate, onOpenGear, onClose }
   const [opened, setOpened] = useState(null) // { Lab, value, was, snapshot, session }
   const [identity, setIdentity] = useState(null)
   const [error, setError] = useState(null)
-  const [failing, setFailing] = useState(false) // Monster Lab hasn't answered several tries in a row
   const latest = useRef(onUpdate)
   latest.current = onUpdate
   // A change made just before Done may still be on its way into this row.
   const held = useSyncExternalStore(subscribeFlush, anyHeld)
+  const stalled = useSyncExternalStore(subscribeFlush, anyStalled) // maybe since before this row opened
   const [started, setStarted] = useState(false)
   useEffect(() => {
     if (!held) setStarted(true) // in an effect, so the row's own change is in this render too
@@ -80,9 +80,12 @@ export default function LabRow({ monster, stack, onUpdate, onOpenGear, onClose }
   }
   if (!opened) {
     return (
-      <p className="muted">
-        <span role="status">{started ? 'Opening the editor…' : 'Finishing your last change…'}</span> <button type="button" onClick={onClose}>Close</button>
-      </p>
+      <>
+        {stalled && <Stalled />}
+        <p className="muted">
+          <span role="status">{started ? 'Opening the editor…' : 'Finishing your last change…'}</span> <button type="button" onClick={onClose}>Close</button>
+        </p>
+      </>
     )
   }
 
@@ -104,17 +107,11 @@ export default function LabRow({ monster, stack, onUpdate, onOpenGear, onClose }
       value={value}
       was={was}
       gear={{ steps: gear?.steps || NO_STEPS, onOpen: (entry) => onOpenGear(entry ? loadoutIndex(entry, docs?.items || []) : -1, !entry) }}
-      onChange={(record) => {
-        setFailing(Boolean(record.failing)) // its reason is raw, so it isn't shown
-        return session.onChange(record)
-      }}
-      onRefused={() => {
-        setFailing(false)
-        session.onRefused()
-      }}
+      onChange={session.onChange}
+      onRefused={session.onRefused}
       onClose={onClose}
     >
-      {failing && <p className="error" role="alert" data-testid="lab-failing">Monster Lab isn’t answering, so your latest changes aren’t saved yet. Keep this page open: the editor keeps trying.</p>}
+      {stalled && <Stalled />}
       <div className="lab-identity">
         {field('pronouns')}
         {field('initiative', { placeholder: 'initiative, e.g. Stealth +9' })}
@@ -125,6 +122,12 @@ export default function LabRow({ monster, stack, onUpdate, onOpenGear, onClose }
     </Lab>
   )
 }
+
+const Stalled = () => (
+  <p className="error" role="alert" data-testid="lab-failing">
+    Monster Lab isn’t answering, so your latest changes aren’t saved yet. Keep this page open: the editor keeps trying.
+  </p>
+)
 
 export function GearNotes({ notes }) {
   if (!notes?.length) return null
