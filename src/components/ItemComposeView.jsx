@@ -16,6 +16,7 @@ import { buildItemRef, materialPriceCp } from '../itemRef.js'
 import { applyAtRank, applyNamed, heldSpellRank, rankPriceCp, rankVariant, reapplyStack, versionRank } from '../itemQuery.js'
 import { variantIndex } from '../variants.js'
 import { same } from '../mergeLate.js'
+import { useOutsideChanges } from '../useOutsideChanges.js'
 
 // Injectable dependencies — the async client/library calls and the two library
 // components this view drives. Production uses these real ones; a test injects fakes
@@ -65,21 +66,8 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const latest = useRef()
   latest.current = { treasure, onChange, name }
 
-  // The refs this view made. Another one means the item was changed from outside (a rune that
-  // landed late, cs7c): load it again, so the view shows it and the next edit keeps it.
-  const own = useRef(new WeakSet())
-  const ownRef = (...args) => {
-    const made = buildItemRef(...args)
-    own.current.add(made)
-    return made
-  }
-  const shownRef = useRef(treasure.ref)
-  const [changes, setChanges] = useState(0)
-  useEffect(() => {
-    const was = shownRef.current
-    shownRef.current = treasure.ref
-    if (refGameId(was) === baseGameId && !own.current.has(treasure.ref) && !same(was, treasure.ref)) setChanges((n) => n + 1)
-  }, [treasure.ref]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { changes, own, reload } = useOutsideChanges(treasure.ref)
+  const ownRef = (...args) => own(buildItemRef(...args))
 
   // Load the base item and rebuild the applied-effect stack from the ref by
   // re-applying each stored modification (mirrors MonsterView). Deriving fresh gives
@@ -112,7 +100,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne)
         if (!alive) return
         // An effect this view was adding was saved meanwhile: load that.
-        if (!same(latest.current.treasure.ref, ref)) return setChanges((n) => n + 1)
+        if (!same(latest.current.treasure.ref, ref)) return reload()
         setStack(rebuilt)
         // A stored custom name (in ref.json) that differs from the base seeds the field.
         const storedName = ref.json?.name

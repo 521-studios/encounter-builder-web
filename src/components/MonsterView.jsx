@@ -27,6 +27,7 @@ import InstanceOverrides from './InstanceOverrides.jsx'
 import OtherEditionDialog from './OtherEditionDialog.jsx'
 import LabRow, { GearNotes } from './LabRow.jsx'
 import { useGear } from '../useGear.js'
+import { useOutsideChanges } from '../useOutsideChanges.js'
 
 // Apply the overrides' tweaks over `creature` as an inline template (the last layer).
 // Resolves to { patches, creature }, or null when there are no tweaks.
@@ -115,6 +116,9 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   }, [])
   const ovRef = useRef(overrides)
   const seq = useRef(0)
+  const { changes, own } = useOutsideChanges(monster.ref)
+  const loads = useRef(changes)
+  loads.current = changes
 
   // Load the base creature and rebuild the applied-template stack from the ref by
   // re-applying each stored modification (N sequential /templates/apply calls per
@@ -190,8 +194,8 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
     return () => {
       alive = false
     }
-    // Rebuild only when the BASE creature changes, not on our own ref writes.
-  }, [baseGameId, lab ? ref.json : null]) // eslint-disable-line react-hooks/exhaustive-deps
+    // Rebuild only when the BASE creature changes or it was changed from outside, not on our own ref writes.
+  }, [baseGameId, lab ? ref.json : null, changes]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const top = stack.length ? stack[stack.length - 1].creature : base
   const current = layer?.creature || top
@@ -213,7 +217,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   // Write the stack + overrides back onto the monster ref (pristine when both are empty).
   function persist(nextStack, nextOverrides, resolved) {
     const { monster: line, onChange: change } = latest.current
-    change({ ...line, adjustment: 'none', ref: buildMonsterRef(baseIds(ref), nextStack, nextOverrides, resolved) }) // the stack has it now
+    change({ ...line, adjustment: 'none', ref: own(buildMonsterRef(baseIds(ref), nextStack, nextOverrides, resolved)) }) // the stack has it now
   }
 
   // The stack below the overrides changed (or their tweaks did): persist at once with
@@ -244,6 +248,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   async function onApply(template) {
     setBusy(true)
     setAddError(null)
+    const from = loads.current
     try {
       const applied = await applyTemplate({
         post: pfsrd2.applyTemplatePost,
@@ -251,6 +256,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
         creature: top,
         templateGameId: entryKey(template),
       })
+      if (loads.current !== from) throw new Error('the creature changed meanwhile')
       const next = [
         ...stack,
         {
@@ -285,7 +291,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   function onOverridesChange(next) {
     if (lab) {
       setOverrides(next)
-      onChange({ ...monster, ref: labRefWithOverrides(ref, next) })
+      onChange({ ...monster, ref: own(labRefWithOverrides(ref, next)) })
       return
     }
     const tweaksChanged = tweaksKey(next) !== tweaksKey(ovRef.current)
