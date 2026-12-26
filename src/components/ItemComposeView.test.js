@@ -1,6 +1,7 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { useState } from 'react'
+import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import ItemComposeView from './ItemComposeView.jsx'
 import { ItemSlotPicker } from '@521studios/pfsrd2-display'
 
@@ -155,7 +156,8 @@ test('a spell on a scroll, and then another version, keep every entry id', async
   fireEvent.click(await screen.findByText('applySpell'))
   await waitFor(() => assert.equal(refs.length, 1))
   fireEvent.click(screen.getByTestId('card'))
-  assert.deepEqual(refs.map((r) => r.price_cp), [3000, 400])
+  await waitFor(() => assert.equal(refs.length, 3)) // the new version, then the spell at its rank
+  assert.deepEqual(refs.map((r) => r.price_cp), [3000, 400, 400])
   for (const r of refs) assert.deepEqual([r.base, r.modifications[0].effect_entry_id, r.modifications[0].effect_game_id], [ref, 'q1', 'shared'])
 })
 
@@ -452,4 +454,143 @@ test('ItemComposeView preserves per-modification price_cp across reload so the t
   await waitFor(() => assert.equal(refs.length, 1))
   // base 100 + reloaded striking 6500 + new striking 6500 = 13100 (a dropped reload price → undefined)
   assert.equal(refs.at(-1).price_cp, 13100)
+})
+
+// rfvm: a scroll of a higher rank holds its spell at that rank. The fake answers like the
+// API: a rank below the spell's own is a 409, and no rank means the spell's own.
+function scrollDeps({ spellRank = 1, apply } = {}) {
+  const version = (rank, value) => ({ name: `rank ${rank}`, spell_rank: rank, price: { value, currency: 'gp' } })
+  const SCROLL = { name: 'Magic Scroll', stat_block: { variants: [version(1, 4), version(2, 12), version(3, 30)] } }
+  const ranks = []
+  const answer = (rank = spellRank) => ({ item: { ...SCROLL, stat_block: { ...SCROLL.stat_block, spell_slots: { spell: { name: 'Mending', rank } } } }, patches: [], applied: 'Mending' })
+  const base = makeDeps()
+  return {
+    ranks,
+    answer,
+    deps: makeDeps({
+      api: { ...base.api, entryFull: async () => SCROLL },
+      fetchEligible: async () => ({ spells: { holder: 'scroll' } }),
+      applyItemEffect: async (args) => {
+        ranks.push(args.rank)
+        if (args.rank < spellRank) throw Object.assign(new Error('409'), { status: 409, body: 'too low' })
+        return apply ? apply(args, answer) : answer(args.rank)
+      },
+      SlotPicker: ({ onApplySpell, onClearAll, onNameChange, loading }) => (
+        <div data-testid="picker" data-loading={String(loading)}>
+          <button onClick={() => onApplySpell({ game_id: 'spell:mending', name: 'Mending', level: spellRank })}>applySpell</button>
+          <button onClick={onClearAll}>clearAll</button>
+          <button onClick={() => onNameChange('Gift')}>rename</button>
+        </div>
+      ),
+      Card: ({ data, onVariantChange }) => (
+        <div>
+          <span data-testid="card">{data.stat_block.spell_slots ? `rank ${data.stat_block.spell_slots.spell.rank}` : 'empty'}</span>
+          {[0, 1, 2].map((i) => <button key={i} onClick={() => onVariantChange(i)}>{`version ${i + 1}`}</button>)}
+        </div>
+      ),
+    }),
+  }
+}
+const composedScroll = (variant) => ({
+  variant,
+  ref: {
+    base: { game_id: 'scroll' },
+    modifications: [{ effect_game_id: 'spell:mending', effect_name: 'Mending', grade: null, price_cp: 400, price_mode: 'set' }],
+    json: { name: 'Magic Scroll' },
+  },
+})
+// Holds the line like the editor does, so each write comes back as a prop.
+function Line({ initial, lines, deps }) {
+  const [t, setT] = useState(initial)
+  return <ItemComposeView treasure={t} onChange={(n) => (lines.push(n), setT(n))} deps={deps} />
+}
+const cardSays = (text) => waitFor(() => assert.equal(screen.getByTestId('card').textContent, text))
+
+test('choosing a higher-rank scroll holds the spell at that rank, saved with its price (rfvm)', async () => {
+  const lines = []
+  const { deps, ranks } = scrollDeps()
+  render(<Line initial={{ ...composedScroll('rank 1'), qty: 2 }} lines={lines} deps={deps} />)
+  await cardSays('rank 1')
+  fireEvent.click(screen.getByText('version 3'))
+  assert.deepEqual([lines[0].variant, lines[0].ref.price_cp], ['rank 3', 3000], 'the version and price save at once')
+  await cardSays('rank 3')
+  assert.deepEqual(ranks, [1, 3])
+  const line = lines.at(-1)
+  assert.deepEqual([line.variant, line.qty, line.ref.price_cp, line.ref.json.stat_block.spell_slots.spell.rank], ['rank 3', 2, 3000, 3])
+})
+
+test('a reopened scroll holds its spell at its version\'s rank, even if saved before rfvm', async () => {
+  const { deps, ranks } = scrollDeps()
+  render(<ItemComposeView treasure={composedScroll('rank 3')} onChange={() => {}} deps={deps} />)
+  await cardSays('rank 3')
+  assert.deepEqual(ranks, [3])
+})
+
+test('a version below the spell\'s own rank keeps the spell at its own, with no error (rfvm)', async () => {
+  const { deps, ranks } = scrollDeps({ spellRank: 3 })
+  render(<Line initial={composedScroll('rank 1')} lines={[]} deps={deps} />)
+  await cardSays('rank 3')
+  assert.deepEqual(ranks, [1, undefined])
+  fireEvent.click(screen.getByText('version 2'))
+  await waitFor(() => assert.deepEqual(ranks, [1, undefined, 2, undefined]))
+  await cardSays('rank 3')
+  assert.equal(screen.queryByTestId('apply-error'), null)
+})
+
+test('a spell added to a scroll whose version is already chosen takes that rank and price (rfvm)', async () => {
+  const lines = []
+  const { deps, ranks } = scrollDeps()
+  render(<Line initial={{ ref: { game_id: 'scroll' }, variant: 'rank 3' }} lines={lines} deps={deps} />)
+  await cardSays('empty')
+  fireEvent.click(screen.getByTestId('customize-item'))
+  fireEvent.click(await screen.findByText('applySpell'))
+  await cardSays('rank 3')
+  assert.deepEqual([ranks, lines.at(-1).ref.price_cp], [[3], 3000])
+})
+
+test('only the newest version pick lands, and a name typed meanwhile stays (rfvm)', async () => {
+  const lines = []
+  const waiting = {}
+  const { deps, answer } = scrollDeps({ apply: ({ rank }) => (rank > 1 ? new Promise((done) => (waiting[rank] = () => done(answer(rank)))) : answer(rank)) })
+  render(<Line initial={composedScroll('rank 1')} lines={lines} deps={deps} />)
+  await cardSays('rank 1')
+  fireEvent.click(screen.getByTestId('customize-item'))
+  const picker = await screen.findByTestId('picker')
+  fireEvent.click(screen.getByText('version 2'))
+  fireEvent.click(screen.getByText('version 3'))
+  assert.equal(picker.dataset.loading, 'true')
+  fireEvent.click(screen.getByText('rename'))
+  await act(async () => waiting[3]())
+  await cardSays('rank 3')
+  await act(async () => waiting[2]())
+  await cardSays('rank 3')
+  assert.equal(picker.dataset.loading, 'false')
+  assert.deepEqual([lines.at(-1).variant, lines.at(-1).ref.json.name], ['rank 3', 'Gift'])
+})
+
+test('a spell cleared while its new rank is on the way stays cleared (rfvm)', async () => {
+  const lines = []
+  let finish
+  const { deps, answer } = scrollDeps({ apply: ({ rank }) => (rank === 3 ? new Promise((done) => (finish = () => done(answer(3)))) : answer(rank)) })
+  render(<Line initial={composedScroll('rank 1')} lines={lines} deps={deps} />)
+  await cardSays('rank 1')
+  fireEvent.click(screen.getByTestId('customize-item'))
+  const picker = await screen.findByTestId('picker')
+  fireEvent.click(screen.getByText('version 3'))
+  fireEvent.click(screen.getByText('clearAll'))
+  await act(async () => finish())
+  await cardSays('empty')
+  assert.equal(picker.dataset.loading, 'false')
+  assert.deepEqual(lines.at(-1).ref, { game_id: 'scroll' })
+})
+
+test('a failed re-apply says so and keeps the version, price and spell (rfvm)', async () => {
+  const lines = []
+  const { deps, answer } = scrollDeps({ apply: ({ rank }) => { if (rank === 3) throw new Error('offline'); return answer(rank) } })
+  render(<Line initial={composedScroll('rank 1')} lines={lines} deps={deps} />)
+  await cardSays('rank 1')
+  fireEvent.click(screen.getByText('version 3'))
+  assert.match((await screen.findByTestId('apply-error')).textContent, /Couldn't change the spell's rank.*offline/)
+  await cardSays('rank 1')
+  assert.deepEqual([lines.length, lines[0].variant, lines[0].ref.price_cp, lines[0].ref.modifications.length], [1, 'rank 3', 3000, 1])
 })

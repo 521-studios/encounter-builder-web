@@ -148,6 +148,19 @@ export function rankPriceCp(item, rank) {
   return v ? itemPriceCp(item, v.name) : null
 }
 
+// applyAtRank applies a spell to a scroll or wand at the chosen version's rank (rfvm). The
+// API refuses (409) a rank below the spell's own and any rank for a cantrip; the spell then
+// goes on at its own rank, so an odd choice of version never stops the GM.
+export async function applyAtRank(apply, args, rank) {
+  if (rank == null) return apply(args)
+  try {
+    return await apply({ ...args, rank })
+  } catch (e) {
+    if (e.status !== 409) throw e
+    return apply(args)
+  }
+}
+
 // applyNamed puts a row's `compose` runes or spell on its base item, one at a time, and
 // returns ItemComposeView's stack. On a refusal, `error` is set and `stack` holds what
 // went on before it. eligible() and apply(item, effect) are the API calls.
