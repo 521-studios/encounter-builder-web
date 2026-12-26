@@ -534,6 +534,13 @@ test('a reopened scroll holds its spell at its version\'s rank, and saves it whe
   const [line, ...more] = await saved({ ...old, qty: 2 })
   assert.deepEqual([more.length, line.qty, line.variant, line.ref.json.name, line.ref.json.stat_block.spell_slots.spell.rank, line.ref.price_cp], [0, 2, 'rank 3', 'Gift', 3, 3000])
   assert.deepEqual(await saved(old, true), [], 'a read-only line is never written')
+  const lines = []
+  render(<ItemComposeView treasure={old} onChange={(t) => lines.push(t)} deps={scrollDeps().deps} />)
+  await cardSays('rank 3')
+  fireEvent.click(screen.getByTestId('customize-item'))
+  fireEvent.click(await screen.findByText('rename'))
+  assert.equal(lines.at(-1).ref.price_cp, 3000, 'the next edit keeps the new price')
+  cleanup()
   assert.deepEqual(await saved(composedScroll('rank 3', 3)), [], 'nothing to write when it already matches')
 })
 
@@ -755,4 +762,24 @@ test('an effect still being added when the view closes (room left, equipment hid
   unmount()
   await act(async () => finish())
   assert.equal(lines.at(-1)?.ref.modifications.length, 1)
+})
+
+test('an effect that lands while a change from outside is loading is shown, and kept by the next edit (cs7c)', async () => {
+  const lines = []
+  const waiting = []
+  const { deps } = scrollDeps({ apply: (args, ans) => new Promise((done) => waiting.push(() => done(ans(args.rank)))) })
+  const line = { ref: { game_id: 'scroll' } }
+  const view = (t) => <ItemComposeView treasure={t} onChange={(x) => lines.push(x)} deps={deps} />
+  const { rerender } = render(view(line))
+  await cardSays('empty')
+  fireEvent.click(screen.getByTestId('customize-item'))
+  fireEvent.click(await screen.findByText('applySpell'))
+  rerender(view(composedScroll('', 1))) // changed from outside: loads again, applying its spell
+  await waitFor(() => assert.equal(waiting.length, 2))
+  await act(async () => waiting[0]()) // this view's own spell is saved first
+  rerender(view(lines.at(-1)))
+  await act(async () => waiting[1]())
+  await waitFor(() => assert.equal(waiting.length, 3)) // so what was loading is out of date: load that one
+  await act(async () => waiting[2]())
+  await cardSays('rank 1')
 })

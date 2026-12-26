@@ -38,9 +38,14 @@ test('mergeLate: a list row is found by key, else by what it says, else by its p
   assert.deepEqual(texts(mergeLate([twins[0], twins[0]], [twins[0], late[0]], [twins[0], twins[0]])), [['1', false], ['1', true]], 'two alike')
   assert.deepEqual(texts(mergeLate(w, n, [w[0], row('2!', 'b')])), [['1', false], ['2!', true]], 'its text changed')
   assert.deepEqual(texts(mergeLate(w, n, [w[0]])), [['1', false]], 'removed')
+  assert.deepEqual(texts(mergeLate(twins, late, [row('2!', 'a')])), [['2!', false]], 'removed, and the next row edited')
   assert.deepEqual(texts(mergeLate(w, n, [w[0], { text: '2' }])), [['1', false], ['2', false]], 'made text only')
   const reopened = [k(8, 'a', { qty: 2 }), k(9, 'c')]
   assert.deepEqual(mergeLate([k(1, 'a'), k(3, 'c')], [{ ...k(1, 'a'), ref: runed('a') }, k(3, 'c')], reopened)[0], { ...k(8, 'a', { qty: 2 }), ref: runed('a') }, 'new keys')
+  const two = [k(1, 'c'), k(2, 'a')]
+  assert.deepEqual(mergeLate(two, [two[0], { ...two[1], ref: runed('a') }], [k(9, 'a')]), [{ ...k(9, 'a'), ref: runed('a') }], 'new keys, and the one above removed')
+  assert.deepEqual(mergeLate(two, [...two, k(3, 'b')], [k(1, 'c')]), [k(1, 'c')], 'a row added late to a list changed since: the list stays')
+  assert.deepEqual(mergeLate(two, [two[1]], [k(1, 'c', { qty: 2 }), k(2, 'a')]), [k(1, 'c', { qty: 2 }), k(2, 'a')], 'or removed')
 })
 
 test('mergeLate: a field the API left out counts as empty', () => {

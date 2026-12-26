@@ -27,13 +27,14 @@ export function mergeLate(was, next, now) {
 
 // Where each old row is now, -1 when it's gone. Rows go by _key, but keys are new each time an
 // encounter opens and table rows have none. Then it's the row that still reads the same, else
-// the one in its old place, unless that is another old row.
+// the one in its old place, unless that is another old row or rows were removed.
 function findRows(was, now) {
   const byKey = was.map((w) => now.findIndex((n) => w?._key && n?._key === w._key))
   if (byKey.some((j) => j >= 0)) return byKey
   const at = was.map(() => -1)
   was.forEach((w, i) => (at[i] = now.findIndex((n, j) => !at.includes(j) && same(w, n))))
-  return at.map((j, i) => (j < 0 && i < now.length && !at.includes(i) ? i : j))
+  if (now.length < was.length) return at
+  return at.map((j, i) => (j < 0 && !at.includes(i) ? i : j))
 }
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
@@ -42,6 +43,6 @@ const blank = (v) => v == null || v === ''
 // Equal apart from _key; the API leaves out empty fields, so missing and '' are the same.
 export function same(a, b) {
   if (a === b || (blank(a) && blank(b))) return true
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => k === '_key' || same(a[k], b[k]))
 }

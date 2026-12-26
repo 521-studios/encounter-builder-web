@@ -32,6 +32,9 @@ const defaultDeps = {
 
 const applyMessage = (e) => (e.status === 409 ? `Not allowed: ${e.body || 'ineligible'}` : errorMessage(e))
 
+// A scroll's or wand's spell costs what the chosen version does.
+const priceSpells = (stack, versionCp) => stack.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
+
 // A treasure item with rune/material/spell composition — the item analog of
 // MonsterView. The library owns the machinery (eligible/apply + the ItemSlotPicker);
 // this wires it to the web (signed POST) and persists the result as a derived
@@ -59,10 +62,8 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const [error, setError] = useState(null) // FATAL: the base item couldn't load — nothing to show
   const [applyError, setApplyError] = useState(null) // non-fatal: a customize/apply refusal, shown inline
   // The line as it is now, for writes that follow an await (a qty typed meanwhile stays).
-  const latest = useRef({ treasure, onChange, name })
-  useEffect(() => {
-    latest.current = { treasure, onChange, name }
-  })
+  const latest = useRef()
+  latest.current = { treasure, onChange, name }
 
   // The refs this view made. Another one means the item was changed from outside (a rune that
   // landed late, cs7c): load it again, so the view shows it and the next edit keeps it.
@@ -110,6 +111,8 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         })
         const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne)
         if (!alive) return
+        // An effect this view was adding was saved meanwhile: load that.
+        if (!same(latest.current.treasure.ref, ref)) return setChanges((n) => n + 1)
         setStack(rebuilt)
         // A stored custom name (in ref.json) that differs from the base seeds the field.
         const storedName = ref.json?.name
@@ -122,7 +125,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         if (!disabled && savedRank != null && rank != null && savedRank !== rank) {
           const { treasure: line, onChange: change } = latest.current
           const versionCp = itemPriceCp(b, line.variant || undefined)
-          const priced = rebuilt.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
+          const priced = priceSpells(rebuilt, versionCp)
           setStack(priced)
           change({ ...line, ref: ownRef(ids, priced, customName, versionCp) })
         }
@@ -158,7 +161,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     setReranking(true)
     setApplyError(null)
     const versionCp = itemPriceCp(base, version || undefined)
-    const priced = stack.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
+    const priced = priceSpells(stack, versionCp)
     reapplyStack(base, priced, version, applyOne)
       .then((next) => {
         if (!alive) return
@@ -308,7 +311,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   function onVersion(i) {
     const variant = variants[i] ? variants[i].name : ''
     const versionCp = base ? itemPriceCp(base, variant || undefined) : null
-    const next = stack.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
+    const next = priceSpells(stack, versionCp)
     setStack(next)
     setApplyError(null)
     onChange({ ...treasure, variant, ref: stack.length ? ownRef(ids, next, name, versionCp) : treasure.ref })
