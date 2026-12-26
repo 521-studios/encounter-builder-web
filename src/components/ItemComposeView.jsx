@@ -15,6 +15,7 @@ import { baseIds, idsOf, refGameId } from '../ids.js'
 import { buildItemRef, materialPriceCp } from '../itemRef.js'
 import { applyAtRank, applyNamed, heldSpellRank, rankPriceCp, rankVariant, reapplyStack, versionRank } from '../itemQuery.js'
 import { variantIndex } from '../variants.js'
+import { same } from '../mergeLate.js'
 
 // Injectable dependencies — the async client/library calls and the two library
 // components this view drives. Production uses these real ones; a test injects fakes
@@ -63,6 +64,22 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     latest.current = { treasure, onChange, name }
   })
 
+  // The refs this view made. Another one means the item was changed from outside (a rune that
+  // landed late, cs7c): load it again, so the view shows it and the next edit keeps it.
+  const own = useRef(new WeakSet())
+  const ownRef = (...args) => {
+    const made = buildItemRef(...args)
+    own.current.add(made)
+    return made
+  }
+  const shownRef = useRef(treasure.ref)
+  const [changes, setChanges] = useState(0)
+  useEffect(() => {
+    const was = shownRef.current
+    shownRef.current = treasure.ref
+    if (refGameId(was) === baseGameId && !own.current.has(treasure.ref) && !same(was, treasure.ref)) setChanges((n) => n + 1)
+  }, [treasure.ref]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Load the base item and rebuild the applied-effect stack from the ref by
   // re-applying each stored modification (mirrors MonsterView). Deriving fresh gives
   // current change-highlighting and lets the GM keep stacking.
@@ -104,7 +121,10 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         const rank = heldSpellRank(rebuilt[rebuilt.length - 1]?.item)
         if (!disabled && savedRank != null && rank != null && savedRank !== rank) {
           const { treasure: line, onChange: change } = latest.current
-          change({ ...line, ref: buildItemRef(ids, rebuilt, customName, itemPriceCp(b, line.variant || undefined)) })
+          const versionCp = itemPriceCp(b, line.variant || undefined)
+          const priced = rebuilt.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
+          setStack(priced)
+          change({ ...line, ref: ownRef(ids, priced, customName, versionCp) })
         }
         // A composed line renders collapsed on load — the resolved card (name +
         // highlighted changes, from the rebuilt stack) plus a Customize button to
@@ -121,8 +141,8 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     return () => {
       alive = false
     }
-    // Rebuild only when the BASE item changes, not on our own ref writes.
-  }, [baseGameId]) // eslint-disable-line react-hooks/exhaustive-deps
+    // Rebuild only when the BASE item changes or the item was changed from outside, not on our own ref writes.
+  }, [baseGameId, changes]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const applyOne = (args) => applyItemEffect({ post: api.applyItemPost, itemGameId: baseGameId, ...args })
 
@@ -144,7 +164,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         if (!alive) return
         setStack(next)
         const { treasure: line, onChange: change, name: latestName } = latest.current
-        change({ ...line, ref: buildItemRef(ids, next, latestName, versionCp) })
+        change({ ...line, ref: ownRef(ids, next, latestName, versionCp) })
       })
       .catch((e) => alive && setApplyError(`Couldn't change the spell's rank. ${applyMessage(e)}`))
       .finally(() => alive && setReranking(false))
@@ -193,7 +213,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   function persist(nextStack, nextName) {
     const { treasure: line, onChange: change } = latest.current
     const basePriceCp = base ? itemPriceCp(base, line.variant || undefined) : null
-    change({ ...line, ref: buildItemRef(ids, nextStack, nextName, basePriceCp) })
+    change({ ...line, ref: ownRef(ids, nextStack, nextName, basePriceCp) })
   }
 
   // n5qd: a line picked by its book name ("+1 striking pick", "scroll of mending") gets
@@ -218,7 +238,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
       ...line,
       variant,
       _compose: undefined,
-      ref: buildItemRef(ids, next, nextName, itemPriceCp(b, variant || undefined)),
+      ref: ownRef(ids, next, nextName, itemPriceCp(b, variant || undefined)),
     })
   }
 
@@ -291,7 +311,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     const next = stack.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
     setStack(next)
     setApplyError(null)
-    onChange({ ...treasure, variant, ref: stack.length ? buildItemRef(ids, next, name, versionCp) : treasure.ref })
+    onChange({ ...treasure, variant, ref: stack.length ? ownRef(ids, next, name, versionCp) : treasure.ref })
   }
 
   // The custom name belongs to the COMPOSED item (buildItemRef only persists it with

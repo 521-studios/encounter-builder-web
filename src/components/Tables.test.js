@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react'
 import EncounterContent from './EncounterContent.jsx'
 import { rollDie, rangeLabel, rowFor, rowProblems, TableCard, TableEditor } from './Tables.jsx'
+import { mergeLate } from '../mergeLate.js'
 import { toEncounterInput, emptyContentItem } from '../model.js'
 
 afterEach(() => cleanup())
@@ -171,7 +172,7 @@ async function scrollRows() {
     const [t, setT] = useState({ die: 'd6', rows: ['a', 'b', 'c'].map((text, i) => ({ min: i, max: i, text, treasure: { ref: { game_id: 'scroll' }, qty: 1 } })) })
     rows = t.rows
     table = t
-    return <TableEditor table={t} itemId="t1" onChange={setT} />
+    return <TableEditor table={t} itemId="t1" onChange={(next) => setT((now) => (now === t ? next : mergeLate(t, next, now)))} />
   }
   render(<Editor />)
   const texts = () => screen.getAllByPlaceholderText('The printed result')

@@ -122,16 +122,17 @@ export default function EncounterContent({
   const printedTwin = (c) =>
     c.treasure?.from_creature ? content.find((x) => x.type === 'treasure' && x.treasure && !x.treasure.from_creature && sameItem(x.treasure, c.treasure)) : null
 
+  const setItem = (c, fields) => onSetItem(c.id, fields, c) // c: the row the edit was made from (cs7c)
   const editorFor = (c) => {
     switch (c.type) {
       case 'monster':
-        return <MonsterLine monster={c.monster} itemId={c.id} kills={kills} onKill={onKill} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} blockReadOnly={inRun} onChange={(m) => onSetItem(c.id, { monster: m })} onUpdate={onUpdateItem && ((fn, undo) => onUpdateItem(c.id, (x) => ({ monster: fn(x.monster) }), undo))} onRemove={() => onRemove(c.id)} onAddToTreasure={onAddLoadoutToTreasure} />
+        return <MonsterLine monster={c.monster} itemId={c.id} kills={kills} onKill={onKill} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} blockReadOnly={inRun} onChange={(m) => setItem(c, { monster: m })} onUpdate={onUpdateItem && ((fn, undo) => onUpdateItem(c.id, (x) => ({ monster: fn(x.monster) }), undo))} onRemove={() => onRemove(c.id)} onAddToTreasure={onAddLoadoutToTreasure} />
       case 'hazard':
-        return <HazardLine hazard={c.monster} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(h) => onSetItem(c.id, { monster: h })} onRemove={() => onRemove(c.id)} />
+        return <HazardLine hazard={c.monster} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(h) => setItem(c, { monster: h })} onRemove={() => onRemove(c.id)} />
       case 'affliction':
-        return <AfflictionLine affliction={c.monster} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(a) => onSetItem(c.id, { monster: a })} onRemove={() => onRemove(c.id)} />
+        return <AfflictionLine affliction={c.monster} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(a) => setItem(c, { monster: a })} onRemove={() => onRemove(c.id)} />
       case 'skill_check':
-        return <SkillCheckEditor value={c.skill_check} disabled={released} siblings={siblings} onOpenEncounter={onOpenEncounter} onChange={(s) => onSetItem(c.id, { skill_check: s })} onRemove={() => onRemove(c.id)} />
+        return <SkillCheckEditor value={c.skill_check} disabled={released} siblings={siblings} onOpenEncounter={onOpenEncounter} onChange={(s) => setItem(c, { skill_check: s })} onRemove={() => onRemove(c.id)} />
       case 'markdown':
       case 'box_text':
         return (
@@ -143,19 +144,19 @@ export default function EncounterContent({
             released={released}
             siblings={siblings}
             onOpenEncounter={onOpenEncounter}
-            onSet={(fields) => onSetItem(c.id, { markdown: { ...c.markdown, ...fields } })}
+            onSet={(fields) => setItem(c, { markdown: { ...c.markdown, ...fields } })}
             onEdit={() => toggleMd(c.id, true)}
             onDone={() => toggleMd(c.id, false)}
             onRemove={() => onRemove(c.id)}
           />
         )
       case 'pool':
-        return <PoolHeaderEditor pool={c.pool} disabled={released} onChange={(p) => onSetItem(c.id, { pool: p })} onRemove={() => onRemove(c.id)} />
+        return <PoolHeaderEditor pool={c.pool} disabled={released} onChange={(p) => setItem(c, { pool: p })} onRemove={() => onRemove(c.id)} />
       case 'treasure': {
         const printed = !released && printedTwin(c)
         return (
           <>
-            <TreasureLine treasure={c.treasure} creatures={creatures} play={play} disabled={released} onChange={(t) => onSetItem(c.id, { treasure: t })} onRemove={() => onRemove(c.id)} />
+            <TreasureLine treasure={c.treasure} creatures={creatures} play={play} disabled={released} onChange={(t) => setItem(c, { treasure: t })} onRemove={() => onRemove(c.id)} />
             {printed && (
               <p className="muted gear-twin" data-testid="gear-twin">
                 May already be in the printed treasure.{' '}
@@ -175,31 +176,31 @@ export default function EncounterContent({
         )
       }
       case 'coin':
-        return <CoinEditor coin={c.coin} disabled={released} onChange={(coin) => onSetItem(c.id, { coin })} onRemove={() => onRemove(c.id)} />
+        return <CoinEditor coin={c.coin} disabled={released} onChange={(coin) => setItem(c, { coin })} onRemove={() => onRemove(c.id)} />
       case 'xp_award':
-        return <XPAwardEditor award={c.xp_award} disabled={released} onChange={(a) => onSetItem(c.id, { xp_award: a })} onRemove={() => onRemove(c.id)} />
+        return <XPAwardEditor award={c.xp_award} disabled={released} onChange={(a) => setItem(c, { xp_award: a })} onRemove={() => onRemove(c.id)} />
       case 'reward':
-        return <RewardEditor reward={c.reward} disabled={released} siblings={siblings} onOpenEncounter={onOpenEncounter} onChange={(r) => onSetItem(c.id, { reward: r })} onRemove={() => onRemove(c.id)} />
+        return <RewardEditor reward={c.reward} disabled={released} siblings={siblings} onOpenEncounter={onOpenEncounter} onChange={(r) => setItem(c, { reward: r })} onRemove={() => onRemove(c.id)} />
       case 'resolution':
-        return <ResolutionEditor resolution={c.resolution} disabled={released} onChange={(resolution) => onSetItem(c.id, { resolution })} onRemove={() => onRemove(c.id)} />
+        return <ResolutionEditor resolution={c.resolution} disabled={released} onChange={(resolution) => setItem(c, { resolution })} onRemove={() => onRemove(c.id)} />
       case 'object':
-        return <ObjectEditor object={c.object} disabled={released} onChange={(object) => onSetItem(c.id, { object })} onRemove={() => onRemove(c.id)} />
+        return <ObjectEditor object={c.object} disabled={released} onChange={(object) => setItem(c, { object })} onRemove={() => onRemove(c.id)} />
       case 'clue':
         if (play) return <ClueCard clue={c.clue} siblings={siblings} selfId={selfId} found={found.includes(c.id)} disabled={released} onFound={(on) => onFound(on ? [...found, c.id] : found.filter((x) => x !== c.id))} />
-        return <ClueEditor clue={c.clue} siblings={siblings} chapters={chapters} chapterId={chapterId} selfId={selfId} disabled={released} onChange={(clue) => onSetItem(c.id, { clue })} onRemove={() => onRemove(c.id)} />
+        return <ClueEditor clue={c.clue} siblings={siblings} chapters={chapters} chapterId={chapterId} selfId={selfId} disabled={released} onChange={(clue) => setItem(c, { clue })} onRemove={() => onRemove(c.id)} />
       case 'table':
         if (play)
           return (
             <TableCard table={c.table} itemId={c.id} rolls={rolled[c.id] || []} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} kills={kills} onKill={onKill} disabled={released}
               onRolls={(rolls) => { const next = { ...rolled }; if (rolls.length) next[c.id] = rolls; else delete next[c.id]; onRolled(next) }} />
           )
-        return <TableEditor table={c.table} itemId={c.id} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(table) => onSetItem(c.id, { table })} onRemove={() => onRemove(c.id)} />
+        return <TableEditor table={c.table} itemId={c.id} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(table) => setItem(c, { table })} onRemove={() => onRemove(c.id)} />
       case 'subsystem':
         if (play)
           return <SubsystemCard subsystem={c.subsystem} points={points[c.id] || 0} disabled={released} onPoints={(n) => onPoints({ ...points, [c.id]: n })} />
-        return <SubsystemEditor subsystem={c.subsystem} disabled={released} onChange={(subsystem) => onSetItem(c.id, { subsystem })} onRemove={() => onRemove(c.id)} />
+        return <SubsystemEditor subsystem={c.subsystem} disabled={released} onChange={(subsystem) => setItem(c, { subsystem })} onRemove={() => onRemove(c.id)} />
       case 'image':
-        return <ImageEditor image={c.image} disabled={released} upload={uploadImage} onChange={(image) => onSetItem(c.id, { image })} onRemove={() => onRemove(c.id)} />
+        return <ImageEditor image={c.image} disabled={released} upload={uploadImage} onChange={(image) => setItem(c, { image })} onRemove={() => onRemove(c.id)} />
       default:
         return null
     }
@@ -259,9 +260,9 @@ export default function EncounterContent({
             {play && !inVariant(content, c, active) && (
               <p className="muted off-variant-cue" data-testid="off-variant-cue">Only in {onlyInNames(c)}</p>
             )}
-            {!play && !c.treasure?.from_creature && <RowVariants variants={variants} onlyIn={c.only_in} disabled={released} onChange={(only_in) => onSetItem(c.id, { only_in })} />}
+            {!play && !c.treasure?.from_creature && <RowVariants variants={variants} onlyIn={c.only_in} disabled={released} onChange={(only_in) => setItem(c, { only_in })} />}
             {!play && REWARD_TYPES.has(c.type) && (
-              <TagChips label="earned if" prefix="Earned if:" none="always" options={outcomes} selected={c.if_resolved} disabled={released} onChange={(if_resolved) => onSetItem(c.id, { if_resolved })} />
+              <TagChips label="earned if" prefix="Earned if:" none="always" options={outcomes} selected={c.if_resolved} disabled={released} onChange={(if_resolved) => setItem(c, { if_resolved })} />
             )}
             {play && REWARD_TYPES.has(c.type) && pending(c) && (
               <p className="pending-reward" data-testid="pending-reward">
@@ -269,7 +270,7 @@ export default function EncounterContent({
               </p>
             )}
           </div>
-          <PageCite source={c.source} label={pageLabel(c)} disabled={released} onChange={(source) => onSetItem(c.id, { source })} />
+          <PageCite source={c.source} label={pageLabel(c)} disabled={released} onChange={(source) => setItem(c, { source })} />
         </div>
       ))}
 

@@ -532,7 +532,7 @@ test('a reopened scroll holds its spell at its version\'s rank, and saves it whe
   const old = composedScroll('rank 3', 1)
   old.ref.json.name = 'Gift'
   const [line, ...more] = await saved({ ...old, qty: 2 })
-  assert.deepEqual([more.length, line.qty, line.variant, line.ref.json.name, line.ref.json.stat_block.spell_slots.spell.rank, line.ref.price_cp], [0, 2, 'rank 3', 'Gift', 3, 400])
+  assert.deepEqual([more.length, line.qty, line.variant, line.ref.json.name, line.ref.json.stat_block.spell_slots.spell.rank, line.ref.price_cp], [0, 2, 'rank 3', 'Gift', 3, 3000])
   assert.deepEqual(await saved(old, true), [], 'a read-only line is never written')
   assert.deepEqual(await saved(composedScroll('rank 3', 3)), [], 'nothing to write when it already matches')
 })
