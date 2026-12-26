@@ -1,7 +1,7 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { useState } from 'react'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react'
 import EncounterContent from './EncounterContent.jsx'
 import { rollDie, rangeLabel, rowFor, rowProblems, TableCard, TableEditor } from './Tables.jsx'
 import { toEncounterInput, emptyContentItem } from '../model.js'
@@ -151,21 +151,68 @@ test('module: switching a row to an item swaps its payload; bad rows warn withou
   assert.equal(screen.getByRole('status').textContent, 'Rows 01–04 and 03–06 overlap; a roll of 3 lands on the first.')
 })
 
-test('module: removing a row remounts the rest, so none keeps the removed one\'s state (rfvm)', () => {
+// rfvm: rows have no id, so the editor keeps each row's view and late changes with its row.
+const SCROLL = { name: 'Magic Scroll', stat_block: { spell_slots: { holder: 'scroll' } } }
+async function scrollRows() {
+  const realFetch = globalThis.fetch
+  const realConfirm = window.confirm
+  let finish
+  const reply = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+  globalThis.fetch = async (url) => {
+    if (/\/apply\//.test(url)) return new Promise((done) => (finish = () => done(reply({ item: { ...SCROLL, stat_block: { spell_slots: { spell: { name: 'Mending', rank: 1 } } } }, applied: 'Mending', patches: [] }))))
+    if (/\/eligible/.test(url)) return reply({ item: SCROLL, spells: { holder: 'scroll' } })
+    if (/suggest/.test(url)) return reply([{ game_id: 'mending', name: 'Mending', type: 'spells', level: 1 }])
+    return reply(SCROLL)
+  }
+  window.confirm = () => true
+  let rows
   const Editor = () => {
-    const [t, setT] = useState({ die: 'd6', rows: ['a', 'b', 'c'].map((text, i) => ({ min: i, max: i, text })) })
+    const [t, setT] = useState({ die: 'd6', rows: ['a', 'b', 'c'].map((text, i) => ({ min: i, max: i, text, treasure: { ref: { game_id: 'scroll' }, qty: 1 } })) })
+    rows = t.rows
     return <TableEditor table={t} itemId="t1" onChange={setT} />
   }
   render(<Editor />)
   const texts = () => screen.getAllByPlaceholderText('The printed result')
-  const before = texts()
-  const confirm = window.confirm
-  window.confirm = () => true
-  try {
-    fireEvent.click(screen.getByRole('button', { name: 'Remove row 1' }))
-  } finally {
-    window.confirm = confirm
+  await waitFor(() => assert.equal(screen.getAllByTestId('customize-item').length, 3))
+  return {
+    texts,
+    summary: () => rows.map((r) => r.text + (r.treasure.ref.modifications?.length ? '+spell' : '')),
+    addSpell: async (row) => {
+      fireEvent.click(screen.getAllByTestId('customize-item')[row])
+      await waitFor(() => assert.ok(document.querySelector('.ItemSlotPicker__spell-input')))
+      fireEvent.change(document.querySelector('.ItemSlotPicker__spell-input'), { target: { value: 'mending' } })
+      fireEvent.click(await screen.findByTestId('apply-spell'))
+      await waitFor(() => assert.ok(finish))
+    },
+    finish: () => act(async () => { finish(); await new Promise((r) => setTimeout(r, 20)) }),
+    remove: (n) => fireEvent.click(screen.getByRole('button', { name: `Remove row ${n}` })),
+    restore: () => { globalThis.fetch = realFetch; window.confirm = realConfirm },
   }
-  assert.deepEqual(texts().map((x) => x.value), ['b', 'c'])
-  assert.equal(texts().some((x) => before.includes(x)), false)
+}
+
+test('module: removing a row leaves the others their own views, and a spell being added lands on its row (rfvm)', async () => {
+  const t = await scrollRows()
+  try {
+    const [, b, c] = t.texts()
+    await t.addSpell(1)
+    t.remove(1)
+    assert.deepEqual(t.texts(), [b, c])
+    fireEvent.change(c, { target: { value: 'later' } })
+    await t.finish()
+    assert.deepEqual(t.summary(), ['b+spell', 'later'])
+  } finally {
+    t.restore()
+  }
+})
+
+test('module: a spell still being added to a removed row changes nothing (rfvm)', async () => {
+  const t = await scrollRows()
+  try {
+    await t.addSpell(0)
+    t.remove(1)
+    await t.finish()
+    assert.deepEqual(t.summary(), ['b', 'c'])
+  } finally {
+    t.restore()
+  }
 })
