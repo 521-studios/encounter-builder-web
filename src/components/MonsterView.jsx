@@ -27,6 +27,7 @@ import InstanceOverrides from './InstanceOverrides.jsx'
 import OtherEditionDialog from './OtherEditionDialog.jsx'
 import LabRow, { GearNotes } from './LabRow.jsx'
 import { useGear } from '../useGear.js'
+import { useOutsideChanges } from '../useOutsideChanges.js'
 
 // Apply the overrides' tweaks over `creature` as an inline template (the last layer).
 // Resolves to { patches, creature }, or null when there are no tweaks.
@@ -104,10 +105,18 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   const [addError, setAddError] = useState(null) // the name of a template that couldn't be added
   // The latest monster prop, overrides and overrides-apply sequence, for writes that
   // land after an await (a stale apply must not persist old overrides or an old stack).
-  const latest = useRef(monster)
-  latest.current = monster
+  const latest = useRef()
+  latest.current = { monster, onChange } // a pair: onChange says which row the edit was made from
+  const closed = useRef(false)
+  useEffect(() => {
+    closed.current = false
+    return () => {
+      closed.current = true
+    }
+  }, [])
   const ovRef = useRef(overrides)
   const seq = useRef(0)
+  const { changes, latest: latestChanges, own } = useOutsideChanges(monster.ref)
 
   // Load the base creature and rebuild the applied-template stack from the ref by
   // re-applying each stored modification (N sequential /templates/apply calls per
@@ -183,8 +192,8 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
     return () => {
       alive = false
     }
-    // Rebuild only when the BASE creature changes, not on our own ref writes.
-  }, [baseGameId, lab ? ref.json : null]) // eslint-disable-line react-hooks/exhaustive-deps
+    // Rebuild only when the BASE creature changes or it was changed from outside, not on our own ref writes.
+  }, [baseGameId, lab ? ref.json : null, changes]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const top = stack.length ? stack[stack.length - 1].creature : base
   const current = layer?.creature || top
@@ -205,32 +214,39 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
 
   // Write the stack + overrides back onto the monster ref (pristine when both are empty).
   function persist(nextStack, nextOverrides, resolved) {
-    onChange({ ...latest.current, adjustment: 'none', ref: buildMonsterRef(baseIds(ref), nextStack, nextOverrides, resolved) }) // the stack has it now
+    const { monster: line, onChange: change } = latest.current
+    change({ ...line, adjustment: 'none', ref: own(buildMonsterRef(baseIds(ref), nextStack, nextOverrides, resolved)) }) // the stack has it now
   }
 
   // The stack below the overrides changed (or their tweaks did): persist at once with
   // the new top as the snapshot, then re-apply the tweaks over it and persist the
   // layered result. A later call wins; the overrides persisted are always the latest.
+  // Once the view is closed there is only one write, the result: a second would be taken
+  // for a change made since the first (mergeLate).
   async function relayer(nextStack, nextTop) {
     const mine = ++seq.current
     setLayer(null) // the old layer's patches were computed against the old top
     setLayerError(false)
     setAddError(null)
-    persist(nextStack, ovRef.current, nextTop)
+    const once = closed.current
+    if (!once) persist(nextStack, ovRef.current, nextTop)
     try {
       const l = await applyOverrides(nextTop, ovRef.current)
-      if (mine !== seq.current || !l) return
+      if (mine !== seq.current) return
       setLayer(l)
-      persist(nextStack, ovRef.current, l.creature)
+      if (l || once) persist(nextStack, ovRef.current, l?.creature || nextTop)
     } catch (e) {
       console.warn('tweaks not applied:', e)
-      if (mine === seq.current) setLayerError(true)
+      if (mine !== seq.current) return
+      if (once) persist(nextStack, ovRef.current, nextTop)
+      setLayerError(true)
     }
   }
 
   async function onApply(template) {
     setBusy(true)
     setAddError(null)
+    const from = latestChanges.current
     try {
       const applied = await applyTemplate({
         post: pfsrd2.applyTemplatePost,
@@ -238,6 +254,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
         creature: top,
         templateGameId: entryKey(template),
       })
+      if (latestChanges.current !== from) throw new Error('the creature changed meanwhile')
       const next = [
         ...stack,
         {
@@ -272,7 +289,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   function onOverridesChange(next) {
     if (lab) {
       setOverrides(next)
-      onChange({ ...latest.current, ref: labRefWithOverrides(latest.current.ref || {}, next) })
+      onChange({ ...monster, ref: own(labRefWithOverrides(ref, next)) })
       return
     }
     const tweaksChanged = tweaksKey(next) !== tweaksKey(ovRef.current)

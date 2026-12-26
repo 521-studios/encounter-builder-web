@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorMessage } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
 import { flushState, subscribeFlush, anyHeld, anyStalled, encKey, refused } from '../store/store.js'
@@ -57,6 +57,7 @@ import { uploadEncounterImage } from '../api/mapUpload.js'
 import { isAnon } from '../api/anon.js'
 import { isPlay } from '../context.js'
 import { SubsystemKinds } from './Subsystems.jsx'
+import { mergeLate } from '../mergeLate.js'
 
 const ENCOUNTER_TABS = [
   { id: 'config', label: 'Config' },
@@ -122,7 +123,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
       here.current = false
     }
   }, [])
-  useEffect(() => {
+  // A layout effect: every row edit goes through newest, so it's set before the page takes a click.
+  useLayoutEffect(() => {
     if (enc) newest.set(encKey(campaignId, encounterId), rowUpdate)
   }, [campaignId, encounterId, enc !== null]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -338,16 +340,23 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // From encRef, not this render's content: two calls in one handler (gql1.8's
   // "use that line": set one row, remove another) must both land.
   const liveContent = () => encRef.current?.content || []
-  const setContentItem = (id, fields) => patch({ content: liveContent().map((c) => (c.id === id ? { ...c, ...fields } : c)) })
-  // 94yz: change a row as it is now, resolving once that's saved. Monster Lab can finish a
-  // change after this encounter closed, or was opened again: then the newest editor of it
-  // takes the change, because that one has the latest edits.
+  // 94yz: change a row as it is now; true if it's there to change. A change can finish after
+  // this encounter closed, or was opened again: then the newest editor of it takes the change,
+  // because that one has the latest edits. fn also gets the rows on the page (content).
   rowUpdate.current = (id, fn, undo) => {
-    if (enc.status === 'released' || !liveContent().some((c) => c.id === id)) return Promise.resolve()
-    patch({ content: liveContent().map((c) => (c.id === id ? { ...c, ...fn(c) } : c)) }, undo ? undoing : autosave)
-    return encounters.whenSaved(campaignId, encounterId)
+    if (enc.status === 'released' || !liveContent().some((c) => c.id === id)) return false
+    patch({ content: liveContent().map((c) => (c.id === id ? { ...c, ...fn(c, content) } : c)) }, undo ? undoing : autosave)
+    return true
   }
-  const updateContentItem = (...args) => (newest.get(encKey(campaignId, encounterId)) || rowUpdate).current(...args)
+  const changeRow = (...args) => (newest.get(encKey(campaignId, encounterId)) || rowUpdate).current(...args)
+  // For Monster Lab: resolves once the change is saved.
+  const updateContentItem = async (...args) => {
+    if (changeRow(...args)) await encounters.whenSaved(campaignId, encounterId)
+  }
+  // was: the row the edit was made from. If the page has moved on since, only what the edit
+  // changed goes in (cs7c).
+  const setContentItem = (id, fields, was) =>
+    changeRow(id, (now, onPage) => (was && !onPage.includes(was) ? mergeLate(was, { ...was, ...fields }, now) : fields))
   const addContentItem = (item) => patch({ content: [...liveContent(), item] })
   // n4ol: removing an outcome also untags its rewards and clears a tick of it.
   const removeContentItem = (id) => patch(withoutResolution(enc, liveContent(), id))
@@ -530,7 +539,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
       // in flight land first, or its PUT can reach the API after the DELETE (h1dc).
       await encounters.cancel(campaignId, encounterId)
       await encounters.remove(campaignId, encounterId)
-      rowUpdate.current = () => Promise.resolve() // nothing left to change
+      rowUpdate.current = () => false // nothing left to change
       onDeleted && onDeleted()
     } catch (e) {
       setError(errorMessage(e))
