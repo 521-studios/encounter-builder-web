@@ -166,9 +166,11 @@ async function scrollRows() {
   }
   window.confirm = () => true
   let rows
+  let table
   const Editor = () => {
     const [t, setT] = useState({ die: 'd6', rows: ['a', 'b', 'c'].map((text, i) => ({ min: i, max: i, text, treasure: { ref: { game_id: 'scroll' }, qty: 1 } })) })
     rows = t.rows
+    table = t
     return <TableEditor table={t} itemId="t1" onChange={setT} />
   }
   render(<Editor />)
@@ -185,7 +187,9 @@ async function scrollRows() {
       await waitFor(() => assert.ok(finish))
     },
     finish: () => act(async () => { finish(); await new Promise((r) => setTimeout(r, 20)) }),
+    die: (value) => (value ? fireEvent.change(screen.getByLabelText('table die'), { target: { value } }) : table.die),
     kind: (n, value) => fireEvent.change(screen.getByLabelText(`row ${n} result`), { target: { value } }),
+    change: () => fireEvent.click(screen.getAllByText('change item')[0]),
     remove: (n) => fireEvent.click(screen.getByRole('button', { name: `Remove row ${n}` })),
     restore: () => { globalThis.fetch = realFetch; window.confirm = realConfirm },
   }
@@ -199,20 +203,24 @@ test('module: removing a row leaves the others their own views, and a spell bein
     t.remove(1)
     assert.deepEqual(t.texts(), [b, c])
     fireEvent.change(c, { target: { value: 'later' } })
+    t.die('d8')
     await t.finish()
+    assert.equal(t.die(), 'd8')
     assert.deepEqual(t.summary(), ['b+spell', 'later'])
   } finally {
     t.restore()
   }
 })
 
-test('module: a spell still being added to a row that is removed, or made text only, changes nothing (rfvm)', async () => {
-  for (const [act_, left] of [[(t) => t.remove(1), ['b', 'c']], [(t) => t.kind(1, 'text'), ['a', 'b', 'c']]]) {
+test('module: a spell still being added to a row that is removed, or made text only, or given another item, changes nothing (rfvm)', async () => {
+  for (const [act_, left] of [[(t) => t.remove(1), ['b', 'c']], [(t) => t.kind(1, 'text'), ['a', 'b', 'c']], [(t) => t.change(), ['a', 'b', 'c']]]) {
     const t = await scrollRows()
     try {
       await t.addSpell(0)
       act_(t)
+      t.die('d8')
       await t.finish()
+      assert.equal(t.die(), 'd8')
       assert.deepEqual(t.summary(), left)
     } finally {
       t.restore()

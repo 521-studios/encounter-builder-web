@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ItemSearch } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
 import { SALE_CLASSES, TREASURE_STATES, gameIdOf, customTreasureRef, isCustomTreasure, gpToCp, cpToGp } from '../model.js'
@@ -26,6 +26,8 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
   const [filterCount, setFilterCount] = useState(0)
   const set = (fields) => onChange({ ...treasure, ...fields })
   const gameId = gameIdOf(treasure)
+  const pickedId = useRef()
+  pickedId.current = gameId
   const custom = isCustomTreasure(treasure) // freeform item (name + gp), not in the catalog
   const setCustom = (fields) => set({ ref: { json: { ...treasure.ref.json, ...fields } } })
   const dangling = Boolean(treasure.from_creature) && !(creatures || []).some((c) => c.key === treasure.from_creature)
@@ -225,7 +227,8 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
 
   return (
     <div className="treasure-line-wrap">
-      <ItemComposeView treasure={treasure} onChange={onChange} disabled={disabled} />
+      {/* A rune or spell still being added must not bring back an item changed meanwhile (rfvm). */}
+      <ItemComposeView treasure={treasure} onChange={(t) => pickedId.current === gameId && onChange(t)} disabled={disabled} />
       {treasure.masked && (
         <p className="muted mask-note">Players see: {treasure.mask_label || 'Unidentified Item'}</p>
       )}

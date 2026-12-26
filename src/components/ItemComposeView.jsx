@@ -63,9 +63,6 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     latest.current = { treasure, onChange, name }
   })
 
-  // Counts up when this item goes away: another base picked, or the line removed.
-  const itemsGone = useRef(0)
-
   // Load the base item and rebuild the applied-effect stack from the ref by
   // re-applying each stored modification (mirrors MonsterView). Deriving fresh gives
   // current change-highlighting and lets the GM keep stacking.
@@ -123,7 +120,6 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     })()
     return () => {
       alive = false
-      itemsGone.current++
     }
     // Rebuild only when the BASE item changes, not on our own ref writes.
   }, [baseGameId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -253,7 +249,6 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     const chosen = latest.current.treasure.variant || ''
     const chosenRank = versionRank(base, chosen)
     const raisedTo = spellRank != null && chosenRank > spellRank ? chosenRank : undefined
-    const gone = itemsGone.current
     setBusy(true)
     setApplyError(null)
     try {
@@ -262,7 +257,6 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         { item: currentItem, effectGameId: entryKey(effect), grade, form, price },
         raisedTo,
       )
-      if (gone !== itemsGone.current) return // a late answer must not bring the item back
       const next = [
         ...stack,
         {
@@ -279,7 +273,6 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
       setStack(next)
       persist(next, latest.current.name) // a name typed meanwhile stays
     } catch (e) {
-      if (gone !== itemsGone.current) return
       // A boundary refusal (409) is a GM-facing "not allowed", not a crash — surface it
       // inline (the compose panel + item card stay put) rather than replacing the view.
       setApplyError(applyMessage(e))

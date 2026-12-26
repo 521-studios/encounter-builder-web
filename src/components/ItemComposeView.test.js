@@ -744,24 +744,15 @@ for (const removal of ['clearAll', 'removeLast']) {
   })
 }
 
-test('an effect still being added when the item is swapped or removed is dropped, its error too (rfvm)', async () => {
-  for (const answer of ['lands', 'fails']) {
-    for (const leave of ['swap', 'remove']) {
-      const lines = []
-      let finish
-      const { deps, answer: ok } = scrollDeps({ apply: () => new Promise((done, no) => (finish = () => (answer === 'lands' ? done(ok()) : no(new Error('offline'))))) })
-      const view = (id) => <ItemComposeView treasure={{ ref: { game_id: id } }} onChange={(t) => lines.push(t)} deps={deps} />
-      const { rerender, unmount } = render(view('scroll'))
-      await cardSays('empty')
-      fireEvent.click(screen.getByTestId('customize-item'))
-      fireEvent.click(await screen.findByText('applySpell'))
-      if (leave === 'swap') rerender(view('other'))
-      else unmount()
-      await act(async () => finish())
-      if (leave === 'swap') await cardSays('empty')
-      assert.equal(screen.queryByTestId('apply-error'), null)
-      assert.deepEqual(lines, [], `${answer} after ${leave}`)
-      cleanup()
-    }
-  }
+test('an effect still being added when the view closes (room left, equipment hidden) is saved (rfvm)', async () => {
+  const lines = []
+  let finish
+  const { deps, answer } = scrollDeps({ apply: () => new Promise((done) => (finish = () => done(answer()))) })
+  const { unmount } = render(<ItemComposeView treasure={{ ref: { game_id: 'scroll' } }} onChange={(t) => lines.push(t)} deps={deps} />)
+  await cardSays('empty')
+  fireEvent.click(screen.getByTestId('customize-item'))
+  fireEvent.click(await screen.findByText('applySpell'))
+  unmount()
+  await act(async () => finish())
+  assert.equal(lines.at(-1)?.ref.modifications.length, 1)
 })
