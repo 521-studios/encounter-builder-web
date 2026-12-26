@@ -79,8 +79,7 @@ export function oldRowRecord({ monster, base, stack = [], templates = [] }) {
   for (const { stat, delta } of activeTweaks(ov)) steps.push(step('bonus', { ...tweakTarget(stat, layers), amount: delta, on: 'value' }))
 
   return {
-    // No entry_id in base: Monster Lab's API refuses a base with one until quck.5.7.
-    record: { name, base: { game_id: base['game-id'] || ids.game_id, version: ref.base?.version || ref.version || versionOf(base) }, steps },
+    record: { name, base: { ...ids, game_id: base['game-id'] || ids.game_id, version: ref.base?.version || ref.version || versionOf(base) }, steps },
     overrides: hasOverrides(rest) ? rest : null,
   }
 }

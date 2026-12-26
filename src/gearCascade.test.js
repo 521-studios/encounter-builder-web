@@ -142,7 +142,7 @@ test('a shield replaces the printed shield, and leaves the armor and the creatur
   assert.deepEqual(g.creature.stat_block.defense.ac.modifiers.map((m) => m.name), ['19 with shield raised'])
 })
 
-test('2303: a swapped shield leaves the Strike of a weapon attached to it, and the note says so; taking it off doesn’t', async () => {
+test('2303: the Strike of a weapon attached to a shield goes with it, swapped or taken off', async () => {
   const shield = (name, aonid) => ({ name, aonid, 'game-obj': 'Shields', stat_block: { subtype: 'shield', defense: { ac_bonus: { bonus_type: 'shield', bonus_value: 1 }, hitpoints: {} } } })
   docs.steel = shield('Steel Shield', 3)
   docs.buckler = shield('Buckler', 1)
@@ -151,10 +151,9 @@ test('2303: a swapped shield leaves the Strike of a weapon attached to it, and t
   const printed = { ...both, name: 'steel shield with shield boss', links: [...both.links, ...link('shield boss', 41, 'Weapons').links] }
   const doorwarden = warrior([link('club', 2, 'Weapons'), printed])
   doorwarden.stat_block.offense.offensive_actions.push(strike('melee', 'shield boss', [10, 5, 0], '1d6+4', 'bludgeoning'))
-  const left = 'steel shield with shield boss came off, but its shield boss attack is still listed'
   const swap = await cascadeGear(doorwarden, [li('buckler')], false, api())
-  assert.deepEqual(swap.notes, ['Buckler replaces steel shield with shield boss', left])
-  assert.deepEqual(weapons(swap.creature), ['club', 'javelin', 'shield boss'])
+  assert.deepEqual(swap.notes, ['Buckler replaces steel shield with shield boss'])
+  assert.deepEqual(weapons(swap.creature), ['club', 'javelin'])
   const bare = await cascadeGear(doorwarden, [li('club')], true, api())
   assert.deepEqual(bare.notes, [])
   assert.deepEqual(weapons(bare.creature), ['club', 'javelin'])

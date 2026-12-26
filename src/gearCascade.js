@@ -123,12 +123,6 @@ export function runGear(tagged, equips, unequips, swaps, docOf) {
     const r = unequip(u)
     if (r.status !== 'applied') notes.push(`Couldn’t take off ${u.entry.name}: ${plain(r.reason)}`)
   }
-  // 2303: a swap leaves the Strike of a weapon attached to the old shield (its boss or spikes).
-  const strikes = (doc.stat_block?.offense?.offensive_actions || []).map((a) => a.attack?.weapon?.toLowerCase())
-  for (const entry of swapped)
-    for (const l of entry.links)
-      if (GEAR.has(l['game-obj']) && strikes.includes(l.name.toLowerCase()))
-        notes.push(`${entry.name} came off, but its ${l.name} attack is still listed`)
   // The engine's diff pairs tagged items by lab_id (n5xn). A remove's path names a
   // place in the block before it, so marking it would mark whatever now sits there.
   const operations = diff(tagged, doc).filter((o) => o.op !== 'remove')

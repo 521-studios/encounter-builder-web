@@ -80,10 +80,11 @@ test('a picked item keeps both ids, and its composed row those of the base item 
 
 const entry = { name: 'Unseen Servant', 'game-id': 'g', 'entry-id': 'e1', edition: 'legacy', schema_version: 1.4, stat_block: {} }
 
-test('Monster Lab’s record: template steps carry both ids, and base only what its API takes', () => {
+test('Monster Lab’s record: template steps and base carry both ids', () => {
   const elite = { entry_id: 't1', game_id: 't', name: 'Elite', edition: 'legacy', current_schema_version: '1.0' }
   const { record } = oldRowRecord({ monster: { ref: E1, adjustment: 'elite' }, base: entry, templates: [{ ...elite, entry_id: 't2', edition: 'remastered', current_schema_version: '2.0' }, elite] })
-  assert.deepEqual(record.base, { game_id: 'g', version: '1.4' })
+  assert.deepEqual(record.base, { ...E1, version: '1.4' })
+  assert.deepEqual(oldRowRecord({ monster: { ref: { game_id: 'g' } }, base: entry }).record.base, { game_id: 'g', version: '1.4' }, 'an old row learns nothing')
   assert.deepEqual(record.steps[0].params, { entry_id: 't1', game_id: 't', version: '1.0', name: 'Elite' })
 
   // A template already on the row, whose entry didn't load: the list has its version.
@@ -98,22 +99,10 @@ test('Monster Lab’s record: template steps carry both ids, and base only what 
   assert.throws(() => listed(elite, { ...elite, entry_id: 't2' }), /haven’t loaded/)
 })
 
-test('a creature changed in Monster Lab keeps its entry id, which the Lab doesn’t send back', () => {
-  const value = { name: 'Unseen Servant', base: { game_id: 'g', version: '1.4' }, steps: [] }
-  const step = { id: 'A', on: true, v: 1, kind: 'bonus', params: { target: '/x', amount: 1 } }
-  const after = (ref, record, more) => {
-    let row = { ref, adjustment: 'none' }
-    const s = labSession({ monster: row, value, rest: {}, snapshot: entry, update: async (fn) => void (row = fn(row)), hold: () => () => {}, ...more })
-    if (record) s.onChange({ ...value, json: entry, ...record })
-    else s.setIdentity({ pronouns: 'they' })
-    return row.ref
-  }
-  const changed = { steps: [step], ref: { base: value.base, modifications: [step], json: entry } }
-  assert.deepEqual(after(E1, changed).base, { ...E1, version: '1.4' })
-  assert.deepEqual(after({ base: E1, modifications: [], json: {} }, changed).base, { ...E1, version: '1.4' })
-  assert.deepEqual(after({ game_id: 'g' }, changed).base, value.base, 'an old row learns nothing')
-  assert.equal(after(E1, { ...changed, ref: { ...changed.ref, base: { ...value.base, entry_id: 'lab' } } }).base.entry_id, 'lab', 'once the Lab says, it’s believed')
-  assert.deepEqual(after(E1, { name: 'Bob', steps: [], ref: value.base }), { ...E1, version: '1.4' }, 'back to the published creature')
-  const adjusted = after(E1, null, { adjusted: { entry_id: 't1', game_id: 't', name: 'Elite' } })
-  assert.deepEqual([adjusted.base, adjusted.modifications[0].template_entry_id], [E1, 't1'])
+test('an old elite row keeps its entry id and the template’s when only its pronouns change', () => {
+  let row = { ref: E1, adjustment: 'elite' }
+  const value = { name: 'Unseen Servant', base: { ...E1, version: '1.4' }, steps: [] }
+  const s = labSession({ monster: row, value, rest: {}, snapshot: entry, adjusted: { entry_id: 't1', game_id: 't', name: 'Elite' }, update: async (fn) => void (row = fn(row)), hold: () => () => {} })
+  s.setIdentity({ pronouns: 'they' })
+  assert.deepEqual([row.ref.base, row.ref.modifications[0].template_entry_id], [E1, 't1'])
 })
