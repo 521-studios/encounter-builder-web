@@ -13,7 +13,7 @@ import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
 import { baseIds, idsOf, refGameId } from '../ids.js'
 import { buildItemRef, materialPriceCp } from '../itemRef.js'
-import { applyNamed, rankPriceCp, rankVariant } from '../itemQuery.js'
+import { applyAtRank, applyNamed, heldSpellRank, rankPriceCp, rankVariant, reapplyStack, versionRank } from '../itemQuery.js'
 import { variantIndex } from '../variants.js'
 
 // Injectable dependencies — the async client/library calls and the two library
@@ -49,17 +49,18 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const ids = baseIds(ref)
 
   const [base, setBase] = useState(null)
-  const [stack, setStack] = useState([]) // [{ effect:{entry_id,game_id,name}, grade, item, patches }]
+  const [stack, setStack] = useState([]) // [{ effect:{entry_id,game_id,name}, grade, item, patches, version }]
   const [name, setName] = useState('')
   const [eligibility, setEligibility] = useState(null)
   const [customizing, setCustomizing] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [reranking, setReranking] = useState(false) // re-applying the spell for a newly chosen version
   const [error, setError] = useState(null) // FATAL: the base item couldn't load — nothing to show
   const [applyError, setApplyError] = useState(null) // non-fatal: a customize/apply refusal, shown inline
   // The line as it is now, for writes that follow an await (a qty typed meanwhile stays).
-  const latest = useRef({ treasure, onChange })
+  const latest = useRef({ treasure, onChange, name })
   useEffect(() => {
-    latest.current = { treasure, onChange }
+    latest.current = { treasure, onChange, name }
   })
 
   // Load the base item and rebuild the applied-effect stack from the ref by
@@ -80,38 +81,31 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         const b = await api.entryFull(baseGameId)
         if (!alive) return
         setBase(b)
-        let current = b
-        const rebuilt = []
-        for (const m of ref.modifications || []) {
+        const stored = (ref.modifications || []).map((m) => {
           const effect = idsOf(m, { from: 'effect_' })
-          const res = await applyItemEffect({
-            post: api.applyItemPost,
-            itemGameId: baseGameId,
-            item: current,
-            effectGameId: entryKey(effect),
-            grade: m.grade ?? undefined,
-            // A material re-applies with its shield form and price mode, so the API
-            // re-prices the card as it was composed (7r9w).
-            form: m.form ?? undefined,
-            price: m.price_mode === 'replace-base' ? 'replace' : undefined,
-          })
-          rebuilt.push({
+          return {
             effect: { ...effect, name: m.effect_name || entryKey(effect) },
-            applied: res.applied || m.effect_name || entryKey(effect), // label for the picker tag + patch attribution
             grade: m.grade ?? null,
             form: m.form ?? null,
             price_cp: typeof m.price_cp === 'number' ? m.price_cp : null, // persisted component price (4den)
             price_mode: m.price_mode || 'add', // how it combines into the total (qeai); eligibility isn't loaded on rebuild
-            item: res.item,
-            patches: res.patches,
-          })
-          current = res.item
-        }
+          }
+        })
+        const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne)
         if (!alive) return
         setStack(rebuilt)
         // A stored custom name (in ref.json) that differs from the base seeds the field.
         const storedName = ref.json?.name
-        if (storedName && storedName !== b.name) setName(storedName)
+        const customName = storedName && storedName !== b.name ? storedName : ''
+        if (customName) setName(customName)
+        // A spell saved at another rank than its version's (before rfvm, or when a re-apply
+        // failed) is saved again: Party Treasure and print read ref.json as it is.
+        const savedRank = heldSpellRank(ref.json)
+        const rank = heldSpellRank(rebuilt[rebuilt.length - 1]?.item)
+        if (!disabled && savedRank != null && rank != null && savedRank !== rank) {
+          const { treasure: line, onChange: change } = latest.current
+          change({ ...line, ref: buildItemRef(ids, rebuilt, customName, itemPriceCp(b, line.variant || undefined)) })
+        }
         // A composed line renders collapsed on load — the resolved card (name +
         // highlighted changes, from the rebuilt stack) plus a Customize button to
         // re-open the panel. Auto-expanding every treasure line's rune browser (and
@@ -129,6 +123,36 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     }
     // Rebuild only when the BASE item changes, not on our own ref writes.
   }, [baseGameId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const applyOne = (args) => applyItemEffect({ post: api.applyItemPost, itemGameId: baseGameId, ...args })
+
+  // Hold a scroll's or wand's spell at the chosen version's rank (rfvm): a spell applied for
+  // another version than the line has now goes on again, however that came about (a version
+  // picked, also while the item loaded or the spell was being added). A newer pick or an
+  // effect removed meanwhile cancels it.
+  const version = treasure.variant || ''
+  const outdated = Boolean(base) && !disabled && !busy && stack.some((x) => x.price_mode === 'set' && x.version !== version)
+  useEffect(() => {
+    if (!outdated) return undefined
+    let alive = true
+    setReranking(true)
+    setApplyError(null)
+    const versionCp = itemPriceCp(base, version || undefined)
+    const priced = stack.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
+    reapplyStack(base, priced, version, applyOne)
+      .then((next) => {
+        if (!alive) return
+        setStack(next)
+        const { treasure: line, onChange: change, name: latestName } = latest.current
+        change({ ...line, ref: buildItemRef(ids, next, latestName, versionCp) })
+      })
+      .catch((e) => alive && setApplyError(`Couldn't change the spell's rank. ${applyMessage(e)}`))
+      .finally(() => alive && setReranking(false))
+    return () => {
+      alive = false
+      setReranking(false)
+    }
+  }, [outdated, version, stack, base]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = customizedItem(base, stack, name)
   const variants = (current?.stat_block && current.stat_block.variants) || []
@@ -176,16 +200,16 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   // its runes or spell on the base item just loaded (b), then is saved once.
   async function composeNamed(b, want, isAlive) {
     setBusy(true)
-    const { stack: next, error: failure } = await applyNamed(b, want, {
+    const { stack: applied, error: failure } = await applyNamed(b, want, {
       eligible: () => fetchEligible({ get: api.templatesGet, itemGameId: baseGameId }),
-      apply: (item, e) =>
-        applyItemEffect({ post: api.applyItemPost, itemGameId: baseGameId, item, effectGameId: entryKey(e), grade: e.grade }),
+      apply: (item, e) => applyOne({ item, effectGameId: entryKey(e), grade: e.grade }),
       isAlive,
     })
     if (!isAlive()) return
     const { treasure: line, onChange: change } = latest.current
     const nextName = failure ? '' : want.name // a part-made item keeps its own name
     const variant = (want.spell && rankVariant(b, want.spell.rank)?.name) || line.variant
+    const next = applied.map((x) => ({ ...x, version: variant || '' })) // the spell's own rank, which is this version's
     setStack(next)
     setName(nextName)
     setApplyError(failure && `Couldn't make ${want.name}. ${applyMessage(failure)}`)
@@ -221,18 +245,18 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   async function applyEffect(effect, grade, spellRank = null, gradePrice = null, price = undefined) {
     const form = gradePrice?.form || undefined
     const currentItem = stack.length ? stack[stack.length - 1].item : base
+    // A version already chosen above the spell's own rank holds the spell at that rank (rfvm).
+    const chosen = latest.current.treasure.variant || ''
+    const chosenRank = versionRank(base, chosen)
+    const raisedTo = spellRank != null && chosenRank > spellRank ? chosenRank : undefined
     setBusy(true)
     setApplyError(null)
     try {
-      const res = await applyItemEffect({
-        post: api.applyItemPost,
-        itemGameId: baseGameId,
-        item: currentItem,
-        effectGameId: entryKey(effect),
-        grade,
-        form,
-        price,
-      })
+      const res = await applyAtRank(
+        applyOne,
+        { item: currentItem, effectGameId: entryKey(effect), grade, form, price },
+        raisedTo,
+      )
       const next = [
         ...stack,
         {
@@ -240,13 +264,14 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
           applied: res.applied || effect.name, // the resolved label (e.g. "Weapon Potency (+1)")
           grade: grade ?? null,
           form: form ?? null,
-          ...componentPricing(effect, grade, spellRank, gradePrice, price), // price_cp + price_mode (4den/qeai/76bn/7r9w)
+          ...componentPricing(effect, grade, raisedTo ?? spellRank, gradePrice, price), // price_cp + price_mode (4den/qeai/76bn/7r9w)
           item: res.item,
           patches: res.patches,
+          version: chosen,
         },
       ]
       setStack(next)
-      persist(next, name)
+      persist(next, latest.current.name) // a name typed meanwhile stays
     } catch (e) {
       // A boundary refusal (409) is a GM-facing "not allowed", not a crash — surface it
       // inline (the compose panel + item card stay put) rather than replacing the view.
@@ -255,10 +280,25 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     setBusy(false)
   }
 
+  // A composed line bakes its price into ref.price_cp, which the budget reads directly
+  // (ignoring line.variant), so a new version re-derives it from that version's base price.
+  // A pristine line is budgeted via line.variant, so its ref is untouched. (4den)
+  // A scroll's or wand's spell costs what the chosen rank does ('set'). The version and
+  // price save at once; the effect above then holds the spell at the new rank.
+  function onVersion(i) {
+    const variant = variants[i] ? variants[i].name : ''
+    const versionCp = base ? itemPriceCp(base, variant || undefined) : null
+    const next = stack.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
+    setStack(next)
+    setApplyError(null)
+    onChange({ ...treasure, variant, ref: stack.length ? buildItemRef(ids, next, name, versionCp) : treasure.ref })
+  }
+
   // The custom name belongs to the COMPOSED item (buildItemRef only persists it with
   // a modification). So when the composition empties, clear the name too — otherwise
   // the field would show a name that silently won't survive reload.
   function onRemoveLast() {
+    setApplyError(null)
     const next = stack.slice(0, -1)
     const nextName = next.length ? name : ''
     setStack(next)
@@ -266,6 +306,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     persist(next, nextName)
   }
   function onClearAll() {
+    setApplyError(null)
     setStack([])
     setName('')
     persist([], '')
@@ -298,7 +339,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
           name={name}
           onNameChange={onNameChange}
           stack={stack}
-          loading={busy}
+          loading={busy || reranking}
           onApply={(candidate, { grade, gradePrice, price }) => applyEffect(candidate, grade, null, gradePrice, price)}
           // The spell search row carries `level` = the spell's rank, which prices the
           // scroll/wand by its matching rank variant (qeai).
@@ -314,25 +355,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         heading={name.trim() || undefined}
         patches={mergeItemPatches(stack)}
         variant={vIndex}
-        onVariantChange={
-          disabled
-            ? undefined
-            : (i) => {
-                const variantName = variants[i] ? variants[i].name : ''
-                // A composed line bakes its price into ref.price_cp, which the budget reads
-                // directly (ignoring line.variant) — so re-derive it against the newly chosen
-                // variant's base price. A pristine line is budgeted via line.variant, so its
-                // ref is untouched. (4den) A scroll's or wand's spell costs what the chosen
-                // rank does ('set'), so it follows the version too.
-                const versionCp = base ? itemPriceCp(base, variantName || undefined) : null
-                const next = stack.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
-                setStack(next)
-                const ref = stack.length
-                  ? buildItemRef(ids, next, name, versionCp)
-                  : treasure.ref
-                onChange({ ...treasure, variant: variantName, ref })
-              }
-        }
+        onVariantChange={disabled ? undefined : onVersion}
       />
     </div>
   )
