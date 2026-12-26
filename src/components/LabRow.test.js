@@ -155,7 +155,20 @@ test('an old elite row with an entry id opens, applies Elite and is saved by ent
   assert.deepEqual(row.ref.base, { entry_id: 'c1', game_id: 'hunter' })
   assert.deepEqual([row.ref.modifications[0].template_entry_id, row.ref.modifications[0].template_game_id], ['t1', 'elite'])
   assert.deepEqual([...new Set(applied)], ['t1'])
-  assert.deepEqual(asked.filter((u) => u.endsWith('/entries/hunter/full')), []) // the Lab's own has a version
+  assert.deepEqual(asked.filter((u) => u.includes('/entries/hunter/')), [])
+})
+
+test('a record kept before entry ids opens and is saved by the row’s entry id', async () => {
+  const lab_record = { name: 'Grub', base: { game_id: 'hunter', version: '1.4' }, steps: [] }
+  let row = { ...plain, lab_record, ref: { base: { entry_id: 'c1', game_id: 'hunter' }, modifications: [{ kind: 'set', params: { target: '/name', value: 'Grub' } }], json: { ...entry, name: 'Grub' } } }
+  render(line({ onUpdate: async (fn) => (row = fn(row)), monster: row }))
+  show()
+  await edit()
+  rename(await screen.findByLabelText('Name'), 'Bob')
+  const base = { entry_id: 'c1', game_id: 'hunter', version: '1.4' }
+  await waitFor(() => assert.equal(row.lab_record.name, 'Bob'))
+  assert.deepEqual([row.lab_record.base, row.ref.base], [base, base])
+  assert.deepEqual(asked.filter((u) => u.includes('/entries/hunter/')), [])
 })
 
 test('opening one row closes the other', async () => {

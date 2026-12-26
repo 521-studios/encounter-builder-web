@@ -35,4 +35,13 @@ test('a creature that shares its game_id with a spell is still the creature afte
   await expect(page.getByTestId('monster-header-level')).toHaveText('CREATURE -1')
   await page.getByRole('button', { name: /^show stat block for/ }).first().click()
   await expect(page.locator('.monster-view .Monster')).toContainText('Perception')
+
+  // Monster Lab's editor opens it by its entry id too, and so does the changed creature.
+  await page.getByRole('button', { name: 'Edit creature' }).click()
+  const name = page.getByLabel('Name', { exact: true })
+  await expect(name).toHaveValue('Phantasmal Minion')
+  await name.fill('Mr Hands')
+  await name.blur()
+  await expect(page.getByTestId('monster-header')).toContainText('Mr Hands')
+  await expect(page.getByText(/can.t be drawn/)).toHaveCount(0)
 })

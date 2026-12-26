@@ -4,7 +4,7 @@ import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
 import { fromMonsterLab } from '../creatureHeader.js'
 import { loadoutIndex } from '../gearCascade.js'
-import { idsOf, refGameId } from '../ids.js'
+import { baseIds, idsOf, refGameId } from '../ids.js'
 import { useGear } from '../useGear.js'
 import { overridesOf } from '../instanceOverrides.js'
 import { labSession } from '../labSession.js'
@@ -19,7 +19,8 @@ async function prepare(monster, stack) {
   const ref = monster.ref || {}
   const baseId = refGameId(ref)
   const kept = monster.lab_record
-  if (kept) return { value: kept, rest: overridesOf(ref) || {}, snapshot: ref.json || (await pfsrd2.entryFull(baseId)) }
+  // A record kept before entry ids has only a game_id, which another entry can share.
+  if (kept) return { value: { ...kept, base: { ...baseIds(ref), ...kept.base } }, rest: overridesOf(ref) || {}, snapshot: ref.json || (await pfsrd2.entryFull(baseId)) }
   const base = await pfsrd2.entryFull(baseId)
   const templates = await listTemplates({ get: pfsrd2.templatesGet, edition: base.edition })
   const { record, overrides } = oldRowRecord({ monster, base, stack, templates })

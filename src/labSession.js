@@ -15,14 +15,6 @@ export const withFields = (row, fields) => ({ ...Object.fromEntries(Object.entri
 const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v)
 const content = ({ name, steps }) => JSON.stringify(sorted({ name, steps: steps.map(({ id, group, ...s }) => s) })) // eslint-disable-line no-unused-vars
 
-// The Lab's ref names its base by game_id alone until quck.5.7. It's the row's creature, so it
-// keeps the row's entry id: by game_id it could be another entry.
-function withEntryId(ref, entry_id, game_id) {
-  const of = ref.base || ref
-  if (!entry_id || of.entry_id || of.game_id !== game_id) return ref
-  return ref.base ? { ...ref, base: { entry_id, ...ref.base } } : { entry_id, ...ref }
-}
-
 // monster: the row as it was opened. value: the record the editor opened with. rest: the
 // overrides that record can't hold. snapshot: the finished creature the row stood for.
 // adjusted: the template that an old elite/weak row's adjustment means, or null.
@@ -44,7 +36,7 @@ export function labSession({ monster, value, rest, snapshot, adjusted = null, up
     if (made) {
       const { name, base, steps, ref, json } = made
       const plain = entryKey(ref) && !steps.length
-      return { ref: refWithIdentity(withEntryId(ref, ids.entry_id, value.base?.game_id), { ...rest, ...edits }, json), adjustment: 'none', ...(plain ? {} : { lab_record: { name, base, steps } }) }
+      return { ref: refWithIdentity(ref, { ...rest, ...edits }, json), adjustment: 'none', ...(plain ? {} : { lab_record: { name, base, steps } }) }
     }
     if (!Object.keys(edits).length) return original
     const ov = { ...overridesOf(original.ref), ...edits }
