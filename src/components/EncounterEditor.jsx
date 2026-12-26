@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorMessage } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
-import { flushState, subscribeFlush, anyHeld, anyStalled, encKey, refused } from '../store/store.js'
+import { flushState, subscribeFlush, anyHeld, anyStalled, encKey, refused, saveFailed, SAVE_LABEL } from '../store/store.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { settings as settingsApi } from '../api/settings.js'
 import { EditionContext } from '../edition.js'
@@ -92,7 +92,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // written to the store optimistically and it owns the debounced backend write.
   const saveState = useSyncExternalStore(subscribeFlush, () => {
     const state = flushState(encKey(campaignId, encounterId))
-    return state === 'saved' && anyHeld() ? 'unsaved' : state
+    return ['saved', 'unstored'].includes(state) && anyHeld() ? 'unsaved' : state
   })
   const stalled = useSyncExternalStore(subscribeFlush, anyStalled) // the row that's waiting may be closed
   const [chapters, setChapters] = useState([]) // for the Chapter picker (keyboard-accessible move)
@@ -529,7 +529,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     )
   }
 
-  const saveLabel = { saving: 'Saving…', unsaved: stalled ? 'Unsaved: Monster Lab isn’t answering' : 'Unsaved changes…', error: 'Save failed', saved: 'Saved' }[saveState]
+  const saveLabel = { ...SAVE_LABEL, unsaved: stalled ? 'Unsaved: Monster Lab isn’t answering' : 'Unsaved changes…' }[saveState]
 
   async function del() {
     if (!window.confirm(`Delete encounter "${enc.name || 'Untitled encounter'}"? This can't be undone.`)) return
@@ -816,7 +816,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           {!released && (
             <div className="editor-release">
               <span
-                className={`save-state${saveState === 'error' ? ' save-state--error' : ''}`}
+                className={`save-state${saveFailed(saveState) ? ' save-state--error' : ''}`}
                 data-testid="save-state"
                 aria-live="polite"
               >

@@ -56,8 +56,11 @@ function load() {
 let state = load()
 let unsaved = false
 export const localUnsaved = () => unsaved // the last write failed: closing the tab loses it
+let onChange = () => {}
+export const onLocalUnsaved = (fn) => (onChange = fn) // told when that changes
 
 function persist() {
+  const was = unsaved
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
     unsaved = false
@@ -66,6 +69,7 @@ function persist() {
     // just won't survive a reload. Non-fatal by design.
     unsaved = true
   }
+  if (unsaved !== was) onChange()
 }
 
 // Reset — used by tests and (later) a "clear my work" control.

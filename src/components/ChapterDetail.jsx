@@ -3,7 +3,7 @@ import { settings as settingsApi } from '../api/settings.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
 import { errorMessage } from '../api/errors.js'
-import { flushState, subscribeFlush, chKey, SAVE_LABEL } from '../store/store.js'
+import { flushState, subscribeFlush, chKey, saveFailed, SAVE_LABEL } from '../store/store.js'
 import { resolveParty, partyFields } from '../party.js'
 import ThreatShort from './ThreatShort.jsx'
 import { isCombatRoom, hasThreat, roomTypeLabel } from '../model.js'
@@ -198,7 +198,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
             onChange={(e) => commit({ ...value, name: e.target.value })}
           />
           <PageCite source={value.source} label="chapter" onChange={(source) => commit({ ...value, source })} />
-          <span className="save-state muted" data-testid="chapter-saved">{SAVE_LABEL[saveState]}</span>
+          <span className={`save-state${saveFailed(saveState) ? ' save-state--error' : ' muted'}`} data-testid="chapter-saved">{SAVE_LABEL[saveState]}</span>
           <button type="button" className="link" onClick={onClose}>Close</button>
         </div>
         {nameMissing && <p className="error" role="alert">Name is required.</p>}

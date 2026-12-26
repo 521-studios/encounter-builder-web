@@ -15,7 +15,7 @@
 // thin re-exports of this store, so components are unchanged.
 import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
-import { localStore, localUnsaved, keepOmitted } from './localStore.js'
+import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localStore.js'
 import { buildInput } from '../model.js'
 
 const enc = encodeURIComponent
@@ -168,14 +168,15 @@ export function resetStore(cid) {
 // keystroke; later it drops local state and mutates the store directly, with the
 // flush layer unchanged.
 //
-// Per-record flush state (saved|unsaved|saving|error) is observable via
+// Per-record flush state (saved|unsaved|saving|error|unstored) is observable via
 // subscribeFlush + flushState(key), for the Saving… indicator today and the record
 // itself under store-first later. handlers.{onSaved,onError} carry the app-callback
 // logic (sidebar refresh / error banner) that stays in the component for now; the
 // flush mechanics (debounce, mid-flight coalescing, retry-on-next-edit, flush-on-
 // leave) live here and are shared by encounters, chapters, and settings.
 // Save-indicator labels, shared by every persist-on-change surface.
-export const SAVE_LABEL = { saving: 'Saving…', unsaved: 'Unsaved…', error: 'Save failed', saved: 'Saved' }
+export const SAVE_LABEL = { saving: 'Saving…', unsaved: 'Unsaved…', error: 'Save failed', unstored: 'Not saved: this browser’s storage is full or blocked', saved: 'Saved' }
+export const saveFailed = (state) => state === 'error' || state === 'unstored'
 
 // Flush keys — all prefixed by `${cid}::` so resetStore(cid) prunes a campaign's
 // whole flush set in one sweep, regardless of entity.
@@ -198,6 +199,7 @@ function metaOf(key) {
 function notifyFlush() {
   for (const l of flushListeners) l()
 }
+onLocalUnsaved(notifyFlush)
 function setFlushState(x, state) {
   if (x.state !== state) {
     x.state = state
@@ -209,8 +211,10 @@ export function subscribeFlush(listener) {
   flushListeners.add(listener)
   return () => flushListeners.delete(listener)
 }
+// 'unstored' (o4y9): no sign-in, and the browser didn't take the last write. It's only in memory.
 export function flushState(key) {
-  return meta.get(key)?.state || 'saved'
+  const state = meta.get(key)?.state || 'saved'
+  return state === 'saved' && isAnon() && localUnsaved() ? 'unstored' : state
 }
 // Test isolation: drop timers + flush metadata.
 export function resetFlush() {
