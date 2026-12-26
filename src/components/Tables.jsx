@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import RemoveButton from './RemoveButton.jsx'
 import MonsterLine, { KillToggles } from './MonsterLine.jsx'
 import TreasureLine from './TreasureLine.jsx'
@@ -49,6 +50,13 @@ const num = (v) => (v === '' ? '' : Number(v))
 
 export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry, disabled, onChange, onRemove }) {
   const rows = table.rows || []
+  // Rows have no id. Removing one remounts the rest, so no creature or item view carries
+  // the removed row's state into the row that takes its place (rfvm).
+  const [removals, setRemovals] = useState(0)
+  const removeRow = (i) => {
+    setRemovals((n) => n + 1)
+    set({ rows: rows.filter((_, j) => j !== i) })
+  }
   const set = (fields) => onChange({ ...table, ...fields })
   const setRow = (i, fields) => set({ rows: rows.map((r, j) => (j === i ? { ...r, ...fields } : r)) })
   const setKind = (i, k) =>
@@ -76,7 +84,7 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
       </div>
       <ol className="table-rows">
         {rows.map((r, i) => (
-          <li key={i} className="table-row-edit">
+          <li key={`${removals}-${i}`} className="table-row-edit">
             <div className="line">
               <input aria-label={`row ${i + 1} from`} type="number" value={r.min} disabled={disabled} onChange={(e) => setRow(i, { min: num(e.target.value) })} />
               <span>–</span>
@@ -86,7 +94,7 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
                 <option value="creature">Places a creature</option>
                 <option value="item">Gives an item</option>
               </select>
-              {!disabled && <RemoveButton label={`row ${i + 1}`} onRemove={() => set({ rows: rows.filter((_, j) => j !== i) })} />}
+              {!disabled && <RemoveButton label={`row ${i + 1}`} onRemove={() => removeRow(i)} />}
             </div>
             <textarea rows={3} aria-label={`row ${i + 1} text`} placeholder="The printed result" value={r.text || ''} disabled={disabled} onChange={(e) => setRow(i, { text: e.target.value })} />
             {r.monster && (

@@ -271,7 +271,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         },
       ]
       setStack(next)
-      persist(next, name)
+      persist(next, latest.current.name) // a name typed meanwhile stays
     } catch (e) {
       // A boundary refusal (409) is a GM-facing "not allowed", not a crash — surface it
       // inline (the compose panel + item card stay put) rather than replacing the view.
@@ -290,6 +290,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     const versionCp = base ? itemPriceCp(base, variant || undefined) : null
     const next = stack.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
     setStack(next)
+    setApplyError(null)
     onChange({ ...treasure, variant, ref: stack.length ? buildItemRef(ids, next, name, versionCp) : treasure.ref })
   }
 

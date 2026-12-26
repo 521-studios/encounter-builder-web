@@ -623,6 +623,12 @@ test('a version picked while a saved scroll loads, or while a spell is added, st
   await cardSays('empty')
   fireEvent.click(screen.getByTestId('customize-item'))
   fireEvent.click(await screen.findByText('applySpell'))
+  fireEvent.click(screen.getByText('rename'))
+  await adding.finish()
+  assert.equal(added.at(-1).ref.json.name, 'Gift')
+  fireEvent.click(screen.getByText('clearAll'))
+  await cardSays('empty')
+  fireEvent.click(screen.getByText('applySpell'))
   fireEvent.click(screen.getByText('version 3'))
   await adding.finish()
   await cardSays('rank 3')
@@ -666,8 +672,8 @@ test('a superseded re-apply that fails says nothing; the next pick clears an old
   fireEvent.click(screen.getByText('version 2'))
   await act(async () => fail())
   assert.ok(await screen.findByTestId('apply-error'))
-  fireEvent.click(screen.getByText('version 1'))
-  await cardSays('rank 1')
+  fireEvent.click(screen.getByText('version 3')) // the version the spell still has: nothing to apply again
+  await cardSays('rank 3')
   assert.equal(screen.queryByTestId('apply-error'), null)
 })
 
@@ -696,3 +702,44 @@ test('a failed re-apply says so and keeps the version, price and spell (rfvm)', 
   await cardSays('rank 1')
   assert.deepEqual([lines.length, lines[0].variant, lines[0].ref.price_cp, lines[0].ref.modifications.length], [1, 'rank 3', 3000, 1])
 })
+
+test('a read-only line shown at another version applies and writes nothing (rfvm)', async () => {
+  const lines = []
+  const { deps, ranks } = scrollDeps()
+  const view = (variant) => <ItemComposeView treasure={composedScroll(variant)} onChange={(t) => lines.push(t)} disabled deps={deps} />
+  const { rerender } = render(view('rank 1'))
+  await cardSays('rank 1')
+  rerender(view('rank 3'))
+  await act(async () => {})
+  assert.deepEqual([ranks, lines], [[1], []])
+})
+
+test('a version picked while another effect is being added waits for it, and both stay (rfvm)', async () => {
+  const lines = []
+  let finish
+  const { deps, ranks } = scrollDeps({ apply: ({ rank }, answer) => (rank === undefined ? new Promise((done) => (finish = () => done(answer()))) : answer(rank)) })
+  render(<Line initial={composedScroll('rank 1')} lines={lines} deps={deps} />)
+  await cardSays('rank 1')
+  fireEvent.click(screen.getByTestId('customize-item'))
+  fireEvent.click(await screen.findByText('applySpell'))
+  fireEvent.click(screen.getByText('version 3'))
+  await act(async () => {})
+  assert.deepEqual(ranks, [1, undefined])
+  await act(async () => finish())
+  await cardSays('rank 3')
+  assert.deepEqual([ranks, lines.at(-1).ref.modifications.length, lines.at(-1).ref.price_cp], [[1, undefined, 3, 3], 2, 3000])
+})
+
+for (const removal of ['clearAll', 'removeLast']) {
+  test(`taking the spell off (${removal}) clears the error about its rank (rfvm)`, async () => {
+    const { deps } = scrollDeps({ apply: ({ rank }, answer) => { if (rank === 3) throw new Error('offline'); return answer(rank) } })
+    render(<Line initial={composedScroll('rank 1')} lines={[]} deps={deps} />)
+    await cardSays('rank 1')
+    fireEvent.click(screen.getByTestId('customize-item'))
+    await screen.findByTestId('picker')
+    fireEvent.click(screen.getByText('version 3'))
+    await screen.findByTestId('apply-error')
+    fireEvent.click(screen.getByText(removal))
+    assert.equal(screen.queryByTestId('apply-error'), null)
+  })
+}

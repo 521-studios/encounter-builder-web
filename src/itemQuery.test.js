@@ -2,7 +2,7 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { bookItemLine, parseItemName, resolveRunes, searchBookItems, applyAtRank } from './itemQuery.js'
+import { bookItemLine, parseItemName, resolveRunes, searchBookItems, applyAtRank, heldSpellRank, reapplyStack, versionRank } from './itemQuery.js'
 import { monsterInput, treasureLineInput } from './model.js'
 import LoadoutView from './components/LoadoutView.jsx'
 import TreasureLine from './components/TreasureLine.jsx'
@@ -241,6 +241,7 @@ test('ItemComposeView: a scroll line takes its rank’s version and price', asyn
   assert.deepEqual([line.variant, line.ref.price_cp, line.ref.json.name], ['2nd-rank Scroll', 1200, 'Scroll of Quench'])
   await waitFor(() => assert.equal(document.querySelector('.variant-hint'), null))
   assert.equal(screen.getByTestId('card').textContent, 'Scroll of Quench')
+  assert.equal(seen.posts.length, 1, 'already at its version\'s rank, so not applied again')
 })
 
 test('ItemComposeView: a refused rune is said, the ones before it stay, under the item’s own name', async () => {
@@ -419,4 +420,30 @@ test('applyAtRank: sends the rank, drops it on a 409 only, and passes a real ref
   assert.deepEqual(await run(1, [409]), ['ok', { item: 1, rank: 1 }, { item: 1 }])
   assert.deepEqual(await run(1, [409, 409]), [409, { item: 1, rank: 1 }, { item: 1 }])
   assert.deepEqual(await run(3, [500]), [500, { item: 1, rank: 3 }])
+})
+
+test('reapplyStack: each effect goes on the one before, with its own options; only the spell gets the version\'s rank', async () => {
+  const base = { stat_block: { variants: [{ name: '3rd', spell_rank: 3 }] } }
+  const calls = []
+  const apply = async (args) => (calls.push(args), { item: `after ${args.effectGameId}`, patches: [args.effectGameId], ...(args.grade ? { applied: 'Resolved' } : {}) })
+  const entries = [
+    { effect: { game_id: 'iron', name: 'Iron' }, grade: 'low', form: 'buckler', price_mode: 'replace-base' },
+    { effect: { entry_id: 'm1', game_id: 'mending', name: 'Mending' }, grade: null, form: null, price_mode: 'set', price_cp: 5 },
+  ]
+  const done = await reapplyStack(base, entries, '3rd', apply)
+  assert.deepEqual(calls, [
+    { item: base, effectGameId: 'iron', grade: 'low', form: 'buckler', price: 'replace' },
+    { item: 'after iron', effectGameId: 'm1', grade: undefined, form: undefined, price: undefined, rank: 3 },
+  ])
+  assert.deepEqual(done, [
+    { ...entries[0], applied: 'Resolved', item: 'after iron', patches: ['iron'], version: '3rd' },
+    { ...entries[1], applied: 'Mending', item: 'after m1', patches: ['m1'], version: '3rd' },
+  ])
+  assert.equal((await reapplyStack(base, entries.slice(1), undefined, apply))[0].version, '')
+})
+
+test('versionRank and heldSpellRank: undefined when there is no version or no spell', () => {
+  const item = { stat_block: { variants: [{ name: '3rd', spell_rank: 3 }, { name: 'Greater' }], spell_slots: { spell: { rank: 2 } } } }
+  assert.deepEqual([versionRank(item, '3rd'), versionRank(item, 'Greater'), versionRank(item, 'none'), versionRank(item, ''), versionRank(null, '3rd')], [3, undefined, undefined, undefined, undefined])
+  assert.deepEqual([heldSpellRank(item), heldSpellRank({ stat_block: {} }), heldSpellRank(undefined)], [2, undefined, undefined])
 })
