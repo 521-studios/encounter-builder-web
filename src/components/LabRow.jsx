@@ -41,6 +41,7 @@ export default function LabRow({ monster, stack, onUpdate, onOpenGear, onClose }
   const [opened, setOpened] = useState(null) // { Lab, value, was, snapshot, session }
   const [identity, setIdentity] = useState(null)
   const [error, setError] = useState(null)
+  const [failing, setFailing] = useState(false) // Monster Lab hasn't answered several tries in a row
   const latest = useRef(onUpdate)
   latest.current = onUpdate
   // A change made just before Done may still be on its way into this row.
@@ -103,10 +104,17 @@ export default function LabRow({ monster, stack, onUpdate, onOpenGear, onClose }
       value={value}
       was={was}
       gear={{ steps: gear?.steps || NO_STEPS, onOpen: (entry) => onOpenGear(entry ? loadoutIndex(entry, docs?.items || []) : -1, !entry) }}
-      onChange={session.onChange}
-      onRefused={session.onRefused}
+      onChange={(record) => {
+        setFailing(Boolean(record.failing)) // its reason is raw, so it isn't shown
+        return session.onChange(record)
+      }}
+      onRefused={() => {
+        setFailing(false)
+        session.onRefused()
+      }}
       onClose={onClose}
     >
+      {failing && <p className="error" role="alert" data-testid="lab-failing">Monster Lab isn’t answering, so your latest changes aren’t saved yet. Keep this page open: the editor keeps trying.</p>}
       <div className="lab-identity">
         {field('pronouns')}
         {field('initiative', { placeholder: 'initiative, e.g. Stealth +9' })}

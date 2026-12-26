@@ -224,6 +224,23 @@ test('a change the server refuses to work out leaves nothing unsaved and the row
   assert.deepEqual(updates, [])
 })
 
+for (const [end, status] of [['answers', null], ['refuses the change', 400]]) {
+  test(`the row says that changes aren't saved while Monster Lab keeps failing, until it ${end}`, async () => {
+    render(line({ onUpdate: async (fn) => fn(plain) }))
+    show()
+    await edit()
+    const name = await screen.findByLabelText('Name')
+    refusal = 503
+    rename(name, 'Grub')
+    const said = await screen.findByTestId('lab-failing', {}, { timeout: 8000 }) // the third try, 3 s in
+    assert.match(said.textContent, /aren’t saved yet/)
+    assert.doesNotMatch(said.textContent, /too many changes|503/, 'never the raw reason')
+    refusal = status
+    await waitFor(() => assert.equal(screen.queryByTestId('lab-failing'), null), { timeout: 8000 }) // the fourth, 4 s later
+    assert.equal(anyHeld(), false)
+  })
+}
+
 test('Weak takes the place of Elite in the row', async () => {
   let row = { ...plain, adjustment: 'elite' }
   render(line({ onUpdate: async (fn) => (row = fn(row)), monster: row }))
