@@ -91,7 +91,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // written to the store optimistically and it owns the debounced backend write.
   const saveState = useSyncExternalStore(subscribeFlush, () => {
     const state = flushState(encKey(campaignId, encounterId))
-    return state === 'saved' && anyHeld() ? 'unsaved' : state
+    return ['saved', 'unstored'].includes(state) && anyHeld() ? 'unsaved' : state
   })
   const stalled = useSyncExternalStore(subscribeFlush, anyStalled) // the row that's waiting may be closed
   const [chapters, setChapters] = useState([]) // for the Chapter picker (keyboard-accessible move)

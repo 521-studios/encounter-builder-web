@@ -4,7 +4,7 @@ import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-libra
 import EncounterEditor from './EncounterEditor.jsx'
 import ChapterDetail from './ChapterDetail.jsx'
 import CampaignDetail from './CampaignDetail.jsx'
-import { resetStore, store } from '../store/store.js'
+import { holdUnsaved, resetStore, store } from '../store/store.js'
 import { LOCAL_CAMPAIGN, localStore, resetLocalStore } from '../store/localStore.js'
 import { setAnon } from '../api/anon.js'
 
@@ -41,6 +41,11 @@ test('with no sign-in and storage full, every save label says so, until a save w
   assert.match(label().textContent, NOT_STORED)
   assert.match(label().className, /save-state--error/)
   assert.equal(title.value, 'Lair')
+  let end
+  act(() => { end = holdUnsaved() })
+  assert.equal(label().textContent, 'Unsaved changes…', 'Monster Lab is still working')
+  act(() => end())
+  assert.match(label().textContent, NOT_STORED)
   full.restore()
   await rename('Nest')
   assert.equal(label().textContent, 'Saved')
@@ -50,10 +55,13 @@ test('with no sign-in and storage full, every save label says so, until a save w
   localStore.settings.put({})
   render(<ChapterDetail campaignId={cid} chapter={chapter} chapters={[chapter]} encounters={[]} />)
   assert.match((await screen.findByTestId('chapter-saved')).textContent, NOT_STORED)
+  assert.match(screen.getByTestId('chapter-saved').className, /save-state--error/)
   cleanup()
   render(<CampaignDetail campaign={LOCAL_CAMPAIGN} />)
   await waitFor(() => assert.match(screen.getByTestId('settings-saved').textContent, NOT_STORED))
   assert.match(screen.getByTestId('settings-saved').className, /save-state--error/)
+  act(() => store.settings.edit(cid, { party_level: 3 }))
+  assert.equal(screen.getByTestId('settings-saved').textContent, 'Unsaved…')
   cleanup()
 
   setAnon(false) // signed in, the server has it

@@ -198,7 +198,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
             onChange={(e) => commit({ ...value, name: e.target.value })}
           />
           <PageCite source={value.source} label="chapter" onChange={(source) => commit({ ...value, source })} />
-          <span className="save-state muted" data-testid="chapter-saved">{SAVE_LABEL[saveState]}</span>
+          <span className={`save-state${['error', 'unstored'].includes(saveState) ? ' save-state--error' : ' muted'}`} data-testid="chapter-saved">{SAVE_LABEL[saveState]}</span>
           <button type="button" className="link" onClick={onClose}>Close</button>
         </div>
         {nameMissing && <p className="error" role="alert">Name is required.</p>}
