@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorMessage } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
-import { flushState, subscribeFlush, anyHeld, encKey, refused } from '../store/store.js'
+import { flushState, subscribeFlush, anyHeld, anyStalled, encKey, refused } from '../store/store.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { settings as settingsApi } from '../api/settings.js'
 import { EditionContext } from '../edition.js'
@@ -93,6 +93,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     const state = flushState(encKey(campaignId, encounterId))
     return state === 'saved' && anyHeld() ? 'unsaved' : state
   })
+  const stalled = useSyncExternalStore(subscribeFlush, anyStalled) // the row that's waiting may be closed
   const [chapters, setChapters] = useState([]) // for the Chapter picker (keyboard-accessible move)
   const [chaptersLoaded, setChaptersLoaded] = useState(false) // ztiq: don't hide room tools before we know
   const [siblingEncounters, setSiblingEncounters] = useState([]) // campaign encounters, for the exit target picker
@@ -519,7 +520,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     )
   }
 
-  const saveLabel = { saving: 'Saving…', unsaved: 'Unsaved changes…', error: 'Save failed', saved: 'Saved' }[saveState]
+  const saveLabel = { saving: 'Saving…', unsaved: stalled ? 'Unsaved: Monster Lab isn’t answering' : 'Unsaved changes…', error: 'Save failed', saved: 'Saved' }[saveState]
 
   async function del() {
     if (!window.confirm(`Delete encounter "${enc.name || 'Untitled encounter'}"? This can't be undone.`)) return

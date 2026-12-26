@@ -18,7 +18,7 @@ const content = ({ name, steps }) => JSON.stringify(sorted({ name, steps: steps.
 // adjusted: the template that an old elite/weak row's adjustment means, or null.
 // update(fn, undo): changes the row; resolves once that's saved, rejects if it's refused. undo:
 // this puts a refused change back, so the refusal's error stays up.
-// hold(): marks a change as unsaved until the function it returns is called.
+// hold(): marks a change as unsaved until the function it returns is called, see holdUnsaved.
 // onUndone(): a refused change is gone, so identity() has gone back.
 export function labSession({ monster, value, rest, snapshot, adjusted = null, update, hold, onUndone = () => {} }) {
   const original = pick(monster)
@@ -67,6 +67,7 @@ export function labSession({ monster, value, rest, snapshot, adjusted = null, up
     async onChange(record) {
       if (record.pending) {
         release ??= hold()
+        if (record.failing) release.stall() // until a finished report ends the hold
         return
       }
       made = content(record) === opened ? null : record
