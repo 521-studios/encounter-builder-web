@@ -114,11 +114,15 @@ test('a swap takes off both of two printed suits, never a religious symbol (link
   assert.deepEqual(g.notes, ["Chain Mail replaces explorer's clothing and studded leather armor"])
   assert.deepEqual(g.creature.stat_block.gear.map((x) => x.name), ['religious symbol', 'chain mail'])
   assert.equal(g.creature.stat_block.defense.ac.value, 19)
+  // Seeded without it, the symbol comes off after the new armor is on.
+  const off = await cascadeGear(warrior([gear[0]]), [li('chain')], true, api())
+  assert.deepEqual([off.notes, off.creature.stat_block.gear.map((x) => x.name)], [[], ['chain mail']])
+  assert.equal(off.creature.stat_block.defense.ac.value, 21)
   // One of the two can't be taken off: neither is, and the note says what is in the way.
   delete byAonid['Armor:5']
   const held = await cascadeGear(warrior(gear), [li('chain')], false, api())
   byAonid['Armor:5'] = 'studded'
-  assert.deepEqual(held.notes, ['Couldn’t add Chain Mail: the creature already has studded leather armor'], 'the one that is stuck')
+  assert.deepEqual(held.notes, ['Couldn’t add Chain Mail: the creature also wears studded leather armor, which isn’t in the rules data or didn’t load'], 'the one that is stuck')
   assert.deepEqual(held.creature.stat_block.gear.map((x) => x.name), gear.map((x) => x.name))
   assert.equal(held.creature.stat_block.defense.ac.value, 17)
 })
@@ -138,7 +142,7 @@ test('a shield replaces the printed shield, and leaves the armor and the creatur
   assert.deepEqual(g.creature.stat_block.defense.ac.modifiers.map((m) => m.name), ['19 with shield raised'])
 })
 
-test('2303: a weapon attached to a printed shield keeps its Strike, and the note says so', async () => {
+test('2303: a swapped shield leaves the Strike of a weapon attached to it, and the note says so; taking it off doesn’t', async () => {
   const shield = (name, aonid) => ({ name, aonid, 'game-obj': 'Shields', stat_block: { subtype: 'shield', defense: { ac_bonus: { bonus_type: 'shield', bonus_value: 1 }, hitpoints: {} } } })
   docs.steel = shield('Steel Shield', 3)
   docs.buckler = shield('Buckler', 1)
@@ -151,17 +155,19 @@ test('2303: a weapon attached to a printed shield keeps its Strike, and the note
   const swap = await cascadeGear(doorwarden, [li('buckler')], false, api())
   assert.deepEqual(swap.notes, ['Buckler replaces steel shield with shield boss', left])
   assert.deepEqual(weapons(swap.creature), ['club', 'javelin', 'shield boss'])
-  assert.deepEqual((await cascadeGear(doorwarden, [li('club')], true, api())).notes, [left])
+  const bare = await cascadeGear(doorwarden, [li('club')], true, api())
+  assert.deepEqual(bare.notes, [])
+  assert.deepEqual(weapons(bare.creature), ['club', 'javelin'])
   assert.equal(await cascadeGear(doorwarden, [], false, api()), null, 'nothing came off')
-  // Clockwork Rifler: the engine takes the bayonet's Strike and leaves the musket's.
+  // Clockwork Rifler: both weapons' Strikes go.
   docs.musket = weapon('Musket', 198, 'ranged', '1d6', 'piercing')
   byAonid['Weapons:198'] = 'musket'
   const gun = { ...link('musket', 198, 'Weapons'), name: 'musket with bayonet', links: [...link('musket', 198, 'Weapons').links, ...link('bayonet', 186, 'Weapons').links] }
   const rifler = warrior([gun])
   rifler.stat_block.offense.offensive_actions = [strike('melee', 'bayonet', [10, 5, 0], '1d4+4', 'piercing'), strike('ranged', 'musket', [10, 5, 0], '1d6', 'piercing')]
   const off = await cascadeGear(rifler, [], true, api())
-  assert.deepEqual(off.notes, weapons(off.creature).map((w) => `musket with bayonet came off, but its ${w} attack is still listed`))
-  assert.equal(off.notes.length, 1)
+  assert.deepEqual(off.notes, [])
+  assert.deepEqual(weapons(off.creature), [])
   const noStrike = warrior([link('club', 2, 'Weapons'), printed])
   assert.deepEqual((await cascadeGear(noStrike, [li('club')], true, api())).notes, [])
 })
@@ -174,6 +180,31 @@ test('once seeded, two printed suits both in the loadout stay as printed; new ar
   assert.deepEqual(swap.notes, ['Chain Mail replaces studded leather armor'])
   assert.equal(swap.creature.stat_block.defense.ac.value, 19, 'studded leather +2 off, chain mail +4 on')
   assert.deepEqual(swap.creature.stat_block.gear.map((x) => x.name), ['club', 'javelin', 'chain mail'])
+})
+
+// 88jq: as Commander Arsiella Dei prints. The AC of 17 counts the chain mail (+4), not the studded leather (+2).
+test('a creature printed with two suits: taking off or swapping either keeps the AC right', async () => {
+  byAonid['Armor:8'] = 'chain'
+  docs.leather = { ...STUDDED, name: 'Leather Armor', aonid: 4 }
+  const two = warrior([link('chain mail', 8, 'Armor'), link('studded leather armor', 5, 'Armor')])
+  const run = async (loadout, a = api()) => {
+    const g = await cascadeGear(two, loadout.map(li), true, a)
+    return [g.creature.stat_block.defense.ac.value, g.creature.stat_block.gear.map((x) => x.name), g.notes]
+  }
+  assert.deepEqual(await run(['chain']), [17, ['chain mail'], []])
+  assert.deepEqual(await run(['studded']), [15, ['studded leather armor'], []])
+  assert.deepEqual(await run([]), [13, [], []])
+  assert.deepEqual(await run(['leather']), [15, ['leather armor'], ['Leather Armor replaces chain mail and studded leather armor']])
+  // The editor replays the same steps, so they carry the other suit too.
+  const { steps, creature } = await cascadeGear(two, [li('studded')], true, api())
+  assert.deepEqual(Object.values(steps[0].params.worn).map((d) => d.name), ['Studded Leather Armor'])
+  assert.equal(creature.stat_block.gear.length, 1)
+  // One suit's catalog entry is missing: the other can't come off, and the note says why.
+  const missing = api({ entryByAonid: async (obj, aonid) => (aonid === 5 ? Promise.reject(Object.assign(new Error('not found'), { status: 404 })) : api().entryByAonid(obj, aonid)) })
+  assert.deepEqual((await run([], missing))[2], [
+    'studded leather armor: not in the rules data, shown as printed',
+    'Couldn’t take off chain mail: the creature also wears studded leather armor, which isn’t in the rules data or didn’t load',
+  ])
 })
 
 test("not stat-block gear (a potion) is skipped silently; a printed entry with no link is noted when seeded", async () => {
