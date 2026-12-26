@@ -63,6 +63,7 @@ test('a Monster Lab creature takes identity overrides, kept after its Mods', asy
   assert.deepEqual(ref.base, { game_id: 'hunter' })
   const before = asked.length
   rerender(view(changes.at(-1)))
+  await new Promise((r) => setTimeout(r, 20))
   assert.deepEqual(asked.slice(before), [], 'its own edit does not load the creature again')
 })
 
