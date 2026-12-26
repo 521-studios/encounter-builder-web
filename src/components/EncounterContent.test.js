@@ -104,7 +104,7 @@ test('EncounterContent: a gear line twinned with printed treasure offers to use 
   mount({
     content: [
       { id: 'pt', type: 'treasure', treasure: { _key: 'a', ref, qty: 1 } },
-      { id: 'g1', type: 'treasure', treasure: { _key: 'b', ref, qty: 1, from_creature: 'm:1' } },
+      { id: 'g1', type: 'treasure', treasure: { _key: 'b', ref: { entry_id: 'w1', ...ref }, qty: 1, from_creature: 'm:1' } }, // a newer copy
     ],
     onSetItem: (id, f) => sets.push([id, f.treasure?.from_creature]),
     onRemove: (id) => removed.push(id),
@@ -113,6 +113,12 @@ test('EncounterContent: a gear line twinned with printed treasure offers to use 
   fireEvent.click(screen.getByRole('button', { name: /Use that line/ }))
   assert.deepEqual(sets, [['pt', 'm:1']])
   assert.deepEqual(removed, ['g1'])
+})
+
+test('EncounterContent: a line is named by its entry id', () => {
+  const treasure = { _key: 'a', ref: { entry_id: 'w1', game_id: 'shared' }, qty: 1 }
+  mount({ content: [{ id: 't', type: 'treasure', treasure }], entryOf: (id) => (id === 'w1' ? { name: 'Longsword' } : null) })
+  assert.ok(screen.getAllByLabelText(/Treasure: Longsword/).length)
 })
 
 // mysy: after + Add → Box text, typing goes into the new text, not back to + Add.

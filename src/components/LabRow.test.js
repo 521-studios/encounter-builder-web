@@ -11,6 +11,8 @@ const entry = { ...JSON.parse(readFileSync(new URL('../../test/fixtures/boggard-
 const realFetch = globalThis.fetch
 let replayed
 let asked // every URL fetched
+let applied // the templates applied
+let elite // the list's Elite
 let gear // the replayed creature's
 let gate // what a replay waits for
 let refusal // a replay's status when the server refuses it
@@ -24,6 +26,8 @@ beforeEach(() => {
   setTokenProvider(async () => 't')
   replayed = []
   asked = []
+  applied = []
+  elite = ELITE
   gear = entry.stat_block.gear
   saves = []
   refusals = []
@@ -34,7 +38,7 @@ beforeEach(() => {
   globalThis.fetch = async (url, opts = {}) => {
     asked.push(String(url))
     let body = { results: [], total: 0 }
-    if (String(url).includes('/entries/hunter')) body = entry
+    if (/\/entries\/(hunter|c1)\//.test(String(url))) body = entry
     if (String(url).includes('/api/ml/replay')) {
       const rec = JSON.parse(opts.body)
       replayed.push(rec)
@@ -43,7 +47,7 @@ beforeEach(() => {
       const ref = { base: rec.base, modifications: [...rec.steps.map(({ on, ...s }) => s), ...named] } // eslint-disable-line no-unused-vars
       body = { replay: 'done', json, ref, level: 1 }
     }
-    if (String(url).includes('type=monster_templates')) body = { results: [ELITE, { ...ELITE, game_id: 'weak', name: 'Weak' }], total: 2 }
+    if (String(url).includes('type=monster_templates')) body = { results: [elite, { ...ELITE, game_id: 'weak', name: 'Weak' }], total: 2 }
     if (String(url).includes('/api/ml/replay')) await gate
     if (String(url).endsWith('/encounters/e1')) {
       const failed = (status, error, no = { error }) => ({ ok: false, status, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(no), json: async () => no })
@@ -57,6 +61,10 @@ beforeEach(() => {
     if (refusal && String(url).includes('/api/ml/replay')) {
       const no = { error: 'too many changes' }
       return { ok: false, status: refusal, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(no), json: async () => no }
+    }
+    if (String(url).endsWith('/templates/apply')) {
+      const { template_game_id, template_version } = JSON.parse(opts.body)
+      if (!template_version) applied.push(template_game_id) // with a version it's Monster Lab's own request
     }
     const text = String(url).endsWith('/templates/apply') ? parts(JSON.parse(opts.body).creature) : JSON.stringify(body)
     return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => text, json: async () => body }
@@ -133,6 +141,21 @@ test('a kept record reopens as it was, and an old elite row opens with Elite on'
   fireEvent.change(screen.getByLabelText('pronouns'), { target: { value: 'she/her' } })
   assert.equal(row.adjustment, 'none')
   assert.equal(row.ref.modifications[0].template_name, 'Elite', 'the template the adjustment meant')
+})
+
+// quck.5.4: two entries can share a game_id.
+test('an old elite row with an entry id opens, applies Elite and is saved by entry ids', async () => {
+  elite = { ...ELITE, entry_id: 't1' }
+  let row = { ...plain, ref: { entry_id: 'c1', game_id: 'hunter' }, adjustment: 'elite' }
+  render(line({ onUpdate: async (fn) => (row = fn(row)), monster: row }))
+  show()
+  await edit()
+  await screen.findByRole('button', { name: 'Elite' })
+  fireEvent.change(screen.getByLabelText('pronouns'), { target: { value: 'she/her' } })
+  assert.deepEqual(row.ref.base, { entry_id: 'c1', game_id: 'hunter' })
+  assert.deepEqual([row.ref.modifications[0].template_entry_id, row.ref.modifications[0].template_game_id], ['t1', 'elite'])
+  assert.deepEqual([...new Set(applied)], ['t1'])
+  assert.deepEqual(asked.filter((u) => u.endsWith('/entries/hunter/full')), []) // the Lab's own has a version
 })
 
 test('opening one row closes the other', async () => {

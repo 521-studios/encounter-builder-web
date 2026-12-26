@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant, REWARD_TYPES, FOUGHT } from '../model.js'
+import { refGameId, sameRef } from '../ids.js'
 import { RowVariants, TagChips } from './Variants.jsx'
 import { ResolutionEditor } from './Resolutions.jsx'
 import { ObjectEditor } from './Objects.jsx'
@@ -90,7 +91,7 @@ export default function EncounterContent({
   // "Treasure: +1 striking dagger", so a screen reader can tell one row's page field from the next.
   const pageLabel = (c) => {
     const t = c.treasure?.ref
-    const name = c.monster ? creatureName(c, entryOf) : t ? t.json?.name || entryOf?.(t.game_id)?.name : c.pool?.name || c.xp_award?.reason || c.reward?.label
+    const name = c.monster ? creatureName(c, entryOf) : t ? t.json?.name || entryOf?.(refGameId(t))?.name : c.pool?.name || c.xp_award?.reason || c.reward?.label
     const type = CONTENT_TYPE_LABELS[c.type] || c.type
     return name ? `${type}: ${name}` : type
   }
@@ -117,7 +118,7 @@ export default function EncounterContent({
   // gql1.8: a creature's gear line whose item the book's treasure already lists (a
   // line with the same item and no creature). EB never merges on its own; the GM
   // can fold the gear into that line in one click.
-  const sameItem = (a, b) => JSON.stringify(a.ref) === JSON.stringify(b.ref) && (a.variant || '') === (b.variant || '')
+  const sameItem = (a, b) => sameRef(a.ref, b.ref) && (a.variant || '') === (b.variant || '')
   const printedTwin = (c) =>
     c.treasure?.from_creature ? content.find((x) => x.type === 'treasure' && x.treasure && !x.treasure.from_creature && sameItem(x.treasure, c.treasure)) : null
 

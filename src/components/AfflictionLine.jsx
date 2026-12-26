@@ -1,6 +1,7 @@
 import { CreatureSearch } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
+import { idsOf } from '../ids.js'
 import { gameIdOf, afflictionEntry, lineEntry, isCustomRef, customBlockEmpty } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import AfflictionView from './AfflictionView.jsx'
@@ -28,7 +29,7 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
             <CreatureSearch
               search={search}
               levelFilter
-              onSelect={(a) => set({ ref: { game_id: a.game_id } })}
+              onSelect={(a) => set({ ref: idsOf(a) })}
               placeholder="search a curse, disease or poison…"
             />
             <WriteOwn kind="affliction" onPick={(ref) => set({ ref })} />

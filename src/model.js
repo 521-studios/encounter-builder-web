@@ -1,5 +1,6 @@
 import { partyFields } from './party.js'
 import { rowName } from './creatureHeader.js'
+import { refGameId } from './ids.js'
 
 // Enum values mirroring encounter-builder-api's model (internal/model/model.go).
 // The API validates + normalizes these, so the UI just offers the valid choices.
@@ -197,10 +198,10 @@ export function keyed(e) {
 
 // gameIdOf resolves a monster/treasure line's content game_id — the single rule
 // both persistence (hasRef) and rendering (MonsterLine/TreasureLine) share, so
-// they can't drift. A pristine ref carries game_id; a templated (derived) ref
-// carries base.game_id. '' when the row is still being filled.
+// they can't drift: the entry id, else the game_id (ids.js). '' when the row is still
+// being filled.
 export function gameIdOf(line) {
-  return line?.ref?.game_id || line?.ref?.base?.game_id || ''
+  return refGameId(line?.ref)
 }
 
 // gql1.7: a line's stat block: the catalog entry for its game_id, or for a custom
@@ -213,7 +214,7 @@ export function lineEntry(line, entryOf) {
 
 // gql1.7 PR 2: a GM-written stat block (content-ref.md "Fully custom blocks"): pfsrd2-
 // shaped like catalog data, with no game-id/aonid and sources []. "Custom" is a ref
-// with json and no game_id or base; there is no marker. The editor writes only the
+// with json and no entry_id, game_id or base; there is no marker. The editor writes only the
 // fields below (PR 3 pastes whole blocks); every other field is kept on each edit.
 const SECTION = { monster: 'stat_block', hazard: 'hazard', affliction: 'affliction' }
 const CUSTOM_PATHS = {
@@ -232,7 +233,7 @@ export function customBlock(kind) {
   return { 'game-obj': 'Monsters', type: 'creature', name: '', schema_version: 1.4, sources: [], stat_block: { type: 'stat_block', name: '' } }
 }
 export function isCustomRef(ref) {
-  return Boolean(ref?.json) && !ref.game_id && !ref.base
+  return Boolean(ref?.json) && !ref.entry_id && !ref.game_id && !ref.base
 }
 function getIn(o, path) {
   return path.reduce((v, k) => (v == null ? undefined : v[k]), o)

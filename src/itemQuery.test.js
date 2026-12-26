@@ -83,8 +83,8 @@ test('resolveRunes: tiers, exact names, several property runes, and null when on
 test('search: a runed weapon row carries the composed level and price, in both editions', async () => {
   const [row, ...more] = await searchBookItems('+1 striking pick', {}, fakeApi({ items: { pick: [PICK, { game_id: 'x', name: 'Oozepick', type: 'equipment' }] } }))
   assert.deepEqual(more, [])
-  assert.deepEqual([row.name, row.level, row.price, row.compose.base], ['+1 Striking Pick', 4, '100.7 gp', 'pick'])
-  assert.deepEqual([row.alternate.name, row.alternate.compose.base], ['+1 Striking Pick', 'pick-l'])
+  assert.deepEqual([row.name, row.level, row.price, row.compose.base], ['+1 Striking Pick', 4, '100.7 gp', { game_id: 'pick' }])
+  assert.deepEqual([row.alternate.name, row.alternate.compose.base], ['+1 Striking Pick', { game_id: 'pick-l' }])
 })
 
 test('search: leading words that are property runes; an edition without the rune is dropped', async () => {
@@ -107,7 +107,7 @@ test('search: a scroll of a spell, at the spell’s rank and in its edition; no 
     { game_id: 'light', name: 'Light', level: 1, edition: 'remastered', traits: ['Cantrip'] },
   ]
   const rows = await searchBookItems('scroll of quench', {}, fakeApi({ items: { 'magic scroll': [SCROLL] }, spells }))
-  assert.deepEqual(rows.map((r) => [r.name, r.level, r.price, r.compose.base]), [['Scroll of Quench', 3, '12 gp', 'scroll-l']])
+  assert.deepEqual(rows.map((r) => [r.name, r.level, r.price, r.compose.base]), [['Scroll of Quench', 3, '12 gp', { game_id: 'scroll-l' }]])
 })
 
 test('search: a failed lookup is logged and costs only its own rows; catalog rows come first', async () => {
@@ -144,6 +144,13 @@ test('search: property runes are checked per item, plain ones per kind; at most 
   assert.equal(paths.length, 1)
 })
 
+test('search: bases that share a game_id are each checked for property runes', async () => {
+  const bases = ['e1', 'e2'].map((entry_id) => ({ entry_id, game_id: 'shared', name: `Pick ${entry_id}`, type: 'weapons', edition: 'remastered', price_cp: 1 }))
+  const eligible = (path) => (path.includes('/e1/') ? { runes: { ...ELIGIBLE.runes, property: [] } } : ELIGIBLE)
+  const rows = await searchBookItems('+1 ghost touch pick', {}, fakeApi({ items: { pick: bases }, eligible }))
+  assert.deepEqual(rows.map((r) => r.entry_id), ['e2'])
+})
+
 test('search: levelMax, unpriced parts, and the greater tier in the name', async () => {
   const api = fakeApi({ items: { pick: [PICK], club: [{ game_id: 'club', name: 'Club', type: 'weapons', edition: 'remastered' }] } })
   assert.equal((await searchBookItems('+1 striking pick', { levelMax: '3' }, api)).length, 0)
@@ -170,7 +177,7 @@ test('resolveRunes: the longest matching property name wins', () => {
 })
 
 test('a picked row’s line names the base item; _compose is never sent', () => {
-  const line = bookItemLine({ game_id: 'quench', compose: { base: 'scroll', name: 'Scroll of Quench' } })
+  const line = bookItemLine({ game_id: 'quench', compose: { base: { game_id: 'scroll' }, name: 'Scroll of Quench' } })
   assert.equal(line.ref.game_id, 'scroll')
   // Until the spell is on, the row saves as unfilled, and a gear line not at all.
   assert.deepEqual(treasureLineInput({ ...line, qty: 1 }), { ref: { game_id: '' }, variant: '', qty: 1 })
@@ -207,6 +214,23 @@ test('ItemComposeView adds the named runes once, priced and named, keeping edits
   assert.deepEqual(seen.posts, [['pot', 2], ['str', 4]])
   assert.deepEqual([line.qty, line._compose, line.ref.price_cp, line.ref.json.name], [3, undefined, 10070, '+1 Striking Pick'])
   await waitFor(() => assert.equal(screen.getByTestId('card').textContent, '+1 Striking Pick'))
+})
+
+test('a named runed item goes from search to stored ref by entry ids', async () => {
+  const withIds = (r) => ({ ...r, entry_id: `e-${r.game_id}` })
+  const { fundamental, property } = ELIGIBLE.runes
+  const eligible = { runes: { fundamental: fundamental.map(withIds), property: property.map(withIds) } }
+  const paths = []
+  const api = fakeApi({ items: { pick: [{ ...PICK, entry_id: 'e-pick', alternate: undefined }] }, eligible: (p) => (paths.push(p), eligible) })
+  const [row] = await searchBookItems('+1 ghost touch pick', {}, api)
+  assert.ok(paths.length && paths.every((p) => p.includes('/e-pick/')), paths.join())
+  const picked = bookItemLine(row)
+  assert.deepEqual(picked.ref, { entry_id: 'e-pick', game_id: 'pick' })
+  const seen = mountLine(null, { base: WEAPON, eligible: async () => eligible, apply: async () => ({ item: WEAPON, patches: [] }), saved: { ...picked, qty: 1 } })
+  await waitFor(() => assert.equal(seen.lines.length, 1))
+  assert.deepEqual(seen.posts, [['e-pot', 2], ['e-gt', 4]])
+  const { base, modifications } = seen.lines[0].ref
+  assert.deepEqual([base, modifications.map((m) => [m.effect_entry_id, m.effect_game_id])], [picked.ref, [['e-pot', 'pot'], ['e-gt', 'gt']]])
 })
 
 test('ItemComposeView: a scroll line takes its rank’s version and price', async () => {

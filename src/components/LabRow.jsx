@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { applyTemplate, listTemplates } from '@521studios/pfsrd2-display'
+import { applyTemplate, entryKey, listTemplates } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
 import { fromMonsterLab } from '../creatureHeader.js'
 import { loadoutIndex } from '../gearCascade.js'
+import { idsOf, refGameId } from '../ids.js'
 import { useGear } from '../useGear.js'
 import { overridesOf } from '../instanceOverrides.js'
 import { labSession } from '../labSession.js'
@@ -16,7 +17,7 @@ const NO_STEPS = []
 // older row's templates and tweaks) and the finished creature the row stands for now.
 async function prepare(monster, stack) {
   const ref = monster.ref || {}
-  const baseId = ref.base?.game_id || ref.game_id
+  const baseId = refGameId(ref)
   const kept = monster.lab_record
   if (kept) return { value: kept, rest: overridesOf(ref) || {}, snapshot: ref.json || (await pfsrd2.entryFull(baseId)) }
   const base = await pfsrd2.entryFull(baseId)
@@ -25,9 +26,9 @@ async function prepare(monster, stack) {
   let was = ref.json // the Lab says which numbers it makes differently
   let adjusted = null
   if (!was && ['elite', 'weak'].includes(monster.adjustment)) {
-    const { game_id, name } = record.steps[0].params
-    adjusted = { game_id, name }
-    was = (await applyTemplate({ post: pfsrd2.applyTemplatePost, get: pfsrd2.templatesGet, creature: base, templateGameId: game_id })).creature
+    const { params } = record.steps[0]
+    adjusted = { ...idsOf(params), name: params.name }
+    was = (await applyTemplate({ post: pfsrd2.applyTemplatePost, get: pfsrd2.templatesGet, creature: base, templateGameId: entryKey(params) })).creature
   }
   return { value: record, rest: overrides || {}, snapshot: was || base, was, adjusted }
 }

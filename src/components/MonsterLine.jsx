@@ -4,6 +4,7 @@ import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { monsterLab, labRefError } from '../api/monsterlab.js'
 import { isAnon } from '../api/anon.js'
+import { idsOf } from '../ids.js'
 import { gameIdOf, customField, isCustomRef, customBlockEmpty, emptyLoadoutItem } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import { creatureHeader, rowName, fromMonsterLab, namedInLab } from '../creatureHeader.js'
@@ -24,7 +25,7 @@ import ItemAbilities from './ItemAbilities.jsx'
 export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onRetry, disabled, blockReadOnly, kills, onKill, onChange, onUpdate, onRemove }) {
   const [equipment, setEquipment] = useState({ open: false }) // at: the row to go to, asked for from the editor
   const set = (fields) => onChange({ ...monster, ...fields })
-  const gameId = gameIdOf(monster) // pristine game_id, or a templated ref's base.game_id
+  const gameId = gameIdOf(monster)
 
   // jxr8: a custom creature (a stat block in ref.json, no catalog id) is chosen too.
   if (!gameId && !monster.ref?.json) {
@@ -170,7 +171,7 @@ function MonsterPicker({ onPick }) {
           search={search}
           suggestTraits={pfsrd2.suggestMonsterTraits}
           levelFilter
-          onSelect={(m) => onPick({ game_id: m.game_id })}
+          onSelect={(m) => onPick(idsOf(m))}
           placeholder="search a monster…"
         />
       ) : (

@@ -4,6 +4,7 @@
 // encounter-lifecycle-bridge.md, "Gear in the stat block"). Display only: nothing is
 // stored, so the ref's json and the lets-roll push are unchanged.
 import { tag, apply, untagItems, diff } from '@521studios/monster-lab/engine'
+import { entryKey } from '@521studios/pfsrd2-display'
 import { gameIdOf } from './model.js'
 
 const GEAR = new Set(['Weapons', 'Armor', 'Shields'])
@@ -201,7 +202,7 @@ async function printedDoc(link, edition, api) {
     const r = await api.entryByAonid(link['game-obj'], link.aonid)
     const all = r.matches ? r.matches.map((m) => m.entry) : [r.entry]
     const e = all.find((x) => x.edition === edition) || all[0]
-    return e ? await api.entryFull(e.game_id) : null
+    return e ? await api.entryFull(entryKey(e)) : null
   } catch (err) {
     if (err.status === 404) return null
     console.warn(`printed item ${key(link['game-obj'], link.aonid)} not loaded:`, err)

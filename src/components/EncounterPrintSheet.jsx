@@ -54,7 +54,7 @@ export function treasureName(t, entryOf) {
   if (isCustomTreasure(t)) return t.ref?.json?.name || 'Custom item'
   if (isDerivedRef(t)) {
     const j = t.ref?.json
-    return j?.name || j?.stat_block?.name || t.ref?.base?.game_id || 'Item'
+    return j?.name || j?.stat_block?.name || gameIdOf(t) || 'Item'
   }
   const gid = gameIdOf(t)
   return (entryOf && entryOf(gid)?.name) || gid || 'Item'

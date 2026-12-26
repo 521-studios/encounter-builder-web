@@ -1,6 +1,7 @@
 import { CreatureSearch } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
+import { idsOf } from '../ids.js'
 import { gameIdOf, lineEntry, isCustomRef, customBlockEmpty } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import HazardView from './HazardView.jsx'
@@ -32,7 +33,7 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
               levelFilter
               // No nickname seed: a hazard is shown by its real name (entry.name), so
               // re-picking after "change" never carries a stale name forward.
-              onSelect={(h) => set({ ref: { game_id: h.game_id } })}
+              onSelect={(h) => set({ ref: idsOf(h) })}
               placeholder="search a hazard…"
             />
             <WriteOwn kind="hazard" onPick={(ref) => set({ ref })} />

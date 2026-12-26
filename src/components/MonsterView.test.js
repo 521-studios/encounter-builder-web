@@ -211,6 +211,43 @@ test('a template list or a template that fails says so inline, and the stat bloc
   assert.equal(screen.getByTestId('template-select').disabled, false, 'it can be tried again')
 })
 
+// quck.5.4: the Unseen Servant monster and spell share a game_id.
+test('a creature and its templates load and save by entry id', async () => {
+  const part = (name, v) => `--b\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${JSON.stringify(v)}\r\n`
+  const applied = []
+  answers({
+    '/entries/c1/full': hunter(),
+    'type=monster_templates': { results: [{ entry_id: 't1', game_id: 'T:it', name: 'Elite', edition: hunter().edition }], total: 1 },
+    '/templates/apply': ({ body }) => (applied.push(JSON.parse(body).template_game_id), `${part('patches', { applied_patches: [] })}${part('creature', hunter())}--b--`),
+  })
+  const ref = { entry_id: 'c1', game_id: 'shared' }
+  let row = { ref, adjustment: 'none', count: 1, loadout: [] }
+  const { unmount } = render(<MonsterView monster={row} onChange={(m) => (row = m)} />)
+  await screen.findByRole('option', { name: 'Elite' })
+  fireEvent.change(screen.getByTestId('template-select'), { target: { value: 't1' } })
+  await waitFor(() => assert.ok(row.ref.base))
+  assert.deepEqual([row.ref.base, row.ref.modifications], [ref, [{ template_entry_id: 't1', template_game_id: 'T:it', template_name: 'Elite' }]])
+  unmount()
+  const { unmount: close } = render(<MonsterView monster={row} onChange={() => {}} />)
+  await screen.findByTestId('template-tag')
+  close()
+  render(<MonsterView monster={{ ref, adjustment: 'elite', count: 1, loadout: [] }} onChange={() => {}} />)
+  await screen.findByTestId('template-tag')
+  assert.deepEqual(applied, ['t1', 't1', 't1'], 'when added, when opened again, and for an old Elite row')
+})
+
+test('a Monster Lab creature’s own template is fetched by entry id', async () => {
+  const asked = []
+  answers({ '/entries/': hunter() })
+  const answer = globalThis.fetch
+  globalThis.fetch = (url, opts) => (asked.push(String(url)), answer(url, opts))
+  const step = { kind: 'template', id: '01A', v: 1, params: { entry_id: 't1', game_id: 'T:it', version: '1.0', name: 'Elite' } }
+  render(<MonsterView monster={{ ref: { base: { entry_id: 'c1', game_id: 'shared', version: '1.4' }, modifications: [step], json: hunter() }, count: 1, loadout: [] }} onChange={() => {}} />)
+  await waitFor(() => assert.ok(asked.some((u) => u.includes('/entries/t1/'))))
+  assert.ok(asked.some((u) => u.includes('/entries/c1/')))
+  assert.deepEqual(asked.filter((u) => /entries\/(shared|T:it)/.test(u)), [])
+})
+
 test('a failed template leaves the tweaks error up, each goes once it works, and nothing is removed mid-add', async () => {
   const part = (name, v) => `--b\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${JSON.stringify(v)}\r\n`
   const ok = `${part('patches', { applied_patches: [] })}${part('creature', hunter())}--b--`
