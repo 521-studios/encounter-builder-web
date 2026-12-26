@@ -47,6 +47,12 @@ test('with no sign-in and storage full, every save label says so, until a save w
   act(() => end())
   assert.match(label().textContent, NOT_STORED)
   full.restore()
+  act(() => localStore.chapters.update(chapter.id, { name: 'One' })) // a sidebar edit, saved at once
+  assert.equal(label().textContent, 'Saved')
+  const again = fill()
+  act(() => localStore.chapters.update(chapter.id, { name: 'One' }))
+  assert.match(label().textContent, NOT_STORED)
+  again.restore()
   await rename('Nest')
   assert.equal(label().textContent, 'Saved')
   editor.unmount()
@@ -66,5 +72,13 @@ test('with no sign-in and storage full, every save label says so, until a save w
 
   setAnon(false) // signed in, the server has it
   render(<ChapterDetail campaignId="c1" chapter={chapter} chapters={[chapter]} encounters={[]} />)
-  assert.equal((await screen.findByTestId('chapter-saved')).textContent, 'Saved')
+  const saved = await screen.findByTestId('chapter-saved')
+  assert.equal(saved.textContent, 'Saved')
+  assert.doesNotMatch(saved.className, /save-state--error/)
+  t.mock.method(console, 'error', () => {})
+  globalThis.fetch = async () => { throw new Error('offline') }
+  store.chapters.edit('c1', chapter.id, { name: 'Two' })
+  await act(async () => store.chapters.flush('c1', chapter.id))
+  assert.equal(saved.textContent, 'Save failed')
+  assert.match(saved.className, /save-state--error/)
 })

@@ -4,7 +4,7 @@ import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
 import { ClueRollup } from './Clues.jsx'
 import { errorMessage } from '../api/errors.js'
-import { store, flushState, subscribeFlush, setKey, modKey, SAVE_LABEL } from '../store/store.js'
+import { store, flushState, subscribeFlush, setKey, modKey, saveFailed, SAVE_LABEL } from '../store/store.js'
 import { PARTY_DEFAULT, partyFields, resolveParty } from '../party.js'
 import { treasureTotalForLevel } from '../pf2eRules.js'
 import { useChapterSummary } from '../useRollup.js'
@@ -165,7 +165,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     <section className="detail campaign-detail" data-testid="campaign-detail">
       <div className="detail-head">
         <h2>{campaign.name}</h2>
-        <span className={`save-state${['error', 'unstored'].includes(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{SAVE_LABEL[headState]}</span>
+        <span className={`save-state${saveFailed(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{SAVE_LABEL[headState]}</span>
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
       {campaign.kind === 'module' && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} />}

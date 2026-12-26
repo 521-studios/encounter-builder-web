@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorMessage } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
-import { flushState, subscribeFlush, anyHeld, anyStalled, encKey, refused, SAVE_LABEL } from '../store/store.js'
+import { flushState, subscribeFlush, anyHeld, anyStalled, encKey, refused, saveFailed, SAVE_LABEL } from '../store/store.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { settings as settingsApi } from '../api/settings.js'
 import { EditionContext } from '../edition.js'
@@ -807,7 +807,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           {!released && (
             <div className="editor-release">
               <span
-                className={`save-state${['error', 'unstored'].includes(saveState) ? ' save-state--error' : ''}`}
+                className={`save-state${saveFailed(saveState) ? ' save-state--error' : ''}`}
                 data-testid="save-state"
                 aria-live="polite"
               >

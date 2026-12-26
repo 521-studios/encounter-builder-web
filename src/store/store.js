@@ -15,7 +15,7 @@
 // thin re-exports of this store, so components are unchanged.
 import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
-import { localStore, localUnsaved, keepOmitted } from './localStore.js'
+import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localStore.js'
 import { buildInput } from '../model.js'
 
 const enc = encodeURIComponent
@@ -176,6 +176,7 @@ export function resetStore(cid) {
 // leave) live here and are shared by encounters, chapters, and settings.
 // Save-indicator labels, shared by every persist-on-change surface.
 export const SAVE_LABEL = { saving: 'Saving…', unsaved: 'Unsaved…', error: 'Save failed', unstored: 'Not saved: this browser’s storage is full or blocked', saved: 'Saved' }
+export const saveFailed = (state) => state === 'error' || state === 'unstored'
 
 // Flush keys — all prefixed by `${cid}::` so resetStore(cid) prunes a campaign's
 // whole flush set in one sweep, regardless of entity.
@@ -198,6 +199,7 @@ function metaOf(key) {
 function notifyFlush() {
   for (const l of flushListeners) l()
 }
+onLocalUnsaved(notifyFlush)
 function setFlushState(x, state) {
   if (x.state !== state) {
     x.state = state
