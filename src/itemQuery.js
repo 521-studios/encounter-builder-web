@@ -148,6 +148,50 @@ export function rankPriceCp(item, rank) {
   return v ? itemPriceCp(item, v.name) : null
 }
 
+// The rank a scroll's or wand's named version holds; undefined for any other item, or none chosen.
+export const versionRank = (item, variantName) =>
+  variantName ? item?.stat_block?.variants?.find((v) => v.name === variantName)?.spell_rank : undefined
+
+export const heldSpellRank = (item) => item?.stat_block?.spell_slots?.spell?.rank
+
+// applyAtRank applies a spell to a scroll or wand at the chosen version's rank (rfvm). The
+// API refuses (409) a rank below the spell's own and any rank for a cantrip; the spell then
+// goes on at its own rank, so an odd choice of version never stops the GM.
+export async function applyAtRank(apply, args, rank) {
+  if (rank == null) return apply(args)
+  try {
+    return await apply({ ...args, rank })
+  } catch (e) {
+    if (e.status !== 409) throw e
+    return apply(args)
+  }
+}
+
+// reapplyStack puts a composed item's effects on its base again, in order, with a scroll's
+// or wand's spell (price_mode 'set') held at the named version's rank. Each entry's
+// `version` records which version that was. apply(args) is ItemComposeView's API call.
+export async function reapplyStack(base, entries, variantName, apply) {
+  const done = []
+  for (const x of entries) {
+    const res = await applyAtRank(
+      apply,
+      {
+        item: done.length ? done[done.length - 1].item : base,
+        effectGameId: entryKey(x.effect),
+        grade: x.grade ?? undefined,
+        // A material re-applies with its shield form and price mode, so the API
+        // re-prices the card as it was composed (7r9w).
+        form: x.form ?? undefined,
+        price: x.price_mode === 'replace-base' ? 'replace' : undefined,
+      },
+      x.price_mode === 'set' ? versionRank(base, variantName) : undefined,
+    )
+    // `applied` labels the picker tag and the patches.
+    done.push({ ...x, applied: res.applied || x.effect.name, item: res.item, patches: res.patches, version: variantName || '' })
+  }
+  return done
+}
+
 // applyNamed puts a row's `compose` runes or spell on its base item, one at a time, and
 // returns ItemComposeView's stack. On a refusal, `error` is set and `stack` holds what
 // went on before it. eligible() and apply(item, effect) are the API calls.

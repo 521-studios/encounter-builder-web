@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import RemoveButton from './RemoveButton.jsx'
 import MonsterLine, { KillToggles } from './MonsterLine.jsx'
 import TreasureLine from './TreasureLine.jsx'
@@ -49,10 +50,23 @@ const num = (v) => (v === '' ? '' : Number(v))
 
 export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry, disabled, onChange, onRemove }) {
   const rows = table.rows || []
-  const set = (fields) => onChange({ ...table, ...fields })
-  const setRow = (i, fields) => set({ rows: rows.map((r, j) => (j === i ? { ...r, ...fields } : r)) })
-  const setKind = (i, k) =>
-    setRow(i, {
+  const latest = useRef()
+  latest.current = table
+  const set = (fields) => onChange({ ...latest.current, ...fields })
+  // Rows have no id, so each gets a key here: a creature or item view stays with its row
+  // when another is removed. A change that arrives late (a spell still being added) goes to
+  // its own row, and only while that row still holds what changed (rfvm).
+  const keys = useRef([])
+  const lastKey = useRef(0)
+  while (keys.current.length < rows.length) keys.current.push(++lastKey.current)
+  const setRow = (key, fields, holds) =>
+    set({ rows: (latest.current.rows || []).map((r, j) => (keys.current[j] === key && (!holds || r[holds]) ? { ...r, ...fields } : r)) })
+  const removeRow = (i) => {
+    keys.current.splice(i, 1)
+    set({ rows: rows.filter((_, j) => j !== i) })
+  }
+  const setKind = (key, k) =>
+    setRow(key, {
       monster: k === 'creature' ? { ref: { game_id: '' }, count: 1, adjustment: 'none', nickname: '', loadout: [] } : undefined,
       treasure: k === 'item' ? emptyTreasure() : undefined,
     })
@@ -75,26 +89,29 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
         </label>
       </div>
       <ol className="table-rows">
-        {rows.map((r, i) => (
-          <li key={i} className="table-row-edit">
-            <div className="line">
-              <input aria-label={`row ${i + 1} from`} type="number" value={r.min} disabled={disabled} onChange={(e) => setRow(i, { min: num(e.target.value) })} />
-              <span>–</span>
-              <input aria-label={`row ${i + 1} to`} type="number" value={r.max} disabled={disabled} onChange={(e) => setRow(i, { max: num(e.target.value) })} />
-              <select aria-label={`row ${i + 1} result`} value={kind(r)} disabled={disabled} onChange={(e) => setKind(i, e.target.value)}>
-                <option value="text">Text only</option>
-                <option value="creature">Places a creature</option>
-                <option value="item">Gives an item</option>
-              </select>
-              {!disabled && <RemoveButton label={`row ${i + 1}`} onRemove={() => set({ rows: rows.filter((_, j) => j !== i) })} />}
-            </div>
-            <textarea rows={3} aria-label={`row ${i + 1} text`} placeholder="The printed result" value={r.text || ''} disabled={disabled} onChange={(e) => setRow(i, { text: e.target.value })} />
-            {r.monster && (
-              <MonsterLine monster={r.monster} itemId={`${itemId}-row${i}`} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetry} disabled={disabled} onChange={(monster) => setRow(i, { monster })} onRemove={() => setKind(i, 'text')} />
-            )}
-            {r.treasure && <TreasureLine treasure={r.treasure} creatures={[]} play={false} disabled={disabled} onChange={(treasure) => setRow(i, { treasure })} onRemove={() => setKind(i, 'text')} />}
-          </li>
-        ))}
+        {rows.map((r, i) => {
+          const key = keys.current[i]
+          return (
+            <li key={key} className="table-row-edit">
+              <div className="line">
+                <input aria-label={`row ${i + 1} from`} type="number" value={r.min} disabled={disabled} onChange={(e) => setRow(key, { min: num(e.target.value) })} />
+                <span>–</span>
+                <input aria-label={`row ${i + 1} to`} type="number" value={r.max} disabled={disabled} onChange={(e) => setRow(key, { max: num(e.target.value) })} />
+                <select aria-label={`row ${i + 1} result`} value={kind(r)} disabled={disabled} onChange={(e) => setKind(key, e.target.value)}>
+                  <option value="text">Text only</option>
+                  <option value="creature">Places a creature</option>
+                  <option value="item">Gives an item</option>
+                </select>
+                {!disabled && <RemoveButton label={`row ${i + 1}`} onRemove={() => removeRow(i)} />}
+              </div>
+              <textarea rows={3} aria-label={`row ${i + 1} text`} placeholder="The printed result" value={r.text || ''} disabled={disabled} onChange={(e) => setRow(key, { text: e.target.value })} />
+              {r.monster && (
+                <MonsterLine monster={r.monster} itemId={`${itemId}-row${i}`} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetry} disabled={disabled} onChange={(monster) => setRow(key, { monster }, 'monster')} onRemove={() => setKind(key, 'text')} />
+              )}
+              {r.treasure && <TreasureLine treasure={r.treasure} creatures={[]} play={false} disabled={disabled} onChange={(treasure) => setRow(key, { treasure }, 'treasure')} onRemove={() => setKind(key, 'text')} />}
+            </li>
+          )
+        })}
       </ol>
       {rowProblems(rows, table.die).map((p, i) => (
         <p key={i} className="error" role="status">

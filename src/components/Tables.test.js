@@ -1,8 +1,9 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { useState } from 'react'
+import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react'
 import EncounterContent from './EncounterContent.jsx'
-import { rollDie, rangeLabel, rowFor, rowProblems, TableCard } from './Tables.jsx'
+import { rollDie, rangeLabel, rowFor, rowProblems, TableCard, TableEditor } from './Tables.jsx'
 import { toEncounterInput, emptyContentItem } from '../model.js'
 
 afterEach(() => cleanup())
@@ -148,4 +149,102 @@ test('module: switching a row to an item swaps its payload; bad rows warn withou
   cleanup()
   mount({ play: false, content: [{ ...table, table: { ...table.table, die: 'd%', rows: [{ min: 1, max: 4 }, { min: 3, max: 6 }] } }] })
   assert.equal(screen.getByRole('status').textContent, 'Rows 01–04 and 03–06 overlap; a roll of 3 lands on the first.')
+})
+
+// rfvm: rows have no id, so the editor keeps each row's view and late changes with its row.
+const SCROLL = { name: 'Magic Scroll', stat_block: { spell_slots: { holder: 'scroll' } } }
+async function scrollRows() {
+  const realFetch = globalThis.fetch
+  const realConfirm = window.confirm
+  let finish
+  const reply = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+  globalThis.fetch = async (url) => {
+    if (/\/apply\//.test(url)) return new Promise((done) => (finish = () => done(reply({ item: { ...SCROLL, stat_block: { spell_slots: { spell: { name: 'Mending', rank: 1 } } } }, applied: 'Mending', patches: [] }))))
+    if (/\/eligible/.test(url)) return reply({ item: SCROLL, spells: { holder: 'scroll' } })
+    if (/suggest/.test(url)) return reply([{ game_id: 'mending', name: 'Mending', type: 'spells', level: 1 }])
+    return reply(SCROLL)
+  }
+  window.confirm = () => true
+  let rows
+  let table
+  const Editor = () => {
+    const [t, setT] = useState({ die: 'd6', rows: ['a', 'b', 'c'].map((text, i) => ({ min: i, max: i, text, treasure: { ref: { game_id: 'scroll' }, qty: 1 } })) })
+    rows = t.rows
+    table = t
+    return <TableEditor table={t} itemId="t1" onChange={setT} />
+  }
+  render(<Editor />)
+  const texts = () => screen.getAllByPlaceholderText('The printed result')
+  await waitFor(() => assert.equal(screen.getAllByTestId('customize-item').length, 3))
+  return {
+    texts,
+    summary: () => rows.map((r) => r.text + (r.treasure?.ref.modifications?.length ? '+spell' : '')),
+    addSpell: async (row) => {
+      fireEvent.click(screen.getAllByTestId('customize-item')[row])
+      await waitFor(() => assert.ok(document.querySelector('.ItemSlotPicker__spell-input')))
+      fireEvent.change(document.querySelector('.ItemSlotPicker__spell-input'), { target: { value: 'mending' } })
+      fireEvent.click(await screen.findByTestId('apply-spell'))
+      await waitFor(() => assert.ok(finish))
+    },
+    finish: () => act(async () => { finish(); await new Promise((r) => setTimeout(r, 20)) }),
+    die: (value) => (value ? fireEvent.change(screen.getByLabelText('table die'), { target: { value } }) : table.die),
+    kind: (n, value) => fireEvent.change(screen.getByLabelText(`row ${n} result`), { target: { value } }),
+    change: () => fireEvent.click(screen.getAllByText('change item')[0]),
+    remove: (n) => fireEvent.click(screen.getByRole('button', { name: `Remove row ${n}` })),
+    restore: () => { globalThis.fetch = realFetch; window.confirm = realConfirm },
+  }
+}
+
+test('module: removing a row leaves the others their own views, and a spell being added lands on its row (rfvm)', async () => {
+  const t = await scrollRows()
+  try {
+    const [, b, c] = t.texts()
+    await t.addSpell(1)
+    t.remove(1)
+    assert.deepEqual(t.texts(), [b, c])
+    fireEvent.change(c, { target: { value: 'later' } })
+    t.die('d8')
+    await t.finish()
+    assert.equal(t.die(), 'd8')
+    assert.deepEqual(t.summary(), ['b+spell', 'later'])
+  } finally {
+    t.restore()
+  }
+})
+
+test('module: a spell still being added to a row that is removed, or made text only, or given another item, changes nothing (rfvm)', async () => {
+  for (const [act_, left] of [[(t) => t.remove(1), ['b', 'c']], [(t) => t.kind(1, 'text'), ['a', 'b', 'c']], [(t) => t.change(), ['a', 'b', 'c']]]) {
+    const t = await scrollRows()
+    try {
+      await t.addSpell(0)
+      act_(t)
+      t.die('d8')
+      await t.finish()
+      assert.equal(t.die(), 'd8')
+      assert.deepEqual(t.summary(), left)
+    } finally {
+      t.restore()
+      cleanup()
+    }
+  }
+})
+
+test('module: a row added after one is removed gets its own view (rfvm)', async () => {
+  const t = await scrollRows()
+  const realError = console.error
+  const errors = []
+  console.error = (...args) => errors.push(args.join(' '))
+  try {
+    const [, b, c] = t.texts()
+    t.remove(1)
+    fireEvent.click(screen.getByText('+ row'))
+    assert.deepEqual(t.texts().slice(0, 2), [b, c])
+    t.remove(1)
+    assert.equal(t.texts()[0], c)
+    assert.deepEqual(t.summary(), ['c', ''])
+    assert.deepEqual(errors.filter((e) => /same key/.test(e)), [])
+  } finally {
+    console.error = realError
+    t.restore()
+  }
 })
