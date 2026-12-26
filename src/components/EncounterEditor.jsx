@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorMessage } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
-import { flushState, subscribeFlush, anyHeld, anyStalled, encKey, refused } from '../store/store.js'
+import { flushState, subscribeFlush, anyHeld, anyStalled, encKey, refused, SAVE_LABEL } from '../store/store.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { settings as settingsApi } from '../api/settings.js'
 import { EditionContext } from '../edition.js'
@@ -520,7 +520,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     )
   }
 
-  const saveLabel = { saving: 'Saving…', unsaved: stalled ? 'Unsaved: Monster Lab isn’t answering' : 'Unsaved changes…', error: 'Save failed', saved: 'Saved' }[saveState]
+  const saveLabel = { ...SAVE_LABEL, unsaved: stalled ? 'Unsaved: Monster Lab isn’t answering' : 'Unsaved changes…' }[saveState]
 
   async function del() {
     if (!window.confirm(`Delete encounter "${enc.name || 'Untitled encounter'}"? This can't be undone.`)) return
@@ -807,7 +807,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           {!released && (
             <div className="editor-release">
               <span
-                className={`save-state${saveState === 'error' ? ' save-state--error' : ''}`}
+                className={`save-state${['error', 'unstored'].includes(saveState) ? ' save-state--error' : ''}`}
                 data-testid="save-state"
                 aria-live="polite"
               >

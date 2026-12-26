@@ -43,7 +43,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   // the banner on, so App's same-record clear can match. 3kni.
   const saveState = useSyncExternalStore(subscribeFlush, () => {
     const states = [setKey(campaign.id), modKey(campaign.id)].map(flushState)
-    return ['error', 'saving', 'unsaved'].find((s) => states.includes(s)) || 'saved'
+    return ['error', 'saving', 'unsaved', 'unstored'].find((s) => states.includes(s)) || 'saved'
   })
   useEffect(() => () => settingsApi.flush(campaign.id), [campaign.id])
 
@@ -165,7 +165,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     <section className="detail campaign-detail" data-testid="campaign-detail">
       <div className="detail-head">
         <h2>{campaign.name}</h2>
-        <span className={`save-state${headState === 'error' ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{SAVE_LABEL[headState]}</span>
+        <span className={`save-state${['error', 'unstored'].includes(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{SAVE_LABEL[headState]}</span>
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
       {campaign.kind === 'module' && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} />}
