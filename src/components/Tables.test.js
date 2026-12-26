@@ -176,7 +176,7 @@ async function scrollRows() {
   await waitFor(() => assert.equal(screen.getAllByTestId('customize-item').length, 3))
   return {
     texts,
-    summary: () => rows.map((r) => r.text + (r.treasure.ref.modifications?.length ? '+spell' : '')),
+    summary: () => rows.map((r) => r.text + (r.treasure?.ref.modifications?.length ? '+spell' : '')),
     addSpell: async (row) => {
       fireEvent.click(screen.getAllByTestId('customize-item')[row])
       await waitFor(() => assert.ok(document.querySelector('.ItemSlotPicker__spell-input')))
@@ -185,6 +185,7 @@ async function scrollRows() {
       await waitFor(() => assert.ok(finish))
     },
     finish: () => act(async () => { finish(); await new Promise((r) => setTimeout(r, 20)) }),
+    kind: (n, value) => fireEvent.change(screen.getByLabelText(`row ${n} result`), { target: { value } }),
     remove: (n) => fireEvent.click(screen.getByRole('button', { name: `Remove row ${n}` })),
     restore: () => { globalThis.fetch = realFetch; window.confirm = realConfirm },
   }
@@ -205,14 +206,37 @@ test('module: removing a row leaves the others their own views, and a spell bein
   }
 })
 
-test('module: a spell still being added to a removed row changes nothing (rfvm)', async () => {
+test('module: a spell still being added to a row that is removed, or made text only, changes nothing (rfvm)', async () => {
+  for (const [act_, left] of [[(t) => t.remove(1), ['b', 'c']], [(t) => t.kind(1, 'text'), ['a', 'b', 'c']]]) {
+    const t = await scrollRows()
+    try {
+      await t.addSpell(0)
+      act_(t)
+      await t.finish()
+      assert.deepEqual(t.summary(), left)
+    } finally {
+      t.restore()
+      cleanup()
+    }
+  }
+})
+
+test('module: a row added after one is removed gets its own view (rfvm)', async () => {
   const t = await scrollRows()
+  const realError = console.error
+  const errors = []
+  console.error = (...args) => errors.push(args.join(' '))
   try {
-    await t.addSpell(0)
+    const [, b, c] = t.texts()
     t.remove(1)
-    await t.finish()
-    assert.deepEqual(t.summary(), ['b', 'c'])
+    fireEvent.click(screen.getByText('+ row'))
+    assert.deepEqual(t.texts().slice(0, 2), [b, c])
+    t.remove(1)
+    assert.equal(t.texts()[0], c)
+    assert.deepEqual(t.summary(), ['c', ''])
+    assert.deepEqual(errors.filter((e) => /same key/.test(e)), [])
   } finally {
+    console.error = realError
     t.restore()
   }
 })
