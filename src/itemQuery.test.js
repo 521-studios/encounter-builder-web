@@ -2,7 +2,7 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { bookItemLine, parseItemName, resolveRunes, searchBookItems } from './itemQuery.js'
+import { bookItemLine, parseItemName, resolveRunes, searchBookItems, applyAtRank } from './itemQuery.js'
 import { monsterInput, treasureLineInput } from './model.js'
 import LoadoutView from './components/LoadoutView.jsx'
 import TreasureLine from './components/TreasureLine.jsx'
@@ -400,4 +400,23 @@ test('changing a version re-prices the base only; a rune keeps its own price', a
   fireEvent.click(screen.getByText('Fine'))
   const { ref } = seen.lines.at(-1)
   assert.deepEqual([ref.modifications[0].price_cp, ref.price_cp], [3500, 53500])
+})
+
+test('applyAtRank: sends the rank, drops it on a 409 only, and passes a real refusal on', async () => {
+  const run = async (rank, statuses) => {
+    const calls = []
+    const apply = async (args) => {
+      calls.push(args)
+      const status = statuses.shift()
+      if (status) throw Object.assign(new Error(String(status)), { status })
+      return 'ok'
+    }
+    const result = await applyAtRank(apply, { item: 1 }, rank).catch((e) => e.status)
+    return [result, ...calls]
+  }
+  assert.deepEqual(await run(undefined, []), ['ok', { item: 1 }])
+  assert.deepEqual(await run(3, []), ['ok', { item: 1, rank: 3 }])
+  assert.deepEqual(await run(1, [409]), ['ok', { item: 1, rank: 1 }, { item: 1 }])
+  assert.deepEqual(await run(1, [409, 409]), [409, { item: 1, rank: 1 }, { item: 1 }])
+  assert.deepEqual(await run(3, [500]), [500, { item: 1, rank: 3 }])
 })
