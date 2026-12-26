@@ -115,6 +115,12 @@ test('EncounterContent: a gear line twinned with printed treasure offers to use 
   assert.deepEqual(removed, ['g1'])
 })
 
+test('EncounterContent: a line is named by its entry id', () => {
+  const treasure = { _key: 'a', ref: { entry_id: 'w1', game_id: 'shared' }, qty: 1 }
+  mount({ content: [{ id: 't', type: 'treasure', treasure }], entryOf: (id) => (id === 'w1' ? { name: 'Longsword' } : null) })
+  assert.ok(screen.getAllByLabelText(/Treasure: Longsword/).length)
+})
+
 // mysy: after + Add → Box text, typing goes into the new text, not back to + Add.
 test('EncounterContent: a new row takes focus in its first field', async () => {
   // jsdom has no <dialog> methods; a browser's close() hands focus back to + Add.

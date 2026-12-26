@@ -215,6 +215,12 @@ test("not stat-block gear (a potion) is skipped silently; a printed entry with n
   assert.deepEqual(g.creature.stat_block.gear.map((x) => x.name), ['club', 'tattered cloak'])
 })
 
+test('a printed item is fetched by its entry id', async () => {
+  const both = api({ entryByAonid: async () => ({ entry: { entry_id: 'club', game_id: 'shared', edition: 'legacy' } }) })
+  await cascadeGear(warrior([link('club', 2, 'Weapons')]), [li('club')], true, both)
+  assert.deepEqual([...new Set(both.calls)], ['club'])
+})
+
 test("nxpz: a printed item whose lookup fails didn't load; one with no entry isn't in the rules data", async (t) => {
   t.mock.method(console, 'warn', () => {})
   const gear = [link('club', 2, 'Weapons'), link('spiked gauntlet', 999, 'Weapons')]

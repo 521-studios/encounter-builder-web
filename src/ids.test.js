@@ -82,9 +82,20 @@ const entry = { name: 'Unseen Servant', 'game-id': 'g', 'entry-id': 'e1', editio
 
 test('Monster Lab’s record: template steps carry both ids, and base only what its API takes', () => {
   const elite = { entry_id: 't1', game_id: 't', name: 'Elite', edition: 'legacy', current_schema_version: '1.0' }
-  const { record } = oldRowRecord({ monster: { ref: E1, adjustment: 'elite' }, base: entry, templates: [{ ...elite, entry_id: 't2', edition: 'remastered' }, elite] })
+  const { record } = oldRowRecord({ monster: { ref: E1, adjustment: 'elite' }, base: entry, templates: [{ ...elite, entry_id: 't2', edition: 'remastered', current_schema_version: '2.0' }, elite] })
   assert.deepEqual(record.base, { game_id: 'g', version: '1.4' })
   assert.deepEqual(record.steps[0].params, { entry_id: 't1', game_id: 't', version: '1.0', name: 'Elite' })
+
+  // A template already on the row, whose entry didn't load: the list has its version.
+  const listed = (at, on = at) => oldRowRecord({
+    monster: { ref: { base: E1, modifications: [{ ...idsOf(at, { to: 'template_' }), template_name: 'Elite' }] } },
+    base: entry,
+    stack: [{ template: { ...idsOf(on), name: 'Elite' }, creature: entry, templateData: null }],
+    templates: [{ ...elite, entry_id: 't2', current_schema_version: '2.0' }, elite],
+  }).record.steps[0].params
+  assert.deepEqual(listed(elite), { entry_id: 't1', game_id: 't', version: '1.0', name: 'Elite' })
+  assert.deepEqual(listed({ game_id: 't' }), { game_id: 't', version: '2.0', name: 'Elite' }, 'an old row has only the game_id, so the first with it')
+  assert.throws(() => listed(elite, { ...elite, entry_id: 't2' }), /haven’t loaded/)
 })
 
 test('a creature changed in Monster Lab keeps its entry id, which the Lab doesn’t send back', () => {

@@ -7,7 +7,7 @@ import { tag } from '@521studios/monster-lab/engine'
 import { entryKey } from '@521studios/pfsrd2-display'
 import { activeTweaks, fixedTarget, hasOverrides, overridesOf, templateMods } from './instanceOverrides.js'
 import { fromMonsterLab } from './creatureHeader.js'
-import { baseIds, idsOf } from './ids.js'
+import { baseIds, idsOf, sameRef } from './ids.js'
 
 const STAT_NAMES = { perception: 'Perception', ac: 'AC', fort: 'Fortitude', ref: 'Reflex', will: 'Will' }
 const ALIGNMENT = '/stat_block/creature_type/alignment'
@@ -87,7 +87,7 @@ export function oldRowRecord({ monster, base, stack = [], templates = [] }) {
 
 function templateStep(step, template, loaded, templates) {
   const { name } = template
-  const version = loaded || templates.find((t) => entryKey(t) === entryKey(template))?.current_schema_version
+  const version = loaded || templates.find((t) => sameRef(idsOf(t), idsOf(template)))?.current_schema_version
   if (!version) throw new Error(`Couldn’t load the ${name} template`)
   return step('template', { ...idsOf(template), version: String(version), name })
 }

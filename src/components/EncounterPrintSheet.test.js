@@ -1,7 +1,7 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup } from '@testing-library/react'
-import EncounterPrintSheet from './EncounterPrintSheet.jsx'
+import EncounterPrintSheet, { treasureName } from './EncounterPrintSheet.jsx'
 
 afterEach(() => cleanup())
 
@@ -77,6 +77,10 @@ test('EncounterPrintSheet lists treasure by name+qty (catalog, custom, derived, 
   assert.ok(items.some((t) => /Peridot Bead \(masked: green stone\)/.test(t))) // custom name + mask note
   assert.ok(items.some((t) => /\+1 Striking Dagger/.test(t)))         // derived name from ref.json, not base game_id
   assert.doesNotMatch(document.body.textContent, /Items:1|Items:9/)       // never a raw game_id
+})
+
+test('treasureName: a nameless derived item falls back to the id it is looked up by', () => {
+  assert.equal(treasureName({ ref: { base: { entry_id: 'w1', game_id: 'shared' }, modifications: [], json: {} } }), 'w1')
 })
 
 test('EncounterPrintSheet header shows the room type (not a difficulty band) for a non-combat room', () => {

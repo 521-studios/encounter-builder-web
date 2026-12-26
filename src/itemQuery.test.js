@@ -209,6 +209,23 @@ test('ItemComposeView adds the named runes once, priced and named, keeping edits
   await waitFor(() => assert.equal(screen.getByTestId('card').textContent, '+1 Striking Pick'))
 })
 
+test('a named runed item goes from search to stored ref by entry ids', async () => {
+  const withIds = (r) => ({ ...r, entry_id: `e-${r.game_id}` })
+  const { fundamental, property } = ELIGIBLE.runes
+  const eligible = { runes: { fundamental: fundamental.map(withIds), property: property.map(withIds) } }
+  const paths = []
+  const api = fakeApi({ items: { pick: [{ ...PICK, entry_id: 'e-pick', alternate: undefined }] }, eligible: (p) => (paths.push(p), eligible) })
+  const [row] = await searchBookItems('+1 ghost touch pick', {}, api)
+  assert.ok(paths.length && paths.every((p) => p.includes('/e-pick/')), paths.join())
+  const picked = bookItemLine(row)
+  assert.deepEqual(picked.ref, { entry_id: 'e-pick', game_id: 'pick' })
+  const seen = mountLine(null, { base: WEAPON, eligible: async () => eligible, apply: async () => ({ item: WEAPON, patches: [] }), saved: { ...picked, qty: 1 } })
+  await waitFor(() => assert.equal(seen.lines.length, 1))
+  assert.deepEqual(seen.posts, [['e-pot', 2], ['e-gt', 4]])
+  const { base, modifications } = seen.lines[0].ref
+  assert.deepEqual([base, modifications.map((m) => [m.effect_entry_id, m.effect_game_id])], [picked.ref, [['e-pot', 'pot'], ['e-gt', 'gt']]])
+})
+
 test('ItemComposeView: a scroll line takes its rank’s version and price', async () => {
   const want = { name: 'Scroll of Quench', spell: { game_id: 'quench', name: 'Quench', rank: 2 } }
   const seen = mountLine(want, { base: SCROLL_FULL, apply: async () => ({ item: SCROLL_FULL, patches: [] }) })

@@ -236,6 +236,18 @@ test('a creature and its templates load and save by entry id', async () => {
   assert.deepEqual(applied, ['t1', 't1', 't1'], 'when added, when opened again, and for an old Elite row')
 })
 
+test('a Monster Lab creature’s own template is fetched by entry id', async () => {
+  const asked = []
+  answers({ '/entries/': hunter() })
+  const answer = globalThis.fetch
+  globalThis.fetch = (url, opts) => (asked.push(String(url)), answer(url, opts))
+  const step = { kind: 'template', id: '01A', v: 1, params: { entry_id: 't1', game_id: 'T:it', version: '1.0', name: 'Elite' } }
+  render(<MonsterView monster={{ ref: { base: { entry_id: 'c1', game_id: 'shared', version: '1.4' }, modifications: [step], json: hunter() }, count: 1, loadout: [] }} onChange={() => {}} />)
+  await waitFor(() => assert.ok(asked.some((u) => u.includes('/entries/t1/'))))
+  assert.ok(asked.some((u) => u.includes('/entries/c1/')))
+  assert.deepEqual(asked.filter((u) => /entries\/(shared|T:it)/.test(u)), [])
+})
+
 test('a failed template leaves the tweaks error up, each goes once it works, and nothing is removed mid-add', async () => {
   const part = (name, v) => `--b\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${JSON.stringify(v)}\r\n`
   const ok = `${part('patches', { applied_patches: [] })}${part('creature', hunter())}--b--`
