@@ -144,6 +144,13 @@ test('search: property runes are checked per item, plain ones per kind; at most 
   assert.equal(paths.length, 1)
 })
 
+test('search: bases that share a game_id are each checked for property runes', async () => {
+  const bases = ['e1', 'e2'].map((entry_id) => ({ entry_id, game_id: 'shared', name: `Pick ${entry_id}`, type: 'weapons', edition: 'remastered', price_cp: 1 }))
+  const eligible = (path) => (path.includes('/e1/') ? { runes: { ...ELIGIBLE.runes, property: [] } } : ELIGIBLE)
+  const rows = await searchBookItems('+1 ghost touch pick', {}, fakeApi({ items: { pick: bases }, eligible }))
+  assert.deepEqual(rows.map((r) => r.entry_id), ['e2'])
+})
+
 test('search: levelMax, unpriced parts, and the greater tier in the name', async () => {
   const api = fakeApi({ items: { pick: [PICK], club: [{ game_id: 'club', name: 'Club', type: 'weapons', edition: 'remastered' }] } })
   assert.equal((await searchBookItems('+1 striking pick', { levelMax: '3' }, api)).length, 0)

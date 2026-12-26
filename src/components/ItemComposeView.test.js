@@ -138,6 +138,27 @@ test('ItemComposeView looks up and stores items and effects by entry id', async 
   assert.deepEqual(calls, ['w1', 'w1+r1'], 'and again when it’s opened later')
 })
 
+test('a spell on a scroll, and then another version, keep every entry id', async () => {
+  const refs = []
+  const version = (rank, value) => ({ name: `rank ${rank}`, spell_rank: rank, price: { value, currency: 'gp' } })
+  const SCROLL = { name: 'Magic Scroll', stat_block: { variants: [version(1, 4), version(3, 30)] } }
+  const deps = makeDeps({
+    api: { ...makeDeps().api, entryFull: async () => SCROLL },
+    applyItemEffect: async () => ({ item: SCROLL, patches: [] }),
+    SlotPicker: ({ onApplySpell }) => <button onClick={() => onApplySpell({ entry_id: 'q1', game_id: 'shared', name: 'Quench', level: 3 })}>applySpell</button>,
+    Card: ({ data, onVariantChange }) => <button data-testid="card" onClick={() => onVariantChange(0)}>{data.name}</button>,
+  })
+  const ref = { entry_id: 's1', game_id: 'scroll' }
+  render(<ItemComposeView treasure={{ ref }} onChange={(t) => refs.push(t.ref)} deps={deps} />)
+  await screen.findByTestId('card')
+  fireEvent.click(screen.getByTestId('customize-item'))
+  fireEvent.click(await screen.findByText('applySpell'))
+  await waitFor(() => assert.equal(refs.length, 1))
+  fireEvent.click(screen.getByTestId('card'))
+  assert.deepEqual(refs.map((r) => r.price_cp), [3000, 400])
+  for (const r of refs) assert.deepEqual([r.base, r.modifications[0].effect_entry_id, r.modifications[0].effect_game_id], [ref, 'q1', 'shared'])
+})
+
 test('ItemComposeView clearAll empties the stack (pristine ref)', async () => {
   const refs = []
   await openPicker((t) => refs.push(t.ref), makeDeps())
