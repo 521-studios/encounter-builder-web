@@ -12,6 +12,14 @@ import {
 } from '../model.js'
 import { treasureName } from './EncounterPrintSheet.jsx'
 
+// value_tiers keys, best first.
+const DEGREES = [
+  ['crit_success', 'critical success'],
+  ['success', 'success'],
+  ['failure', 'failure'],
+  ['crit_failure', 'critical failure'],
+]
+
 const POOL_NOT_FOUND_NOTE = 'pool not found'
 
 // Is an item/coin exclusion missing its reason or note? Release waits on these.
@@ -24,6 +32,8 @@ function missingWhy(state, note) {
 // move (any shortfall needs a reason + note), excludes coin drops the same way,
 // and marks a gated pool not found (its loot + coin stay behind). Release lives
 // here — it's the last step of close-out.
+// A line worth different amounts by degree of success (5nf0) takes the degree the
+// party rolled; no pick releases it at its normal price and never blocks release.
 // Gear from a creature that wasn't killed (77l2) stays behind by default and needs
 // no note; the GM can still type a different moving qty, which then needs one.
 export default function TreasurePackage({ content, entryOf, kills, onChange, onRelease, releasing, saving, pending = [] }) {
@@ -77,6 +87,7 @@ export default function TreasurePackage({ content, entryOf, kills, onChange, onR
         else set({ qty_moving: n, state: t.state && t.state !== 'intact' ? t.state : '' })
       }
       const name = treasureName(t, entryOf)
+      const tiers = DEGREES.filter(([k]) => typeof t.value_tiers?.[k] === 'number')
       rows.push(
         <li key={c.id} className="package-item" data-testid="package-item">
           <label>
@@ -96,6 +107,18 @@ export default function TreasurePackage({ content, entryOf, kills, onChange, onR
             <span className="muted" data-testid="package-not-killed">
               {' '}— {EXCLUSION_REASON_LABELS.left_behind}: {creatureLabel[t.from_creature]} not killed
             </span>
+          )}
+          {moving > 0 && tiers.length > 0 && (
+            <select
+              aria-label={`${name} check result`}
+              value={tiers.some(([k]) => k === t.value_degree) ? t.value_degree : ''}
+              onChange={(e) => set({ value_degree: e.target.value || undefined })}
+            >
+              <option value="">check result: none, normal price</option>
+              {tiers.map(([k, label]) => (
+                <option key={k} value={k}>{label}: {formatGp(t.value_tiers[k])}{qty > 1 ? ' each' : ''}</option>
+              ))}
+            </select>
           )}
           {short && <Why value={t} label={name} onChange={set} />}
         </li>,
