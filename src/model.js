@@ -1255,6 +1255,69 @@ export function withoutResolution(enc, content, id) {
   }
 }
 
+export const rowFor = (rows, n) => (rows || []).findIndex((r) => n >= r.min && n <= r.max)
+
+// withRolls mirrors the API's Encounter.WithRolls: a table's rolled creatures and loot
+// follow its row, and those creatures' gear goes before the first pool. For reading
+// (the close-out package); never save it.
+export function withRolls(enc) {
+  if (!Object.keys(enc?.rolled || {}).length) return enc
+  const taken = new Set((enc.content || []).map((c) => c.id))
+  const gear = []
+  const content = (enc.content || []).flatMap((c) => {
+    if (c.type !== 'table') return [c]
+    const rolled = (enc.rolled[c.id] || []).flatMap((r) => {
+      const id = `${c.id}/${r.id}`
+      const row = c.table?.rows?.[rowFor(c.table.rows, r.value)]
+      if (!row || taken.has(id)) return []
+      const item = { id, only_in: c.only_in, if_resolved: c.if_resolved }
+      if (row.treasure) return [{ ...item, type: 'treasure', treasure: { ...row.treasure, ...r.outcomes?.loot } }]
+      if (!row.monster) return []
+      for (let n = 1; n <= Math.max(1, Number(row.monster.count) || 1); n++) {
+        ;(row.monster.loadout || []).forEach((li, j) => {
+          const key = `gear${n}.${j}`
+          if (!hasRef(li) || !(li.qty >= 1) || taken.has(`${id}/${key}`)) return
+          gear.push({ id: `${id}/${key}`, type: 'treasure', if_resolved: c.if_resolved, treasure: { ref: li.ref, qty: li.qty, variant: li.variant, from_creature: `${id}:${n}`, ...r.outcomes?.[key] } })
+        })
+      }
+      return [{ ...item, type: 'monster', monster: row.monster }]
+    })
+    return [c, ...rolled]
+  })
+  const at = content.findIndex((c) => c.type === 'pool')
+  content.splice(at < 0 ? content.length : at, 0, ...gear)
+  return { ...enc, content }
+}
+
+// packagePatch saves the close-out package's rows: an authored row in the content, a
+// rolled one's choices on its roll.
+export function packagePatch(enc, rows) {
+  const byId = new Map(rows.map((c) => [c.id, c]))
+  const outcome = (id, was) => {
+    const t = byId.get(id)?.treasure
+    if (!t) return was
+    const o = {
+      ...(t.state && t.state !== 'intact' ? { state: t.state } : {}),
+      ...(t.state_note ? { state_note: t.state_note } : {}),
+      ...(t.qty_moving != null ? { qty_moving: t.qty_moving } : {}),
+      ...(t.value_degree ? { value_degree: t.value_degree } : {}),
+    }
+    return Object.keys(o).length ? o : undefined
+  }
+  const rolled = Object.fromEntries(
+    Object.entries(enc.rolled || {}).map(([tid, rolls]) => [
+      tid,
+      rolls.map(({ outcomes, ...r }) => {
+        const id = `${tid}/${r.id}`
+        const keys = new Set([...Object.keys(outcomes || {}), 'loot', ...rows.filter((c) => c.id.startsWith(`${id}/`)).map((c) => c.id.slice(id.length + 1))])
+        const next = Object.fromEntries([...keys].map((k) => [k, outcome(k === 'loot' ? id : `${id}/${k}`, outcomes?.[k])]).filter(([, o]) => o))
+        return Object.keys(next).length ? { ...r, outcomes: next } : r
+      }),
+    ]),
+  )
+  return { content: (enc.content || []).map((c) => byId.get(c.id) ?? c), ...(enc.rolled ? { rolled } : {}) }
+}
+
 // pendingRewards: the active variant's treasure and coin rows not yet earned (n4ol),
 // for the close-out package to show without counting.
 export function pendingRewards(enc) {

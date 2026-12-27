@@ -1,7 +1,7 @@
 import { useEntries } from './useEntries.js'
 import { treasureValueCp, encounterXp, hazardXp, afflictionXp, awardXp, xpUncounted, noXpRows, gameIdsInEncounter } from './budget.js'
 import { threatOf, BASE_PARTY } from './pf2eRules.js'
-import { contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, activeEncounter, combatXpReplaced } from './model.js'
+import { contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, activeEncounter, combatXpReplaced, withRolls } from './model.js'
 
 const tableCreatures = (enc) =>
   (enc?.content || []).flatMap((c) => (c.type === 'table' && c.table?.rows) || []).map((r) => ({ type: 'monster', monster: r.monster }))
@@ -16,9 +16,9 @@ export function useEncounterBudget(full, partyLevel, partySize) {
   // active variant only (gql1.4).
   const ids = gameIdsInEncounter(full)
   const { entryOf, failedOf, loading, failedCount, onRetry } = useEntries(ids)
-  // h9kj: a table's creatures, for their row headers. Fetched apart, because they count
+  // h9kj: a table's creatures, for their row headers, and what its rolls release, for the close-out package (6jz2). Fetched apart, because they count
   // towards no total, so one still loading or failed doesn't leave the budget incomplete.
-  const tables = useEntries(gameIdsInEncounter({ content: tableCreatures(full) }).filter((g) => !ids.includes(g)))
+  const tables = useEntries(gameIdsInEncounter({ content: [...tableCreatures(full), ...(withRolls(full)?.content || [])] }).filter((g) => !ids.includes(g)))
   const encounter = activeEncounter(full)
 
   const { cp, unpriced } = treasureValueCp(contentTreasure(encounter), contentCurrency(encounter), entryOf)
