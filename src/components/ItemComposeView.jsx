@@ -96,8 +96,12 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
             price_mode: m.price_mode || 'add', // how it combines into the total (qeai); eligibility isn't loaded on rebuild
           }
         })
-        const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne)
+        // An effect the rules no longer allow here (a spell in a staff, wmaa) is left off the
+        // card and named. The saved line keeps it until the GM changes the item.
+        const refused = []
+        const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne, (x, e) => refused.push(`${x.effect.name}: ${applyMessage(e)}`))
         if (!alive) return
+        if (refused.length) setApplyError(refused.join(' '))
         setStack(rebuilt)
         // A stored custom name (in ref.json) that differs from the base seeds the field.
         const storedName = ref.json?.name
@@ -184,14 +188,12 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   // a graded precious material (materialPriceCp) adds to the base price, or replaces
   // it when the GM ticks the picker's replace box (`price: 'replace'`; Devon, 7r9w); a rune adds
   // its grade price to the base; a scroll/wand spell sets the whole price to the
-  // holder's rank variant; a staff is tier-priced by its base variant
-  // (Greater/Major/True), so its spells add nothing (76bn).
+  // holder's rank variant.
   function componentPricing(effect, grade, spellRank, gradePrice, price) {
     if (gradePrice) {
       return { price_cp: materialPriceCp(gradePrice, base), price_mode: price === 'replace' ? 'replace-base' : 'add' }
     }
     if (spellRank == null) return { price_cp: gradePriceCp(effect, grade), price_mode: 'add' }
-    if (eligibility?.spells?.holder === 'staff') return { price_cp: 0, price_mode: 'add' }
     return { price_cp: rankPriceCp(base, spellRank), price_mode: 'set' }
   }
 
@@ -246,7 +248,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     }
   }
 
-  // spellRank is set only when applying a spell to a holder (scroll/wand/staff); it
+  // spellRank is set only when applying a spell to a scroll or wand; it
   // switches pricing from additive rune grades to the holder's per-rank variant price.
   // gradePrice is the chosen /eligible grade_prices row for a graded material (76bn);
   // price is the picker's 'add' | 'replace' for it (7r9w).
@@ -301,7 +303,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     const next = priceSpells(stack, versionCp)
     setStack(next)
     setApplyError(null)
-    onChange({ ...treasure, variant, ref: stack.length ? ownRef(ids, next, name, versionCp) : treasure.ref })
+    onChange({ ...treasure, variant, ref: stack.length || ref.modifications?.length ? ownRef(ids, next, name, versionCp) : treasure.ref })
   }
 
   // The custom name belongs to the COMPOSED item (buildItemRef only persists it with

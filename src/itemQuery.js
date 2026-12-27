@@ -170,7 +170,8 @@ export async function applyAtRank(apply, args, rank) {
 // reapplyStack puts a composed item's effects on its base again, in order, with a scroll's
 // or wand's spell (price_mode 'set') held at the named version's rank. Each entry's
 // `version` records which version that was. apply(args) is ItemComposeView's API call.
-export async function reapplyStack(base, entries, variantName, apply) {
+// With onRefused(entry, error), an effect the item can't take (409) is left out, not thrown.
+export async function reapplyStack(base, entries, variantName, apply, onRefused) {
   const done = []
   for (const x of entries) {
     const res = await applyAtRank(
@@ -185,7 +186,11 @@ export async function reapplyStack(base, entries, variantName, apply) {
         price: x.price_mode === 'replace-base' ? 'replace' : undefined,
       },
       x.price_mode === 'set' ? versionRank(base, variantName) : undefined,
-    )
+    ).catch((e) => {
+      if (!onRefused || e.status !== 409) throw e
+      onRefused(x, e)
+    })
+    if (!res) continue
     // `applied` labels the picker tag and the patches.
     done.push({ ...x, applied: res.applied || x.effect.name, item: res.item, patches: res.patches, version: variantName || '' })
   }

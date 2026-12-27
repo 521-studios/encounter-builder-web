@@ -305,56 +305,37 @@ test('a holder spell with no matching rank variant (out-of-range) leaves the lin
   assert.equal(ref.price_cp, undefined) // set mode with no price → unpriced (a floor, not a mis-value)
 })
 
-test('a spell in a staff prices the line at the staff\'s chosen tier variant, not per rank (76bn)', async () => {
-  const refs = []
+test('a saved effect the item can no longer take is named, and the item still opens (wmaa)', async () => {
+  const saved = []
   const STAFF = {
     name: 'Staff of Fire',
     stat_block: {
       variants: [
         { name: 'Staff of Fire', price: { value: 60, currency: 'gp' } },
-        { name: 'Staff of Fire (Greater)', price: { value: 450, currency: 'gp' } }, // gm_core naming/prices
+        { name: 'Staff of Fire (Greater)', price: { value: 450, currency: 'gp' } },
       ],
     },
   }
-  function SpellPicker({ onApplySpell }) {
-    return <button onClick={() => onApplySpell({ game_id: 'spell:fireball', name: 'Fireball', level: 3 })}>applySpell</button>
+  const ref = {
+    base: { game_id: 'equipment:staff' },
+    modifications: [{ effect_game_id: 'spell:wish', effect_name: 'Wish', grade: null, price_cp: 0, price_mode: 'add' }],
+    json: { name: 'Staff of Fire' },
+    price_cp: 6000,
   }
   const deps = makeDeps({
     api: { entryFull: async () => STAFF, applyItemPost: async () => ({}), templatesGet: async () => ({}), suggestSpells: async () => [] },
-    fetchEligible: async () => ({ spells: { holder: 'staff' } }),
-    applyItemEffect: async () => ({ item: STAFF, patches: [], applied: 'Fireball' }),
-    SlotPicker: SpellPicker,
+    applyItemEffect: async () => {
+      throw Object.assign(new Error('Apply failed: 409'), { status: 409, body: 'only a scroll or wand takes a chosen spell' })
+    },
+    Card: ({ data, onVariantChange }) => <button data-testid="card" onClick={() => onVariantChange(1)}>{data.name}</button>,
   })
-  render(
-    <ItemComposeView treasure={{ ref: { game_id: 'equipment:staff' }, variant: 'Staff of Fire (Greater)' }} onChange={(t) => refs.push(t.ref)} deps={deps} />,
-  )
-  await screen.findByTestId('card')
-  fireEvent.click(screen.getByTestId('customize-item'))
-  fireEvent.click(await screen.findByText('applySpell'))
-  await waitFor(() => assert.equal(refs.length, 1))
-  const ref = refs.at(-1)
-  assert.deepEqual([ref.modifications[0].price_cp, ref.modifications[0].price_mode], [0, 'add'])
-  assert.equal(ref.price_cp, 45000) // the Greater tier's 450 gp, untouched by the spell
-})
-
-test('a spell in a staff with no tier variants prices the line at the base entry price (76bn)', async () => {
-  const refs = []
-  const STAFF = { name: 'Plain Staff', stat_block: { price: { value: 230, currency: 'gp' } } } // 26 staves look like this
-  function SpellPicker({ onApplySpell }) {
-    return <button onClick={() => onApplySpell({ game_id: 'spell:heal', name: 'Heal', level: 1 })}>applySpell</button>
-  }
-  const deps = makeDeps({
-    api: { entryFull: async () => STAFF, applyItemPost: async () => ({}), templatesGet: async () => ({}), suggestSpells: async () => [] },
-    fetchEligible: async () => ({ spells: { holder: 'staff' } }),
-    applyItemEffect: async () => ({ item: STAFF, patches: [], applied: 'Heal' }),
-    SlotPicker: SpellPicker,
-  })
-  render(<ItemComposeView treasure={{ ref: { game_id: 'equipment:plain-staff' } }} onChange={(t) => refs.push(t.ref)} deps={deps} />)
-  await screen.findByTestId('card')
-  fireEvent.click(screen.getByTestId('customize-item'))
-  fireEvent.click(await screen.findByText('applySpell'))
-  await waitFor(() => assert.equal(refs.length, 1))
-  assert.equal(refs.at(-1).price_cp, 23000) // base stat_block.price, not unpriced
+  render(<ItemComposeView treasure={{ ref, variant: 'Staff of Fire' }} onChange={(t) => saved.push(t)} deps={deps} />)
+  assert.equal((await screen.findByTestId('card')).textContent, 'Staff of Fire')
+  assert.equal((await screen.findByTestId('apply-error')).textContent, 'Wish: Not allowed: only a scroll or wand takes a chosen spell')
+  assert.equal(saved.length, 0, 'opening it saves nothing')
+  // Another version saves the item as shown, without the spell or its old price.
+  fireEvent.click(screen.getByTestId('card'))
+  assert.deepEqual(saved, [{ ref: { game_id: 'equipment:staff' }, variant: 'Staff of Fire (Greater)' }])
 })
 
 test('a graded precious material, picked in the REAL ItemSlotPicker, adds to the base price by default (76bn, 7r9w)', async () => {
