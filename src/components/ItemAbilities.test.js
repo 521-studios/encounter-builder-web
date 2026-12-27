@@ -37,6 +37,12 @@ test('2jz3: shows each carried item’s activations; a composed item uses ref.js
   assert.match(rows[1].textContent, /Healing Potion \(Lesser\) Activate ◆ \(manipulate\); Effect You regain HP\./)
 })
 
+test('an activation with a time and types shows both, as the item card does', () => {
+  const orb = { name: 'Orb', stat_block: { statistics: { abilities: [{ subtype: 'activation', name: 'Activate', activation_time: '1 minute', activation_types: [{ value: 'envision' }, { value: 'interact' }], effect: 'It glows.' }] } } }
+  render(<ItemAbilities loadout={[{ ref: { base: { game_id: 'orb' }, json: orb } }]} api={{}} />)
+  assert.equal(screen.getByTestId('item-ability').textContent.trim(), 'Orb Activate 1 minute, envision, interact; Effect It glows.')
+})
+
 test('2jz3: an activation with no Effect shows the picked grade, else every grade, else the description', async () => {
   const { itemEffect } = await import('./ItemAbilities.jsx')
   const potion = {
