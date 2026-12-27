@@ -1,6 +1,7 @@
 import { formatGp } from '@521studios/pfsrd2-display'
 import {
   CURRENCIES,
+  DEGREES,
   EXCLUSION_REASONS,
   EXCLUSION_REASON_LABELS,
   coinCp,
@@ -10,15 +11,8 @@ import {
   hasTreasureContent,
   treasureMoving,
 } from '../model.js'
+import { unitPriceCp } from '../budget.js'
 import { treasureName } from './EncounterPrintSheet.jsx'
-
-// value_tiers keys, best first.
-const DEGREES = [
-  ['crit_success', 'critical success'],
-  ['success', 'success'],
-  ['failure', 'failure'],
-  ['crit_failure', 'critical failure'],
-]
 
 const POOL_NOT_FOUND_NOTE = 'pool not found'
 
@@ -88,6 +82,8 @@ export default function TreasurePackage({ content, entryOf, kills, onChange, onR
       }
       const name = treasureName(t, entryOf)
       const tiers = DEGREES.filter(([k]) => typeof t.value_tiers?.[k] === 'number')
+      const each = qty > 1 ? ' each' : ''
+      const normal = tiers.length ? unitPriceCp(t, entryOf) : null
       rows.push(
         <li key={c.id} className="package-item" data-testid="package-item">
           <label>
@@ -114,9 +110,9 @@ export default function TreasurePackage({ content, entryOf, kills, onChange, onR
               value={tiers.some(([k]) => k === t.value_degree) ? t.value_degree : ''}
               onChange={(e) => set({ value_degree: e.target.value || undefined })}
             >
-              <option value="">check result: none, normal price</option>
+              <option value="">no check result: {normal != null ? `${formatGp(normal)}${each}` : 'normal price'}</option>
               {tiers.map(([k, label]) => (
-                <option key={k} value={k}>{label}: {formatGp(t.value_tiers[k])}{qty > 1 ? ' each' : ''}</option>
+                <option key={k} value={k}>{label}: {formatGp(t.value_tiers[k])}{each}</option>
               ))}
             </select>
           )}

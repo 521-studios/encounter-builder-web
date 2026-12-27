@@ -40,3 +40,12 @@ test('TreasureLine: qty and sale class have visible labels and plain options (zv
   fireEvent.change(screen.getByLabelText('Qty'), { target: { value: '3' } })
   assert.equal(last.qty, 3)
 })
+
+test('TreasureLine: a released line says which check result it went at (x9ny)', () => {
+  const t = { ...custom, qty: 2, value_tiers: { success: 4000, failure: 1234 }, value_degree: 'failure' }
+  render(<TreasureLine treasure={t} creatures={[]} disabled onChange={() => {}} />)
+  assert.equal(screen.getByTestId('picked-result').textContent, 'Check result: failure, 12.34 gp each')
+  cleanup()
+  render(<TreasureLine treasure={{ ...t, value_degree: 'crit_success' }} creatures={[]} disabled onChange={() => {}} />) // tier unset: not used
+  assert.equal(screen.queryByTestId('picked-result'), null)
+})

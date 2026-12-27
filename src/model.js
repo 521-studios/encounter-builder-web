@@ -11,6 +11,14 @@ export const TREASURE_STATES = ['intact', 'consumed', 'destroyed', 'left_behind'
 export const EXCLUSION_REASONS = ['consumed', 'destroyed', 'left_behind']
 export const EXCLUSION_REASON_LABELS = { consumed: 'consumed', destroyed: 'destroyed', left_behind: 'left behind' }
 
+// value_tiers keys, best first.
+export const DEGREES = [
+  ['crit_success', 'critical success'],
+  ['success', 'success'],
+  ['failure', 'failure'],
+  ['crit_failure', 'critical failure'],
+]
+
 // How many of a treasure line move to the party at release. Mirrors the API's
 // TreasureLine.Moving: qty_moving (capped at qty) when set, else all of an
 // intact line and none of a pruned one.
