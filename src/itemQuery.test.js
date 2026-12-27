@@ -422,6 +422,19 @@ test('applyAtRank: sends the rank, drops it on a 409 only, and passes a real ref
   assert.deepEqual(await run(3, [500]), [500, { item: 1, rank: 3 }])
 })
 
+test('reapplyStack: a 409 leaves only that effect out; other failures and no onRefused throw (wmaa)', async () => {
+  const entries = ['a', 'b', 'c'].map((n) => ({ effect: { game_id: n, name: n } }))
+  const apply = (status) => async ({ effectGameId, item }) => {
+    if (effectGameId === 'b') throw Object.assign(new Error('x'), { status })
+    return { item: { on: [...(item.on || []), effectGameId] } }
+  }
+  const refused = []
+  const done = await reapplyStack({}, entries, '', apply(409), (x) => refused.push(x.effect.name))
+  assert.deepEqual([done.at(-1).item.on, refused], [['a', 'c'], ['b']])
+  await assert.rejects(reapplyStack({}, entries, '', apply(500), () => {}), { status: 500 })
+  await assert.rejects(reapplyStack({}, entries, '', apply(409)), { status: 409 })
+})
+
 test('reapplyStack: each effect goes on the one before, with its own options; only the spell gets the version\'s rank', async () => {
   const base = { stat_block: { variants: [{ name: '3rd', spell_rank: 3 }] } }
   const calls = []

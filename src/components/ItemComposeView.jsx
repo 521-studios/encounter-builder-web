@@ -30,7 +30,17 @@ const defaultDeps = {
   Card: ItemCard,
 }
 
-const applyMessage = (e) => (e.status === 409 ? `Not allowed: ${e.body || 'ineligible'}` : errorMessage(e))
+// The library's apply error carries the body as text: {"error":"ineligible: <reason>"}.
+function refusalReason(e) {
+  let reason = e.body
+  try {
+    reason = JSON.parse(e.body).error
+  } catch {
+    // not JSON: shown as it is
+  }
+  return (reason || 'ineligible').replace(/^ineligible: /, '')
+}
+const applyMessage = (e) => (e.status === 409 ? `Not allowed: ${refusalReason(e)}` : errorMessage(e))
 
 // A scroll's or wand's spell costs what the chosen version does.
 const priceSpells = (stack, versionCp) => stack.map((x) => (x.price_mode === 'set' ? { ...x, price_cp: versionCp } : x))
@@ -61,6 +71,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const [reranking, setReranking] = useState(false) // re-applying the spell for a newly chosen version
   const [error, setError] = useState(null) // FATAL: the base item couldn't load — nothing to show
   const [applyError, setApplyError] = useState(null) // non-fatal: a customize/apply refusal, shown inline
+  const [refused, setRefused] = useState([]) // saved effects this item can't take (wmaa); shown until the line is saved without them
   // The line as it is now, for writes that follow an await (a qty typed meanwhile stays).
   const latest = useRef()
   latest.current = { treasure, onChange, name }
@@ -85,7 +96,6 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
       try {
         const b = await api.entryFull(baseGameId)
         if (!alive) return
-        setBase(b)
         const stored = (ref.modifications || []).map((m) => {
           const effect = idsOf(m, { from: 'effect_' })
           return {
@@ -96,18 +106,23 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
             price_mode: m.price_mode || 'add', // how it combines into the total (qeai); eligibility isn't loaded on rebuild
           }
         })
-        const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne)
+        const refusals = []
+        const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne, (x, e) => refusals.push(`${x.effect.name} isn't applied: ${refusalReason(e)}.`))
         if (!alive) return
+        // Shown only now: a change made before the effects are back on would save the item without them.
+        setBase(b)
+        setRefused(refusals)
         setStack(rebuilt)
         // A stored custom name (in ref.json) that differs from the base seeds the field.
         const storedName = ref.json?.name
-        const customName = storedName && storedName !== b.name ? storedName : ''
+        // With every effect refused there is no composed item left to carry it.
+        const customName = storedName && storedName !== b.name && (rebuilt.length || !refusals.length) ? storedName : ''
         if (customName) setName(customName)
         // A spell saved at another rank than its version's (before rfvm, or when a re-apply
         // failed) is saved again: Party Treasure and print read ref.json as it is.
         const savedRank = heldSpellRank(ref.json)
         const rank = heldSpellRank(rebuilt[rebuilt.length - 1]?.item)
-        if (!disabled && savedRank != null && rank != null && savedRank !== rank) {
+        if (!disabled && !refusals.length && savedRank != null && rank != null && savedRank !== rank) {
           const { treasure: line, onChange: change } = latest.current
           const versionCp = itemPriceCp(b, line.variant || undefined)
           const priced = priceSpells(rebuilt, versionCp)
@@ -184,14 +199,12 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   // a graded precious material (materialPriceCp) adds to the base price, or replaces
   // it when the GM ticks the picker's replace box (`price: 'replace'`; Devon, 7r9w); a rune adds
   // its grade price to the base; a scroll/wand spell sets the whole price to the
-  // holder's rank variant; a staff is tier-priced by its base variant
-  // (Greater/Major/True), so its spells add nothing (76bn).
+  // holder's rank variant.
   function componentPricing(effect, grade, spellRank, gradePrice, price) {
     if (gradePrice) {
       return { price_cp: materialPriceCp(gradePrice, base), price_mode: price === 'replace' ? 'replace-base' : 'add' }
     }
     if (spellRank == null) return { price_cp: gradePriceCp(effect, grade), price_mode: 'add' }
-    if (eligibility?.spells?.holder === 'staff') return { price_cp: 0, price_mode: 'add' }
     return { price_cp: rankPriceCp(base, spellRank), price_mode: 'set' }
   }
 
@@ -199,6 +212,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   // composed total that buildItemRef stores for the treasure budget. Honors the selected
   // variant like the non-derived budget path (budget.js itemPriceCp(entry, line.variant)).
   function persist(nextStack, nextName) {
+    setRefused([])
     const { treasure: line, onChange: change } = latest.current
     const basePriceCp = base ? itemPriceCp(base, line.variant || undefined) : null
     change({ ...line, ref: ownRef(ids, nextStack, nextName, basePriceCp) })
@@ -246,7 +260,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     }
   }
 
-  // spellRank is set only when applying a spell to a holder (scroll/wand/staff); it
+  // spellRank is set only when applying a spell to a scroll or wand; it
   // switches pricing from additive rune grades to the holder's per-rank variant price.
   // gradePrice is the chosen /eligible grade_prices row for a graded material (76bn);
   // price is the picker's 'add' | 'replace' for it (7r9w).
@@ -301,7 +315,8 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     const next = priceSpells(stack, versionCp)
     setStack(next)
     setApplyError(null)
-    onChange({ ...treasure, variant, ref: stack.length ? ownRef(ids, next, name, versionCp) : treasure.ref })
+    setRefused([])
+    onChange({ ...treasure, variant, ref: stack.length || refused.length ? ownRef(ids, next, name, versionCp) : treasure.ref })
   }
 
   // The custom name belongs to the COMPOSED item (buildItemRef only persists it with
@@ -342,6 +357,23 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         <p className="error" data-testid="apply-error">
           {applyError}
         </p>
+      )}
+      {refused.length > 0 && (
+        <div data-testid="refused-effects">
+          {refused.map((text, i) => (
+            <p key={i} className="error">
+              {text}
+              {!disabled && i === refused.length - 1 && (
+                <>
+                  {' '}
+                  <button type="button" className="link" onClick={() => persist(stack, name)}>
+                    {refused.length > 1 ? 'Remove all' : 'Remove'}
+                  </button>
+                </>
+              )}
+            </p>
+          ))}
+        </div>
       )}
       {customizing && eligibility && !disabled && (
         <SlotPicker

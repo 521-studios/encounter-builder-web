@@ -64,7 +64,7 @@ test('ItemComposeView surfaces a 409 boundary refusal INLINE, keeping the compos
     applyItemEffect: async () => {
       const e = new Error('nope')
       e.status = 409
-      e.body = 'ineligible'
+      e.body = '{"error":"ineligible: this rune is not eligible for this item"}'
       throw e
     },
   })
@@ -73,7 +73,7 @@ test('ItemComposeView surfaces a 409 boundary refusal INLINE, keeping the compos
   // A boundary refusal is non-fatal: it shows inline as "Not allowed: <reason>" (no
   // "Could not load item" load-error wrapper) and the compose panel stays put. (2zi8)
   const err = await screen.findByTestId('apply-error')
-  assert.equal(err.textContent, 'Not allowed: ineligible')
+  assert.equal(err.textContent, 'Not allowed: this rune is not eligible for this item')
   assert.doesNotMatch(document.body.textContent, /Could not load item/)
   assert.ok(screen.getByTestId('picker'), 'the compose panel remains open after a refusal')
 })
@@ -305,56 +305,106 @@ test('a holder spell with no matching rank variant (out-of-range) leaves the lin
   assert.equal(ref.price_cp, undefined) // set mode with no price → unpriced (a floor, not a mis-value)
 })
 
-test('a spell in a staff prices the line at the staff\'s chosen tier variant, not per rank (76bn)', async () => {
-  const refs = []
+test('a saved effect the item can no longer take is named, and the item still opens (wmaa)', async () => {
+  const saved = []
   const STAFF = {
     name: 'Staff of Fire',
     stat_block: {
       variants: [
         { name: 'Staff of Fire', price: { value: 60, currency: 'gp' } },
-        { name: 'Staff of Fire (Greater)', price: { value: 450, currency: 'gp' } }, // gm_core naming/prices
+        { name: 'Staff of Fire (Greater)', price: { value: 450, currency: 'gp' } },
       ],
     },
   }
-  function SpellPicker({ onApplySpell }) {
-    return <button onClick={() => onApplySpell({ game_id: 'spell:fireball', name: 'Fireball', level: 3 })}>applySpell</button>
+  const ref = {
+    base: { game_id: 'equipment:staff' },
+    modifications: [{ effect_game_id: 'spell:wish', effect_name: 'Wish', grade: null, price_cp: 0, price_mode: 'add' }],
+    json: { name: 'Grandpa Stick' },
+    price_cp: 6000,
   }
   const deps = makeDeps({
     api: { entryFull: async () => STAFF, applyItemPost: async () => ({}), templatesGet: async () => ({}), suggestSpells: async () => [] },
-    fetchEligible: async () => ({ spells: { holder: 'staff' } }),
-    applyItemEffect: async () => ({ item: STAFF, patches: [], applied: 'Fireball' }),
-    SlotPicker: SpellPicker,
+    applyItemEffect: async () => {
+      throw Object.assign(new Error('Apply failed: 409'), { status: 409, body: '{"error":"ineligible: only a scroll or wand takes a chosen spell"}' })
+    },
+    Card: ({ data, onVariantChange }) => <button data-testid="card" onClick={() => onVariantChange(1)}>{data.name}</button>,
   })
-  render(
-    <ItemComposeView treasure={{ ref: { game_id: 'equipment:staff' }, variant: 'Staff of Fire (Greater)' }} onChange={(t) => refs.push(t.ref)} deps={deps} />,
-  )
-  await screen.findByTestId('card')
+  render(<ItemComposeView treasure={{ ref, variant: 'Staff of Fire' }} onChange={(t) => saved.push(t)} deps={deps} />)
+  assert.equal((await screen.findByTestId('card')).textContent, 'Staff of Fire')
+  assert.equal((await screen.findByTestId('refused-effects')).textContent, "Wish isn't applied: only a scroll or wand takes a chosen spell. Remove")
+  assert.equal(screen.getByTestId('card').textContent, 'Staff of Fire', 'the custom name went with its only effect')
   fireEvent.click(screen.getByTestId('customize-item'))
-  fireEvent.click(await screen.findByText('applySpell'))
-  await waitFor(() => assert.equal(refs.length, 1))
-  const ref = refs.at(-1)
-  assert.deepEqual([ref.modifications[0].price_cp, ref.modifications[0].price_mode], [0, 'add'])
-  assert.equal(ref.price_cp, 45000) // the Greater tier's 450 gp, untouched by the spell
+  await screen.findByTestId('picker')
+  assert.ok(screen.getByTestId('refused-effects'), 'Customize keeps the notice')
+  assert.equal(saved.length, 0, 'opening it saves nothing')
+  // Another version saves the item as shown, without the spell or its old price.
+  fireEvent.click(screen.getByTestId('card'))
+  assert.deepEqual(saved, [{ ref: { game_id: 'equipment:staff' }, variant: 'Staff of Fire (Greater)' }])
+  assert.equal(screen.queryByTestId('refused-effects'), null)
 })
 
-test('a spell in a staff with no tier variants prices the line at the base entry price (76bn)', async () => {
-  const refs = []
-  const STAFF = { name: 'Plain Staff', stat_block: { price: { value: 230, currency: 'gp' } } } // 26 staves look like this
-  function SpellPicker({ onApplySpell }) {
-    return <button onClick={() => onApplySpell({ game_id: 'spell:heal', name: 'Heal', level: 1 })}>applySpell</button>
+test('an item is shown, and can be changed, only once its saved effects are back on (wmaa)', async () => {
+  let finish
+  const ref = { base: { game_id: 'w' }, modifications: [{ effect_game_id: 'Rune:striking', effect_name: 'Striking', grade: 4 }], json: { name: 'Longsword' } }
+  const deps = makeDeps({ applyItemEffect: () => new Promise((done) => (finish = done)) })
+  render(<ItemComposeView treasure={{ ref }} onChange={() => {}} deps={deps} />)
+  await waitFor(() => assert.ok(finish))
+  assert.equal(document.body.textContent, 'Loading item…')
+  await act(async () => finish({ item: { name: 'Striking Longsword', stat_block: {} }, patches: [], applied: 'Striking' }))
+  assert.equal(screen.getByTestId('card').textContent, 'Striking Longsword')
+  assert.ok(screen.getByTestId('customize-item'))
+})
+
+// A scroll whose first saved effect is refused and whose spell goes on.
+function partlyRefusedScroll(savedRank) {
+  const { deps } = scrollDeps()
+  const apply = deps.applyItemEffect
+  deps.applyItemEffect = async (args) => {
+    if (args.effectGameId === 'm:gone') throw Object.assign(new Error('Apply failed: 409'), { status: 409, body: 'no' })
+    return apply(args)
   }
-  const deps = makeDeps({
-    api: { entryFull: async () => STAFF, applyItemPost: async () => ({}), templatesGet: async () => ({}), suggestSpells: async () => [] },
-    fetchEligible: async () => ({ spells: { holder: 'staff' } }),
-    applyItemEffect: async () => ({ item: STAFF, patches: [], applied: 'Heal' }),
-    SlotPicker: SpellPicker,
-  })
-  render(<ItemComposeView treasure={{ ref: { game_id: 'equipment:plain-staff' } }} onChange={(t) => refs.push(t.ref)} deps={deps} />)
-  await screen.findByTestId('card')
+  const line = composedScroll('rank 3', savedRank)
+  line.ref.json.name = 'Grandpa Scroll'
+  line.ref.modifications.unshift({ effect_game_id: 'm:gone', effect_name: 'Gone', grade: null, price_cp: 0, price_mode: 'add' })
+  return { deps, line }
+}
+
+test('a scroll with a refused effect is not saved on opening, even at another rank; a version pick keeps its name (wmaa)', async () => {
+  const lines = []
+  const { deps, line } = partlyRefusedScroll(1)
+  render(<ItemComposeView treasure={line} onChange={(t) => lines.push(t)} deps={deps} />)
+  await cardSays('rank 3')
+  assert.equal(screen.getByTestId('refused-effects').textContent, "Gone isn't applied: no. Remove")
+  assert.deepEqual(lines, [])
+  fireEvent.click(screen.getByText('version 3'))
+  assert.deepEqual([lines[0].ref.json.name, lines[0].ref.modifications.map((m) => m.effect_name)], ['Grandpa Scroll', ['Mending']])
+})
+
+test('Remove saves the item without its refused effects, which have a line each (wmaa)', async () => {
+  const lines = []
+  const { deps, line } = partlyRefusedScroll(3)
+  line.ref.modifications.unshift({ ...line.ref.modifications[0], effect_name: 'Older' })
+  render(<ItemComposeView treasure={line} onChange={(t) => lines.push(t)} deps={deps} />)
+  const notice = await screen.findByTestId('refused-effects')
+  assert.deepEqual([...notice.querySelectorAll('p')].map((p) => p.textContent), ["Older isn't applied: no.", "Gone isn't applied: no. Remove all"])
+  fireEvent.click(screen.getByText('Remove all'))
+  assert.deepEqual([lines.length, lines[0].ref.json.name, lines[0].ref.modifications.map((m) => m.effect_name)], [1, 'Grandpa Scroll', ['Mending']])
+  assert.equal(screen.queryByTestId('refused-effects'), null)
+  cleanup()
+  render(<ItemComposeView treasure={line} onChange={() => {}} disabled deps={deps} />)
+  await screen.findByTestId('refused-effects')
+  assert.equal(screen.queryByText('Remove all'), null, 'a read-only line can only show it')
+})
+
+test('a rename saves a partly refused item without the effect and drops the notice (wmaa)', async () => {
+  const lines = []
+  const { deps, line } = partlyRefusedScroll(3)
+  render(<ItemComposeView treasure={line} onChange={(t) => lines.push(t)} deps={deps} />)
+  await screen.findByTestId('refused-effects')
   fireEvent.click(screen.getByTestId('customize-item'))
-  fireEvent.click(await screen.findByText('applySpell'))
-  await waitFor(() => assert.equal(refs.length, 1))
-  assert.equal(refs.at(-1).price_cp, 23000) // base stat_block.price, not unpriced
+  fireEvent.click(await screen.findByText('rename'))
+  assert.deepEqual([lines.at(-1).ref.json.name, lines.at(-1).ref.modifications.map((m) => m.effect_name)], ['Gift', ['Mending']])
+  assert.equal(screen.queryByTestId('refused-effects'), null)
 })
 
 test('a graded precious material, picked in the REAL ItemSlotPicker, adds to the base price by default (76bn, 7r9w)', async () => {
@@ -604,7 +654,7 @@ for (const removal of ['clearAll', 'removeLast']) {
   })
 }
 
-test('a version picked while a saved scroll loads, or while a spell is added, still sets its rank and price (rfvm)', async () => {
+test('a version picked while a spell is added still sets its rank and price (rfvm)', async () => {
   const held = (first) => {
     let finish
     const d = scrollDeps({ apply: ({ rank }, answer) => (rank === first ? new Promise((done) => (finish = () => done(answer(rank)))) : answer(rank)) })
@@ -614,16 +664,6 @@ test('a version picked while a saved scroll loads, or while a spell is added, st
     const { variant, ref } = lines.at(-1)
     assert.deepEqual([variant, ref.price_cp, ref.json.stat_block.spell_slots.spell.rank], ['rank 3', 3000, 3])
   }
-  const loading = held(1)
-  const loaded = []
-  render(<Line initial={composedScroll('rank 1')} lines={loaded} deps={loading.deps} />)
-  await cardSays('empty')
-  fireEvent.click(screen.getByText('version 3'))
-  await loading.finish()
-  await cardSays('rank 3')
-  settled(loaded)
-  cleanup()
-
   const adding = held(undefined)
   const added = []
   render(<Line initial={{ ref: { game_id: 'scroll' } }} lines={added} deps={adding.deps} />)
