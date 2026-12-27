@@ -1296,3 +1296,21 @@ h2[tabindex="-1"]:focus { outline: none; }
   .monster-view .lab { margin: 0 -0.7rem; } /* the row's own padding: the name needs the room */
   .edit-creature { min-height: 44px; }
 }
+
+/* The close-out treasure package: each row's controls wrap with a gap. */
+.package-list {
+  list-style: none;
+  padding: 0;
+}
+.package-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+}
+.package-why {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
