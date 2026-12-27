@@ -65,7 +65,7 @@ export default function ItemAbilities({ loadout, api = pfsrd2 }) {
       <div className="item-abilities-head">Item abilities</div>
       {rows.map(({ key, item, a }) => {
         const action = ACTIONS[a.action_type?.name]
-        const how = (a.activation_types || []).map((t) => t.value).join(', ') || a.activation_time
+        const how = [a.activation_time, ...(a.activation_types || []).map((t) => t.value)].filter(Boolean).join(', ')
         const traits = (a.traits || []).map((t) => t.name).filter(Boolean)
         return (
           <div className="item-ability" data-testid="item-ability" key={key}>
