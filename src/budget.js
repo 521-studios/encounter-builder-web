@@ -30,10 +30,10 @@ export function treasureValueCp(treasure, currency, entryOf) {
     if (line.state === 'destroyed' && line.qty_moving == null) continue
     // A degree-of-success line overrides the item price; the builder budgets the
     // Success tier — the reliable outcome, not the higher crit-success — falling
-    // back to another set tier.
+    // back to another set tier. The degree picked at close-out (5nf0) wins.
     if (line.value_tiers) {
       const v = line.value_tiers
-      const best = [v.success, v.crit_success, v.failure, v.crit_failure].find((n) => typeof n === 'number')
+      const best = [v[line.value_degree], v.success, v.crit_success, v.failure, v.crit_failure].find((n) => typeof n === 'number')
       if (typeof best === 'number' && Number.isFinite(best)) cp += best * valuedQty(line)
       else unpriced.push(line)
       continue

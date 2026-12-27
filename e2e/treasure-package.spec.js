@@ -19,6 +19,9 @@ test('treasure package: partial qty + excluded coin, then release', async ({ pag
     await result.click()
     const itemName = (await page.locator('.treasure-line-wrap .itemcard .Monster__name').innerText()).trim()
     await page.getByLabel('Qty', { exact: true }).fill('3')
+    // 5nf0: its worth depends on a check.
+    await page.getByRole('checkbox', { name: 'variable value' }).check()
+    await page.getByLabel('failure (gp)', { exact: true }).fill('20')
     await addContent(page, 'Coin')
     await page.locator('.content-coin').getByLabel('gp', { exact: true }).fill('7')
 
@@ -28,6 +31,8 @@ test('treasure package: partial qty + excluded coin, then release', async ({ pag
     const pkg = page.getByTestId('treasure-package')
     await expect(pkg).toBeVisible()
     const release = pkg.getByRole('button', { name: 'Release to party' })
+
+    await pkg.getByLabel(`${itemName} check result`).selectOption('failure')
 
     // 2 of 3 move: Release waits on a reason + note for the third.
     await pkg.getByLabel(`${itemName} moving`).fill('2')
@@ -50,6 +55,7 @@ test('treasure package: partial qty + excluded coin, then release', async ({ pag
     await openEncounter(page, name)
     await expect(pkg.getByLabel(`${itemName} moving`)).toHaveValue('2')
     await expect(pkg.getByLabel(`${itemName} note`)).toHaveValue('snapped on the portcullis')
+    await expect(pkg.getByLabel(`${itemName} check result`)).toHaveValue('failure')
     await expect(pkg.getByLabel('7 gp moving')).not.toBeChecked()
 
     page.once('dialog', (d) => d.accept())

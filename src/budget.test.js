@@ -126,6 +126,12 @@ test('treasureValueCp budgets a value_tiers line at the Success tier × qty (bes
   assert.equal(unpriced.length, 0)
 })
 
+test('treasureValueCp values a line at the degree picked at close-out, 0 included', () => {
+  const line = { ref: { json: { name: 'gear' } }, qty: 2, value_tiers: { success: 4000, crit_failure: 0 } }
+  assert.equal(treasureValueCp([{ ...line, value_degree: 'crit_failure' }], {}, entryOf).cp, 0)
+  assert.equal(treasureValueCp([{ ...line, value_degree: 'failure' }], {}, entryOf).cp, 8000) // tier unset: Success
+})
+
 test('treasureValueCp flags a value_tiers line with no numeric tier as unpriced', () => {
   const { cp, unpriced } = treasureValueCp([{ ref: { game_id: 'Weapons:1' }, qty: 1, value_tiers: {} }], {}, entryOf)
   assert.equal(cp, 0)

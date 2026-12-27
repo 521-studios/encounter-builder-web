@@ -120,3 +120,34 @@ test('setting not-killed gear back to 0 returns it to the live default', () => {
   fireEvent.change(screen.getAllByTestId('package-item')[1].querySelector('input'), { target: { value: '0' } })
   assert.equal(last.find((x) => x.id === 's2').treasure.qty_moving, undefined)
 })
+
+// 5nf0: the degree the party rolled on a variable-value line.
+const harvested = (over = {}) => [
+  { id: 'h', type: 'treasure', treasure: { ref: { game_id: 'Items:1' }, qty: 2, state: 'intact', value_tiers: { success: 4000, crit_failure: 0 }, ...over } },
+]
+
+test('a variable-value line offers only its set tiers, saves the pick, and never blocks release', () => {
+  const s = setup(harvested())
+  const pick = screen.getByLabelText('Dart check result')
+  assert.deepEqual([...pick.options].map((o) => o.value), ['', 'success', 'crit_failure'])
+  assert.match(pick.options[1].textContent, /40 gp each/)
+  assert.equal(pick.value, '')
+  assert.equal(screen.getByRole('button', { name: 'Release to party' }).disabled, false)
+  fireEvent.change(pick, { target: { value: 'crit_failure' } })
+  assert.equal(contentInput({ content: s.last() })[0].treasure.value_degree, 'crit_failure')
+  cleanup()
+  const picked = setup(harvested({ value_degree: 'success' }))
+  fireEvent.change(screen.getByLabelText('Dart check result'), { target: { value: '' } })
+  assert.equal(picked.last()[0].treasure.value_degree, undefined)
+})
+
+test('no check result on a plain line or one that stays behind; a pick whose tier is gone reads as none', () => {
+  setup()
+  assert.equal(screen.queryByLabelText('Dart check result'), null)
+  cleanup()
+  setup(harvested({ qty_moving: 0, state: 'destroyed', state_note: 'x' }))
+  assert.equal(screen.queryByLabelText('Dart check result'), null)
+  cleanup()
+  setup(harvested({ value_degree: 'failure' }))
+  assert.equal(screen.getByLabelText('Dart check result').value, '')
+})
