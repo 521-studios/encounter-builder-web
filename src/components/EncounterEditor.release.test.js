@@ -180,6 +180,10 @@ test('EncounterEditor: a released line says how much of it stayed behind, and wh
     { id: 't', type: 'table', table: { name: 'Hoard', die: 'd2', rows: [{ min: 1, max: 2, treasure: loot('Gland') }] } },
     { id: 'p', type: 'pool', pool: { name: 'Cache', gate: { skill: 'Perception', dc: 20 }, not_found: true } },
     { id: 'hidden', type: 'treasure', treasure: loot('Idol') },
+    { id: 'p2', type: 'pool', pool: { name: 'Nook', not_found: true } }, // its check was removed later
+    { id: 'nook', type: 'treasure', treasure: loot('Coin case', { qty: 1 }) },
+    { id: 'unearned', type: 'treasure', if_resolved: ['r'], treasure: loot('Medal') }, // says Pending instead
+    { id: 'r', type: 'resolution', resolution: { name: 'Parley' } },
   ]
   const enc = { ...base, content, kills: { 'm:1': { killed: true } }, rolled: { t: [{ id: 'a', value: 1, outcomes: { loot: { qty_moving: 1, state: 'consumed', state_note: 'drunk' } } }, { id: 'b', value: 2 }] } }
   const context = { kind: 'run', runId: 'c1', partyId: 'p1' }
@@ -191,6 +195,7 @@ test('EncounterEditor: a released line says how much of it stayed behind, and wh
     '0 of 1 released; not killed: left behind',
     '1 of 3 released; 2 consumed: drunk',
     '0 of 3 released; pool not found',
+    '0 of 1 released; pool not found',
   ])
   cleanup()
   resetStore()

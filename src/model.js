@@ -1303,7 +1303,7 @@ export function releasedNotes(enc) {
   const notes = {}
   let unfound = false
   for (const c of content) {
-    if (c.type === 'pool') unfound = Boolean((c.pool?.gate?.skill || c.pool?.gate?.dc) && c.pool.not_found)
+    if (c.type === 'pool') unfound = Boolean(c.pool?.not_found)
     if (c.type !== 'treasure') continue
     const t = c.treasure || {}
     const qty = Number(t.qty) || 0
