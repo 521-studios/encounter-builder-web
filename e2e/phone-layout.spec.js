@@ -47,6 +47,8 @@ test('phone width: open encounter fits 390px and hides the sidebar until Close',
   await page.locator('.item-search [data-testid="item-search-result"]', { hasText: 'Healing Potion' }).first().click()
   await expect(page.locator('.treasure-line-wrap .itemcard')).toBeVisible()
   expect(await pageWidth(), 'content cards scroll sideways').toBeLessThanOrEqual(390)
+  const over = await page.locator('.treasure-controls').evaluateAll((all) => all.map((c) => c.scrollWidth - c.clientWidth))
+  expect(over, 'a treasure control sticks out of its card (57t3)').toEqual(over.map(() => 0))
 
   await openTab(page, 'Config')
   expect(await pageWidth(), 'Config scrolls sideways with a long chapter name').toBeLessThanOrEqual(390)
