@@ -162,7 +162,7 @@ test('EncounterEditor: a rolled item closes out in the package and saves on its 
   }
   render(<EncounterEditor campaignId="c1" encounterId="e1" context={{ kind: 'run', runId: 'c1', partyId: 'p1' }} onClose={() => {}} />)
   fireEvent.change(await screen.findByLabelText('Gland check result'), { target: { value: 'failure' } })
-  assert.match(screen.getByTestId('table-card').textContent, /failure/)
+  assert.equal(screen.getByTestId('picked-result').textContent, 'Check result: failure, 2 gp') // on the roll, in its table
   await act(() => store.encounters.flush('c1', 'e1'))
   const sent = puts.findLast((p) => p.rolled?.t)
   assert.deepEqual(sent.rolled.t, [{ id: 'a', value: 1, outcomes: { loot: { value_degree: 'failure' } } }])
