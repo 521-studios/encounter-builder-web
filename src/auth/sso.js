@@ -1,7 +1,6 @@
-// Single sign-on against auth-service (521-architect sso.md). A provider whose
-// discovery has an end_session endpoint is auth-service; lets-roll's Doorkeeper
-// (prod until the cut-over) has none, so there sign-out stays local and no silent
-// sign-in is tried.
+// Single sign-on against auth-service (521-architect sso.md). If the provider's
+// discovery has no end_session endpoint, sign-out stays local and no silent sign-in
+// is tried.
 export const SILENT_KEY = 'eb.silentSignin'
 // A prompt=none answer meaning "no session here": land where the GM was, signed out.
 const NO_SESSION = new Set(['login_required', 'interaction_required', 'consent_required', 'account_selection_required'])

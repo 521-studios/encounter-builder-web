@@ -4,6 +4,7 @@ import {
   DEGREES,
   EXCLUSION_REASONS,
   EXCLUSION_REASON_LABELS,
+  POOL_NOT_FOUND_NOTE,
   coinCp,
   creatureName,
   creatures as listCreatures,
@@ -13,8 +14,6 @@ import {
 } from '../model.js'
 import { unitPriceCp } from '../budget.js'
 import { treasureName } from './EncounterPrintSheet.jsx'
-
-const POOL_NOT_FOUND_NOTE = 'pool not found'
 
 // Is an item/coin exclusion missing its reason or note? Release waits on these.
 function missingWhy(state, note) {
@@ -43,8 +42,10 @@ export default function TreasurePackage({ content, entryOf, kills, onChange, onR
   for (const c of content) {
     if (c.type === 'pool') {
       const p = c.pool || {}
-      const gated = Boolean(p.gate && (p.gate.skill || p.gate.dc))
-      unfound = gated && Boolean(p.not_found)
+      const check = Boolean(p.gate && (p.gate.skill || p.gate.dc))
+      // Not found keeps the loot back even once the module drops the check, as in the API.
+      unfound = Boolean(p.not_found)
+      const gated = check || unfound
       if (!p.name && !gated) continue
       rows.push(
         <li key={c.id} className="package-pool" data-testid="package-pool">
@@ -57,7 +58,7 @@ export default function TreasurePackage({ content, entryOf, kills, onChange, onR
                 checked={!p.not_found}
                 onChange={(e) => setItem(c.id, { pool: { ...p, not_found: !e.target.checked } })}
               />
-              found ({p.gate.skill || 'Skill'}{p.gate.dc ? ` DC ${p.gate.dc}` : ''})
+              found{check && ` (${p.gate.skill || 'Skill'}${p.gate.dc ? ` DC ${p.gate.dc}` : ''})`}
             </label>
           )}
         </li>,

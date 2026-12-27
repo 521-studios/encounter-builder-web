@@ -28,6 +28,7 @@ export default function EncounterContent({
   entryFailed,
   onRetryEntries,
   released,
+  releasedNotes = {}, // w0hv: what each released line kept back, by line id
   siblings,
   onOpenEncounter,
   onSetItem,
@@ -156,7 +157,7 @@ export default function EncounterContent({
         const printed = !released && printedTwin(c)
         return (
           <>
-            <TreasureLine treasure={c.treasure} creatures={creatures} play={play} disabled={released} onChange={(t) => setItem(c, { treasure: t })} onRemove={() => onRemove(c.id)} />
+            <TreasureLine treasure={c.treasure} creatures={creatures} play={play} disabled={released} releasedNote={releasedNotes[c.id]} onChange={(t) => setItem(c, { treasure: t })} onRemove={() => onRemove(c.id)} />
             {printed && (
               <p className="muted gear-twin" data-testid="gear-twin">
                 May already be in the printed treasure.{' '}
@@ -191,7 +192,7 @@ export default function EncounterContent({
       case 'table':
         if (play)
           return (
-            <TableCard table={c.table} itemId={c.id} rolls={rolled[c.id] || []} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} kills={kills} onKill={onKill} disabled={released}
+            <TableCard table={c.table} itemId={c.id} rolls={rolled[c.id] || []} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} kills={kills} onKill={onKill} disabled={released} releasedNotes={releasedNotes}
               onRolls={(rolls) => { const next = { ...rolled }; if (rolls.length) next[c.id] = rolls; else delete next[c.id]; onRolled(next) }} />
           )
         return <TableEditor table={c.table} itemId={c.id} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(table) => setItem(c, { table })} onRemove={() => onRemove(c.id)} />

@@ -26,9 +26,9 @@ E2E (`npm run e2e`) runs against deployed staging and needs `EB_EMAIL` /
 
 ## Auth
 
-Login uses `oidc-client-ts` (`src/auth/oidc.js`) against lets-roll's Doorkeeper
-provider (authority = `VITE_OIDC_AUTHORITY`, baked per-env at build). lets-roll
-issues **RS256 JWT access tokens** (aud = the client_id `encounter-builder-web`),
+Login uses `oidc-client-ts` (`src/auth/oidc.js`) against auth-service
+(authority = `VITE_OIDC_AUTHORITY`, baked per-env at build). It issues
+**RS256 JWT access tokens** (aud = the client_id, `encounter-builder-web-<env>`),
 so the bearer sent to the API is `user.access_token`. It rides in **`X-Access-Token`**
 (not `Authorization`, which CloudFront OAC overwrites) — the client attaches it via
 `setTokenProvider`. Access tokens expire in 15 min; refresh tokens drive

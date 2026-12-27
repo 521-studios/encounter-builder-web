@@ -71,6 +71,14 @@ test('an unfound gated pool leaves its loot + coin behind and totals coins movin
   assert.equal(screen.queryByTestId('package-todo'), null) // pool-not-found needs no per-line note
 })
 
+test('a pool still marked not found after the module drops its check keeps its loot back, and can be found again', () => {
+  const s = setup(content.map((c) => (c.id === 'p1' ? { ...c, pool: { name: 'Altar', not_found: true } } : c)))
+  assert.equal(screen.getByLabelText('Idol moving').value, '0')
+  assert.equal(screen.getByTestId('package-pool').textContent, 'Altarfound')
+  fireEvent.click(screen.getByLabelText('Altar found'))
+  assert.equal(s.last().find((c) => c.id === 'p1').pool.not_found, false)
+})
+
 test('the found toggle and coin exclusion write not_found / coin state, and contentInput keeps them', () => {
   const s = setup()
   fireEvent.click(screen.getByLabelText('Altar found'))
