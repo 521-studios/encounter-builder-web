@@ -1314,3 +1314,6 @@ h2[tabindex="-1"]:focus { outline: none; }
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+@media (max-width: 40rem) {
+  .package-list > li { margin-block: 1.25rem; } /* rows wrap here: keep each item's controls together */
+}

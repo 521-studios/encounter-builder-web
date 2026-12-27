@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { ItemSearch } from '@521studios/pfsrd2-display'
+import { ItemSearch, formatGp } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
-import { SALE_CLASSES, TREASURE_STATES, gameIdOf, customTreasureRef, isCustomTreasure, gpToCp, cpToGp } from '../model.js'
+import { DEGREES, SALE_CLASSES, TREASURE_STATES, gameIdOf, customTreasureRef, isCustomTreasure, gpToCp, cpToGp } from '../model.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { bookItemLine, searchBookItems } from '../itemQuery.js'
 import ItemComposeView from './ItemComposeView.jsx'
@@ -29,6 +29,9 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
   const custom = isCustomTreasure(treasure) // freeform item (name + gp), not in the catalog
   const setCustom = (fields) => set({ ref: { json: { ...treasure.ref.json, ...fields } } })
   const dangling = Boolean(treasure.from_creature) && !(creatures || []).some((c) => c.key === treasure.from_creature)
+
+  // The result picked at close-out (5nf0); a released encounter keeps showing it.
+  const picked = DEGREES.find(([k]) => k === treasure.value_degree && typeof treasure.value_tiers?.[k] === 'number')
 
   const controls = (
     <div className="line treasure-controls">
@@ -94,7 +97,7 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
         variable value
       </label>
       {treasure.value_tiers && (
-        <span className="value-tiers" data-testid="value-tiers" title="gp by degree of success — the budget counts Success">
+        <span className="value-tiers" data-testid="value-tiers" title="gp by degree of success — the budget counts Success until a check result is picked at close-out">
           {[
             ['success', 'success'],
             ['failure', 'failure'],
@@ -114,6 +117,11 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
               />
             </label>
           ))}
+        </span>
+      )}
+      {picked && (
+        <span className="muted" data-testid="picked-result">
+          Check result: {picked[1]}, {formatGp(treasure.value_tiers[picked[0]])}{treasure.qty > 1 && ' each'}
         </span>
       )}
       {creatures && (creatures.length > 0 || treasure.from_creature) && (

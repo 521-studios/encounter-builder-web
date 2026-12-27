@@ -151,3 +151,11 @@ test('no check result on a plain line or one that stays behind; a pick whose tie
   setup(harvested({ value_degree: 'failure' }))
   assert.equal(screen.getByLabelText('Dart check result').value, '')
 })
+
+test('the default names the normal price when it is known', () => {
+  setup(harvested())
+  assert.equal(screen.getByLabelText('Dart check result').options[0].textContent, 'no check result: normal price') // no price data
+  cleanup()
+  setup(harvested({ ref: { json: { name: 'Gland', value_cp: 500 } } }))
+  assert.equal(screen.getByLabelText('Gland check result').options[0].textContent, 'no check result: 5 gp each')
+})

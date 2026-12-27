@@ -18,6 +18,19 @@ function isDerived(ref) {
 // one (we5k.2.5), else the full qty.
 const valuedQty = (line) => (line.qty_moving != null ? treasureMoving(line) : line.qty || 1)
 
+// One unit's normal price in copper, whatever its value_tiers; null when unknown.
+export function unitPriceCp(line, entryOf) {
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  // A freeform item carries its own gp value (in copper).
+  if (isCustomTreasure(line)) return num(line.ref.json.value_cp)
+  // A composed item (runed weapon/armor) carries its composed copper total in
+  // ref.price_cp when every component was priced. (4den)
+  if (isDerived(line.ref)) return num(line.ref.price_cp)
+  const gid = refGameId(line.ref)
+  const entry = gid ? entryOf(gid) : null
+  return entry ? itemPriceCp(entry, line.variant || undefined) : null
+}
+
 // treasureValueCp sums an encounter's treasure to copper: coin reward + each
 // line's item price (variant-aware) × qty. Skips DESTROYED loot (not awarded).
 // Lines whose value can't be resolved — a derived/runed item, a "Varies" price,
@@ -38,32 +51,9 @@ export function treasureValueCp(treasure, currency, entryOf) {
       else unpriced.push(line)
       continue
     }
-    if (isCustomTreasure(line)) {
-      // A freeform item carries its own gp value (in copper); a line left unvalued
-      // (null) floors the total like any unpriced item.
-      const v = line.ref.json.value_cp
-      if (typeof v === 'number' && Number.isFinite(v)) cp += v * valuedQty(line)
-      else unpriced.push(line)
-      continue
-    }
-    if (isDerived(line.ref)) {
-      // A composed item (runed weapon/armor) carries its composed copper total in
-      // ref.price_cp when every component was priced; sum it. A missing total (an
-      // unpriced component, or an item composed before pricing shipped) still floors
-      // the budget via unpriced. (4den)
-      const v = line.ref.price_cp
-      if (typeof v === 'number' && Number.isFinite(v)) cp += v * valuedQty(line)
-      else unpriced.push(line)
-      continue
-    }
-    const gid = refGameId(line.ref)
-    const entry = gid ? entryOf(gid) : null
-    const per = entry ? itemPriceCp(entry, line.variant || undefined) : null
-    if (per == null) {
-      unpriced.push(line)
-      continue
-    }
-    cp += per * valuedQty(line)
+    const per = unitPriceCp(line, entryOf)
+    if (per == null) unpriced.push(line)
+    else cp += per * valuedQty(line)
   }
   return { cp, unpriced }
 }
