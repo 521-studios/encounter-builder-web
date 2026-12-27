@@ -28,14 +28,14 @@ test('gear from a creature moves only once it is killed', async ({ page, baseURL
 
     await page.getByTestId('encounter-status').selectOption('complete')
     const pkg = page.getByTestId('treasure-package')
-    await expect(pkg.getByLabel(`${itemName} moving`)).toHaveValue('0')
-    await expect(pkg.getByTestId('package-not-killed')).toContainText('Goblin Warrior not killed')
+    await expect(pkg.getByLabel(`${itemName}, from Goblin Warrior moving`)).toHaveValue('0')
+    await expect(pkg.getByTestId('package-not-killed')).toContainText('from Goblin Warrior, not killed')
     await expect(pkg.getByTestId('package-todo')).toHaveCount(0) // the default needs no note
 
     const posted = page.waitForResponse((r) => r.url().endsWith('/kills') && r.request().method() === 'POST')
     await page.getByLabel('Goblin Warrior killed', { exact: true }).check()
     expect((await posted).status(), 'POST /kills').toBe(200)
-    await expect(pkg.getByLabel(`${itemName} moving`)).toHaveValue('1')
+    await expect(pkg.getByLabel(`${itemName}, from Goblin Warrior moving`)).toHaveValue('1')
     await expect(pkg.getByTestId('package-not-killed')).toHaveCount(0)
     await expect(page.getByTestId('save-state')).toHaveText('Saved')
 
@@ -44,7 +44,7 @@ test('gear from a creature moves only once it is killed', async ({ page, baseURL
     await expect(page.getByTestId('chapter-tree')).toBeVisible()
     await openEncounter(page, name)
     await expect(page.getByLabel('from', { exact: true })).toHaveValue(/:1$/)
-    await expect(page.getByTestId('treasure-package').getByLabel(`${itemName} moving`)).toHaveValue('1')
+    await expect(page.getByTestId('treasure-package').getByLabel(`${itemName}, from Goblin Warrior moving`)).toHaveValue('1')
   } finally {
     await page.getByRole('button', { name: /^Close/ }).click().catch(() => {})
     await deleteEncounter(page, name)

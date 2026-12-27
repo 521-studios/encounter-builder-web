@@ -103,7 +103,9 @@ test('gear of a creature not killed stays behind without a note; a killed one mo
   const items = screen.getAllByTestId('package-item')
   assert.equal(items[0].querySelector('input').value, '1') // Mitflit #1 killed
   assert.equal(items[1].querySelector('input').value, '0') // Mitflit #2 alive
-  assert.match(screen.getByTestId('package-not-killed').textContent, /Mitflit #2 not killed/)
+  assert.match(screen.getByTestId('package-not-killed').textContent, /from Mitflit #2, not killed: left behind/)
+  assert.match(items[0].textContent, /Dart, from Mitflit #1$/) // the carrier shows on a moving line too
+  assert.doesNotMatch(items[2].textContent, /from/)
   assert.equal(items[2].querySelector('input').value, '4') // dangling source: ordinary treasure
   assert.equal(screen.queryByTestId('package-todo'), null) // the default needs no note
   assert.equal(screen.getByRole('button', { name: 'Release to party' }).disabled, false)
@@ -189,13 +191,13 @@ test('close-out choices on rolled lines save on their roll, read back, and clear
     render(<TreasurePackage content={live.content} entryOf={entryOf} kills={{}} onChange={(rows) => (enc = { ...enc, ...packagePatch(enc, rows) })} onRelease={() => {}} />)
   }
   show()
-  assert.match(screen.getAllByTestId('package-not-killed')[0].textContent, /Orc #1 not killed/)
+  assert.match(screen.getAllByTestId('package-not-killed')[0].textContent, /from Orc #1, not killed/)
   fireEvent.change(screen.getByLabelText('Idol check result'), { target: { value: 'failure' } })
   show()
-  fireEvent.change(screen.getAllByLabelText('Dart moving')[1], { target: { value: '1' } })
+  fireEvent.change(screen.getByLabelText('Dart, from Orc #2 moving'), { target: { value: '1' } })
   show()
   assert.equal(screen.getByLabelText('Idol check result').value, 'failure')
-  assert.equal(screen.getAllByLabelText('Dart moving')[1].value, '1')
+  assert.equal(screen.getByLabelText('Dart, from Orc #2 moving').value, '1')
   assert.deepEqual(toEncounterInput(enc).rolled.t, [
     { id: 'a', value: 1, outcomes: { loot: { value_degree: 'failure' } } },
     { id: 'o', value: 2, outcomes: { 'gear2.0': { qty_moving: 1 } } },
