@@ -1257,6 +1257,12 @@ export function withoutResolution(enc, content, id) {
 
 export const rowFor = (rows, n) => (rows || []).findIndex((r) => n >= r.min && n <= r.max)
 
+// A rolled row's treasure as its roll plays it: only the roll holds play state.
+export const rolledTreasure = (treasure, roll) => ({ ...treasure, state: undefined, state_note: undefined, qty_moving: undefined, value_degree: undefined, ...roll.outcomes?.loot })
+
+// The API's ContentRef.isEmpty: it releases gear with any other ref.
+const blankRef = (r) => !r || !(r.entry_id || r.game_id || r.json || r.modifications?.length || !blankRef(r.base))
+
 // withRolls mirrors the API's Encounter.WithRolls: a table's rolled creatures and loot
 // follow its row, and those creatures' gear goes before the first pool. For reading
 // (the close-out package); never save it.
@@ -1271,12 +1277,12 @@ export function withRolls(enc) {
       const row = c.table?.rows?.[rowFor(c.table.rows, r.value)]
       if (!row || taken.has(id)) return []
       const item = { id, only_in: c.only_in, if_resolved: c.if_resolved }
-      if (row.treasure) return [{ ...item, type: 'treasure', treasure: { ...row.treasure, ...r.outcomes?.loot } }]
+      if (row.treasure) return [{ ...item, type: 'treasure', treasure: rolledTreasure(row.treasure, r) }]
       if (!row.monster) return []
       for (let n = 1; n <= Math.max(1, Number(row.monster.count) || 1); n++) {
         ;(row.monster.loadout || []).forEach((li, j) => {
           const key = `gear${n}.${j}`
-          if (!hasRef(li) || !(li.qty >= 1) || taken.has(`${id}/${key}`)) return
+          if (blankRef(li.ref) || !(li.qty >= 1) || taken.has(`${id}/${key}`)) return
           gear.push({ id: `${id}/${key}`, type: 'treasure', if_resolved: c.if_resolved, treasure: { ref: li.ref, qty: li.qty, variant: li.variant, from_creature: `${id}:${n}`, ...r.outcomes?.[key] } })
         })
       }

@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import RemoveButton from './RemoveButton.jsx'
 import MonsterLine, { KillToggles } from './MonsterLine.jsx'
 import TreasureLine from './TreasureLine.jsx'
-import { emptyTreasure, monsterTitle, rowFor } from '../model.js'
+import { emptyTreasure, monsterTitle, rolledTreasure, rowFor } from '../model.js'
 
 // gql1.5 rollable tables (521-architect, encounter-lifecycle-bridge.md "Rollable
 // tables"): a die and its printed rows. A run records rolls ({id, value}: what the die
@@ -186,7 +186,7 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
                     )}
                   </>
                 )}
-                {r.treasure && <TreasureLine treasure={{ ...r.treasure, ...x.outcomes?.loot }} creatures={[]} play disabled onChange={() => {}} />}
+                {r.treasure && <TreasureLine treasure={rolledTreasure(r.treasure, x)} creatures={[]} play disabled onChange={() => {}} />}
               </li>
             )
           })}

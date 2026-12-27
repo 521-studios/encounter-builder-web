@@ -852,6 +852,8 @@ button.chapter-name:hover { color: var(--gold); }
 /* Treasure line: library ItemSearch to pick, ItemCard to preview (masked-aware). */
 .treasure-line-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.6rem 0.7rem; }
 .treasure-controls { flex-wrap: wrap; column-gap: 1rem; }
+.value-tiers { display: inline-flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
+.value-tiers .tier { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
 .treasure-controls .check { white-space: nowrap; }
 .treasure-controls .check select { min-width: 0; }
 .itemcard { min-width: 0; max-width: 100%; }

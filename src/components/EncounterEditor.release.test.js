@@ -147,3 +147,24 @@ test('EncounterEditor: neither release button works while a save is on its way (
   fireEvent.click(anyway)
   await waitFor(() => assert.ok(calls.some((c) => c.endsWith('/release?force=true'))))
 })
+
+// 6jz2: loot rolled from a table is in the package, and its choices are saved on the roll.
+test('EncounterEditor: a rolled item closes out in the package and saves on its roll', async () => {
+  const table = { id: 't', type: 'table', table: { name: 'Hoard', die: 'd2', rows: [{ min: 1, max: 2, treasure: { ref: { json: { name: 'Gland', value_cp: 500 } }, qty: 1, value_tiers: { failure: 200 } } }] } }
+  const enc = { ...base, status: 'complete', content: [table], rolled: { t: [{ id: 'a', value: 1 }] } }
+  stub(enc, true)
+  const ok = globalThis.fetch
+  const puts = []
+  globalThis.fetch = async (url, init = {}) => {
+    if (init.method !== 'PUT') return ok(url, init)
+    puts.push(JSON.parse(init.body))
+    return res({ ...enc, ...puts.at(-1), id: 'e1' })
+  }
+  render(<EncounterEditor campaignId="c1" encounterId="e1" context={{ kind: 'run', runId: 'c1', partyId: 'p1' }} onClose={() => {}} />)
+  fireEvent.change(await screen.findByLabelText('Gland check result'), { target: { value: 'failure' } })
+  assert.match(screen.getByTestId('table-card').textContent, /failure/)
+  await act(() => store.encounters.flush('c1', 'e1'))
+  const sent = puts.findLast((p) => p.rolled?.t)
+  assert.deepEqual(sent.rolled.t, [{ id: 'a', value: 1, outcomes: { loot: { value_degree: 'failure' } } }])
+  assert.deepEqual(sent.content.map((c) => c.id), ['t']) // the rolled line itself is never stored
+})

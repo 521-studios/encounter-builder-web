@@ -215,3 +215,12 @@ test('a rolled line not earned yet is pending and keeps its choices', () => {
   assert.equal(pendingRewards(withRolls(enc)).some((c) => c.id === 't/a'), true)
   assert.deepEqual(packagePatch(enc, rows).rolled, enc.rolled)
 })
+
+test('withRolls takes play state only from the roll, and lists gear the API would release', () => {
+  const enc = rolledRoom()
+  enc.content[1].table.rows[0].treasure.state = 'consumed'
+  enc.content[1].table.rows[1].monster.loadout = [{ ref: { game_id: '' }, qty: 1 }, { ref: { json: { name: 'Totem' } }, qty: 1 }]
+  const rows = withRolls(enc).content
+  assert.equal(rows.find((c) => c.id === 't/a').treasure.state, undefined)
+  assert.deepEqual(rows.filter((c) => c.id.startsWith('t/o/')).map((c) => c.id), ['t/o/gear1.1', 't/o/gear2.1'])
+})
