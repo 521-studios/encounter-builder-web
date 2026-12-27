@@ -2,7 +2,7 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import TreasurePackage from './TreasurePackage.jsx'
-import { contentInput, treasureMoving } from '../model.js'
+import { activeEncounter, contentInput, packagePatch, pendingRewards, toEncounterInput, treasureMoving, withRolls } from '../model.js'
 
 afterEach(() => cleanup())
 
@@ -103,7 +103,9 @@ test('gear of a creature not killed stays behind without a note; a killed one mo
   const items = screen.getAllByTestId('package-item')
   assert.equal(items[0].querySelector('input').value, '1') // Mitflit #1 killed
   assert.equal(items[1].querySelector('input').value, '0') // Mitflit #2 alive
-  assert.match(screen.getByTestId('package-not-killed').textContent, /Mitflit #2 not killed/)
+  assert.match(screen.getByTestId('package-not-killed').textContent, /from Mitflit #2, not killed: left behind/)
+  assert.match(items[0].textContent, /Dart, from Mitflit #1$/) // the carrier shows on a moving line too
+  assert.doesNotMatch(items[2].textContent, /from/)
   assert.equal(items[2].querySelector('input').value, '4') // dangling source: ordinary treasure
   assert.equal(screen.queryByTestId('package-todo'), null) // the default needs no note
   assert.equal(screen.getByRole('button', { name: 'Release to party' }).disabled, false)
@@ -158,4 +160,69 @@ test('the default names the normal price when it is known', () => {
   cleanup()
   setup(harvested({ ref: { json: { name: 'Gland', value_cp: 500 } } }))
   assert.equal(screen.getByLabelText('Gland check result').options[0].textContent, 'no check result: 5 gp each')
+})
+
+// 6jz2: rolled loot and a rolled creature's gear close out like any other line, and the
+// choices live on the roll. Same shape as the API's TestRollOutcomes.
+const rolledRoom = () => ({
+  name: 'Vault',
+  content: [
+    { id: 'p', type: 'pool', pool: { name: 'Cache' } },
+    { id: 't', type: 'table', table: { name: 'Hoard', die: 'd2', rows: [
+      { min: 1, max: 1, treasure: { ref: { game_id: 'Items:2' }, qty: 3, value_tiers: { failure: 200 } } },
+      { min: 2, max: 2, monster: { ref: { game_id: 'Monsters:1' }, nickname: 'Orc', count: 2, loadout: [{ ref: { game_id: 'Items:1' }, qty: 2 }] } },
+    ] } },
+    { id: 'after', type: 'coin', coin: { gp: 1 } },
+  ],
+  rolled: { t: [{ id: 'a', value: 1 }, { id: 'o', value: 2 }, { id: 'gap', value: 9 }] },
+})
+
+test('withRolls places rolled loot after its table and rolled gear before the first pool, as the API does', () => {
+  assert.deepEqual(withRolls(rolledRoom()).content.map((c) => c.id), ['t/o/gear1.0', 't/o/gear2.0', 'p', 't', 't/a', 't/o', 'after'])
+  const plain = { content: [] }
+  assert.equal(withRolls(plain), plain)
+})
+
+test('close-out choices on rolled lines save on their roll, read back, and clear', () => {
+  let enc = rolledRoom()
+  const show = () => {
+    cleanup()
+    const live = activeEncounter(withRolls(enc))
+    render(<TreasurePackage content={live.content} entryOf={entryOf} kills={{}} onChange={(rows) => (enc = { ...enc, ...packagePatch(enc, rows) })} onRelease={() => {}} />)
+  }
+  show()
+  assert.match(screen.getAllByTestId('package-not-killed')[0].textContent, /from Orc #1, not killed/)
+  fireEvent.change(screen.getByLabelText('Idol check result'), { target: { value: 'failure' } })
+  show()
+  fireEvent.change(screen.getByLabelText('Dart, from Orc #2 moving'), { target: { value: '1' } })
+  show()
+  assert.equal(screen.getByLabelText('Idol check result').value, 'failure')
+  assert.equal(screen.getByLabelText('Dart, from Orc #2 moving').value, '1')
+  assert.deepEqual(toEncounterInput(enc).rolled.t, [
+    { id: 'a', value: 1, outcomes: { loot: { value_degree: 'failure' } } },
+    { id: 'o', value: 2, outcomes: { 'gear2.0': { qty_moving: 1 } } },
+    { id: 'gap', value: 9 },
+  ])
+  assert.deepEqual(enc.content, rolledRoom().content) // the table itself is untouched
+  fireEvent.change(screen.getByLabelText('Idol check result'), { target: { value: '' } })
+  assert.deepEqual(enc.rolled.t[0], { id: 'a', value: 1 })
+})
+
+test('a rolled line not earned yet is pending and keeps its choices', () => {
+  const enc = rolledRoom()
+  enc.content[1].if_resolved = ['r']
+  enc.rolled.t[0].outcomes = { loot: { qty_moving: 1 } }
+  const rows = activeEncounter(withRolls(enc)).content
+  assert.equal(rows.some((c) => c.id === 't/a'), false)
+  assert.equal(pendingRewards(withRolls(enc)).some((c) => c.id === 't/a'), true)
+  assert.deepEqual(packagePatch(enc, rows).rolled, enc.rolled)
+})
+
+test('withRolls takes play state only from the roll, and lists gear the API would release', () => {
+  const enc = rolledRoom()
+  enc.content[1].table.rows[0].treasure.state = 'consumed'
+  enc.content[1].table.rows[1].monster.loadout = [{ ref: { game_id: '' }, qty: 1 }, { ref: { json: { name: 'Totem' } }, qty: 1 }]
+  const rows = withRolls(enc).content
+  assert.equal(rows.find((c) => c.id === 't/a').treasure.state, undefined)
+  assert.deepEqual(rows.filter((c) => c.id.startsWith('t/o/')).map((c) => c.id), ['t/o/gear1.1', 't/o/gear2.1'])
 })

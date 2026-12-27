@@ -80,7 +80,9 @@ export default function TreasurePackage({ content, entryOf, kills, onChange, onR
         else if (n >= qty) set({ qty_moving: qty, state: 'intact', state_note: '' })
         else set({ qty_moving: n, state: t.state && t.state !== 'intact' ? t.state : '' })
       }
+      const from = creatureLabel[t.from_creature] // gear: whose it is
       const name = treasureName(t, entryOf)
+      const label = from ? `${name}, from ${from}` : name
       const tiers = DEGREES.filter(([k]) => typeof t.value_tiers?.[k] === 'number')
       const each = qty > 1 ? ' each' : ''
       const normal = tiers.length ? unitPriceCp(t, entryOf) : null
@@ -91,22 +93,18 @@ export default function TreasurePackage({ content, entryOf, kills, onChange, onR
               type="number"
               min={0}
               max={qty}
-              aria-label={`${name} moving`}
+              aria-label={`${label} moving`}
               value={moving}
               disabled={unfound}
               onChange={(e) => e.target.value !== '' && setMoving(e.target.value)} // a cleared box isn't 0
             />
             {' '}of {qty} × {name}
+            {from && <span className="muted" data-testid={behind ? 'package-not-killed' : undefined}>, from {from}{behind && `, not killed: ${EXCLUSION_REASON_LABELS.left_behind}`}</span>}
           </label>
           {unfound && <span className="muted"> — {EXCLUSION_REASON_LABELS.left_behind}: {POOL_NOT_FOUND_NOTE}</span>}
-          {behind && (
-            <span className="muted" data-testid="package-not-killed">
-              {' '}— {EXCLUSION_REASON_LABELS.left_behind}: {creatureLabel[t.from_creature]} not killed
-            </span>
-          )}
           {moving > 0 && tiers.length > 0 && (
             <select
-              aria-label={`${name} check result`}
+              aria-label={`${label} check result`}
               value={tiers.some(([k]) => k === t.value_degree) ? t.value_degree : ''}
               onChange={(e) => set({ value_degree: e.target.value || undefined })}
             >
@@ -116,7 +114,7 @@ export default function TreasurePackage({ content, entryOf, kills, onChange, onR
               ))}
             </select>
           )}
-          {short && <Why value={t} label={name} onChange={set} />}
+          {short && <Why value={t} label={label} onChange={set} />}
         </li>,
       )
     } else if (c.type === 'coin') {

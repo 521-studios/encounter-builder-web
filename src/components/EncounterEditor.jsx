@@ -29,6 +29,8 @@ import {
   activeVariant,
   withoutResolution,
   pendingRewards,
+  packagePatch,
+  withRolls,
   customCreaturesLeftOut,
   leftOutName,
 } from '../model.js'
@@ -732,11 +734,11 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
         )}
         {partyTreasure && !released && (status === 'complete' || status === 'skipped') && (
           <TreasurePackage
-            content={activeEncounter(enc).content}
+            content={activeEncounter(withRolls(enc)).content}
             entryOf={budget.entryOf}
-            kills={activeEncounter(enc).kills}
-            pending={pendingRewards(enc)}
-            onChange={(next) => patch({ content: content.map((c) => next.find((x) => x.id === c.id) ?? c) })}
+            kills={activeEncounter(withRolls(enc)).kills}
+            pending={pendingRewards(withRolls(enc))}
+            onChange={(rows) => patch(packagePatch(enc, rows))}
             onRelease={() => release()}
             releasing={releasing}
             saving={saveState === 'saving'}
