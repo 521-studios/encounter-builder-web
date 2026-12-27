@@ -61,6 +61,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const [reranking, setReranking] = useState(false) // re-applying the spell for a newly chosen version
   const [error, setError] = useState(null) // FATAL: the base item couldn't load — nothing to show
   const [applyError, setApplyError] = useState(null) // non-fatal: a customize/apply refusal, shown inline
+  const [refused, setRefused] = useState('') // saved effects this item can't take (wmaa); shown until the line is saved without them
   // The line as it is now, for writes that follow an await (a qty typed meanwhile stays).
   const latest = useRef()
   latest.current = { treasure, onChange, name }
@@ -80,6 +81,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     setEligibility(null)
     setError(null)
     setApplyError(null)
+    setRefused('')
     setBusy(false)
     ;(async () => {
       try {
@@ -96,22 +98,21 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
             price_mode: m.price_mode || 'add', // how it combines into the total (qeai); eligibility isn't loaded on rebuild
           }
         })
-        // An effect the rules no longer allow here (a spell in a staff, wmaa) is left off the
-        // card and named. The saved line keeps it until the GM changes the item.
-        const refused = []
-        const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne, (x, e) => refused.push(`${x.effect.name}: ${applyMessage(e)}`))
+        const refusals = []
+        const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne, (x, e) => refusals.push(`${x.effect.name}: ${applyMessage(e)}`))
         if (!alive) return
-        if (refused.length) setApplyError(refused.join(' '))
+        setRefused(refusals.join(' '))
         setStack(rebuilt)
         // A stored custom name (in ref.json) that differs from the base seeds the field.
         const storedName = ref.json?.name
-        const customName = storedName && storedName !== b.name ? storedName : ''
+        // With every effect refused there is no composed item left to carry it.
+        const customName = storedName && storedName !== b.name && (rebuilt.length || !refusals.length) ? storedName : ''
         if (customName) setName(customName)
         // A spell saved at another rank than its version's (before rfvm, or when a re-apply
         // failed) is saved again: Party Treasure and print read ref.json as it is.
         const savedRank = heldSpellRank(ref.json)
         const rank = heldSpellRank(rebuilt[rebuilt.length - 1]?.item)
-        if (!disabled && savedRank != null && rank != null && savedRank !== rank) {
+        if (!disabled && !refusals.length && savedRank != null && rank != null && savedRank !== rank) {
           const { treasure: line, onChange: change } = latest.current
           const versionCp = itemPriceCp(b, line.variant || undefined)
           const priced = priceSpells(rebuilt, versionCp)
@@ -201,6 +202,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   // composed total that buildItemRef stores for the treasure budget. Honors the selected
   // variant like the non-derived budget path (budget.js itemPriceCp(entry, line.variant)).
   function persist(nextStack, nextName) {
+    setRefused('')
     const { treasure: line, onChange: change } = latest.current
     const basePriceCp = base ? itemPriceCp(base, line.variant || undefined) : null
     change({ ...line, ref: ownRef(ids, nextStack, nextName, basePriceCp) })
@@ -303,7 +305,8 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     const next = priceSpells(stack, versionCp)
     setStack(next)
     setApplyError(null)
-    onChange({ ...treasure, variant, ref: stack.length || ref.modifications?.length ? ownRef(ids, next, name, versionCp) : treasure.ref })
+    setRefused('')
+    onChange({ ...treasure, variant, ref: stack.length || refused ? ownRef(ids, next, name, versionCp) : treasure.ref })
   }
 
   // The custom name belongs to the COMPOSED item (buildItemRef only persists it with
@@ -343,6 +346,11 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
       {applyError && (
         <p className="error" data-testid="apply-error">
           {applyError}
+        </p>
+      )}
+      {refused && (
+        <p className="error" data-testid="refused-effects">
+          {refused}
         </p>
       )}
       {customizing && eligibility && !disabled && (

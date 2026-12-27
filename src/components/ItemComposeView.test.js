@@ -319,7 +319,7 @@ test('a saved effect the item can no longer take is named, and the item still op
   const ref = {
     base: { game_id: 'equipment:staff' },
     modifications: [{ effect_game_id: 'spell:wish', effect_name: 'Wish', grade: null, price_cp: 0, price_mode: 'add' }],
-    json: { name: 'Staff of Fire' },
+    json: { name: 'Grandpa Stick' },
     price_cp: 6000,
   }
   const deps = makeDeps({
@@ -331,11 +331,46 @@ test('a saved effect the item can no longer take is named, and the item still op
   })
   render(<ItemComposeView treasure={{ ref, variant: 'Staff of Fire' }} onChange={(t) => saved.push(t)} deps={deps} />)
   assert.equal((await screen.findByTestId('card')).textContent, 'Staff of Fire')
-  assert.equal((await screen.findByTestId('apply-error')).textContent, 'Wish: Not allowed: only a scroll or wand takes a chosen spell')
+  assert.equal((await screen.findByTestId('refused-effects')).textContent, 'Wish: Not allowed: only a scroll or wand takes a chosen spell')
+  assert.equal(screen.getByTestId('card').textContent, 'Staff of Fire', 'the custom name went with its only effect')
+  fireEvent.click(screen.getByTestId('customize-item'))
+  await screen.findByTestId('picker')
+  assert.ok(screen.getByTestId('refused-effects'), 'Customize keeps the notice')
   assert.equal(saved.length, 0, 'opening it saves nothing')
   // Another version saves the item as shown, without the spell or its old price.
   fireEvent.click(screen.getByTestId('card'))
   assert.deepEqual(saved, [{ ref: { game_id: 'equipment:staff' }, variant: 'Staff of Fire (Greater)' }])
+  assert.equal(screen.queryByTestId('refused-effects'), null)
+})
+
+test('a version picked while the saved effects are still going on keeps them (wmaa)', async () => {
+  const saved = []
+  const ITEM = { name: 'Longsword', stat_block: { variants: [{ name: 'A' }, { name: 'B' }] } }
+  const ref = { base: { game_id: 'w' }, modifications: [{ effect_game_id: 'Rune:striking', effect_name: 'Striking', grade: 4 }], json: { name: 'Longsword' } }
+  const deps = makeDeps({
+    api: { entryFull: async () => ITEM, applyItemPost: async () => ({}), templatesGet: async () => ({}), suggestSpells: async () => [] },
+    applyItemEffect: () => new Promise(() => {}),
+    Card: ({ data, onVariantChange }) => <button data-testid="card" onClick={() => onVariantChange(1)}>{data.name}</button>,
+  })
+  render(<ItemComposeView treasure={{ ref, variant: 'A' }} onChange={(t) => saved.push(t)} deps={deps} />)
+  fireEvent.click(await screen.findByTestId('card'))
+  assert.deepEqual(saved, [{ ref, variant: 'B' }])
+})
+
+test('a scroll with a refused effect is not saved on opening, even at another rank (wmaa)', async () => {
+  const lines = []
+  const { deps } = scrollDeps()
+  const apply = deps.applyItemEffect
+  deps.applyItemEffect = async (args) => {
+    if (args.effectGameId === 'm:gone') throw Object.assign(new Error('Apply failed: 409'), { status: 409, body: 'no' })
+    return apply(args)
+  }
+  const line = composedScroll('rank 3', 1)
+  line.ref.modifications.unshift({ effect_game_id: 'm:gone', effect_name: 'Gone', grade: null, price_cp: 0, price_mode: 'add' })
+  render(<ItemComposeView treasure={line} onChange={(t) => lines.push(t)} deps={deps} />)
+  await cardSays('rank 3')
+  assert.equal(screen.getByTestId('refused-effects').textContent, 'Gone: Not allowed: no')
+  assert.deepEqual(lines, [])
 })
 
 test('a graded precious material, picked in the REAL ItemSlotPicker, adds to the base price by default (76bn, 7r9w)', async () => {
