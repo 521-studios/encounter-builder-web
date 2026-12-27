@@ -1,7 +1,6 @@
-// OIDC Authorization Code + PKCE against the env's provider (VITE_OIDC_AUTHORITY):
-// auth-service, or lets-roll's Doorkeeper where an env hasn't moved yet.
+// OIDC Authorization Code + PKCE against auth-service (VITE_OIDC_AUTHORITY).
 //
-// Both issue RS256 JWT *access tokens* with aud = the client_id, verifiable via
+// It issues RS256 JWT *access tokens* with aud = the client_id, verifiable via
 // the provider's JWKS: the token the cluster APIs (encounter-builder-api)
 // verify. So the bearer we send to the API is `user.access_token`, not the
 // id_token. Access tokens expire in 15 min and refresh tokens are issued

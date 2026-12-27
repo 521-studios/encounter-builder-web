@@ -18,7 +18,8 @@ import RemoveButton from './RemoveButton.jsx'
 // zvo4: what the sale class means at sale, in plain words.
 const SALE_LABEL = { normal: 'half (item)', pure_treasure: 'full value (gem, art, coin)' }
 
-export default function TreasureLine({ treasure, creatures, play = true, disabled, onChange, onRemove }) {
+// releasedNote (w0hv): on a released encounter, how much of the line stayed behind and why.
+export default function TreasureLine({ treasure, creatures, play = true, disabled, releasedNote, onChange, onRemove }) {
   const searchItems = useEditionSearch(searchBookItems) // fe1z/wf91: the module's edition first
   // On a phone the picker's level, category and trait filters fold behind
   // "Filters (n)", as on the display site (fm8k); desktop CSS hides the toggle.
@@ -124,6 +125,7 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
           Check result: {picked[1]}, {formatGp(treasure.value_tiers[picked[0]])}{treasure.qty > 1 && ' each'}
         </span>
       )}
+      {releasedNote && <span className="muted" data-testid="released-note">{releasedNote}</span>}
       {creatures && (creatures.length > 0 || treasure.from_creature) && (
         <select
           aria-label="from"

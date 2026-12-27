@@ -10,6 +10,7 @@ export const TREASURE_STATES = ['intact', 'consumed', 'destroyed', 'left_behind'
 // Why loot doesn't move to the party at close-out (we5k.2.5): the non-intact states.
 export const EXCLUSION_REASONS = ['consumed', 'destroyed', 'left_behind']
 export const EXCLUSION_REASON_LABELS = { consumed: 'consumed', destroyed: 'destroyed', left_behind: 'left behind' }
+export const POOL_NOT_FOUND_NOTE = 'pool not found'
 
 // value_tiers keys, best first.
 export const DEGREES = [
@@ -1293,6 +1294,28 @@ export function withRolls(enc) {
   const at = content.findIndex((c) => c.type === 'pool')
   content.splice(at < 0 ? content.length : at, 0, ...gear)
   return { ...enc, content }
+}
+
+// What a released line kept back, by line id: "2 of 3 released; 1 destroyed: one burst".
+// A line that went whole has none.
+export function releasedNotes(enc) {
+  const { content = [], kills } = activeEncounter(withRolls(enc))
+  const notes = {}
+  let unfound = false
+  for (const c of content) {
+    if (c.type === 'pool') unfound = Boolean((c.pool?.gate?.skill || c.pool?.gate?.dc) && c.pool.not_found)
+    if (c.type !== 'treasure') continue
+    const t = c.treasure || {}
+    const qty = Number(t.qty) || 0
+    const behind = gearLeftBehind(t, content, kills)
+    const moved = unfound || behind ? 0 : treasureMoving(t)
+    if (moved >= qty) continue
+    const why = unfound ? POOL_NOT_FOUND_NOTE
+      : behind ? `not killed: ${EXCLUSION_REASON_LABELS.left_behind}`
+        : [`${qty - moved} ${EXCLUSION_REASON_LABELS[t.state] || 'kept back'}`, t.state_note].filter(Boolean).join(': ')
+    notes[c.id] = `${moved} of ${qty} released; ${why}`
+  }
+  return notes
 }
 
 // packagePatch saves the close-out package's rows: an authored row in the content, a

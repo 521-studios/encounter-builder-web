@@ -120,7 +120,7 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
   )
 }
 
-export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed, onRetry, kills, onKill, disabled, onRolls, random }) {
+export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed, onRetry, kills, onKill, disabled, releasedNotes = {}, onRolls, random }) {
   const rows = table.rows || []
   const die = table.die || ''
   const add = (value) => onRolls([...rolls, { id: crypto.randomUUID().slice(0, 8), value }])
@@ -186,7 +186,7 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
                     )}
                   </>
                 )}
-                {r.treasure && <TreasureLine treasure={rolledTreasure(r.treasure, x)} creatures={[]} play disabled onChange={() => {}} />}
+                {r.treasure && <TreasureLine treasure={rolledTreasure(r.treasure, x)} creatures={[]} play disabled releasedNote={releasedNotes[`${itemId}/${x.id}`]} onChange={() => {}} />}
               </li>
             )
           })}

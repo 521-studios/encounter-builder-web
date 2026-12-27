@@ -4,6 +4,7 @@ import {
   DEGREES,
   EXCLUSION_REASONS,
   EXCLUSION_REASON_LABELS,
+  POOL_NOT_FOUND_NOTE,
   coinCp,
   creatureName,
   creatures as listCreatures,
@@ -13,8 +14,6 @@ import {
 } from '../model.js'
 import { unitPriceCp } from '../budget.js'
 import { treasureName } from './EncounterPrintSheet.jsx'
-
-const POOL_NOT_FOUND_NOTE = 'pool not found'
 
 // Is an item/coin exclusion missing its reason or note? Release waits on these.
 function missingWhy(state, note) {

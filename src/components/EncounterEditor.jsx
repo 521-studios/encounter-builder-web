@@ -31,6 +31,7 @@ import {
   pendingRewards,
   packagePatch,
   withRolls,
+  releasedNotes,
   customCreaturesLeftOut,
   leftOutName,
 } from '../model.js'
@@ -976,6 +977,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               entryFailed={budget.failedOf}
               onRetryEntries={budget.onRetry}
               released={released}
+              releasedNotes={released ? releasedNotes(enc) : undefined}
               siblings={siblingEncounters}
               onOpenEncounter={onOpenEncounter}
               onSetItem={setContentItem}

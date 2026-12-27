@@ -168,3 +168,34 @@ test('EncounterEditor: a rolled item closes out in the package and saves on its 
   assert.deepEqual(sent.rolled.t, [{ id: 'a', value: 1, outcomes: { loot: { value_degree: 'failure' } } }])
   assert.deepEqual(sent.content.map((c) => c.id), ['t']) // the rolled line itself is never stored
 })
+
+test('EncounterEditor: a released line says how much of it stayed behind, and why (w0hv)', async () => {
+  const loot = (name, fields) => ({ ref: { json: { name, value_cp: 500 } }, qty: 3, ...fields })
+  const content = [
+    { id: 'm', type: 'monster', monster: { ref: { json: { name: 'Orc' } }, count: 2 } },
+    { id: 'part', type: 'treasure', treasure: loot('Gem', { qty_moving: 2, state: 'destroyed', state_note: 'one burst' }) },
+    { id: 'whole', type: 'treasure', treasure: loot('Ring') },
+    { id: 'dead', type: 'treasure', treasure: loot('Axe', { qty: 1, from_creature: 'm:1' }) },
+    { id: 'alive', type: 'treasure', treasure: loot('Axe', { qty: 1, from_creature: 'm:2' }) },
+    { id: 't', type: 'table', table: { name: 'Hoard', die: 'd2', rows: [{ min: 1, max: 2, treasure: loot('Gland') }] } },
+    { id: 'p', type: 'pool', pool: { name: 'Cache', gate: { skill: 'Perception', dc: 20 }, not_found: true } },
+    { id: 'hidden', type: 'treasure', treasure: loot('Idol') },
+  ]
+  const enc = { ...base, content, kills: { 'm:1': { killed: true } }, rolled: { t: [{ id: 'a', value: 1, outcomes: { loot: { qty_moving: 1, state: 'consumed', state_note: 'drunk' } } }, { id: 'b', value: 2 }] } }
+  const context = { kind: 'run', runId: 'c1', partyId: 'p1' }
+  stub({ ...enc, status: 'released' }, true)
+  render(<EncounterEditor campaignId="c1" encounterId="e1" context={context} onClose={() => {}} />)
+  await screen.findAllByTestId('released-note')
+  assert.deepEqual(screen.getAllByTestId('released-note').map((n) => n.textContent), [
+    '2 of 3 released; 1 destroyed: one burst',
+    '0 of 1 released; not killed: left behind',
+    '1 of 3 released; 2 consumed: drunk',
+    '0 of 3 released; pool not found',
+  ])
+  cleanup()
+  resetStore()
+  stub({ ...enc, status: 'complete' }, true) // not released yet: nothing has gone anywhere
+  render(<EncounterEditor campaignId="c1" encounterId="e1" context={context} onClose={() => {}} />)
+  await screen.findByTestId('treasure-package')
+  assert.equal(screen.queryByTestId('released-note'), null)
+})
