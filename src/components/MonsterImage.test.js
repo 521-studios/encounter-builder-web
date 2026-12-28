@@ -60,6 +60,17 @@ test('with an image, the thumbnail opens replace and remove', () => {
   assert.equal(got[0].image, undefined)
 })
 
+test('Escape closes the box from the button and from inside it', () => {
+  show(row())
+  const add = screen.getByRole('button', { name: 'Add image' })
+  for (const from of [() => add, () => screen.getByRole('textbox', { name: /paste a link/ })]) {
+    fireEvent.click(add)
+    fireEvent.keyDown(from(), { key: 'Escape' })
+    assert.equal(screen.queryByRole('group', { name: 'Image for Specter' }), null)
+    assert.equal(document.activeElement, add)
+  }
+})
+
 test('read-only and signed-out rows show the picture without controls; a broken one shows nothing', () => {
   const { view } = show(row({ image: img }), { disabled: true })
   const pic = screen.getByAltText('Image for Specter')

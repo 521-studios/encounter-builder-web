@@ -26,6 +26,12 @@ export default function MonsterImage({ image, name, fromFile, fromLink, onChange
     setError('')
     toggle.current?.focus()
   }
+  // On the button too: focus is still there when the box has just opened.
+  const onEscape = (e) => {
+    if (e.key !== 'Escape' || !open || busy) return
+    e.stopPropagation()
+    close()
+  }
   const get = async (work) => {
     setBusy(true)
     setError('')
@@ -43,11 +49,11 @@ export default function MonsterImage({ image, name, fromFile, fromLink, onChange
 
   return (
     <>
-      <button ref={toggle} type="button" className={thumb ? 'monster-image-thumb' : 'link monster-image-add'} aria-expanded={open} aria-controls={open ? box : undefined} onClick={() => (open ? close() : setOpen(true))}>
+      <button ref={toggle} type="button" className={thumb ? 'monster-image-thumb' : 'link monster-image-add'} aria-expanded={open} aria-controls={open ? box : undefined} onKeyDown={onEscape} onClick={() => (open ? close() : setOpen(true))}>
         {thumb || (src ? 'Image didn’t load' : 'Add image')}
       </button>
       {open && (
-        <div id={box} className="monster-image-box" role="group" aria-label={label} onKeyDown={(e) => e.key === 'Escape' && !busy && (e.stopPropagation(), close())}>
+        <div id={box} className="monster-image-box" role="group" aria-label={label} onKeyDown={onEscape}>
           {thumb && <img className="monster-image-large" src={src} alt="" />}
           <label className="monster-image-file">
             Choose a file
