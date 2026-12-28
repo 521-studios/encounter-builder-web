@@ -680,6 +680,19 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .monster-header-meta { margin-left: auto; display: inline-flex; align-items: baseline; gap: 0.5rem; white-space: nowrap; }
 .monster-noxp-tag { font-size: 0.85em; }
 .monster-edit { justify-self: start; font-size: 0.85em; }
+/* evzz: a row's picture: a 44px thumbnail that opens a box under the controls line. */
+.monster-image-add { font-size: 0.85em; }
+.monster-image-thumb { padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; width: 44px; height: 44px; min-height: 44px; flex: none; display: inline-block; }
+.monster-image-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.monster-image-box { order: 1; flex: 1 1 100%; min-width: 0; display: grid; justify-items: start; gap: 0.6rem; padding: 0.6rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.monster-image-box p { margin: 0; }
+.monster-image-box p:empty { display: none; }
+.monster-image-large { max-width: 100%; max-height: 240px; border-radius: 8px; }
+.monster-image-file, .monster-image-link label { display: grid; gap: 0.25rem; font-size: 0.85em; color: var(--muted); min-width: 0; }
+.monster-image-file input { max-width: 100%; }
+.monster-image-link { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; width: 100%; }
+.monster-image-link label { flex: 1 1 12rem; }
+.monster-image-link input { width: 100%; box-sizing: border-box; }
 /* Standard delete control: an × in an item's title bar. Inline by default (sits at the
    end of a header row); .remove-x-abs pins it to a block's upper-right corner. */
 /* fiof: at least 24px everywhere (WCAG 2.5.8); inline-flex centres the × in the box. */

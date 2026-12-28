@@ -10,6 +10,7 @@ import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import { creatureHeader, rowName, fromMonsterLab, namedInLab } from '../creatureHeader.js'
 import MonsterView from './MonsterView.jsx'
 import RemoveButton from './RemoveButton.jsx'
+import MonsterImage from './MonsterImage.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
 import { overridesOf } from '../instanceOverrides.js'
 import LoadoutView from './LoadoutView.jsx'
@@ -22,7 +23,8 @@ import ItemAbilities from './ItemAbilities.jsx'
 // line gets a "killed" toggle, keyed "<itemId>:<n>" like the lets-roll push.
 // onUpdate(fn) (94yz): changes the row as it is by then, and resolves once that's saved.
 // With it the stat block opens in Monster Lab's editor. blockReadOnly: a run only shows it.
-export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onRetry, disabled, blockReadOnly, kills, onKill, onChange, onUpdate, onRemove }) {
+// images (evzz): { fromFile, fromLink }, where a picture can be stored.
+export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onRetry, disabled, blockReadOnly, kills, onKill, images, onChange, onUpdate, onRemove }) {
   const [equipment, setEquipment] = useState({ open: false }) // at: the row to go to, asked for from the editor
   const set = (fields) => onChange({ ...monster, ...fields })
   const gameId = gameIdOf(monster)
@@ -70,9 +72,20 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
   const alignment = String(ov.alignment ?? '').trim()
   const initOverride = String(ov.initiative ?? '').trim()
 
+  // evzz: a random table's rows take none, and there `images` is undefined.
+  const picture = (images || monster.image) && (
+    <MonsterImage
+      image={monster.image}
+      name={monster.nickname?.trim() || bookName || 'this creature'}
+      {...(disabled ? {} : images)}
+      onChange={(image) => set({ image })}
+    />
+  )
+
   return (
     <CreatureCard
       entity={monster}
+      controls={!disabled && picture}
       bookName={bookName}
       fallbackTitle={pending ? pendingTitle('creature', failed) : gameId || 'custom creature'}
       label="monster"
@@ -97,6 +110,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
               Initiative {initOverride || hdr.initiative}
             </div>
           )}
+          {disabled && picture}
           {pending && <EntryPending gameId={gameId} what={monster.nickname?.trim() || 'creature'} failed={failed} onRetry={onRetry} />}
           <Equipment loadout={monster.loadout || []} disabled={disabled} state={equipment} setState={setEquipment} onChange={(loadout) => onChange({ ...monster, loadout })} />
           {onKill && <KillToggles name={monster.nickname?.trim() || bookName || gameId} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
