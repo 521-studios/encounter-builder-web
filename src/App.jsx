@@ -22,6 +22,7 @@ import { encounters as encountersApi } from './api/encounters.js'
 import { emptyContentItem } from './model.js'
 import { parseLocation, urlFor } from './router.js'
 import { setAnon, isAnon } from './api/anon.js'
+import AppMenu from './components/AppMenu.jsx'
 import RunModuleButton from './components/RunModuleButton.jsx'
 import { savedAll, resetStore } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
@@ -286,7 +287,7 @@ export default function App() {
           </div>
         )}
         <header className="topbar">
-          <h1>Encounter Builder&nbsp;<span className="release-tag">(Alpha)</span></h1>
+          <AppMenu accountURL={accountURL} />
           {status === 'authed' && isAnon() ? (
             <button className="link" onClick={exitAnon}>Exit</button>
           ) : status === 'authed' ? (

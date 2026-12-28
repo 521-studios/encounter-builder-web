@@ -83,7 +83,7 @@ button.primary:hover { filter: brightness(1.05); }
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  padding: 0.75rem clamp(1rem, 3vw, 2.5rem);
+  padding: 0.35rem clamp(1rem, 3vw, 2.5rem);
   background: var(--accent);
   color: #171717;
 }
@@ -92,6 +92,22 @@ button.primary:hover { filter: brightness(1.05); }
 .topbar .release-tag { color: #171717; }
 .topbar .who a, .topbar button.link { color: #171717; }
 .topbar button.link:focus-visible, .topbar a:focus-visible { outline-color: #171717; }
+
+/* srpk: the app menu, as Let's Roll's (.band-menu / .band-list). */
+.app-menu { position: relative; min-width: 0; }
+.app-menu summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; margin-left: -6px; padding: 0 6px; border-radius: 6px; cursor: pointer; }
+.app-menu summary::-webkit-details-marker { display: none; }
+.app-menu summary:hover { background: #0000000f; }
+.app-menu summary:focus-visible { outline: 3px solid #171717; outline-offset: 2px; }
+.app-menu-caret { font-size: 13px; }
+.app-menu ul { position: absolute; top: calc(100% + 6px); left: -6px; z-index: 60; min-width: 240px; max-height: calc(100dvh - 5rem); overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: #1e1e1e; border: 1px solid #555; border-radius: 8px; box-shadow: 0 8px 24px #000a; }
+.app-menu a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 6px; color: #ececec; white-space: nowrap; text-decoration: none; }
+.app-menu a:hover { background: #333; }
+.app-menu a:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.app-menu a[aria-current] { font-weight: 700; }
+.app-menu a .release-tag { color: #b3b3b3; }
+.app-menu-check { width: 1.4em; flex: none; color: var(--accent); }
+.app-menu-sep { border-top: 1px solid #3a3a3a; margin-top: 4px; padding-top: 4px; }
 
 /* Title bar: a dark band under the brand band. The module or run name opens the
    switcher; the Module / Run chip opens its settings. */
@@ -148,10 +164,13 @@ button.primary:hover { filter: brightness(1.05); }
 @media (max-width: 40rem) {
   /* Design: one line on a phone, the name left and Sign out right (the email drops;
      the account menu replaces both later). */
-  .topbar { padding-block: 0.5rem; flex-wrap: nowrap; }
+  .topbar { position: relative; padding-block: 0; flex-wrap: nowrap; column-gap: 0.5rem; }
+  .app-menu { position: static; }
+  .app-menu ul { left: 6px; right: 6px; top: calc(100% + 2px); }
+  .app-menu a { min-height: 48px; }
   .topbar .who { flex-basis: auto; }
   .topbar .who .account { display: none; }
-  .topbar h1 { font-size: 1.05rem; }
+  .topbar h1 { font-size: clamp(0.8rem, 4vw, 1.05rem); }
   .titlebar { padding-block: 0.4rem; }
   .titlebar-name { font-size: 1.1rem; }
   .switch-menu { left: 0; width: 100%; border-radius: 0; }
