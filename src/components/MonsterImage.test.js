@@ -52,6 +52,29 @@ test('a chosen file saves; while it works the controls are off', async () => {
   await waitFor(() => assert.deepEqual(got, [row({ image: img })]))
 })
 
+test('a slow upload leaves the focus where the GM went, and shows a failure in a closed box', async () => {
+  let done, fail
+  const images = { fromFile: () => new Promise((r, j) => ((done = r), (fail = j))) }
+  show(row(), { images })
+  const add = screen.getByRole('button', { name: 'Add image' })
+  const start = () => {
+    fireEvent.click(add)
+    fireEvent.change(screen.getByLabelText('Choose a file'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } })
+  }
+  start()
+  const count = screen.getByRole('spinbutton')
+  count.focus()
+  done(img)
+  await waitFor(() => assert.equal(screen.queryByRole('group', { name: 'Image for Specter' }), null))
+  assert.equal(document.activeElement, count)
+
+  start()
+  fireEvent.click(add) // closes it
+  assert.equal(screen.queryByRole('group', { name: 'Image for Specter' }), null)
+  fail(new Error('Try again.'))
+  assert.match((await screen.findByRole('alert')).textContent, /Try again/)
+})
+
 test('with an image, the thumbnail opens replace and remove', () => {
   const { got } = show(row({ image: img }))
   assert.equal(screen.queryByRole('button', { name: 'Add image' }), null)

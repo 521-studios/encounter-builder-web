@@ -12,6 +12,7 @@ export default function MonsterImage({ image, name, fromFile, fromLink, onChange
   const [error, setError] = useState('')
   const [broken, setBroken] = useState('') // the url that failed to load
   const toggle = useRef(null)
+  const boxEl = useRef(null)
   const box = useId()
   const src = image?.url || (image?.key ? `/${image.key}` : '')
   const label = `Image for ${name}`
@@ -38,9 +39,13 @@ export default function MonsterImage({ image, name, fromFile, fromLink, onChange
     try {
       onChange(await work())
       setLink('')
-      close()
+      // Focus follows only a GM who is still here, not one typing elsewhere by now.
+      const at = document.activeElement
+      if (!at || at === document.body || at === toggle.current || boxEl.current?.contains(at)) toggle.current?.focus()
+      setOpen(false)
     } catch (e) {
       setError(e.message)
+      setOpen(true) // closed meanwhile: the reason still has to show
     } finally {
       setBusy(false)
     }
@@ -53,7 +58,7 @@ export default function MonsterImage({ image, name, fromFile, fromLink, onChange
         {thumb || (src ? 'Image didn’t load' : 'Add image')}
       </button>
       {open && (
-        <div id={box} className="monster-image-box" role="group" aria-label={label} onKeyDown={onEscape}>
+        <div id={box} ref={boxEl} className="monster-image-box" role="group" aria-label={label} onKeyDown={onEscape}>
           {thumb && <img className="monster-image-large" src={src} alt="" />}
           <label className="monster-image-file">
             Choose a file
