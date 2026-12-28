@@ -577,7 +577,7 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .content-coin, .content-xp { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .content-coin input, .content-xp .award-amount { width: 4.5rem; }
 .content-item-label { font-weight: 600; }
-.content-reward { display: grid; gap: 0.4rem; }
+.content-reward { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
 
 /* Box text — the module read-aloud/highlighted callout. */
 .text-block--box { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
@@ -834,7 +834,7 @@ button.chapter-name:hover { color: var(--gold); }
    body + live preview, in a bordered card; "+ Add section" appends another. */
 .text-blocks { display: grid; gap: 0.75rem; }
 .field-label { font-weight: 500; opacity: 0.9; }
-.text-block { position: relative; display: grid; gap: 0.35rem; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.6rem; }
+.text-block { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.6rem; }
 /* Leave room for the corner × so a title doesn't run under it. */
 .text-block > .text-block-heading { padding-right: 2rem; }
 /* fiof: the title input's box (not just its text) stops short of the corner ×. */
