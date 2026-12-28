@@ -46,6 +46,13 @@ test('phone width: open encounter fits 390px and hides the sidebar until Close',
   await page.locator('.item-search [data-testid="item-search"]').last().fill('healing potion')
   await page.locator('.item-search [data-testid="item-search-result"]', { hasText: 'Healing Potion' }).first().click()
   await expect(page.locator('.treasure-line-wrap .itemcard')).toBeVisible()
+  // fppg: a wide table in a note scrolls inside the note.
+  await addContent(page, 'Markdown section')
+  await page.locator('.description-input').fill('| Watch | Guards | Patrol route | Alarm signal | Reinforcements |\n| --- | --- | --- | --- | --- |\n| Midnight | 4 | Battlements/stairs | Two bell strokes | 2d4 rounds |')
+  await page.locator('.text-block').getByRole('button', { name: 'Done' }).click()
+  const table = page.locator('.description-preview .Markdown__table')
+  await expect(table).toBeVisible()
+  expect(await table.evaluate((t) => t.scrollWidth > t.clientWidth), 'the wide note table does not scroll').toBe(true)
   expect(await pageWidth(), 'content cards scroll sideways').toBeLessThanOrEqual(390)
   await page.setViewportSize({ width: 320, height: 844 }) // as narrow as a line rolled from a table is at 390
   const over = await page.locator('.treasure-controls').evaluateAll((all) => all.map((c) => c.scrollWidth - c.clientWidth))
