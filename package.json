@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@521studios/monster-lab": "git+https://github.com/521-studios/monster-lab.git#628b8fa39e07f7cd683bd2503c0b7d5852367cf9",
-    "@521studios/pfsrd2-display": "git+https://github.com/521-studios/pfsrd2-display.git#d9f5884bc5647833992db5f6cfb304188ca456d0",
+    "@521studios/pfsrd2-display": "git+https://github.com/521-studios/pfsrd2-display.git#35e2ff470a9b37e6d1011325dc01901e1d504ff9",
     "@xyflow/react": "^12.11.3",
     "oidc-client-ts": "^3.1.0",
     "react": "^18.3.1",
