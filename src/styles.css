@@ -18,7 +18,10 @@
 * { box-sizing: border-box; }
 
 html, body { height: 100%; }
+/* sj9t: a pasted link breaks instead of widening the page. break-word, not anywhere:
+   anywhere would also squash table columns that should scroll. */
 body {
+  overflow-wrap: break-word;
   margin: 0;
   font: 16px/1.5 system-ui, sans-serif;
   background: var(--bg);
@@ -575,7 +578,7 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .roll-line > button { flex: none; }
 .content-table .table-row-edit input[type="number"] { width: 4.5rem; }
 .subsystem-degrees { border: 1px solid var(--border); border-radius: 4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.35rem; }
-.subsystem-obstacles { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
+.subsystem-obstacles { margin: 0; padding-left: 1.2rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
 /* .line.x beats .line's flex-wrap: wrap, which comes later in this file */
 .line.subsystem-check { flex-wrap: nowrap; align-items: flex-end; }
 .line.subsystem-check > .grow { flex: 1 1 0; min-width: 0; }
@@ -602,6 +605,7 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .print-sheet .print-object p { margin: 0 0 0.3rem; }
 .resolution-ticks { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
 .resolution-ticks .check { min-height: 44px; display: flex; align-items: center; gap: 0.4rem; }
+.resolution-ticks .check > span { min-width: 0; }
 .pending-reward { font-size: 0.85rem; }
 .content-image { position: relative; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .content-image img, .print-sheet .print-image img { max-width: 100%; height: auto; border-radius: 4px; }
