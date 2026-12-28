@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { uploadMapImage, uploadEncounterImage, imageSize, MAP_IMAGE_MAX_BYTES } from './mapUpload.js'
+import { uploadMapImage, uploadEncounterImage, uploadMonsterImage, monsterImageFromLink, imageSize, MAP_IMAGE_MAX_BYTES } from './mapUpload.js'
 
 const file = (type = 'image/png', size = 10) => new File([new Uint8Array(size)], 'map.png', { type })
 
@@ -71,4 +71,26 @@ test('uploadMapImage: a network failure on the S3 POST gets a readable error', a
   const { opts } = fakes()
   opts.fetchImpl = async () => { throw new TypeError('Failed to fetch') }
   await assert.rejects(uploadMapImage('c1', 'ch1', file(), opts), /network error/)
+})
+
+test('uploadMonsterImage (evzz): uploads the shrunk copy, not the file, and answers only key and url', async () => {
+  const { calls, opts } = fakes()
+  const small = new Blob([new Uint8Array(3)], { type: 'image/webp' })
+  const img = await uploadMonsterImage('c1', 'e1', file('image/jpeg', 9000), { ...opts, shrink: async () => small })
+  assert.deepEqual(calls.requests[0], { method: 'POST', path: '/api/app/modules/c1/encounters/e1/map-image/upload-url', body: { content_type: 'image/webp' } })
+  assert.equal(calls.posts[0].form.at(-1)[1].size, 3)
+  assert.deepEqual(img, { key: 'maps/c1/ch1/abc.png', url: '/maps/c1/ch1/abc.png' })
+  await assert.rejects(uploadMonsterImage('c1', 'e1', file('image/gif'), opts), /PNG, JPEG or WebP/)
+  await assert.rejects(uploadMonsterImage('c1', 'e1', file(), { ...opts, shrink: async () => { throw new Error('x') } }), /Couldn't read/)
+  await assert.rejects(uploadMonsterImage('c1', 'e1', file(), { ...fakes({ s3Status: 500 }).opts, shrink: async () => small }), /Try again/)
+})
+
+test('monsterImageFromLink (evzz): the server fetches it; its refusal is shown, anything else is general', async () => {
+  const sent = []
+  const ok = await monsterImageFromLink('c1', 'e1', 'https://x.test/a.png', { requestImpl: async (...a) => (sent.push(a), { key: 'k', url: '/k' }) })
+  assert.deepEqual(sent, [['POST', '/api/app/modules/c1/encounters/e1/image-from-url', { body: { url: 'https://x.test/a.png' } }]])
+  assert.deepEqual(ok, { key: 'k', url: '/k' })
+  const fail = (e) => monsterImageFromLink('c1', 'e1', 'l', { requestImpl: async () => { throw Object.assign(new Error('API request failed'), e) } })
+  await assert.rejects(fail({ status: 422, body: { error: 'That link isn’t an image' } }), /isn’t an image/)
+  await assert.rejects(fail({ status: 502, body: { error: 'could not store' } }), /Couldn't get that link/)
 })

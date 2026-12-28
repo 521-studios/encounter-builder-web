@@ -56,7 +56,7 @@ import TreasurePackage from './TreasurePackage.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import RoomView from './RoomView.jsx'
 import PageCite from './PageCite.jsx'
-import { uploadEncounterImage } from '../api/mapUpload.js'
+import { uploadEncounterImage, uploadMonsterImage, monsterImageFromLink } from '../api/mapUpload.js'
 import { isAnon } from '../api/anon.js'
 import { isPlay } from '../context.js'
 import { SubsystemKinds } from './Subsystems.jsx'
@@ -993,6 +993,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               active={activeVariant(enc)}
               ticked={enc.resolutions}
               uploadImage={isAnon() ? undefined : (file) => uploadEncounterImage(campaignId, encounterId, file)}
+              monsterImages={isAnon() ? undefined : { fromFile: (file) => uploadMonsterImage(campaignId, encounterId, file), fromLink: (link) => monsterImageFromLink(campaignId, encounterId, link) }}
             />
           </div>
         )}

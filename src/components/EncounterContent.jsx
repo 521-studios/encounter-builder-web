@@ -41,6 +41,7 @@ export default function EncounterContent({
   kills,
   onKill,
   uploadImage,
+  monsterImages, // evzz: { fromFile, fromLink }
   play = true,
   variants,
   active = '',
@@ -127,7 +128,7 @@ export default function EncounterContent({
   const editorFor = (c) => {
     switch (c.type) {
       case 'monster':
-        return <MonsterLine monster={c.monster} itemId={c.id} kills={kills} onKill={onKill} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} blockReadOnly={inRun} onChange={(m) => setItem(c, { monster: m })} onUpdate={onUpdateItem && ((fn, undo) => onUpdateItem(c.id, (x) => ({ monster: fn(x.monster) }), undo))} onRemove={() => onRemove(c.id)} onAddToTreasure={onAddLoadoutToTreasure} />
+        return <MonsterLine monster={c.monster} itemId={c.id} kills={kills} onKill={onKill} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} blockReadOnly={inRun} images={monsterImages} onChange={(m) => setItem(c, { monster: m })} onUpdate={onUpdateItem && ((fn, undo) => onUpdateItem(c.id, (x) => ({ monster: fn(x.monster) }), undo))} onRemove={() => onRemove(c.id)} onAddToTreasure={onAddLoadoutToTreasure} />
       case 'hazard':
         return <HazardLine hazard={c.monster} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(h) => setItem(c, { monster: h })} onRemove={() => onRemove(c.id)} />
       case 'affliction':
