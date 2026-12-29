@@ -13,7 +13,8 @@ import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
 import { baseIds, idsOf, refGameId } from '../ids.js'
 import { buildMonsterRef, labRefWithOverrides } from '../monsterRef.js'
-import { fromMonsterLab } from '../creatureHeader.js'
+import { fromMonsterLab, rowName } from '../creatureHeader.js'
+import { opensInLab } from '../labBase.js'
 import { bookMarks } from '../bookMarks.js'
 import {
   OVERRIDES_TEMPLATE_NAME,
@@ -86,20 +87,19 @@ export default function MonsterView({ onUpdate, onOpenGear, start, moduleNote, o
     setEditing(null)
     if (editing.start) onDone?.()
   }
-  const ref = props.monster.ref || {}
-  const inLab = Boolean(onUpdate) && !props.disabled && Boolean(refGameId(ref))
+  const inLab = Boolean(onUpdate) && !props.disabled && opensInLab(props.monster)
   return (
     <div className="monster-view">
       {editing && inLab ? (
         <LabRow monster={props.monster} stack={editing.stack} start={editing.start} moduleNote={moduleNote} onUpdate={onUpdate} onOpenGear={onOpenGear} onClose={closed} />
       ) : (
-        <Block {...props} onEdit={inLab ? (stack, start) => { setDone(false); setEditing({ stack, start }) } : null} start={inLab ? start : undefined} focusEdit={done} />
+        <Block {...props} onEdit={inLab ? (stack, start) => { setDone(false); setEditing({ stack, start }) } : null} start={inLab ? start : undefined} focusEdit={done} onFocused={() => setDone(false)} />
       )}
     </div>
   )
 }
 
-function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit }) {
+function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, onFocused }) {
   const ref = monster.ref || {}
   const baseGameId = refGameId(ref)
   // h1hn.35: a Monster Lab creature is drawn from its json. Its Mods are the Lab's
@@ -216,6 +216,11 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit })
     if (start && ready) onEdit(stack, start)
   }, [start, ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Once: the button is drawn again when the creature changes, and must not take the focus then.
+  useEffect(() => {
+    if (focusEdit && ready) onFocused()
+  }, [focusEdit, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const top = stack.length ? stack[stack.length - 1].creature : base
   const current = layer?.creature || top
 
@@ -324,7 +329,7 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit })
   if (start) return <p className="muted" role="status">Opening the editor…</p>
   if (!current) return <p className="muted">Loading stat block…</p>
 
-  const nick = (monster.nickname || '').trim()
+  const title = (monster.nickname || '').trim() || rowName(current.name, monster) // the row's, so an Elite's block says so
   const layers = [...stack, ...(made?.marks ? [made.marks] : []), ...(layer ? [{ template: { name: OVERRIDES_TEMPLATE_NAME }, patches: layer.patches }] : [])]
   // The gear moves items around: earlier layers' highlights follow their items.
   const groups = gear
@@ -366,7 +371,7 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit })
       <GearNotes notes={gear?.notes} />
       <div className="statblock">
         <CreatureStatBlock
-          data={nick ? { ...shown, name: nick } : shown}
+          data={{ ...shown, name: title }}
           patches={groups?.length ? groups : null}
           appliedTemplates={made?.templates.length ? made.templates : appliedTemplates(stack)}
           onLoadMonster={print ? undefined : setOtherEdition}

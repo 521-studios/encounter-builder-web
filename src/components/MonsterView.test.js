@@ -202,6 +202,15 @@ test('a creature changed in the Lab marks what differs from the book, and lists 
   assert.ok(screen.getAllByTitle('Modified by Elite').length)
   unmount()
 
+  const titled = (more) => {
+    const r = render(<MonsterView monster={{ ...monster, lab_record: {}, ...more }} onChange={() => {}} disabled print />)
+    const title = r.container.querySelector('.Monster__name').textContent
+    r.unmount()
+    return title
+  }
+  assert.equal(titled(), `Elite ${book.name}`, 'the title is the row’s name')
+  assert.equal(titled({ nickname: 'Bob' }), 'Bob')
+
   const two = { ...monster, ref: { ...monster.ref, modifications: [...monster.ref.modifications, { kind: 'bonus', id: '01B', v: 1, params: {} }] } }
   const both = render(<MonsterView monster={two} onChange={() => {}} disabled />)
   assert.ok((await screen.findAllByTitle('Modified by Monster Lab')).length, 'one of several changes is not credited with all')
@@ -245,6 +254,7 @@ for (const [adjustment, name] of [['elite', 'Elite'], ['weak', 'Weak']]) test(`a
   await waitFor(() => assert.match(changed(container).join('|'), new RegExp(String(elite.stat_block.defense.ac.value))))
   assert.deepEqual(changes, [], 'opening it changes nothing')
   assert.deepEqual(early, [null], 'nothing to edit until the template is on')
+  assert.equal(container.querySelector('.Monster__name').textContent, `${name} ${book.name}`)
   fireEvent.change(await screen.findByLabelText('pronouns'), { target: { value: 'she/her' } })
   assert.equal(changes[0].adjustment, 'none')
   assert.deepEqual(changes[0].ref.modifications.map((m) => m.template_game_id).filter(Boolean), ['T:it'])
