@@ -5,13 +5,15 @@ import { pfsrd2 } from '../api/pfsrd2.js'
 import { monsterLab, labRefError } from '../api/monsterlab.js'
 import { isAnon } from '../api/anon.js'
 import { idsOf } from '../ids.js'
-import { gameIdOf, customField, isCustomRef, customBlockEmpty, emptyLoadoutItem } from '../model.js'
+import { gameIdOf, isCustomRef, customBlockEmpty, emptyLoadoutItem } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import { creatureHeader, rowName, fromMonsterLab, namedInLab } from '../creatureHeader.js'
 import MonsterView from './MonsterView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import MonsterImage from './MonsterImage.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
+import { MONSTER_LAB } from './AppMenu.jsx'
+import { labGap } from '../labBase.js'
 import { overridesOf } from '../instanceOverrides.js'
 import LoadoutView from './LoadoutView.jsx'
 import ItemAbilities from './ItemAbilities.jsx'
@@ -59,11 +61,6 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
   // base entry, which gameIdsInEncounter never prefetches for a derived ref.
   const snapshot = monster.ref?.json || null
   const custom = isCustomRef(monster.ref)
-  // The library block needs a whole creature (a pasted one); until then the editor's
-  // fields are the view. Keyed so an edit re-reads ref.json.
-  const customView = custom && snapshot.stat_block?.statistics && (
-    <MonsterView key={customKey(snapshot)} monster={monster} onChange={onChange} disabled={disabled} />
-  )
   const hdr = creatureHeader(entry, monster)
   const pending = entry == null && snapshot == null
   const failed = pending && Boolean(entryFailed?.(gameId))
@@ -89,7 +86,8 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
     />
   )
 
-  const addTemplate = onUpdate && gameId && !pending && !adding && !editing && (({ open, setOpen }) => (
+  const gap = custom ? labGap(monster) : null // why it can't open in the Lab
+  const addTemplate = onUpdate && !gap && !pending && !adding && !editing && (({ open, setOpen }) => (
     <span className="add-template">
       <button
         type="button"
@@ -108,6 +106,34 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
       {moduleNote && <span id={noteId} className="muted">changes the module</span>}
     </span>
   ))
+
+  const view = (
+    <MonsterView
+      monster={monster}
+      onChange={onChange}
+      disabled={disabled}
+      onUpdate={onUpdate}
+      moduleNote={moduleNote}
+      start={adding ? 'template' : undefined}
+      onEditing={(open) => {
+        setEditing(open)
+        if (!open) return
+        setAdding(false)
+        setAdded(false)
+      }}
+      onTaken={() => setAdding(false)}
+      onDone={() => {
+        setAdded(true)
+        putBack.current()
+      }}
+      onOpenGear={(at, add) => {
+        if (add) onChange({ ...monster, loadout: [...(monster.loadout || []), emptyLoadoutItem()] })
+        setEquipment({ open: true, at: add ? (monster.loadout || []).length : at })
+      }}
+    />
+  )
+  // 6rxs.5: a creature changed in the Lab has only the Lab, or a typed change would drop its record.
+  const fields = !monster.lab_record && !adding && !editing
 
   return (
     <CreatureCard
@@ -147,33 +173,12 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
       startOpen={custom && customBlockEmpty(snapshot, 'monster')}
       statView={
         custom ? (
-          <CustomBlockEditor kind="monster" json={snapshot} disabled={disabled} onChange={(json) => set({ ref: { ...monster.ref, json } })}>
-            {customView}
+          <CustomBlockEditor kind="monster" json={snapshot} disabled={disabled} fields={fields} note={onUpdate && gap && <LabGap {...gap} />} onChange={(json) => set({ ref: { ...monster.ref, json } })}>
+            {/* The library block needs a whole creature (a pasted one); until then the fields are the view. */}
+            {snapshot.stat_block?.statistics && view}
           </CustomBlockEditor>
         ) : (
-          <MonsterView
-            monster={monster}
-            onChange={onChange}
-            disabled={disabled}
-            onUpdate={onUpdate}
-            moduleNote={moduleNote}
-            start={adding ? 'template' : undefined}
-            onEditing={(open) => {
-              setEditing(open)
-              if (!open) return
-              setAdding(false)
-              setAdded(false)
-            }}
-            onTaken={() => setAdding(false)}
-            onDone={() => {
-              setAdded(true)
-              putBack.current()
-            }}
-            onOpenGear={(at, add) => {
-              if (add) onChange({ ...monster, loadout: [...(monster.loadout || []), emptyLoadoutItem()] })
-              setEquipment({ open: true, at: add ? (monster.loadout || []).length : at })
-            }}
-          />
+          view
         )
       }
       footer={<ItemAbilities loadout={monster.loadout} />}
@@ -306,4 +311,18 @@ export function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
   )
 }
 
-const customKey = (json) => ['name', 'level', 'hp'].map((f) => customField(json, 'monster', f)).join('|')
+// 6rxs.5: what a homebrew creature lacks for the Lab's editor. Information, not an error.
+function LabGap({ missing, tooBig }) {
+  if (tooBig) return <p className="muted" data-testid="lab-gap">This stat block is too big to add templates to.</p>
+  return (
+    <div className="muted lab-gap" data-testid="lab-gap">
+      <p>
+        To add templates, this creature needs a whole stat block. Missing: {missing.slice(0, 3).join(', ')}
+        {missing.length > 3 && ' and more'}.
+      </p>
+      <p>
+        Paste one here, or <a href={MONSTER_LAB} target="_blank" rel="noopener noreferrer">build it in Monster Lab</a> and pick it from the Monster Lab tab.
+      </p>
+    </div>
+  )
+}

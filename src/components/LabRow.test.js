@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import EncounterEditor from './EncounterEditor.jsx'
 import MonsterLine from './MonsterLine.jsx'
+import { EditionContext } from '../edition.js'
+import { homebrewRecord } from '../labBase.js'
 import { WithReadingPanel } from '../readingPanel.jsx'
 import { setTokenProvider } from '../api/token.js'
 import { anyHeld, registerContext, resetStore, store } from '../store/store.js'
@@ -23,6 +25,7 @@ let puts
 let slow // what the 'slow' creature's entry waits for
 let deleteFails
 const ELITE = { game_id: 'elite', name: 'Elite', edition: entry.edition, current_schema_version: '1.0' }
+const ok = (body) => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(body), json: async () => body })
 const parts = (creature) => `--x\nname="patches"\n{"applied_patches":[]}\n--x\nname="creature"\n${JSON.stringify(creature)}\n--x--`
 beforeEach(() => {
   setTokenProvider(async () => 't')
@@ -45,6 +48,9 @@ beforeEach(() => {
     if (String(url).includes('/api/ml/replay')) {
       const rec = JSON.parse(opts.body)
       replayed.push(rec)
+      const own = rec.base.json // a homebrew creature's
+      if (own && !rec.steps.length) return ok({ replay: 'done', json: own, ref: {}, level: 1 })
+      if (own) return ok({ replay: 'done', json: { ...own, name: `Elite ${rec.name}`, stat_block: { ...own.stat_block, creature_type: { ...own.stat_block.creature_type, level: 2 } } }, ref: {}, level: 2 })
       const json = { ...entry, name: rec.name, stat_block: { ...entry.stat_block, gear } }
       const named = rec.name === entry.name ? [] : [{ kind: 'set', params: { target: '/name', value: rec.name } }] // as the server says it
       const ref = { base: rec.base, modifications: [...rec.steps.map(({ on, ...s }) => s), ...named] } // eslint-disable-line no-unused-vars
@@ -524,4 +530,92 @@ test('equipment is worked out on the creature as it is now, and refused pronouns
   refuse = true
   fireEvent.change(screen.getByLabelText('pronouns'), { target: { value: 'they/them' } })
   await waitFor(() => assert.equal(screen.getByLabelText('pronouns').value, 'she/her'))
+})
+
+// 6rxs.5
+const { 'game-id': _id, edition: _edition, schema_version: _version, ...block } = entry // eslint-disable-line no-unused-vars
+const hag = { ref: { json: { ...block, name: 'Marsh Hag' } }, count: 1, loadout: [] }
+const own = (props) => line({ entryOf: () => null, ...props })
+// A row that keeps what it's given, as the encounter does.
+const kept = (row, props = {}) => {
+  const at = { row }
+  const draw = () => own({ monster: at.row, onChange: (r) => { at.row = r; at.view.rerender(draw()) }, onUpdate: async (fn) => { at.row = fn(at.row); at.view.rerender(draw()) }, ...props })
+  at.view = render(draw())
+  return at
+}
+const level = () => screen.queryByLabelText('custom creature level')
+const pressElite = async () => {
+  const button = () => screen.getAllByRole('button', { name: 'Elite' })[0] // the open search lists it too
+  await waitFor(() => assert.equal(button().disabled, false))
+  fireEvent.click(button())
+}
+
+test('a whole homebrew creature opens in the editor, and taking its template off gives it and its fields back', async () => {
+  const mine = { ...hag, ref: { json: { ...hag.ref.json, edition: 'legacy' } } } // as the test's Elite
+  const at = kept(mine)
+  show()
+  assert.ok(level())
+  await edit()
+  await templateSearch()
+  assert.equal(level(), null, 'one place to type a level')
+  await pressElite()
+  await waitFor(() => assert.equal(at.row.lab_record?.steps.length, 1))
+  assert.ok(screen.getByRole('button', { name: 'Done' }), 'the new level leaves the editor open')
+  const { base, name } = at.row.lab_record
+  assert.equal(name, 'Marsh Hag')
+  assert.deepEqual(base, { json: { ...mine.ref.json, schema_version: 1.4 } }, 'the original, with what the Lab needs')
+  assert.deepEqual(Object.keys(at.row.ref), ['json'])
+  assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 2')
+  assert.match(document.querySelector('.monster-expand').textContent, /Elite Marsh Hag/)
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  assert.equal(level(), null, 'a changed creature has only the Lab')
+  assert.equal(screen.queryByRole('button', { name: /^paste/ }), null)
+
+  await edit()
+  await pressElite()
+  await waitFor(() => assert.equal(at.row.lab_record, undefined))
+  assert.equal(at.row.ref.json.name, 'Marsh Hag')
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  assert.ok(level())
+})
+
+test('homebrew: the module’s edition fills in, pronouns keep the creature, and clearing them leaves the row as it was', async () => {
+  const at = { row: hag }
+  const draw = () => <EditionContext.Provider value="legacy">{own({ monster: at.row, onUpdate: async (fn) => { at.row = fn(at.row); at.view.rerender(draw()) } })}</EditionContext.Provider>
+  at.view = render(draw())
+  fireEvent.click(screen.getByRole('button', { name: 'Add a template to Marsh Hag' }))
+  await templateSearch()
+  fireEvent.change(screen.getByLabelText('pronouns'), { target: { value: 'she/her' } })
+  await waitFor(() => assert.equal(at.row.ref.modifications?.[0].instance_overrides.pronouns, 'she/her'))
+  assert.equal(at.row.ref.json, hag.ref.json)
+  assert.equal(at.row.ref.base, undefined)
+  fireEvent.change(screen.getByLabelText('pronouns'), { target: { value: '' } })
+  await waitFor(() => assert.deepEqual(at.row.ref, hag.ref))
+  await pressElite()
+  await waitFor(() => assert.equal(at.row.lab_record?.base.json.edition, 'legacy'))
+  assert.equal(homebrewRecord(hag.ref.json, null).base.json.edition, 'remastered')
+})
+
+test('a homebrew creature that lacks numbers says which, once it has a name or a level', () => {
+  const withBlock = (stat_block, name = 'Hag') => ({ ...hag, ref: { json: { name, stat_block } } })
+  const note = () => screen.queryByTestId('lab-gap')?.textContent
+  const show1 = (row, props = { onUpdate: async () => {} }) => {
+    cleanup()
+    render(own({ monster: row, ...props }))
+    if (!screen.queryByLabelText('custom creature name')) show()
+    assert.equal(screen.queryByRole('button', { name: /^Add a template|^Edit creature/ }), null)
+  }
+  show1(withBlock({}, ''))
+  assert.equal(note(), undefined)
+  show1(withBlock({}))
+  assert.match(note(), /Missing: level, AC, HP and more\./)
+  const { ac, saves, ...defense } = entry.stat_block.defense // eslint-disable-line no-unused-vars
+  show1(withBlock({ ...entry.stat_block, defense }))
+  assert.match(note(), /Missing: AC, saves\./)
+  show1(withBlock(entry.stat_block, ' '))
+  assert.match(note(), /Missing: name\./)
+  show1({ ...hag, ref: { json: { ...hag.ref.json, text: 'x'.repeat(95 * 1024) } } })
+  assert.match(note(), /too big/)
+  show1(withBlock({}), {})
+  assert.equal(note(), undefined, 'a table row has no editor')
 })

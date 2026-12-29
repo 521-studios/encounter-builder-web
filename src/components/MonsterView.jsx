@@ -14,6 +14,7 @@ import { errorMessage } from '../api/errors.js'
 import { baseIds, idsOf, refGameId } from '../ids.js'
 import { buildMonsterRef, labRefWithOverrides } from '../monsterRef.js'
 import { fromMonsterLab } from '../creatureHeader.js'
+import { opensInLab } from '../labBase.js'
 import { bookMarks } from '../bookMarks.js'
 import {
   OVERRIDES_TEMPLATE_NAME,
@@ -86,8 +87,7 @@ export default function MonsterView({ onUpdate, onOpenGear, start, moduleNote, o
     setEditing(null)
     if (editing.start) onDone?.()
   }
-  const ref = props.monster.ref || {}
-  const inLab = Boolean(onUpdate) && !props.disabled && Boolean(refGameId(ref))
+  const inLab = Boolean(onUpdate) && !props.disabled && opensInLab(props.monster)
   return (
     <div className="monster-view">
       {editing && inLab ? (

@@ -4,11 +4,12 @@ import { config } from '../config.js'
 // srpk: the app menu every 521 app carries, as Let's Roll's (_navigation_bar.html.erb).
 // The rows open each app's home page in the same environment as this build's lets-roll.
 const env = /\.staging\./.test(config.letsRollUrl || '') ? '.staging' : ''
+export const MONSTER_LAB = `https://monsterlab${env}.521studios.com`
 const APPS = [
   ["Let's Roll", null, `https://lets-roll${env}.521studios.com`],
   ['Encounter Builder', '(Alpha)', `https://encounters${env}.521studios.com`],
   ['Party Treasure', '(Alpha)', `https://party-treasure${env}.521studios.com`],
-  ['Monster Lab', '(Alpha)', `https://monsterlab${env}.521studios.com`],
+  ['Monster Lab', '(Alpha)', MONSTER_LAB],
   ['Rules reference', '(Beta)', `https://display.pfsrd2${env}.521studios.com`],
 ]
 const HERE = 'Encounter Builder'

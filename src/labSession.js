@@ -1,7 +1,6 @@
 // 94yz: one creature row while Monster Lab's editor is open on it: what goes into the row
 // when the editor reports a change or the GM changes the pronouns, initiative or alignment,
 // which stay Encounter Builder's.
-import { entryKey } from '@521studios/pfsrd2-display'
 import { errorMessage } from './api/errors.js'
 import { baseIds } from './ids.js'
 import { overridesOf } from './instanceOverrides.js'
@@ -35,7 +34,7 @@ export function labSession({ monster, value, rest, snapshot, adjusted = null, up
   const fields = () => {
     if (made) {
       const { name, base, steps, ref, json } = made
-      const plain = entryKey(ref) && !steps.length
+      const plain = !steps.length && !ref.base // the published creature, or a homebrew one, as it was
       return { ref: refWithIdentity(ref, { ...rest, ...edits }, json), adjustment: 'none', ...(plain ? {} : { lab_record: { name, base, steps } }) }
     }
     if (!Object.keys(edits).length) return original
