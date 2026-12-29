@@ -121,7 +121,6 @@ test('a spell name opens its card in the stat block; a failure can be tried agai
   }
   const json = caster({ edition: 'legacy', alternate_link: { type: 'alternate_link', 'game-obj': 'Monsters', aonid: 9, alternate_type: 'remastered' } })
   const card = (name, text) => ({ name, 'game-obj': 'Spells', edition: 'remastered', spell: { rank: 3, text } })
-  const asked = []
   const routes = {
     'by-aonid/Spells/1': { entry: { entry_id: 'e-fear', game_id: 'shared' }, versions: [] },
     'entries/e-fear/full': card('Fear', 'You plant fear.'),
@@ -129,7 +128,6 @@ test('a spell name opens its card in the stat block; a failure can be tried agai
   }
   setTokenProvider(async () => 't')
   globalThis.fetch = async (url) => {
-    asked.push(url)
     const hit = Object.keys(routes).find((k) => url.endsWith(k))
     const missing = !hit && url.includes('by-aonid')
     const body = hit ? routes[hit] : missing ? { error: 'not found' } : { results: [], total: 0 }
