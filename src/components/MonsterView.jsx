@@ -57,21 +57,29 @@ async function applyOverrides(creature, ov) {
 // editor instead, which opens here, one row at a time. A creature that a table places keeps
 // the picker and overrides, because the API keeps no Lab record there.
 // start (6rxs.4): 'template' opens the editor on its template search once the creature has loaded.
-// onEditing(open) follows the editor; onDone is for a Done after a start.
+// onEditing(open) follows the editor; onDone is for a Done after a start; onTaken: another row
+// took over, so a start that hasn't opened yet is off.
 let closeOpenRow = null
-export default function MonsterView({ onUpdate, onOpenGear, start, moduleNote, onEditing, onDone, ...props }) {
+export default function MonsterView({ onUpdate, onOpenGear, start, moduleNote, onEditing, onDone, onTaken, ...props }) {
   const [editing, setEditing] = useState(null) // { stack, start } while the editor is open
   const [done, setDone] = useState(false) // the GM pressed Done, which went with the editor
+  const active = Boolean(editing || start)
   useEffect(() => {
-    if (!editing) return
-    const close = () => setEditing(null)
+    if (!active) return
+    const close = () => {
+      setEditing(null)
+      onTaken?.()
+    }
     closeOpenRow?.()
     closeOpenRow = close
-    onEditing?.(true)
     return () => {
-      onEditing?.(false)
       if (closeOpenRow === close) closeOpenRow = null
     }
+  }, [active]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!editing) return
+    onEditing?.(true)
+    return () => onEditing?.(false)
   }, [editing]) // eslint-disable-line react-hooks/exhaustive-deps
   const closed = () => {
     setDone(!editing.start)

@@ -98,6 +98,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
         autoFocus={added}
         onClick={() => {
           putBack.current = () => setOpen(open)
+          setAdded(false)
           setAdding(true)
           setOpen(true)
         }}
@@ -163,6 +164,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
               setAdding(false)
               setAdded(false)
             }}
+            onTaken={() => setAdding(false)}
             onDone={() => {
               setAdded(true)
               putBack.current()

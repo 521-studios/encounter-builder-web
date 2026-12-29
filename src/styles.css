@@ -1330,7 +1330,7 @@ h2[tabindex="-1"]:focus { outline: none; }
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-.reading-panel .monster-view .lab { --top: 0px; }
+.reading-panel .monster-view .lab { --top: -1rem; } /* over the panel's own padding */
 .lab-identity { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0; }
 .lab-identity input { flex: 1 1 8rem; width: auto; }
 @media (max-width: 40rem) {

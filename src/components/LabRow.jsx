@@ -122,7 +122,7 @@ export default function LabRow({ monster, stack, start, moduleNote, onUpdate, on
         {field('initiative', { placeholder: 'initiative, e.g. Stealth +9' })}
         {opened.rest.alignment && field('alignment')}
       </div>
-      {fromMonsterLab(monster.ref) && !monster.lab_record && <p className="mute" data-testid="lab-local-note">Changes here stay in this encounter.</p>}
+      {!moduleNote && fromMonsterLab(monster.ref) && !monster.lab_record && <p className="mute" data-testid="lab-local-note">Changes here stay in this encounter.</p>}
       <GearNotes notes={gear?.notes} />
     </Lab>
   )
