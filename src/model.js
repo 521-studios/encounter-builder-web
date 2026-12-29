@@ -922,10 +922,11 @@ export function loadoutItemInput(item) {
 }
 
 // Serialize a monster line: drop _key and clean its loadout (drop ref-less rows +
-// their _keys). Loadout is omitted when empty so the wire stays minimal.
+// their _keys, and one whose item is still loading: the API makes its treasure line from
+// the first qty it sees and never updates it, 755a). Loadout is omitted when empty so the wire stays minimal.
 export function monsterInput(m) {
   const { _key, loadout, ...rest } = m
-  const lo = (loadout || []).filter((x) => hasRef(x) && !x._compose).map(loadoutItemInput)
+  const lo = (loadout || []).filter((x) => hasRef(x) && !x._compose && !x._picked).map(loadoutItemInput)
   return lo.length ? { ...rest, loadout: lo } : rest
 }
 

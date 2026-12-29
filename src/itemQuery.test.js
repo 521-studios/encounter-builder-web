@@ -355,6 +355,18 @@ test('fillPack starts a picked pack at its size, and leaves any other number alo
   assert.equal(fillPack(picked('dart'), pack('Dart')).qty, 1)
 })
 
+test('an equipment row is saved only once its item has loaded, or failed to', async () => {
+  const sent = (line) => monsterInput({ ref: { game_id: 'm' }, loadout: [line] }).loadout
+  const line = picked('arrows')
+  assert.equal(sent(line), undefined) // else the treasure line is made for 1 arrow, for good
+  assert.equal(sent(fillPack(line, pack('Arrows', 'price for 10')))[0].qty, 10)
+  assert.equal(sent(fillPack(picked('rope'), pack('Rope')))[0].qty, 1)
+  assert.equal(treasureLineInput(line).ref.game_id, 'arrows') // a treasure row's qty is saved again, so it needn't wait
+  const failed = mountLine(undefined, { entryFull: async () => { throw new Error('gone') }, saved: line })
+  await screen.findByText('Could not load item: gone')
+  assert.equal(sent(failed.lines[0]).length, 1)
+})
+
 test('taking the item off takes our pack size with it, but not a number the GM typed', () => {
   const filled = fillPack(picked('arrows'), pack('Arrows', 'price for 10'))
   assert.equal(noItem(filled).qty, 1)

@@ -139,7 +139,8 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         if (!alive) return
         setError(`${treasure._compose ? `${treasure._compose.name}: ` : ''}${errorMessage(e)}`)
         // Still a picked item: stop waiting to compose, so the line saves.
-        if (treasure._compose) latest.current.onChange({ ...latest.current.treasure, _compose: undefined })
+        const { treasure: line, onChange: change } = latest.current
+        if (line._compose || line._picked) change({ ...line, _compose: undefined, _picked: undefined })
       }
     })()
     return () => {
