@@ -289,10 +289,20 @@ test('MonsterLine: the Monster Lab tab searches community creatures too (h1hn.20
   }
 })
 
-// ribnv: each creature whose kill never reached Let's Roll is named by its number.
-test("MonsterLine names the creature Let's Roll didn't hear about", () => {
-  const monster = { ref: { game_id: 'Monsters:1' }, count: 3, nickname: '', adjustment: 'none' }
-  const kills = { 'm:1': { killed: true }, 'm:3': { killed: true, notSent: true } }
-  render(<MonsterLine monster={monster} itemId="m" kills={kills} onKill={noop} entryOf={entryOf} onChange={noop} onRemove={noop} />)
-  assert.equal(screen.getByTestId('monster-kills').querySelector('[role=status]').textContent, "Saved here, but Let's Roll didn't get it. Mark #3 down there too.")
+// ribnv: one line per row names every creature whose kill never reached Let's Roll.
+test("MonsterLine names the creatures Let's Roll didn't hear about in one line", () => {
+  const monster = { ref: { game_id: 'Monsters:1' }, count: 4, nickname: '', adjustment: 'none' }
+  const down = { killed: true, notSent: true }
+  const up = { killed: false, notSent: true }
+  for (const [kills, mark] of [
+    [{ 'm:1': { killed: true }, 'm:3': down }, '#3 down'],
+    [{ 'm:1': down, 'm:3': down }, '#1 and #3 down'],
+    [{ 'm:1': down, 'm:3': down, 'm:4': down }, '#1, #3 and #4 down'],
+    [{ 'm:1': down, 'm:2': up }, '#1 down and #2 back up'],
+  ]) {
+    const { unmount } = render(<MonsterLine monster={monster} itemId="m" kills={kills} onKill={noop} entryOf={entryOf} onChange={noop} onRemove={noop} />)
+    const lines = screen.getByTestId('monster-kills').querySelectorAll('[role=status] p')
+    assert.deepEqual([...lines].map((p) => p.textContent), [`Saved here, but Let's Roll didn't get it. Mark ${mark} there too.`])
+    unmount()
+  }
 })

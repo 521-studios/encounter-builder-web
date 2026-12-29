@@ -234,10 +234,16 @@ function Equipment({ loadout, disabled, state, setState, onChange }) {
   )
 }
 
+const listOf = new Intl.ListFormat('en-GB') // en-GB: no comma before "and"
+
 export function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
   const n = Math.min(100, Math.max(1, Math.floor(Number(count)) || 1)) // a sane cap: one toggle per creature
   const keys = Array.from({ length: n }, (_, i) => `${itemId}:${i + 1}`)
-  const notSent = keys.flatMap((k, i) => (kills?.[k]?.notSent ? [{ i, killed: kills[k].killed }] : []))
+  // One line for the whole row: "#1, #3 and #4 down", "#1 down and #2 back up".
+  const notSent = [[true, 'down'], [false, 'back up']].flatMap(([killed, way]) => {
+    const who = keys.flatMap((k, i) => (kills?.[k]?.notSent && !!kills[k].killed === killed ? [n > 1 ? `#${i + 1}` : name] : []))
+    return who.length ? [`${listOf.format(who)} ${way}`] : []
+  })
   return (
     <div className="monster-kills" data-testid="monster-kills">
       {keys.map((key, i) => (
@@ -253,9 +259,7 @@ export function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
         </label>
       ))}
       <div role="status" className="kill-not-sent">
-        {notSent.map(({ i, killed }) => (
-          <p key={i}>{`Saved here, but Let's Roll didn't get it. Mark ${n > 1 ? `#${i + 1}` : name} ${killed ? 'down' : 'back up'} there too.`}</p>
-        ))}
+        {notSent.length > 0 && <p>{`Saved here, but Let's Roll didn't get it. Mark ${notSent.join(' and ')} there too.`}</p>}
       </div>
     </div>
   )
