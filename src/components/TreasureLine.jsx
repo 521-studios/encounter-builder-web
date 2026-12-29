@@ -3,7 +3,7 @@ import { ItemSearch, formatGp } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
 import { DEGREES, SALE_CLASSES, TREASURE_STATES, gameIdOf, customTreasureRef, isCustomTreasure, gpToCp, cpToGp } from '../model.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { bookItemLine, searchBookItems } from '../itemQuery.js'
+import { bookItemLine, noItem, searchBookItems } from '../itemQuery.js'
 import ItemComposeView from './ItemComposeView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 
@@ -38,7 +38,7 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
     <div className="line treasure-controls">
       <label className="check">
         Qty
-        <input type="number" min="1" value={treasure.qty} disabled={disabled} onChange={(e) => set({ qty: Number(e.target.value) })} />
+        <input type="number" min="1" value={treasure.qty} disabled={disabled} onChange={(e) => set({ qty: Number(e.target.value), _packQty: undefined })} />
       </label>
       <label className="check">
         <input
@@ -240,7 +240,7 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
         <p className="muted mask-note">Players see: {treasure.mask_label || 'Unidentified Item'}</p>
       )}
       {!disabled && (
-        <button type="button" className="link" onClick={() => set({ ref: { game_id: '' }, variant: '' })}>change item</button>
+        <button type="button" className="link" onClick={() => set(noItem(treasure))}>change item</button>
       )}
       {controls}
     </div>

@@ -1,8 +1,8 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { createElement } from 'react'
+import { createElement, useState } from 'react'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { bookItemLine, parseItemName, resolveRunes, searchBookItems, applyAtRank, heldSpellRank, reapplyStack, versionRank } from './itemQuery.js'
+import { bookItemLine, fillPack, noItem, parseItemName, resolveRunes, searchBookItems, applyAtRank, heldSpellRank, reapplyStack, versionRank } from './itemQuery.js'
 import { monsterInput, treasureLineInput } from './model.js'
 import LoadoutView from './components/LoadoutView.jsx'
 import TreasureLine from './components/TreasureLine.jsx'
@@ -182,7 +182,7 @@ test('a picked row’s line names the base item; _compose is never sent', () => 
   // Until the spell is on, the row saves as unfilled, and a gear line not at all.
   assert.deepEqual(treasureLineInput({ ...line, qty: 1 }), { ref: { game_id: '' }, variant: '', qty: 1 })
   assert.equal(monsterInput({ ref: { game_id: 'm' }, loadout: [{ ...line, qty: 1 }] }).loadout, undefined)
-  assert.deepEqual(bookItemLine({ game_id: 'p', matched_variant: 'Minor' }), { ref: { game_id: 'p' }, variant: 'Minor', _compose: undefined })
+  assert.deepEqual(bookItemLine({ game_id: 'p', matched_variant: 'Minor' }), { ref: { game_id: 'p' }, variant: 'Minor', _compose: undefined, _picked: true })
 })
 
 // The view applies what the picked name asked for.
@@ -342,6 +342,66 @@ test('the treasure and equipment pickers offer the composed row and pass it on',
   await pickRow(createElement(LoadoutView, { loadout: [{ ...empty, _key: 'k' }], onChange: (l) => (loadout = l) }))
   assert.deepEqual([loadout[0].ref.game_id, loadout[0].qty, loadout[0]._compose.name], ['pick', 2, '+1 Striking Pick'])
 })
+
+// 755a: the books sell arrows in tens, and a row counts single pieces.
+const pack = (name, note) => ({ name, stat_block: { price: { value: 1, currency: 'sp', text: '1 sp', modifiers: note ? [{ name: note }] : [] } } })
+const picked = (game_id, qty = 1) => ({ ...bookItemLine({ game_id }), qty })
+
+test('fillPack starts a picked pack at its size, and leaves any other number alone', () => {
+  assert.equal(fillPack(picked('arrows'), pack('Arrows', 'price for 10')).qty, 10)
+  assert.equal(fillPack(picked('piercer'), pack('Bolts', 'price for 5')).qty, 5)
+  assert.equal(fillPack(picked('arrows', 3), pack('Arrows', 'price for 10')).qty, 3) // the GM's number
+  assert.equal(fillPack(picked('mag'), pack('Magazine', 'price for 5 bolts')).qty, 1)
+  assert.equal(fillPack(picked('dart'), pack('Dart')).qty, 1)
+})
+
+test('taking the item off takes our pack size with it, but not a number the GM typed', () => {
+  const filled = fillPack(picked('arrows'), pack('Arrows', 'price for 10'))
+  assert.equal(noItem(filled).qty, 1)
+  assert.equal({ ...filled, ...noItem({ ...filled, qty: 20 }) }.qty, 20)
+  assert.equal({ ...filled, qty: 10, _packQty: undefined, ...noItem({ qty: 10 }) }.qty, 10)
+  assert.deepEqual(treasureLineInput(filled), { ref: { game_id: 'arrows' }, variant: '', qty: 10 }) // nothing client-only is sent
+})
+
+for (const [where, qtyLabel, open] of [
+  ['treasure', 'Qty', (line, set) => createElement(TreasureLine, { treasure: line, creatures: [], onChange: set, onRemove: () => {} })],
+  ['equipment', 'loadout qty', (line, set) => createElement(LoadoutView, { loadout: [line], onChange: ([l]) => set(l) })],
+]) {
+  test(`a ${where} row: picking Arrows makes it 10, a typed 10 survives changing the item`, async () => {
+    const items = { arrows: pack('Arrows', 'price for 10'), rope: pack('Rope') }
+    globalThis.fetch = async (url) => {
+      const u = new URL(String(url), 'http://x')
+      const id = Object.keys(items).find((k) => u.pathname.includes(k))
+      const rows = [{ game_id: u.searchParams.get('q'), name: 'found', type: 'equipment' }]
+      return { ok: true, status: 200, text: async () => JSON.stringify(id ? items[id] : rows) }
+    }
+    const Row = () => {
+      const [line, set] = useState({ _key: 'k', ref: { game_id: '' }, qty: 1, variant: '' })
+      return open(line, set)
+    }
+    render(createElement(Row))
+    const pick = async (q) => {
+      fireEvent.change(await screen.findByTestId('item-search'), { target: { value: q } })
+      fireEvent.click(await screen.findByTestId('item-search-result', {}, { timeout: 2000 }))
+    }
+    const qty = () => screen.getByLabelText(qtyLabel).value
+    await pick('arrows')
+    await waitFor(() => assert.equal(qty(), '10'))
+    fireEvent.click(screen.getByText('change item'))
+    await pick('rope')
+    await screen.findByText('Rope')
+    assert.equal(qty(), '1')
+    fireEvent.click(screen.getByText('change item'))
+    await pick('arrows')
+    await waitFor(() => assert.equal(qty(), '10'))
+    fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '20' } })
+    fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '10' } })
+    fireEvent.click(screen.getByText('change item'))
+    await pick('rope')
+    await screen.findByText('Rope')
+    assert.equal(qty(), '10')
+  })
+}
 
 test('ItemComposeView: a failed load writes nothing for a plain line, or once unmounted', async () => {
   const entryFull = async () => { throw new Error('gone') }

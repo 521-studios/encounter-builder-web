@@ -101,9 +101,9 @@ test('materialPriceCp: armor uses carried Bulk (worn + 1; L armor = 1)', () => {
   assert.equal(materialPriceCp(low, armor({ value: null, text: 'L' })), 15400) // L armor = 1
 })
 
-test('materialPriceCp: ammunition, shields and flat grades take the bare listed price', () => {
+test('materialPriceCp: ammunition takes a tenth of the listed price, shields and flat grades the bare one', () => {
   const ammo = { type: 'weapon', stat_block: { bulk: { text: 'L' }, statistics: { category: 'Ammunition' } } }
-  assert.equal(materialPriceCp(COLD_LOW, ammo), 4000) // 40 gp per 10, no Bulk add
+  assert.equal(materialPriceCp(COLD_LOW, ammo), 400) // 40 gp per 10, no Bulk add
   assert.equal(materialPriceCp({ price_cp: 40000, form: 'buckler' }, { type: 'shield', stat_block: { bulk: { value: 1 } } }), 40000)
   assert.equal(materialPriceCp({ price_cp: 50000 }, armor({ value: 1 })), 50000) // no per-Bulk add (Elven Chain)
 })
@@ -114,6 +114,13 @@ test('materialPriceCp: anything it cannot price honestly is null (line stays unp
   assert.equal(materialPriceCp({ price_cp: 4000, per_bulk_text: '+4 gp per Bulk' }, weapon({ value: 1 })), null) // unparsed add
   assert.equal(materialPriceCp(COLD_LOW, weapon(undefined)), null) // no Bulk
   assert.equal(materialPriceCp(COLD_LOW, weapon({ text: 'varies' })), null) // unreadable Bulk
+})
+
+test('a composed price is rounded to whole copper once, at the end (755a)', () => {
+  const part = (price_cp, price_mode) => ({ effect: { game_id: 'm', name: 'M' }, price_cp, price_mode, item: { name: 'Sling Bullets' } })
+  // 0.4 + 0.4 + 0.4 = 1.2: rounding each part first would lose it all.
+  assert.equal(buildItemRef({ game_id: 'w' }, [part(0.4, 'add'), part(0.4, 'add')], '', 0.4).price_cp, 1)
+  assert.equal(buildItemRef({ game_id: 'w' }, [part(10.6, 'set')], '', 1).price_cp, 11)
 })
 
 test("a 'replace-base' material replaces the base price and runes still add on top", () => {

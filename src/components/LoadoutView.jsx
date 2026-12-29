@@ -1,7 +1,7 @@
 import { ItemSearch } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { bookItemLine, searchBookItems } from '../itemQuery.js'
+import { bookItemLine, noItem, searchBookItems } from '../itemQuery.js'
 import { gameIdOf, emptyLoadoutItem } from '../model.js'
 import ItemComposeView from './ItemComposeView.jsx'
 
@@ -30,12 +30,12 @@ export default function LoadoutView({ loadout, disabled, onChange, onSendToTreas
                   aria-label="loadout qty"
                   value={item.qty || 1}
                   disabled={disabled}
-                  onChange={(e) => setItem(i, { ...item, qty: Number(e.target.value) })}
+                  onChange={(e) => setItem(i, { ...item, qty: Number(e.target.value), _packQty: undefined })}
                 />
                 {!disabled && (
                   <>
                     {onSendToTreasure && <button type="button" className="link" onClick={() => onSendToTreasure([item])}>→ treasure</button>}
-                    <button type="button" className="link" onClick={() => setItem(i, { ...item, ref: { game_id: '' }, variant: '' })}>change item</button>
+                    <button type="button" className="link" onClick={() => setItem(i, { ...item, ...noItem(item) })}>change item</button>
                     <button type="button" className="link danger" onClick={() => removeItem(i)}>remove</button>
                   </>
                 )}

@@ -1,4 +1,4 @@
-import { entryKey, fetchEligible, formatGp, itemPriceCp } from '@521studios/pfsrd2-display'
+import { entryKey, fetchEligible, formatGp, itemPriceCp, packSize } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from './api/pfsrd2.js'
 import { idsOf } from './ids.js'
 
@@ -248,5 +248,19 @@ export function bookItemLine(row) {
     ref: idsOf(row.compose?.base || row),
     variant: row.matched_variant || '',
     _compose: row.compose,
+    _picked: !row.compose || undefined,
   }
+}
+
+// 755a: a row's qty counts single pieces, but the books sell arrows in tens, so a picked
+// item starts at a full pack. ItemComposeView calls this once the item (b) has loaded.
+// _picked and _packQty (the number filled in here) are client-only.
+export function fillPack(line, b) {
+  const n = packSize(b, line.variant || undefined)
+  return { ...line, _picked: undefined, ...(n > 1 && line.qty === 1 ? { qty: n, _packQty: n } : {}) }
+}
+
+// The line fields for taking a row's item off; a pack size nobody changed goes with it.
+export function noItem(line) {
+  return { ref: { game_id: '' }, variant: '', ...(line._packQty ? { qty: line.qty === line._packQty ? 1 : line.qty, _packQty: undefined } : {}) }
 }
