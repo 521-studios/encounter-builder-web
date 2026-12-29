@@ -234,25 +234,33 @@ function Equipment({ loadout, disabled, state, setState, onChange }) {
   )
 }
 
+const listOf = new Intl.ListFormat('en-GB') // en-GB: no comma before "and"
+
 export function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
   const n = Math.min(100, Math.max(1, Math.floor(Number(count)) || 1)) // a sane cap: one toggle per creature
+  const keys = Array.from({ length: n }, (_, i) => `${itemId}:${i + 1}`)
+  // One line for the whole row: "#1, #3 and #4 down", "#1 down and #2 back up".
+  const notSent = [[true, 'down'], [false, 'back up']].flatMap(([killed, way]) => {
+    const who = keys.flatMap((k, i) => (kills?.[k]?.notSent && !!kills[k].killed === killed ? [n > 1 ? `#${i + 1}` : name] : []))
+    return who.length ? [`${listOf.format(who)} ${way}`] : []
+  })
   return (
     <div className="monster-kills" data-testid="monster-kills">
-      {Array.from({ length: n }, (_, i) => {
-        const key = `${itemId}:${i + 1}`
-        return (
-          <label key={key}>
-            <input
-              type="checkbox"
-              aria-label={n > 1 ? `${name} #${i + 1} killed` : `${name} killed`} // contains the visible text (label-in-name)
-              checked={!!kills?.[key]?.killed}
-              disabled={disabled}
-              onChange={(e) => onKill(key, e.target.checked)}
-            />{' '}
-            {n > 1 ? `#${i + 1} killed` : 'killed'}
-          </label>
-        )
-      })}
+      {keys.map((key, i) => (
+        <label key={key}>
+          <input
+            type="checkbox"
+            aria-label={n > 1 ? `${name} #${i + 1} killed` : `${name} killed`} // contains the visible text (label-in-name)
+            checked={!!kills?.[key]?.killed}
+            disabled={disabled}
+            onChange={(e) => onKill(key, e.target.checked)}
+          />{' '}
+          {n > 1 ? `#${i + 1} killed` : 'killed'}
+        </label>
+      ))}
+      <div role="status" className="kill-not-sent">
+        {notSent.length > 0 && <p>{`Saved here, but Let's Roll didn't get it. Mark ${notSent.join(' and ')} there too.`}</p>}
+      </div>
     </div>
   )
 }

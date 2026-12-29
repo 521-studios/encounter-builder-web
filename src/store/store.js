@@ -423,7 +423,12 @@ export const store = {
     },
     async markKill(cid, id, key, killed, opts) {
       const rec = await backend().encounters.markKill(cid, id, key, killed, opts)
-      slice(cid).encounters.set(String(id), rec)
+      // The answer waits on Let's Roll, so an edit saved meanwhile isn't in it: keep only this kill.
+      const { encounters } = slice(cid)
+      const had = encounters.get(String(id))
+      const kill = rec.kills?.[key]
+      const newer = Date.parse(had?.kills?.[key]?.at) > Date.parse(kill?.at) // a later toggle answered first
+      if (had && !newer) encounters.set(String(id), { ...had, kills: { ...had.kills, [key]: kill } })
       return rec
     },
     async pushCombat(cid, id, opts) {

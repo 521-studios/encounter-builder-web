@@ -103,3 +103,33 @@ test('EncounterEditor: a slow first toggle never overrides a newer one', async (
   await waitFor(() => assert.equal(screen.getByLabelText('gob killed').checked, false))
   assert.equal(screen.queryByRole('alert'), null)
 })
+
+// ribnv: the kill is saved either way; the GM hears when Let's Roll didn't get it.
+test('EncounterEditor: a kill that never reached Lets Roll stays, and says so until the next one gets there', async () => {
+  let sent = 'failed'
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url)
+    if (u.endsWith('/kills')) return res({ ...enc, kills: { 'm1:1': { killed: JSON.parse(init.body).killed, at: 't', source: 'eb' } }, lets_roll_kill: sent })
+    if (u.endsWith('/encounters/e1')) return res(enc)
+    if (u.endsWith('/encounters')) return res([enc])
+    if (u.endsWith('/chapters')) return res([])
+    if (u.endsWith('/settings')) return res({ party_level: 1, party_size: 4 })
+    return res({})
+  }
+  render(<EncounterEditor campaignId="c1" encounterId="e1" onClose={() => {}} />)
+  fireEvent.click(await screen.findByRole('tab', { name: 'Encounter' }))
+  fireEvent.click(await screen.findByLabelText('gob killed'))
+  await screen.findByText("Saved here, but Let's Roll didn't get it. Mark gob down there too.")
+  assert.equal(screen.getByLabelText('gob killed').checked, true)
+  assert.equal(screen.queryByRole('alert'), null)
+  fireEvent.click(screen.getByLabelText('gob killed'))
+  assert.equal(screen.queryByText(/didn't get it/), null) // a new try is on its way
+  await screen.findByText(/Mark gob back up there too/)
+  for (const answer of ['applied', 'unknown']) {
+    sent = answer
+    fireEvent.click(screen.getByLabelText('gob killed'))
+    await waitFor(() => assert.equal(screen.queryByText(/didn't get it/), null))
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(screen.queryByText(/didn't get it/), null)
+  }
+})
