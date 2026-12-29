@@ -187,6 +187,20 @@ test('run context: paths split between the module and the run', async () => {
   ])
 })
 
+// ribnv: the kill's answer can be seconds old, as it waits on Let's Roll.
+test('markKill keeps an edit saved while it waited, and a later toggle that answered first', async () => {
+  let kill = { killed: true, at: '2026-12-29T16:00:00.5Z' }
+  stubFetch((url) => (url.endsWith('/kills') ? res({ id: 'e1', name: 'before the edit', kills: { a: kill } }) : res({ id: 'e1', name: 'edited', kills: { b: { killed: true } } })))
+  await store.encounters.get('r1', 'e1')
+  await store.encounters.markKill('r1', 'e1', 'a', true)
+  assert.deepEqual(await store.encounters.get('r1', 'e1'), { id: 'e1', name: 'edited', kills: { a: kill, b: { killed: true } } })
+  const later = (kill = { killed: false, at: '2026-12-29T16:00:02Z' })
+  await store.encounters.markKill('r1', 'e1', 'a', false)
+  kill = { killed: true, at: '2026-12-29T16:00:01Z' }
+  await store.encounters.markKill('r1', 'e1', 'a', true)
+  assert.deepEqual((await store.encounters.get('r1', 'e1')).kills.a, later)
+})
+
 test('module context: one PUT to the module; play actions refuse without a run', async () => {
   registerContext('module:M2', { moduleId: 'M2' })
   const calls = stubFetch(() => res({ id: 'e1' }))
