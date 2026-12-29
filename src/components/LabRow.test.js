@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import EncounterEditor from './EncounterEditor.jsx'
 import MonsterLine from './MonsterLine.jsx'
+import { WithReadingPanel } from '../readingPanel.jsx'
 import { setTokenProvider } from '../api/token.js'
 import { anyHeld, registerContext, resetStore, store } from '../store/store.js'
 
@@ -19,6 +20,7 @@ let refusal // a replay's status when the server refuses it
 let saves // the encounters PUT
 let refusals // what the next PUTs are answered with: [status, error]
 let puts
+let slow // what the 'slow' creature's entry waits for
 let deleteFails
 const ELITE = { game_id: 'elite', name: 'Elite', edition: entry.edition, current_schema_version: '1.0' }
 const parts = (creature) => `--x\nname="patches"\n{"applied_patches":[]}\n--x\nname="creature"\n${JSON.stringify(creature)}\n--x--`
@@ -38,7 +40,8 @@ beforeEach(() => {
   globalThis.fetch = async (url, opts = {}) => {
     asked.push(String(url))
     let body = { results: [], total: 0 }
-    if (/\/entries\/(hunter|c1)\//.test(String(url))) body = entry
+    if (/\/entries\/(hunter|c1|slow)\//.test(String(url))) body = entry
+    if (String(url).includes('/entries/slow/')) await slow
     if (String(url).includes('/api/ml/replay')) {
       const rec = JSON.parse(opts.body)
       replayed.push(rec)
@@ -58,6 +61,7 @@ beforeEach(() => {
       body = saves.at(-1) || room
     }
     if (/\/(chapters|encounters)$/.test(String(url))) body = []
+    if (String(url).endsWith('/api/app/me')) body = { combat_push: true }
     if (refusal && String(url).includes('/api/ml/replay')) {
       const no = { error: 'too many changes' }
       return { ok: false, status: refusal, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(no), json: async () => no }
@@ -80,17 +84,112 @@ const plain = { ref: { game_id: 'hunter' }, count: 1, loadout: [] }
 const line = (props) => <MonsterLine monster={plain} itemId="a" entryOf={() => entry} onChange={() => {}} onRemove={() => {}} {...props} />
 const show = () => fireEvent.click(screen.getByRole('button', { name: /^show stat block/ }))
 
-test('a run only shows the creature; a table row keeps the template picker', async () => {
-  render(line({ onUpdate: async () => {}, blockReadOnly: true }))
-  show()
-  await screen.findByText(/^Perception/)
-  assert.equal(screen.queryByRole('button', { name: 'Edit creature' }), null)
-  assert.equal(screen.queryByLabelText('pronouns'), null)
-  cleanup()
+test('a table row keeps the template picker', async () => {
   render(line({}))
   show()
   await screen.findByLabelText('pronouns')
   assert.equal(screen.queryByRole('button', { name: 'Edit creature' }), null)
+  assert.equal(addButton(), null)
+})
+
+const addButton = () => screen.queryByRole('button', { name: 'Add a template to Boggard Hunter' })
+const templateSearch = () => screen.findByRole('button', { name: 'Elite' })
+
+// 6rxs.4
+test('the closed card’s button opens the editor on its templates, and Done closes the card again', async () => {
+  let row = plain
+  const props = () => line({ monster: row, onUpdate: async (fn) => { row = fn(row); view.rerender(props()) } })
+  const view = render(props())
+  assert.equal(addButton().getAttribute('aria-describedby'), null)
+  fireEvent.click(addButton())
+  await templateSearch()
+  assert.equal(addButton(), null, 'the Lab has its own')
+  assert.equal(screen.queryByTestId('module-note'), null)
+  await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Elite' }).disabled, false))
+  fireEvent.click(screen.getByRole('button', { name: 'Elite' }))
+  await waitFor(() => assert.equal(row.lab_record?.steps.length, 1))
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  assert.equal(document.querySelector('.monster-view'), null, 'closed, as it was')
+  const back = await screen.findByRole('button', { name: /^Add a template to/ })
+  assert.equal(document.activeElement, back)
+})
+
+test('Done leaves an open card open; closing the card while the editor loads forgets the press', async () => {
+  render(line({ onUpdate: async () => {} }))
+  show()
+  await screen.findByText(/^Perception/)
+  fireEvent.click(addButton())
+  await templateSearch()
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Edit creature' }).disabled, false))
+  assert.equal(document.activeElement, addButton(), 'not Edit creature')
+  const caret = () => fireEvent.click(screen.getByRole('button', { name: /^(show|hide) stat block/ }))
+  caret()
+  fireEvent.click(addButton())
+  assert.equal(addButton(), null)
+  caret()
+  assert.ok(addButton())
+  assert.notEqual(document.activeElement, addButton(), 'only Done gives it the focus')
+  caret()
+  await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Edit creature' }).disabled, false))
+  assert.equal(screen.queryByRole('button', { name: 'Done' }), null)
+  await edit()
+  fireEvent.click(await screen.findByRole('button', { name: 'Done' }))
+  await screen.findByRole('button', { name: 'Edit creature' }) // still open: only the card's button puts the card back
+})
+
+test('on a wide screen the button opens the reading panel, and Done empties it', async () => {
+  const real = window.matchMedia
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+  try {
+    render(<WithReadingPanel>{line({ onUpdate: async () => {} })}</WithReadingPanel>)
+    fireEvent.click(addButton())
+    await templateSearch()
+    const panel = screen.getByTestId('reading-panel')
+    assert.ok(panel.querySelector('.lab'))
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    assert.equal(panel.querySelector('.monster-view'), null)
+    assert.equal(document.activeElement, addButton())
+  } finally {
+    window.matchMedia = real
+  }
+})
+
+test('a press still loading gives way to an editor opened since on another row', async () => {
+  let load
+  slow = new Promise((r) => (load = r))
+  const onUpdate = async () => {}
+  render(<><div data-testid="one">{line({ onUpdate, monster: { ...plain, ref: { game_id: 'slow' } } })}</div><div data-testid="two">{line({ onUpdate, itemId: 'b' })}</div></>)
+  const [one, two] = ['one', 'two'].map((id) => within(screen.getByTestId(id)))
+  fireEvent.click(one.getByRole('button', { name: /^Add a template/ }))
+  one.getByText('Opening the editor…')
+  fireEvent.click(two.getByRole('button', { name: /^show stat block/ }))
+  await edit(two)
+  await two.findByLabelText('Name')
+  load()
+  await waitFor(() => assert.equal(one.getByRole('button', { name: 'Edit creature' }).disabled, false))
+  assert.ok(two.getByLabelText('Name'))
+  assert.ok(one.getByRole('button', { name: /^Add a template/ }))
+})
+
+test('a Monster Lab creature’s changes stay in the encounter, except in a run', async () => {
+  const monster = { ...plain, ref: { base: { game_id: 'hunter' }, modifications: [{ kind: 'set', params: { target: '/name', value: 'Grub' } }], json: { ...entry, name: 'Grub' } } }
+  for (const moduleNote of [undefined, 'This changes the module.']) {
+    render(line({ onUpdate: async () => {}, monster, moduleNote }))
+    show()
+    await edit()
+    await screen.findByLabelText('Name')
+    assert.equal(Boolean(screen.queryByTestId('lab-local-note')), !moduleNote)
+    cleanup()
+  }
+})
+
+test('no template button while the creature loads, or on a row that can’t change', () => {
+  render(line({ onUpdate: async () => {}, entryOf: () => null }))
+  assert.equal(screen.queryByRole('button', { name: /^Add a template/ }), null)
+  cleanup()
+  render(line({ onUpdate: async () => {}, disabled: true }))
+  assert.equal(addButton(), null)
 })
 
 test('the editor opens in the row, changes it once the server has worked it out, and Done only closes', async () => {
@@ -204,6 +303,37 @@ const openRoom = async (props) => {
   await screen.findByRole('button', { name: /^show stat block/ })
   show()
 }
+
+// 6rxs.4: Devon, 2026-12-28: a change made in a run goes to the module, and the screen says so.
+test('a run’s creature opens in the editor and says that the module changes; a released one has no button', async () => {
+  registerContext('run:r1', { moduleId: 'm1', runId: 'r1' })
+  const inRun = { campaignId: 'run:r1', context: { kind: 'run', letsRollGameId: 'g1' } }
+  const says = 'This changes the module, so every run of it gets the change.'
+  const send = ' Press “Update lets-roll” to send it to the fight.'
+  const was = { ...room }
+  try {
+    const sent = { lets_roll_encounter_id: 7 }
+    for (const [combat_push, status, note] of [[undefined, 'prepared', says], [sent, 'prepared', says + send], [sent, 'complete', says]]) { // a complete room has no such button
+      Object.assign(room, { combat_push, status })
+      await openRoom(inRun)
+      await screen.findByRole('button', { name: /^Add a template to/ })
+      assert.equal(document.getElementById(screen.getByRole('button', { name: /^Add a template to/ }).getAttribute('aria-describedby')).textContent, 'changes the module')
+      await edit()
+      await screen.findByRole('button', { name: 'Done' })
+      if (note !== says) await screen.findByTestId('push-combat')
+      assert.equal(screen.getByTestId('module-note').textContent, note)
+      cleanup()
+      resetStore()
+    }
+    room.status = 'released'
+    await openRoom(inRun)
+    await screen.findByText(/^Perception/)
+    assert.equal(screen.queryByRole('button', { name: /^Add a template|Edit creature/ }), null)
+  } finally {
+    for (const k of Object.keys(room)) delete room[k]
+    Object.assign(room, was)
+  }
+})
 
 test('a change still being worked out counts as unsaved, and opening the row again waits for it', async () => {
   let open

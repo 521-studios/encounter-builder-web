@@ -38,8 +38,9 @@ async function prepare(monster, stack) {
 // changes the stat block; the pronouns, the initiative note and the equipment stay here.
 // Every change saves as it's made, and Done only closes.
 // stack: the applied templates of a row from before the editor, as MonsterView has them.
+// start: 'template' opens it on the template search. moduleNote: said first, in a run.
 // onUpdate(fn): changes the row, see labSession. onOpenGear(i, add): opens the equipment list.
-export default function LabRow({ monster, stack, onUpdate, onOpenGear, onClose }) {
+export default function LabRow({ monster, stack, start, moduleNote, onUpdate, onOpenGear, onClose }) {
   const [opened, setOpened] = useState(null) // { Lab, value, was, snapshot, session }
   const [identity, setIdentity] = useState(null)
   const [error, setError] = useState(null)
@@ -112,14 +113,16 @@ export default function LabRow({ monster, stack, onUpdate, onOpenGear, onClose }
       onChange={session.onChange}
       onRefused={session.onRefused}
       onClose={onClose}
+      start={start}
     >
       {stalled && <Stalled />}
+      {moduleNote && <p className="muted" data-testid="module-note">{moduleNote}</p>}
       <div className="lab-identity">
         {field('pronouns')}
         {field('initiative', { placeholder: 'initiative, e.g. Stealth +9' })}
         {opened.rest.alignment && field('alignment')}
       </div>
-      {fromMonsterLab(monster.ref) && !monster.lab_record && <p className="mute" data-testid="lab-local-note">Changes here stay in this encounter.</p>}
+      {!moduleNote && fromMonsterLab(monster.ref) && !monster.lab_record && <p className="mute" data-testid="lab-local-note">Changes here stay in this encounter.</p>}
       <GearNotes notes={gear?.notes} />
     </Lab>
   )

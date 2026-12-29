@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { CreatureSearch, LabCreatureSearch } from '@521studios/pfsrd2-display'
 import { useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
@@ -22,10 +22,17 @@ import ItemAbilities from './ItemAbilities.jsx'
 // kills/onKill (we5k.2.4): once the encounter is past prepared, each creature of the
 // line gets a "killed" toggle, keyed "<itemId>:<n>" like the lets-roll push.
 // onUpdate(fn) (94yz): changes the row as it is by then, and resolves once that's saved.
-// With it the stat block opens in Monster Lab's editor. blockReadOnly: a run only shows it.
+// With it the stat block opens in Monster Lab's editor. moduleNote: in a run, what the editor
+// says about the change going to the module.
 // images (evzz): { fromFile, fromLink }, where a picture can be stored.
-export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onRetry, disabled, blockReadOnly, kills, onKill, images, onChange, onUpdate, onRemove }) {
+export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onRetry, disabled, moduleNote, kills, onKill, images, onChange, onUpdate, onRemove }) {
   const [equipment, setEquipment] = useState({ open: false }) // at: the row to go to, asked for from the editor
+  // 6rxs.4: the card's button opens the editor on its template search; Done puts the card back.
+  const [adding, setAdding] = useState(false) // pressed, the editor is on its way
+  const [editing, setEditing] = useState(false) // the editor is open, by either button
+  const [added, setAdded] = useState(false) // Done just closed it: the button takes the focus back
+  const putBack = useRef(null)
+  const noteId = useId()
   const set = (fields) => onChange({ ...monster, ...fields })
   const gameId = gameIdOf(monster)
 
@@ -82,10 +89,31 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
     />
   )
 
+  const addTemplate = onUpdate && gameId && !pending && !adding && !editing && (({ open, setOpen }) => (
+    <span className="add-template">
+      <button
+        type="button"
+        aria-label={`Add a template to ${monster.nickname?.trim() || bookName}`}
+        aria-describedby={moduleNote ? noteId : undefined}
+        autoFocus={added}
+        onClick={() => {
+          putBack.current = () => setOpen(open)
+          setAdded(false)
+          setAdding(true)
+          setOpen(true)
+        }}
+      >
+        Add a template
+      </button>
+      {moduleNote && <span id={noteId} className="muted">changes the module</span>}
+    </span>
+  ))
+
   return (
     <CreatureCard
       entity={monster}
-      controls={!disabled && picture}
+      controls={(card) => <>{addTemplate && addTemplate(card)}{picture}</>}
+      onHidden={() => setAdding(false)}
       bookName={bookName}
       fallbackTitle={pending ? pendingTitle('creature', failed) : gameId || 'custom creature'}
       label="monster"
@@ -126,8 +154,21 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
           <MonsterView
             monster={monster}
             onChange={onChange}
-            disabled={disabled || blockReadOnly}
+            disabled={disabled}
             onUpdate={onUpdate}
+            moduleNote={moduleNote}
+            start={adding ? 'template' : undefined}
+            onEditing={(open) => {
+              setEditing(open)
+              if (!open) return
+              setAdding(false)
+              setAdded(false)
+            }}
+            onTaken={() => setAdding(false)}
+            onDone={() => {
+              setAdded(true)
+              putBack.current()
+            }}
             onOpenGear={(at, add) => {
               if (add) onChange({ ...monster, loadout: [...(monster.loadout || []), emptyLoadoutItem()] })
               setEquipment({ open: true, at: add ? (monster.loadout || []).length : at })
