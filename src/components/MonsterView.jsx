@@ -25,6 +25,7 @@ import {
 } from '../instanceOverrides.js'
 import InstanceOverrides from './InstanceOverrides.jsx'
 import OtherEditionDialog from './OtherEditionDialog.jsx'
+import RuleDialog from './RuleDialog.jsx'
 import LabRow, { GearNotes } from './LabRow.jsx'
 import { useGear } from '../useGear.js'
 import { useOutsideChanges } from '../useOutsideChanges.js'
@@ -51,7 +52,7 @@ async function applyOverrides(creature, ov) {
 // Instance overrides (hzg8) always sit on top of the stack: their tweaks are
 // re-applied whenever the stack below them changes.
 // (Selections/SelectionsPanel are deferred per the v2 design's open decision 2.)
-// `print`: on the print sheet, where a link to the other edition can't be followed.
+// `print`: on the print sheet, where links can't be followed.
 //
 // 94yz: a creature row in a module or a one-off (`onUpdate` given) changes in Monster Lab's
 // editor instead, which opens here, one row at a time. A creature that a table places keeps
@@ -101,6 +102,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [otherEdition, setOtherEdition] = useState(null) // "Monsters:3204", while its block is open
+  const [rule, setRule] = useState(null) // the link whose spell, condition or skill is open
   const [layerError, setLayerError] = useState(false) // an overrides apply failed: shown inline, view kept
   const [addError, setAddError] = useState(null) // the name of a template that couldn't be added
   // The latest monster prop, overrides and overrides-apply sequence, for writes that
@@ -348,10 +350,12 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
           patches={groups?.length ? groups : null}
           appliedTemplates={made?.templates.length ? made.templates : appliedTemplates(stack)}
           onLoadMonster={print ? undefined : setOtherEdition}
+          onOpenLink={print ? undefined : setRule}
           imageBaseUrl="/api/pfsrd2/images"
         />
       </div>
       {otherEdition && <OtherEditionDialog id={otherEdition} onOpen={setOtherEdition} onClose={() => setOtherEdition(null)} />}
+      {rule && <RuleDialog link={rule} onClose={() => setRule(null)} />}
     </>
   )
 }
