@@ -34,10 +34,10 @@ export default function BookItemSearch({ line, onPick, ...props }) {
 
   return (
     <>
+      {failed && <p className="error adding-item" role="alert" ref={intoView}>{failed}</p>}
       <ItemSearch search={search} suggestTraits={pfsrd2.suggestItemTraits} loadFacets={pfsrd2.loadItemFacets} levelFilter onSelect={select} {...props} />
       {/* The results hide while this shows (CSS), so it is where the GM tapped, not below them. */}
       {adding && <p className="muted adding-item" role="status" ref={intoView}>Adding {adding}…</p>}
-      {failed && <p className="error adding-item" role="alert" ref={intoView}>{failed}</p>}
     </>
   )
 }

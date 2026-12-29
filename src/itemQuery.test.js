@@ -410,6 +410,7 @@ test('a failed lookup leaves the row empty and says so; the newest pick wins', a
   await pickItem('arrows')
   assert.match((await screen.findByRole('alert')).textContent, /^Couldn't add arrows: .*Pick it again\.$/)
   assert.equal(screen.queryByText('Adding arrows…'), null)
+  assert.ok(screen.getByRole('alert').compareDocumentPosition(screen.getByTestId('item-search')) & 4) // above the list to pick from
   assert.deepEqual(seen, [])
   // Arrows again, slow this time, then rope before it is back.
   let load
