@@ -14,6 +14,7 @@ import { errorMessage } from '../api/errors.js'
 import { baseIds, idsOf, refGameId } from '../ids.js'
 import { buildMonsterRef, labRefWithOverrides } from '../monsterRef.js'
 import { fromMonsterLab, rowName } from '../creatureHeader.js'
+import { opensInLab } from '../labBase.js'
 import { bookMarks } from '../bookMarks.js'
 import {
   OVERRIDES_TEMPLATE_NAME,
@@ -86,20 +87,19 @@ export default function MonsterView({ onUpdate, onOpenGear, start, moduleNote, o
     setEditing(null)
     if (editing.start) onDone?.()
   }
-  const ref = props.monster.ref || {}
-  const inLab = Boolean(onUpdate) && !props.disabled && Boolean(refGameId(ref))
+  const inLab = Boolean(onUpdate) && !props.disabled && opensInLab(props.monster)
   return (
     <div className="monster-view">
       {editing && inLab ? (
         <LabRow monster={props.monster} stack={editing.stack} start={editing.start} moduleNote={moduleNote} onUpdate={onUpdate} onOpenGear={onOpenGear} onClose={closed} />
       ) : (
-        <Block {...props} onEdit={inLab ? (stack, start) => { setDone(false); setEditing({ stack, start }) } : null} start={inLab ? start : undefined} focusEdit={done} />
+        <Block {...props} onEdit={inLab ? (stack, start) => { setDone(false); setEditing({ stack, start }) } : null} start={inLab ? start : undefined} focusEdit={done} onFocused={() => setDone(false)} />
       )}
     </div>
   )
 }
 
-function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit }) {
+function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, onFocused }) {
   const ref = monster.ref || {}
   const baseGameId = refGameId(ref)
   // h1hn.35: a Monster Lab creature is drawn from its json. Its Mods are the Lab's
@@ -215,6 +215,11 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit })
   useEffect(() => {
     if (start && ready) onEdit(stack, start)
   }, [start, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Once: the button is drawn again when the creature changes, and must not take the focus then.
+  useEffect(() => {
+    if (focusEdit && ready) onFocused()
+  }, [focusEdit, ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const top = stack.length ? stack[stack.length - 1].creature : base
   const current = layer?.creature || top

@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { applyTemplate, entryKey, listTemplates } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
 import { fromMonsterLab } from '../creatureHeader.js'
+import { EditionContext } from '../edition.js'
 import { loadoutIndex } from '../gearCascade.js'
 import { baseIds, idsOf, refGameId } from '../ids.js'
 import { useGear } from '../useGear.js'
 import { overridesOf } from '../instanceOverrides.js'
+import { homebrewRecord } from '../labBase.js'
 import { labSession } from '../labSession.js'
+import { isCustomRef } from '../model.js'
 import { oldRowRecord } from '../oldRow.js'
 import { anyHeld, anyStalled, holdUnsaved, subscribeFlush } from '../store/store.js'
 
@@ -15,9 +18,10 @@ const NO_STEPS = []
 
 // What the editor needs to open on a row: the record (kept with the row, or made from an
 // older row's templates and tweaks) and the finished creature the row stands for now.
-async function prepare(monster, stack) {
+async function prepare(monster, stack, edition) {
   const ref = monster.ref || {}
   const baseId = refGameId(ref)
+  if (isCustomRef(ref)) return { ...homebrewRecord(monster, edition), rest: overridesOf(ref) || {}, snapshot: ref.json }
   const kept = monster.lab_record
   // A record kept before entry ids has only a game_id, which another entry can share.
   if (kept) return { value: { ...kept, base: { ...baseIds(ref), ...kept.base } }, rest: overridesOf(ref) || {}, snapshot: ref.json || (await pfsrd2.entryFull(baseId)) }
@@ -44,6 +48,7 @@ export default function LabRow({ monster, stack, start, moduleNote, onUpdate, on
   const [opened, setOpened] = useState(null) // { Lab, value, was, snapshot, session }
   const [identity, setIdentity] = useState(null)
   const [error, setError] = useState(null)
+  const edition = useContext(EditionContext)
   const latest = useRef(onUpdate)
   latest.current = onUpdate
   // A change made just before Done may still be on its way into this row.
@@ -57,7 +62,7 @@ export default function LabRow({ monster, stack, start, moduleNote, onUpdate, on
   useEffect(() => {
     if (!started) return
     let alive = true
-    Promise.all([import('../labEditor.js'), prepare(monster, stack)])
+    Promise.all([import('../labEditor.js'), prepare(monster, stack, edition)])
       .then(([{ default: Lab }, p]) => {
         if (!alive) return
         // Still called once the row has closed: a change can finish after that.
