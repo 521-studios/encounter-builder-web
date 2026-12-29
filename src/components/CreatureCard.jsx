@@ -11,7 +11,7 @@ import RemoveButton from './RemoveButton.jsx'
 // source. Count > 1 shows as "(N)" in the title. The name doubles as the stat-block
 // toggle (caret). Delete is the standard × in the upper-right corner.
 // The caller supplies the type-specific `levelNode`, `lines` (source/init/loading),
-// `controls` (beside the count) and `statView` (the expanded stat block); `footer` shows under it, expanded or not.
+// `controls` (beside the count; may be a function of the card's { open, setOpen }) and `statView` (the expanded stat block); `footer` shows under it, expanded or not.
 // A picked line whose catalog entry hasn't arrived: the title says so in words (never
 // the raw game_id), and a failed fetch says which id failed, muted, with a retry.
 export function pendingTitle(noun, failed) {
@@ -33,7 +33,7 @@ export function EntryPending({ gameId, what, failed, onRetry }) {
 }
 
 // startOpen: a just-written custom block opens on its fields (gql1.7).
-export default function CreatureCard({ entity, bookName, fallbackTitle, label, disabled, onChange, onRemove, levelNode, lines, controls, statView, footer, startOpen = false }) {
+export default function CreatureCard({ entity, bookName, fallbackTitle, label, disabled, onChange, onRemove, levelNode, lines, controls, statView, footer, startOpen = false, onHidden }) {
   const [inlineOpen, setInlineOpen] = useState(startOpen)
   const [editing, setEditing] = useState(false)
   const [countText, setCountText] = useState(null) // what's typed in the count box, while it's being typed
@@ -42,6 +42,10 @@ export default function CreatureCard({ entity, bookName, fallbackTitle, label, d
   const id = useId()
   const showBlock = panel ? panel.open === id : inlineOpen
   const toggle = () => (panel ? panel.setOpen((o) => (o === id ? null : id)) : setInlineOpen((s) => !s))
+  const setOpen = (on) => (panel ? panel.setOpen((o) => (on ? id : o === id ? null : o)) : setInlineOpen(on))
+  useEffect(() => {
+    if (!showBlock) onHidden?.()
+  }, [showBlock]) // eslint-disable-line react-hooks/exhaustive-deps
   const setPanelOpen = panel?.setOpen
   useEffect(() => {
     if (startOpen) setPanelOpen?.(id)
@@ -117,7 +121,7 @@ export default function CreatureCard({ entity, bookName, fallbackTitle, label, d
                 onBlur={() => setCountText(null)}
               />
             </label>
-            {controls}
+            {typeof controls === 'function' ? controls({ open: showBlock, setOpen }) : controls}
             <button type="button" className="link monster-edit" onClick={() => setEditing((e) => !e)}>
               {editing ? 'done' : 'edit'}
             </button>

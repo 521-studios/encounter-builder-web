@@ -329,6 +329,10 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const combat = isCombatRoom(budget.roomType) && hasChallenges
   const rated = hasThreat(budget.roomType) && hasChallenges // 0gok: a hazard or haunt room has a threat too
   const status = canonicalStatus(enc.status)
+  const canPush = combatPush && combat && (status === 'prepared' || status === 'executing')
+  const moduleNote = context?.kind === 'run'
+    ? `This changes the module, so every run of it gets the change.${canPush && enc.combat_push ? ' Press “Update lets-roll” to send it to the fight.' : ''}`
+    : undefined
   // ztiq: a one-off encounter (no chapters in the campaign, no dungeon field in use)
   // shows only what it needs; the room tools appear once chapters exist or on request.
   // Once shown they stay for this encounter (latched below), so clearing the last
@@ -826,12 +830,12 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               >
                 {saveLabel}
               </span>
-              {combatPush && combat && (status === 'prepared' || status === 'executing') && (
+              {canPush && (
                 <button data-testid="push-combat" onClick={pushCombat} disabled={pushing || saveState === 'saving'}>
                   {pushing ? 'Sending…' : enc.combat_push ? 'Update lets-roll' : 'Run in lets-roll'}
                 </button>
               )}
-              {combatPush && combat && (status === 'prepared' || status === 'executing') && <LeftOutOfPush enc={enc} />}
+              {canPush && <LeftOutOfPush enc={enc} />}
             </div>
           )}
         </div>
@@ -983,7 +987,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               onOpenEncounter={onOpenEncounter}
               onSetItem={setContentItem}
               onUpdateItem={updateContentItem}
-              inRun={context?.kind === 'run'}
+              moduleNote={moduleNote}
               onAdd={addContentItem}
               onRemove={removeContentItem}
               onReorder={reorderContent}

@@ -56,33 +56,42 @@ async function applyOverrides(creature, ov) {
 // 94yz: a creature row in a module or a one-off (`onUpdate` given) changes in Monster Lab's
 // editor instead, which opens here, one row at a time. A creature that a table places keeps
 // the picker and overrides, because the API keeps no Lab record there.
+// start (6rxs.4): 'template' opens the editor on its template search once the creature has loaded.
+// onEditing(open) follows the editor; onDone is for a Done after a start.
 let closeOpenRow = null
-export default function MonsterView({ onUpdate, onOpenGear, ...props }) {
-  const [editing, setEditing] = useState(null) // { stack } while the editor is open
+export default function MonsterView({ onUpdate, onOpenGear, start, moduleNote, onEditing, onDone, ...props }) {
+  const [editing, setEditing] = useState(null) // { stack, start } while the editor is open
   const [done, setDone] = useState(false) // the GM pressed Done, which went with the editor
   useEffect(() => {
     if (!editing) return
     const close = () => setEditing(null)
     closeOpenRow?.()
     closeOpenRow = close
+    onEditing?.(true)
     return () => {
+      onEditing?.(false)
       if (closeOpenRow === close) closeOpenRow = null
     }
-  }, [editing])
+  }, [editing]) // eslint-disable-line react-hooks/exhaustive-deps
+  const closed = () => {
+    setDone(!editing.start)
+    setEditing(null)
+    if (editing.start) onDone?.()
+  }
   const ref = props.monster.ref || {}
   const inLab = Boolean(onUpdate) && !props.disabled && Boolean(refGameId(ref))
   return (
     <div className="monster-view">
       {editing && inLab ? (
-        <LabRow monster={props.monster} stack={editing.stack} onUpdate={onUpdate} onOpenGear={onOpenGear} onClose={() => { setDone(true); setEditing(null) }} />
+        <LabRow monster={props.monster} stack={editing.stack} start={editing.start} moduleNote={moduleNote} onUpdate={onUpdate} onOpenGear={onOpenGear} onClose={closed} />
       ) : (
-        <Block {...props} onEdit={inLab ? (stack) => { setDone(false); setEditing({ stack }) } : null} focusEdit={done} />
+        <Block {...props} onEdit={inLab ? (stack, start) => { setDone(false); setEditing({ stack, start }) } : null} start={inLab ? start : undefined} focusEdit={done} />
       )}
     </div>
   )
 }
 
-function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
+function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit }) {
   const ref = monster.ref || {}
   const baseGameId = refGameId(ref)
   // h1hn.35: a Monster Lab creature is drawn from its json. Its Mods are the Lab's
@@ -195,6 +204,10 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
     // Rebuild only when the BASE creature changes or it was changed from outside, not on our own ref writes.
   }, [baseGameId, lab ? ref.json : null, changes]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (start && ready) onEdit(stack, start)
+  }, [start, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const top = stack.length ? stack[stack.length - 1].creature : base
   const current = layer?.creature || top
 
@@ -300,6 +313,7 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   }
 
   if (error) return <p className="error">Could not load stat block: {error}</p>
+  if (start) return <p className="muted" role="status">Opening the editor…</p>
   if (!current) return <p className="muted">Loading stat block…</p>
 
   const nick = (monster.nickname || '').trim()
