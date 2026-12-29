@@ -105,6 +105,67 @@ test("the other edition's link opens its stat block, and print has no link", asy
   assert.doesNotMatch(printed.container.textContent, /→/)
 })
 
+// hvag7: a spell's name on a stat block opens the spell under its line, on the row's block and
+// on the other edition's. The print sheet leaves names as text.
+test('a spell name opens its card in the stat block; a failure can be tried again; print has no button', async () => {
+  const fixture = JSON.parse(readFileSync(new URL('../../test/fixtures/boggard-hunter-lab.json', import.meta.url)))
+  const spell = (name, aonid) => ({ type: 'stat_block_section', subtype: 'spell', name, links: [{ type: 'link', name, 'game-obj': 'Spells', aonid }] })
+  const casting = {
+    type: 'stat_block_section', subtype: 'offensive_action', offensive_action_type: 'spells', name: 'Occult Prepared Spells',
+    spells: { type: 'stat_block_section', subtype: 'spells', name: 'Occult Prepared Spells', spell_list: [{ type: 'stat_block_section', subtype: 'spell_list', level: 3, level_text: '3rd', spells: [spell('fear', 1), spell('haste', 3)] }] },
+  }
+  const caster = (extra) => {
+    const c = structuredClone(fixture)
+    c.stat_block.offense.offensive_actions = [casting]
+    return { ...c, ...extra }
+  }
+  const json = caster({ edition: 'legacy', alternate_link: { type: 'alternate_link', 'game-obj': 'Monsters', aonid: 9, alternate_type: 'remastered' } })
+  const card = (name, text) => ({ name, 'game-obj': 'Spells', edition: 'remastered', spell: { rank: 3, text } })
+  const routes = {
+    'by-aonid/Spells/1': { entry: { entry_id: 'e-fear', game_id: 'shared' }, versions: [] },
+    'entries/e-fear/full': card('Fear', 'You plant fear.'),
+    'entries/Monsters:9/full': caster({ name: 'Other Hunter', alternate_link: undefined }),
+  }
+  setTokenProvider(async () => 't')
+  globalThis.fetch = async (url) => {
+    const hit = Object.keys(routes).find((k) => url.endsWith(k))
+    const missing = !hit && url.includes('by-aonid')
+    const body = hit ? routes[hit] : missing ? { error: 'not found' } : { results: [], total: 0 }
+    return { ok: !missing, status: missing ? 404 : 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(body), json: async () => body }
+  }
+  const proto = window.HTMLDialogElement.prototype
+  proto.showModal ??= function () { this.open = true }
+  proto.close ??= function () { this.open = false; this.dispatchEvent(new window.Event('close')) }
+  const monster = { ref: { json }, count: 1, loadout: [] }
+  const changes = []
+  const { container, unmount } = render(<MonsterView monster={monster} onChange={(m) => changes.push(m)} />)
+  const nameIn = (el, name) => [...el.querySelectorAll('.Monster__link')].find((x) => x.textContent === name)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'fear' }))
+  await waitFor(() => assert.match(container.querySelector('.Monster__rule').textContent, /You plant fear/))
+  assert.equal(container.querySelector('dialog'), null)
+  fireEvent.click(nameIn(container, 'fear'))
+  assert.equal(container.querySelector('.Monster__rule'), null)
+
+  fireEvent.click(nameIn(container, 'haste'))
+  assert.equal((await screen.findByRole('alert')).textContent, 'Couldn’t load haste.')
+  Object.assign(routes, { 'by-aonid/Spells/3': { entry: { entry_id: 'e-haste' }, versions: [] }, 'entries/e-haste/full': card('Haste', 'You quicken.') })
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => assert.match(container.querySelector('.Monster__rule').textContent, /You quicken/))
+
+  fireEvent.click(screen.getByText(/→ Remastered/))
+  await waitFor(() => assert.match(container.querySelector('dialog').textContent, /Other Hunter/))
+  const other = container.querySelector('dialog')
+  fireEvent.click(nameIn(other, 'fear'))
+  await waitFor(() => assert.match(other.querySelector('.Monster__rule').textContent, /You plant fear/))
+  assert.deepEqual(changes, [], 'reading changes nothing')
+  unmount()
+
+  const printed = render(<MonsterView monster={monster} onChange={() => {}} disabled print />)
+  await waitFor(() => assert.match(printed.container.textContent, /haste/))
+  assert.equal(printed.container.querySelector('.Monster__link'), null)
+})
+
 const answers = (routes) => {
   setTokenProvider(async () => 't')
   globalThis.fetch = async (url, opts = {}) => {

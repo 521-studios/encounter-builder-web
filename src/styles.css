@@ -892,6 +892,7 @@ button.chapter-name:hover { color: var(--gold); }
 .treasure-controls .check select { min-width: 0; }
 .itemcard { min-width: 0; max-width: 100%; }
 .Monster__traits { flex-wrap: wrap; } /* pzsb: the library's trait row doesn't wrap */
+.Monster__collapsible { border-radius: 0; } /* hvag7: the app's button radius curves the fold underline */
 /* Prompt shown until a versioned item has a version locked in. */
 .variant-hint { margin: 0; font-size: 0.85rem; color: var(--accent); }
 

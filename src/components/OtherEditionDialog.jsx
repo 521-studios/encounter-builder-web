@@ -31,7 +31,7 @@ export default function OtherEditionDialog({ id, onOpen, onClose }) {
       {!data && !error && <p className="muted" role="status">Loading stat block…</p>}
       {data && (
         <div className="statblock">
-          <CreatureStatBlock data={data} onLoadMonster={onOpen} imageBaseUrl="/api/pfsrd2/images" />
+          <CreatureStatBlock data={data} onLoadMonster={onOpen} get={pfsrd2.templatesGet} imageBaseUrl="/api/pfsrd2/images" />
         </div>
       )}
     </dialog>

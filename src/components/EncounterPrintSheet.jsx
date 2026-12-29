@@ -141,7 +141,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
               {name}{count > 1 ? `\u00a0(${count})` : ''}
               {level != null && <span className="print-entry-level"> — HAZARD {level}{lineEntry(h, entryOf) && !hazardComplexity(h, entryOf) ? ', complexity unknown' : ''}</span>}
             </h3>
-            <HazardView gameId={gid} json={h.ref?.json} />
+            <HazardView gameId={gid} json={h.ref?.json} print />
           </div>
         )
       }
@@ -158,7 +158,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
               {name}{count > 1 ? `\u00a0(${count})` : ''}
               {label && <span className="print-entry-level"> — {label}</span>}
             </h3>
-            <AfflictionView gameId={gid} json={a.ref?.json} />
+            <AfflictionView gameId={gid} json={a.ref?.json} print />
           </div>
         )
       }
