@@ -8,7 +8,8 @@ import { afflictionEntry } from '../model.js'
 // Afflictions are flat-doc entities (not creature-shaped), so this uses AfflictionStatBlock,
 // not CreatureStatBlock. Data-as-props: fetch the full entry, hand it over.
 // gql1.7: a custom line has no gameId; its block comes in as json and isn't fetched.
-export default function AfflictionView({ gameId, json }) {
+// `print`: on the print sheet, where links can't be followed.
+export default function AfflictionView({ gameId, json, print }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
 
@@ -31,7 +32,7 @@ export default function AfflictionView({ gameId, json }) {
   if (!shown) return <p className="muted">Loading affliction…</p>
   return (
     <div className="afflictioncard">
-      <AfflictionStatBlock data={shown} />
+      <AfflictionStatBlock data={shown} get={print ? undefined : pfsrd2.templatesGet} />
     </div>
   )
 }

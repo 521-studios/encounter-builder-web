@@ -7,7 +7,8 @@ import { errorMessage } from '../api/errors.js'
 // Hazards are flat-doc entities (not creature-shaped), so this uses HazardStatBlock,
 // not CreatureStatBlock. Data-as-props: fetch the full entry, hand it over.
 // gql1.7: a custom line has no gameId; its block comes in as json and isn't fetched.
-export default function HazardView({ gameId, json }) {
+// `print`: on the print sheet, where links can't be followed.
+export default function HazardView({ gameId, json, print }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
 
@@ -30,7 +31,7 @@ export default function HazardView({ gameId, json }) {
   if (!shown) return <p className="muted">Loading hazard…</p>
   return (
     <div className="hazardcard">
-      <HazardStatBlock data={shown} />
+      <HazardStatBlock data={shown} get={print ? undefined : pfsrd2.templatesGet} />
     </div>
   )
 }

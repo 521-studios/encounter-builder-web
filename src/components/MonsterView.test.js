@@ -105,14 +105,14 @@ test("the other edition's link opens its stat block, and print has no link", asy
   assert.doesNotMatch(printed.container.textContent, /→/)
 })
 
-// hvag7: a spell's name on a stat block opens the spell in place, from the row's block and
-// from the other edition's. The print sheet leaves names as text.
-test('a spell name opens its card; two printings ask which; a failure says so; print has no button', async () => {
+// hvag7: a spell's name on a stat block opens the spell under its line, on the row's block and
+// on the other edition's. The print sheet leaves names as text.
+test('a spell name opens its card in the stat block; a failure can be tried again; print has no button', async () => {
   const fixture = JSON.parse(readFileSync(new URL('../../test/fixtures/boggard-hunter-lab.json', import.meta.url)))
   const spell = (name, aonid) => ({ type: 'stat_block_section', subtype: 'spell', name, links: [{ type: 'link', name, 'game-obj': 'Spells', aonid }] })
   const casting = {
     type: 'stat_block_section', subtype: 'offensive_action', offensive_action_type: 'spells', name: 'Occult Prepared Spells',
-    spells: { type: 'stat_block_section', subtype: 'spells', name: 'Occult Prepared Spells', spell_list: [{ type: 'stat_block_section', subtype: 'spell_list', level: 3, level_text: '3rd', spells: [spell('fear', 1), spell('slow', 2), spell('haste', 3)] }] },
+    spells: { type: 'stat_block_section', subtype: 'spells', name: 'Occult Prepared Spells', spell_list: [{ type: 'stat_block_section', subtype: 'spell_list', level: 3, level_text: '3rd', spells: [spell('fear', 1), spell('haste', 3)] }] },
   }
   const caster = (extra) => {
     const c = structuredClone(fixture)
@@ -124,9 +124,7 @@ test('a spell name opens its card; two printings ask which; a failure says so; p
   const asked = []
   const routes = {
     'by-aonid/Spells/1': { entry: { entry_id: 'e-fear', game_id: 'shared' }, versions: [] },
-    'by-aonid/Spells/2': { matches: [{ entry: { entry_id: 'e-old', name: 'Slow', source: 'Core Rulebook', edition: 'legacy' } }, { entry: { entry_id: 'e-new', name: 'Slow', source: 'Player Core', edition: 'remastered' } }] },
     'entries/e-fear/full': card('Fear', 'You plant fear.'),
-    'entries/e-new/full': card('Slow', 'You dilate time.'),
     'entries/Monsters:9/full': caster({ name: 'Other Hunter', alternate_link: undefined }),
   }
   setTokenProvider(async () => 't')
@@ -143,34 +141,25 @@ test('a spell name opens its card; two printings ask which; a failure says so; p
   const monster = { ref: { json }, count: 1, loadout: [] }
   const changes = []
   const { container, unmount } = render(<MonsterView monster={monster} onChange={(m) => changes.push(m)} />)
-  const dialogs = () => [...container.querySelectorAll('dialog')]
-  const closeTop = () => fireEvent.click(dialogs().at(-1).querySelector('.edition-dialog-bar button'))
+  const nameIn = (el, name) => [...el.querySelectorAll('.Monster__link')].find((x) => x.textContent === name)
 
   fireEvent.click(await screen.findByRole('button', { name: 'fear' }))
-  await waitFor(() => assert.match(dialogs()[0].textContent, /You plant fear/))
-  assert.equal(asked.some((u) => u.includes('/entries/shared/')), false, 'loaded by entry id: a game id can be shared')
-  closeTop()
-  await waitFor(() => assert.equal(dialogs().length, 0))
+  await waitFor(() => assert.match(container.querySelector('.Monster__rule').textContent, /You plant fear/))
+  assert.equal(container.querySelector('dialog'), null)
+  fireEvent.click(nameIn(container, 'fear'))
+  assert.equal(container.querySelector('.Monster__rule'), null)
 
-  fireEvent.click(screen.getByRole('button', { name: 'slow' }))
-  fireEvent.click(await screen.findByText('Slow (Player Core, remastered)'))
-  await waitFor(() => assert.match(dialogs()[0].textContent, /You dilate time/))
-  assert.doesNotMatch(dialogs()[0].textContent, /more than one book/)
-  closeTop()
+  fireEvent.click(nameIn(container, 'haste'))
+  assert.equal((await screen.findByRole('alert')).textContent, 'Couldn’t load haste.')
+  Object.assign(routes, { 'by-aonid/Spells/3': { entry: { entry_id: 'e-haste' }, versions: [] }, 'entries/e-haste/full': card('Haste', 'You quicken.') })
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => assert.match(container.querySelector('.Monster__rule').textContent, /You quicken/))
 
-  fireEvent.click(screen.getByRole('button', { name: 'haste' }))
-  assert.equal((await screen.findByRole('alert')).textContent, 'Could not load haste: not found')
-  closeTop()
-  await waitFor(() => assert.equal(dialogs().length, 0))
-
-  // Over the other edition's block: closing the spell leaves that block open.
   fireEvent.click(screen.getByText(/→ Remastered/))
-  await waitFor(() => assert.match(dialogs()[0].textContent, /Other Hunter/))
-  fireEvent.click([...dialogs()[0].querySelectorAll('.Monster__link')].find((b) => b.textContent === 'fear'))
-  await waitFor(() => assert.match(dialogs().at(-1).textContent, /You plant fear/))
-  closeTop()
-  await waitFor(() => assert.equal(dialogs().length, 1))
-  assert.match(dialogs()[0].textContent, /Other Hunter/)
+  await waitFor(() => assert.match(container.querySelector('dialog').textContent, /Other Hunter/))
+  const other = container.querySelector('dialog')
+  fireEvent.click(nameIn(other, 'fear'))
+  await waitFor(() => assert.match(other.querySelector('.Monster__rule').textContent, /You plant fear/))
   assert.deepEqual(changes, [], 'reading changes nothing')
   unmount()
 

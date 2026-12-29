@@ -315,3 +315,20 @@ test('0gok: a hazard room prints its type and its threat', () => {
   render(<EncounterPrintSheet enc={enc} budget={{ ...budget, roomType: 'hazard' }} effectiveParty={effectiveParty} onClose={noop} />)
   assert.equal(screen.getByTestId('print-difficulty').textContent, 'Hazard room · Moderate, party level 1')
 })
+
+test('hvag7: a hazard or affliction names its rules as buttons on screen, and as text on the print sheet', async () => {
+  const { default: HazardView } = await import('./HazardView.jsx')
+  const { default: AfflictionView } = await import('./AfflictionView.jsx')
+  const links = [{ type: 'link', name: 'clumsy', 'game-obj': 'Conditions', aonid: 7 }]
+  const hazard = { name: 'Rigged Floor', hazard: { name: 'Rigged Floor', level: 3, description: 'You are clumsy.', links } }
+  const affliction = { name: 'Bog Rot', affliction: { name: 'Bog Rot', affliction_type: 'disease', level: 2, description: 'You are clumsy.', links } }
+  for (const view of [<HazardView gameId="" json={hazard} />, <AfflictionView gameId="" json={affliction} />]) {
+    const { unmount } = render(view)
+    assert.ok(screen.getByRole('button', { name: 'clumsy' }))
+    unmount()
+  }
+  const enc = { ...baseEnc, hazards: [{ ref: { json: hazard }, count: 1 }], afflictions: [{ ref: { json: affliction }, count: 1 }] }
+  render(<EncounterPrintSheet enc={enc} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+  assert.equal(document.body.textContent.match(/You are clumsy\./g).length, 2)
+  assert.equal(document.querySelector('.Monster__link'), null)
+})

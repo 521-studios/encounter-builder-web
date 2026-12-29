@@ -25,7 +25,6 @@ import {
 } from '../instanceOverrides.js'
 import InstanceOverrides from './InstanceOverrides.jsx'
 import OtherEditionDialog from './OtherEditionDialog.jsx'
-import RuleDialog from './RuleDialog.jsx'
 import LabRow, { GearNotes } from './LabRow.jsx'
 import { useGear } from '../useGear.js'
 import { useOutsideChanges } from '../useOutsideChanges.js'
@@ -102,7 +101,6 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [otherEdition, setOtherEdition] = useState(null) // "Monsters:3204", while its block is open
-  const [rule, setRule] = useState(null) // the link whose spell, condition or skill is open
   const [layerError, setLayerError] = useState(false) // an overrides apply failed: shown inline, view kept
   const [addError, setAddError] = useState(null) // the name of a template that couldn't be added
   // The latest monster prop, overrides and overrides-apply sequence, for writes that
@@ -350,12 +348,11 @@ function Block({ monster, onChange, disabled, print, onEdit, focusEdit }) {
           patches={groups?.length ? groups : null}
           appliedTemplates={made?.templates.length ? made.templates : appliedTemplates(stack)}
           onLoadMonster={print ? undefined : setOtherEdition}
-          onOpenLink={print ? undefined : setRule}
+          get={print ? undefined : pfsrd2.templatesGet}
           imageBaseUrl="/api/pfsrd2/images"
         />
       </div>
       {otherEdition && <OtherEditionDialog id={otherEdition} onOpen={setOtherEdition} onClose={() => setOtherEdition(null)} />}
-      {rule && <RuleDialog link={rule} onClose={() => setRule(null)} />}
     </>
   )
 }
