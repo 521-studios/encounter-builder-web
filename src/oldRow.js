@@ -113,4 +113,4 @@ function alignmentNamed(text) {
   return hit?.[1]
 }
 const codeOf = (full) => Object.keys(ALIGNMENTS).find((c) => ALIGNMENTS[c] === full) ?? full
-const alignmentOf = (creature) => (creature?.stat_block?.creature_type?.traits || []).filter((t) => t.classes?.includes('alignment')).map((t) => t.name).join(' ')
+export const alignmentOf = (creature) => (creature?.stat_block?.creature_type?.traits || []).filter((t) => t.classes?.includes('alignment')).map((t) => t.name).join(' ')

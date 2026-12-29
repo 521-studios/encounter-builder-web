@@ -3,6 +3,7 @@
 import { missingNumbers } from '@521studios/monster-lab/whole'
 import { refGameId } from './ids.js'
 import { isCustomRef } from './model.js'
+import { alignmentOf } from './oldRow.js'
 
 // The API keeps 96 KB of lab_record, which holds the creature as it started; the rest is for the changes.
 const MAX_BASE = 90 * 1024
@@ -19,8 +20,11 @@ export function labGap(monster) {
 
 export const opensInLab = (monster) => Boolean(refGameId(monster.ref) || isCustomRef(monster.ref)) && !labGap(monster)
 
-// The record that the editor opens on a homebrew creature. edition: the module's, for one that doesn't say.
-export function homebrewRecord(json, edition) {
-  const whole = { ...json, edition: json.edition || edition || 'remastered', schema_version: json.schema_version ?? 1.4 }
-  return { name: json.name.trim(), base: { json: whole }, steps: [] }
+// What the editor opens on a homebrew creature. own: the creature as the GM has it, which is what the
+// row keeps; value: the record, whose base also says what the Lab needs to know. edition: the module's.
+export function homebrewRecord({ ref, lab_record: kept }, edition) {
+  const own = kept?.base.json || ref.json
+  const said = own.edition || (kept && ref.json.edition) || (alignmentOf(own) ? 'legacy' : edition) || 'remastered'
+  const base = { json: { ...own, edition: said, schema_version: own.schema_version ?? 1.4 } }
+  return { own, value: { name: kept?.name ?? own.name.trim(), base, steps: kept?.steps || [] } }
 }

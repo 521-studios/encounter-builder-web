@@ -21,10 +21,10 @@ const NO_STEPS = []
 async function prepare(monster, stack, edition) {
   const ref = monster.ref || {}
   const baseId = refGameId(ref)
+  if (isCustomRef(ref)) return { ...homebrewRecord(monster, edition), rest: overridesOf(ref) || {}, snapshot: ref.json }
   const kept = monster.lab_record
   // A record kept before entry ids has only a game_id, which another entry can share.
   if (kept) return { value: { ...kept, base: { ...baseIds(ref), ...kept.base } }, rest: overridesOf(ref) || {}, snapshot: ref.json || (await pfsrd2.entryFull(baseId)) }
-  if (isCustomRef(ref)) return { value: homebrewRecord(ref.json, edition), rest: overridesOf(ref) || {}, snapshot: ref.json }
   const base = await pfsrd2.entryFull(baseId)
   const templates = await listTemplates({ get: pfsrd2.templatesGet, edition: base.edition })
   const { record, overrides } = oldRowRecord({ monster, base, stack, templates })

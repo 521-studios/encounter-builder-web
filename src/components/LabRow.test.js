@@ -4,8 +4,6 @@ import { readFileSync } from 'node:fs'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import EncounterEditor from './EncounterEditor.jsx'
 import MonsterLine from './MonsterLine.jsx'
-import { EditionContext } from '../edition.js'
-import { homebrewRecord } from '../labBase.js'
 import { WithReadingPanel } from '../readingPanel.jsx'
 import { setTokenProvider } from '../api/token.js'
 import { anyHeld, registerContext, resetStore, store } from '../store/store.js'
@@ -550,9 +548,9 @@ const pressElite = async () => {
   fireEvent.click(button())
 }
 
+// The fixture has an alignment, so the Lab is told it's legacy, as the test's Elite is.
 test('a whole homebrew creature opens in the editor, and taking its template off gives it and its fields back', async () => {
-  const mine = { ...hag, ref: { json: { ...hag.ref.json, edition: 'legacy' } } } // as the test's Elite
-  const at = kept(mine)
+  const at = kept(hag)
   show()
   assert.ok(level())
   await edit()
@@ -561,9 +559,9 @@ test('a whole homebrew creature opens in the editor, and taking its template off
   await pressElite()
   await waitFor(() => assert.equal(at.row.lab_record?.steps.length, 1))
   assert.ok(screen.getByRole('button', { name: 'Done' }), 'the new level leaves the editor open')
-  const { base, name } = at.row.lab_record
-  assert.equal(name, 'Marsh Hag')
-  assert.deepEqual(base, { json: { ...mine.ref.json, schema_version: 1.4 } }, 'the original, with what the Lab needs')
+  assert.equal(at.row.lab_record.name, 'Marsh Hag')
+  assert.deepEqual(at.row.lab_record.base, { json: hag.ref.json }, 'the original, as it was')
+  assert.deepEqual(replayed.at(-1).base, { json: { ...hag.ref.json, edition: 'legacy', schema_version: 1.4 } }, 'with what the Lab needs')
   assert.deepEqual(Object.keys(at.row.ref), ['json'])
   assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 2')
   assert.match(document.querySelector('.monster-expand').textContent, /Elite Marsh Hag/)
@@ -574,26 +572,48 @@ test('a whole homebrew creature opens in the editor, and taking its template off
   await edit()
   await pressElite()
   await waitFor(() => assert.equal(at.row.lab_record, undefined))
-  assert.equal(at.row.ref.json.name, 'Marsh Hag')
+  assert.deepEqual(at.row.ref, hag.ref)
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-  assert.ok(level())
+  await waitFor(() => assert.equal(document.activeElement.textContent, 'Edit creature'))
+  level().focus()
+  fireEvent.change(level(), { target: { value: '9' } })
+  await waitFor(() => assert.equal(screen.getByTestId('monster-header-level').textContent, 'CREATURE 9'))
+  await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Edit creature' }).disabled, false))
+  assert.equal(document.activeElement, level(), 'typing keeps the focus')
 })
 
-test('homebrew: the module’s edition fills in, pronouns keep the creature, and clearing them leaves the row as it was', async () => {
-  const at = { row: hag }
-  const draw = () => <EditionContext.Provider value="legacy">{own({ monster: at.row, onUpdate: async (fn) => { at.row = fn(at.row); at.view.rerender(draw()) } })}</EditionContext.Provider>
-  at.view = render(draw())
+test('homebrew: pronouns keep the creature, are there on reopening, and clearing them leaves the row as it was', async () => {
+  const at = kept(hag)
+  const pronouns = () => screen.findByLabelText('pronouns')
   fireEvent.click(screen.getByRole('button', { name: 'Add a template to Marsh Hag' }))
-  await templateSearch()
-  fireEvent.change(screen.getByLabelText('pronouns'), { target: { value: 'she/her' } })
+  fireEvent.change(await pronouns(), { target: { value: 'she/her' } })
   await waitFor(() => assert.equal(at.row.ref.modifications?.[0].instance_overrides.pronouns, 'she/her'))
   assert.equal(at.row.ref.json, hag.ref.json)
   assert.equal(at.row.ref.base, undefined)
-  fireEvent.change(screen.getByLabelText('pronouns'), { target: { value: '' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a template to Marsh Hag' }))
+  assert.equal((await pronouns()).value, 'she/her')
+  fireEvent.change(await pronouns(), { target: { value: '' } })
   await waitFor(() => assert.deepEqual(at.row.ref, hag.ref))
-  await pressElite()
-  await waitFor(() => assert.equal(at.row.lab_record?.base.json.edition, 'legacy'))
-  assert.equal(homebrewRecord(hag.ref.json, null).base.json.edition, 'remastered')
+})
+
+// The request cap: a changed homebrew creature is in the encounter twice.
+test('a homebrew change that makes the encounter too big is told, and the original is saved again', async () => {
+  const was = room.content
+  room.content = [{ id: 'a', type: 'monster', monster: hag }]
+  try {
+    await openRoom()
+    await edit()
+    refusals = [[413, 'this is too big to save']]
+    await pressElite()
+    await screen.findAllByText(/this is too big to save/) // the editor and the page
+    await waitFor(() => assert.equal(saves.length, 1), { timeout: 3000 })
+    await waitFor(() => assert.equal(screen.getByTestId('save-state').textContent, 'Saved'))
+    assert.deepEqual(saves[0].content[0].monster.ref, hag.ref)
+    assert.equal(saves[0].content[0].monster.lab_record, undefined)
+  } finally {
+    room.content = was
+  }
 })
 
 test('a homebrew creature that lacks numbers says which, once it has a name or a level', () => {
@@ -618,4 +638,6 @@ test('a homebrew creature that lacks numbers says which, once it has a name or a
   assert.match(note(), /too big/)
   show1(withBlock({}), {})
   assert.equal(note(), undefined, 'a table row has no editor')
+  show1(withBlock({}), { onUpdate: async () => {}, disabled: true })
+  assert.equal(note(), undefined, 'nor has a released encounter')
 })

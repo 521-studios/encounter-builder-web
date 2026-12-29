@@ -173,7 +173,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
       startOpen={custom && customBlockEmpty(snapshot, 'monster')}
       statView={
         custom ? (
-          <CustomBlockEditor kind="monster" json={snapshot} disabled={disabled} fields={fields} note={onUpdate && gap && <LabGap {...gap} />} onChange={(json) => set({ ref: { ...monster.ref, json } })}>
+          <CustomBlockEditor kind="monster" json={snapshot} disabled={disabled} fields={fields} note={onUpdate && !disabled && gap && <LabGap {...gap} />} onChange={(json) => set({ ref: { ...monster.ref, json } })}>
             {/* The library block needs a whole creature (a pasted one); until then the fields are the view. */}
             {snapshot.stat_block?.statistics && view}
           </CustomBlockEditor>
