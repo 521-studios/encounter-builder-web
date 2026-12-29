@@ -1,10 +1,10 @@
 // 94yz: one creature row while Monster Lab's editor is open on it: what goes into the row
 // when the editor reports a change or the GM changes the pronouns, initiative or alignment,
 // which stay Encounter Builder's.
-import { entryKey } from '@521studios/pfsrd2-display'
 import { errorMessage } from './api/errors.js'
 import { baseIds } from './ids.js'
 import { overridesOf } from './instanceOverrides.js'
+import { setCustomField } from './model.js'
 import { buildMonsterRef, refWithIdentity } from './monsterRef.js'
 
 const FIELDS = ['ref', 'lab_record', 'adjustment']
@@ -17,12 +17,13 @@ const content = ({ name, steps }) => JSON.stringify(sorted({ name, steps: steps.
 
 // monster: the row as it was opened. value: the record the editor opened with. rest: the
 // overrides that record can't hold. snapshot: the finished creature the row stood for.
+// own: a homebrew creature as the GM has it, which the row keeps instead of the record's base.
 // adjusted: the template that an old elite/weak row's adjustment means, or null.
 // update(fn, undo): changes the row; resolves once that's saved, rejects if it's refused. undo:
 // this puts a refused change back, so the refusal's error stays up.
 // hold(): marks a change as unsaved until the function it returns is called, see holdUnsaved.
 // onUndone(): a refused change is gone, so identity() has gone back.
-export function labSession({ monster, value, rest, snapshot, adjusted = null, update, hold, onUndone = () => {} }) {
+export function labSession({ monster, value, rest, snapshot, own = null, adjusted = null, update, hold, onUndone = () => {} }) {
   const original = pick(monster)
   const ids = baseIds(original.ref)
   const opened = content(value)
@@ -34,8 +35,10 @@ export function labSession({ monster, value, rest, snapshot, adjusted = null, up
 
   const fields = () => {
     if (made) {
-      const { name, base, steps, ref, json } = made
-      const plain = entryKey(ref) && !steps.length
+      const { name, steps, json } = made
+      const plain = !steps.length && !made.ref.base // the published creature, or a homebrew one, as it was
+      const base = own ? { json: own } : made.base
+      const ref = own && plain ? { json: name === own.name.trim() ? own : setCustomField(own, 'monster', 'name', name) } : made.ref
       return { ref: refWithIdentity(ref, { ...rest, ...edits }, json), adjustment: 'none', ...(plain ? {} : { lab_record: { name, base, steps } }) }
     }
     if (!Object.keys(edits).length) return original

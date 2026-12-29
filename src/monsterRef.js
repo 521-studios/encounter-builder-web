@@ -1,5 +1,6 @@
 import { idsOf } from './ids.js'
 import { hasOverrides, templateMods } from './instanceOverrides.js'
+import { isCustomRef } from './model.js'
 
 // Build a monster's ContentRef from its applied-template stack — the round-trip
 // contract the template feature rests on:
@@ -38,6 +39,7 @@ export function labRefWithOverrides(ref, overrides) {
 // 94yz: `ref` with the GM's identity overrides in place of the ones it has. snapshot is the
 // creature it stands for, for a ref that has had no json of its own until now.
 export function refWithIdentity(ref, overrides, snapshot) {
+  if (isCustomRef(ref)) return labRefWithOverrides(ref, overrides) // it's all json
   const mods = templateMods(ref)
   if (hasOverrides(overrides)) mods.push({ instance_overrides: overrides })
   const { base, modifications, json, ...bare } = ref // eslint-disable-line no-unused-vars

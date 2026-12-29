@@ -116,3 +116,17 @@ test('refused pronouns go back in the fields too', async () => {
   await s.settle(new Error('too big'))
   assert.deepEqual(undone, { pronouns: 'he/him' })
 })
+
+// 6rxs.5
+test('a homebrew creature with no changes left is the GM’s own again, with a new name if it got one', () => {
+  const own = { name: 'Hag', stat_block: { name: 'Hag' } }
+  const base = { json: { ...own, edition: 'legacy' } }
+  const s = setup({ own, monster: { ref: { json: { name: 'Elite Hag' } }, lab_record: {} }, value: { name: 'Hag', base, steps: [bonus(1)] } })
+  const told = (name, steps) => s.session.onChange({ name, base, steps, ref: { json: base.json }, json: base.json })
+  told('Hag', [])
+  assert.deepEqual([s.row().ref, s.row().lab_record], [{ json: own }, undefined])
+  told('Meg', [])
+  assert.deepEqual([s.row().ref, s.row().lab_record], [{ json: { name: 'Meg', stat_block: { name: 'Meg' } } }, undefined])
+  told('Hag', [bonus(2)])
+  assert.deepEqual(s.row().lab_record.base, { json: own })
+})
