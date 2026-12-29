@@ -248,16 +248,16 @@ export function bookItemLine(row) {
     ref: idsOf(row.compose?.base || row),
     variant: row.matched_variant || '',
     _compose: row.compose,
-    _picked: !row.compose || undefined,
   }
 }
 
 // 755a: a row's qty counts single pieces, but the books sell arrows in tens, so a picked
-// item starts at a full pack. ItemComposeView calls this once the item (b) has loaded.
-// _picked and _packQty (the number filled in here) are client-only.
-export function fillPack(line, b) {
-  const n = packSize(b, line.variant || undefined)
-  return { ...line, _picked: undefined, ...(n > 1 && line.qty === 1 ? { qty: n, _packQty: n } : {}) }
+// item starts at a full pack unless the GM has set a qty. _packQty (the number filled in
+// here) is client-only. A failed lookup still picks the item; the row then shows the error.
+export async function pickedLine(row, qty) {
+  const line = bookItemLine(row)
+  const n = row.compose ? 1 : packSize(await pfsrd2.entryFull(entryKey(row)).catch(lookupFailed), line.variant || undefined)
+  return { ...line, ...(n > 1 && qty === 1 ? { qty: n, _packQty: n } : {}) }
 }
 
 // The line fields for taking a row's item off; a pack size nobody changed goes with it.

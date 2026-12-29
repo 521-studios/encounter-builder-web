@@ -13,7 +13,7 @@ import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
 import { baseIds, idsOf, refGameId } from '../ids.js'
 import { buildItemRef, materialPriceCp } from '../itemRef.js'
-import { applyAtRank, applyNamed, fillPack, heldSpellRank, rankPriceCp, rankVariant, reapplyStack, versionRank } from '../itemQuery.js'
+import { applyAtRank, applyNamed, heldSpellRank, rankPriceCp, rankVariant, reapplyStack, versionRank } from '../itemQuery.js'
 import { variantIndex } from '../variants.js'
 import { useOutsideChanges } from '../useOutsideChanges.js'
 
@@ -96,7 +96,6 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
       try {
         const b = await api.entryFull(baseGameId)
         if (!alive) return
-        if (latest.current.treasure._picked && !disabled) latest.current.onChange(fillPack(latest.current.treasure, b))
         const stored = (ref.modifications || []).map((m) => {
           const effect = idsOf(m, { from: 'effect_' })
           return {
@@ -139,8 +138,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         if (!alive) return
         setError(`${treasure._compose ? `${treasure._compose.name}: ` : ''}${errorMessage(e)}`)
         // Still a picked item: stop waiting to compose, so the line saves.
-        const { treasure: line, onChange: change } = latest.current
-        if (line._compose || line._picked) change({ ...line, _compose: undefined, _picked: undefined })
+        if (treasure._compose) latest.current.onChange({ ...latest.current.treasure, _compose: undefined })
       }
     })()
     return () => {

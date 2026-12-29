@@ -2,7 +2,7 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement, useState } from 'react'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { bookItemLine, fillPack, noItem, parseItemName, resolveRunes, searchBookItems, applyAtRank, heldSpellRank, reapplyStack, versionRank } from './itemQuery.js'
+import { bookItemLine, noItem, parseItemName, pickedLine, resolveRunes, searchBookItems, applyAtRank, heldSpellRank, reapplyStack, versionRank } from './itemQuery.js'
 import { monsterInput, treasureLineInput } from './model.js'
 import LoadoutView from './components/LoadoutView.jsx'
 import TreasureLine from './components/TreasureLine.jsx'
@@ -182,7 +182,7 @@ test('a picked row’s line names the base item; _compose is never sent', () => 
   // Until the spell is on, the row saves as unfilled, and a gear line not at all.
   assert.deepEqual(treasureLineInput({ ...line, qty: 1 }), { ref: { game_id: '' }, variant: '', qty: 1 })
   assert.equal(monsterInput({ ref: { game_id: 'm' }, loadout: [{ ...line, qty: 1 }] }).loadout, undefined)
-  assert.deepEqual(bookItemLine({ game_id: 'p', matched_variant: 'Minor' }), { ref: { game_id: 'p' }, variant: 'Minor', _compose: undefined, _picked: true })
+  assert.deepEqual(bookItemLine({ game_id: 'p', matched_variant: 'Minor' }), { ref: { game_id: 'p' }, variant: 'Minor', _compose: undefined })
 })
 
 // The view applies what the picked name asked for.
@@ -345,34 +345,62 @@ test('the treasure and equipment pickers offer the composed row and pass it on',
 
 // 755a: the books sell arrows in tens, and a row counts single pieces.
 const pack = (name, note) => ({ name, stat_block: { price: { value: 1, currency: 'sp', text: '1 sp', modifiers: note ? [{ name: note }] : [] } } })
-const picked = (game_id, qty = 1) => ({ ...bookItemLine({ game_id }), qty })
+// The catalog these tests search and load: any query finds the item of that name.
+function serve(items) {
+  globalThis.fetch = async (url) => {
+    const u = new URL(String(url), 'http://x')
+    const q = u.searchParams.get('q')
+    const body = q ? [{ game_id: q, name: q, type: 'equipment' }] : await items[Object.keys(items).find((k) => u.pathname.includes(k))]
+    return { ok: Boolean(body), status: body ? 200 : 404, text: async () => JSON.stringify(body || {}) }
+  }
+}
+async function pickItem(q) {
+  fireEvent.change(await screen.findByTestId('item-search'), { target: { value: q } })
+  fireEvent.click(await screen.findByTestId('item-search-result', {}, { timeout: 2000 }))
+}
 
-test('fillPack starts a picked pack at its size, and leaves any other number alone', () => {
-  assert.equal(fillPack(picked('arrows'), pack('Arrows', 'price for 10')).qty, 10)
-  assert.equal(fillPack(picked('piercer'), pack('Bolts', 'price for 5')).qty, 5)
-  assert.equal(fillPack(picked('arrows', 3), pack('Arrows', 'price for 10')).qty, 3) // the GM's number
-  assert.equal(fillPack(picked('mag'), pack('Magazine', 'price for 5 bolts')).qty, 1)
-  assert.equal(fillPack(picked('dart'), pack('Dart')).qty, 1)
-})
-
-test('an equipment row is saved only once its item has loaded, or failed to', async () => {
-  const sent = (line) => monsterInput({ ref: { game_id: 'm' }, loadout: [line] }).loadout
-  const line = picked('arrows')
-  assert.equal(sent(line), undefined) // else the treasure line is made for 1 arrow, for good
-  assert.equal(sent(fillPack(line, pack('Arrows', 'price for 10')))[0].qty, 10)
-  assert.equal(sent(fillPack(picked('rope'), pack('Rope')))[0].qty, 1)
-  assert.equal(treasureLineInput(line).ref.game_id, 'arrows') // a treasure row's qty is saved again, so it needn't wait
-  const failed = mountLine(undefined, { entryFull: async () => { throw new Error('gone') }, saved: line })
-  await screen.findByText('Could not load item: gone')
-  assert.equal(sent(failed.lines[0]).length, 1)
+test('a picked pack starts at its size, and any other number is left alone', async () => {
+  serve({ arrows: pack('Arrows', 'price for 10'), piercer: pack('Bolts', 'price for 5'), magazine: pack('Magazine', 'price for 5 bolts'), dart: pack('Dart') })
+  const qty = async (game_id, was = 1) => ({ qty: was, ...(await pickedLine({ game_id }, was)) }).qty
+  assert.deepEqual([await qty('arrows'), await qty('piercer'), await qty('magazine'), await qty('dart')], [10, 5, 1, 1])
+  assert.equal(await qty('arrows', 3), 3) // the GM's number
+  console.warn = () => {}
+  assert.deepEqual(await pickedLine({ game_id: 'lost' }, 1), { ref: { game_id: 'lost' }, variant: '', _compose: undefined }) // still picked
 })
 
 test('taking the item off takes our pack size with it, but not a number the GM typed', () => {
-  const filled = fillPack(picked('arrows'), pack('Arrows', 'price for 10'))
+  const filled = { ref: { game_id: 'arrows' }, variant: '', qty: 10, _packQty: 10 }
   assert.equal(noItem(filled).qty, 1)
-  assert.equal({ ...filled, ...noItem({ ...filled, qty: 20 }) }.qty, 20)
-  assert.equal({ ...filled, qty: 10, _packQty: undefined, ...noItem({ qty: 10 }) }.qty, 10)
+  assert.equal(noItem({ ...filled, qty: 20 }).qty, 20)
+  assert.equal({ ...filled, ...noItem({ ...filled, _packQty: undefined }) }.qty, 10)
   assert.deepEqual(treasureLineInput(filled), { ref: { game_id: 'arrows' }, variant: '', qty: 10 }) // nothing client-only is sent
+})
+
+test('the row takes the item only once its pack size is known, on the rows as they are by then', async () => {
+  let load
+  serve({ arrows: new Promise((r) => (load = r)), rope: pack('Rope') })
+  const empty = (_key) => ({ _key, ref: { game_id: '' }, qty: 1, variant: '' })
+  const seen = []
+  const el = (loadout) => createElement(LoadoutView, { loadout, onChange: (l) => seen.push(l) })
+  const { rerender, unmount } = render(el([empty('a')]))
+  await pickItem('arrows')
+  assert.equal((await screen.findByText('Adding arrows…')).getAttribute('role'), 'status')
+  assert.deepEqual(seen, []) // so no save can hold a single arrow
+  const other = { _key: 'b', ref: { json: { name: 'Club' } }, qty: 4, variant: '' }
+  rerender(el([empty('a'), other])) // a row added meanwhile
+  load(pack('Arrows', 'price for 10'))
+  await waitFor(() => assert.equal(seen.length, 1))
+  assert.deepEqual(seen[0].map((x) => [x._key, x.qty]), [['a', 10], ['b', 4]])
+  assert.equal(monsterInput({ ref: { game_id: 'm' }, loadout: seen[0] }).loadout[0].qty, 10)
+  // Closing the list before the lookup is back drops the pick: the row still reads as empty.
+  unmount()
+  serve({ arrows: new Promise((r) => (load = r)) })
+  const closed = render(el([empty('a')]))
+  await pickItem('arrows')
+  closed.unmount()
+  load(pack('Arrows', 'price for 10'))
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(seen.length, 1)
 })
 
 for (const [where, qtyLabel, open] of [
@@ -380,36 +408,26 @@ for (const [where, qtyLabel, open] of [
   ['equipment', 'loadout qty', (line, set) => createElement(LoadoutView, { loadout: [line], onChange: ([l]) => set(l) })],
 ]) {
   test(`a ${where} row: picking Arrows makes it 10, a typed 10 survives changing the item`, async () => {
-    const items = { arrows: pack('Arrows', 'price for 10'), rope: pack('Rope') }
-    globalThis.fetch = async (url) => {
-      const u = new URL(String(url), 'http://x')
-      const id = Object.keys(items).find((k) => u.pathname.includes(k))
-      const rows = [{ game_id: u.searchParams.get('q'), name: 'found', type: 'equipment' }]
-      return { ok: true, status: 200, text: async () => JSON.stringify(id ? items[id] : rows) }
-    }
+    serve({ arrows: pack('Arrows', 'price for 10'), rope: pack('Rope') })
     const Row = () => {
       const [line, set] = useState({ _key: 'k', ref: { game_id: '' }, qty: 1, variant: '' })
       return open(line, set)
     }
     render(createElement(Row))
-    const pick = async (q) => {
-      fireEvent.change(await screen.findByTestId('item-search'), { target: { value: q } })
-      fireEvent.click(await screen.findByTestId('item-search-result', {}, { timeout: 2000 }))
-    }
     const qty = () => screen.getByLabelText(qtyLabel).value
-    await pick('arrows')
+    await pickItem('arrows')
     await waitFor(() => assert.equal(qty(), '10'))
     fireEvent.click(screen.getByText('change item'))
-    await pick('rope')
+    await pickItem('rope')
     await screen.findByText('Rope')
     assert.equal(qty(), '1')
     fireEvent.click(screen.getByText('change item'))
-    await pick('arrows')
+    await pickItem('arrows')
     await waitFor(() => assert.equal(qty(), '10'))
     fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '20' } })
     fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '10' } })
     fireEvent.click(screen.getByText('change item'))
-    await pick('rope')
+    await pickItem('rope')
     await screen.findByText('Rope')
     assert.equal(qty(), '10')
   })

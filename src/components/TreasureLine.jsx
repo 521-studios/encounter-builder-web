@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { ItemSearch, formatGp } from '@521studios/pfsrd2-display'
-import { useEditionSearch } from '../edition.js'
+import { formatGp } from '@521studios/pfsrd2-display'
 import { DEGREES, SALE_CLASSES, TREASURE_STATES, gameIdOf, customTreasureRef, isCustomTreasure, gpToCp, cpToGp } from '../model.js'
-import { pfsrd2 } from '../api/pfsrd2.js'
-import { bookItemLine, noItem, searchBookItems } from '../itemQuery.js'
+import { noItem } from '../itemQuery.js'
+import BookItemSearch from './BookItemSearch.jsx'
 import ItemComposeView from './ItemComposeView.jsx'
 import RemoveButton from './RemoveButton.jsx'
 
@@ -20,7 +19,6 @@ const SALE_LABEL = { normal: 'half (item)', pure_treasure: 'full value (gem, art
 
 // releasedNote (w0hv): on a released encounter, how much of the line stayed behind and why.
 export default function TreasureLine({ treasure, creatures, play = true, disabled, releasedNote, onChange, onRemove }) {
-  const searchItems = useEditionSearch(searchBookItems) // fe1z/wf91: the module's edition first
   // On a phone the picker's level, category and trait filters fold behind
   // "Filters (n)", as on the display site (fm8k); desktop CSS hides the toggle.
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -207,15 +205,7 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
               >
                 Filters{filterCount ? ` (${filterCount})` : ''} {filtersOpen ? '▴' : '▾'}
               </button>
-              <ItemSearch
-                onFilterCount={setFilterCount}
-                search={searchItems}
-                suggestTraits={pfsrd2.suggestItemTraits}
-                loadFacets={pfsrd2.loadItemFacets}
-                levelFilter
-                onSelect={(it) => set(bookItemLine(it))}
-                placeholder="search an item…"
-              />
+              <BookItemSearch line={treasure} onPick={set} onFilterCount={setFilterCount} placeholder="search an item…" />
             </div>
             <button
               type="button"
