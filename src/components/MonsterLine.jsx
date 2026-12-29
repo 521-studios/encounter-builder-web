@@ -236,23 +236,27 @@ function Equipment({ loadout, disabled, state, setState, onChange }) {
 
 export function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
   const n = Math.min(100, Math.max(1, Math.floor(Number(count)) || 1)) // a sane cap: one toggle per creature
+  const keys = Array.from({ length: n }, (_, i) => `${itemId}:${i + 1}`)
+  const notSent = keys.flatMap((k, i) => (kills?.[k]?.notSent ? [{ i, killed: kills[k].killed }] : []))
   return (
     <div className="monster-kills" data-testid="monster-kills">
-      {Array.from({ length: n }, (_, i) => {
-        const key = `${itemId}:${i + 1}`
-        return (
-          <label key={key}>
-            <input
-              type="checkbox"
-              aria-label={n > 1 ? `${name} #${i + 1} killed` : `${name} killed`} // contains the visible text (label-in-name)
-              checked={!!kills?.[key]?.killed}
-              disabled={disabled}
-              onChange={(e) => onKill(key, e.target.checked)}
-            />{' '}
-            {n > 1 ? `#${i + 1} killed` : 'killed'}
-          </label>
-        )
-      })}
+      {keys.map((key, i) => (
+        <label key={key}>
+          <input
+            type="checkbox"
+            aria-label={n > 1 ? `${name} #${i + 1} killed` : `${name} killed`} // contains the visible text (label-in-name)
+            checked={!!kills?.[key]?.killed}
+            disabled={disabled}
+            onChange={(e) => onKill(key, e.target.checked)}
+          />{' '}
+          {n > 1 ? `#${i + 1} killed` : 'killed'}
+        </label>
+      ))}
+      <div role="status" className="kill-not-sent">
+        {notSent.map(({ i, killed }) => (
+          <p key={i}>{`Saved here, but Let's Roll didn't get it. Mark ${n > 1 ? `#${i + 1}` : name} ${killed ? 'down' : 'back up'} there too.`}</p>
+        ))}
+      </div>
     </div>
   )
 }

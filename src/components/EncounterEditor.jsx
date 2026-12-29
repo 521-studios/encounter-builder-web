@@ -468,7 +468,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     const latest = () => killSeq.current[key] === seq
     const before = encRef.current?.kills?.[key]
     setError(null)
-    setKill({ ...before, killed })
+    setKill({ ...before, killed, notSent: false })
     try {
       await encounters.flush(campaignId, encounterId)
       if (flushState(encKey(campaignId, encounterId)) === 'error') {
@@ -476,7 +476,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
         return
       }
       const result = await encounters.markKill(campaignId, encounterId, key, killed)
-      if (latest()) setKill(result.kills?.[key])
+      // ribnv: saved here, but Let's Roll didn't get it; KillToggles says so.
+      if (latest()) setKill(result.lets_roll_kill === 'failed' ? { ...result.kills?.[key], notSent: true } : result.kills?.[key])
     } catch (e) {
       if (!latest()) return // a newer toggle owns this creature now
       setKill(before)
