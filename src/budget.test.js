@@ -44,6 +44,15 @@ test('treasureValueCp sums coins + item prices × qty', () => {
   assert.equal(unpriced.length, 0)
 })
 
+test('treasureValueCp counts ammunition by the piece, in whole copper (755a)', () => {
+  const ammo = (value, currency) => ({ stat_block: { price: { value, currency, modifiers: [{ name: 'price for 10' }] } } })
+  const items = { arrows: ammo(1, 'sp'), bullets: ammo(1, 'cp') }
+  const value = (...lines) => treasureValueCp(lines.map(([game_id, qty]) => ({ ref: { game_id }, qty })), {}, (id) => items[id]).cp
+  assert.equal(value(['arrows', 20]), 20) // 2 sp, not 2 gp
+  assert.equal(value(['bullets', 30]), 3)
+  assert.equal(value(['bullets', 4], ['bullets', 4]), 1) // rounded once, after adding up
+})
+
 test('treasureValueCp flags Varies / derived / missing lines as unpriced (not 0)', () => {
   const { cp, unpriced } = treasureValueCp(
     [

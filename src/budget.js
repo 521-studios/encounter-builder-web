@@ -55,7 +55,8 @@ export function treasureValueCp(treasure, currency, entryOf) {
     if (per == null) unpriced.push(line)
     else cp += per * valuedQty(line)
   }
-  return { cp, unpriced }
+  // One sling bullet costs a tenth of a copper (755a): whole copper only once it's all added up.
+  return { cp: Math.round(cp), unpriced }
 }
 
 // treasureStanding compares an encounter's ACTUAL loot value (copper) against its

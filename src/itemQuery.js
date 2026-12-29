@@ -1,4 +1,4 @@
-import { entryKey, fetchEligible, formatGp, itemPriceCp } from '@521studios/pfsrd2-display'
+import { entryKey, fetchEligible, formatGp, itemPriceCp, packSize } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from './api/pfsrd2.js'
 import { idsOf } from './ids.js'
 
@@ -249,4 +249,18 @@ export function bookItemLine(row) {
     variant: row.matched_variant || '',
     _compose: row.compose,
   }
+}
+
+// 755a: a row's qty counts single pieces, but the books sell arrows in tens, so a picked
+// item starts at a full pack unless the GM has set a qty. _packQty (the number filled in
+// here) is client-only. Rejects when the item can't be looked up.
+export async function pickedLine(row, qty) {
+  const line = bookItemLine(row)
+  const n = row.compose ? 1 : packSize(await pfsrd2.entryFull(entryKey(row)), line.variant || undefined)
+  return { ...line, ...(n > 1 && qty === 1 ? { qty: n, _packQty: n } : {}) }
+}
+
+// The line fields for taking a row's item off; a pack size nobody changed goes with it.
+export function noItem(line) {
+  return { ref: { game_id: '' }, variant: '', ...(line._packQty ? { qty: line.qty === line._packQty ? 1 : line.qty, _packQty: undefined } : {}) }
 }

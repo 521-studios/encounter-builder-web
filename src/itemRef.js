@@ -51,20 +51,21 @@ export function buildItemRef(base, stack, name, basePriceCp = null) {
   }
 }
 
-// The composed copper total for a derived item, or null when it can't be fully priced
+// The composed copper total for a derived item, in whole copper (the API stores an int; one
+// piece of ammunition can cost a fraction), or null when it can't be fully priced
 // (a single unpriced part leaves the whole line unpriced rather than undercounting —
 // budget.js then floors it). A 'set' component (a scroll/wand's spell) defines the
 // total outright; otherwise it's the base price plus every additive component.
 function composedPriceCp(modifications, basePriceCp) {
   const setMod = modifications.find((m) => m.price_mode === 'set')
-  if (setMod) return typeof setMod.price_cp === 'number' ? setMod.price_cp : null
+  if (setMod) return typeof setMod.price_cp === 'number' ? Math.round(setMod.price_cp) : null
   const replaceMods = modifications.filter((m) => m.price_mode === 'replace-base')
   if (replaceMods.length > 1) return null // two materials: no honest single price
   const replaceMod = replaceMods[0]
   const start = replaceMod ? replaceMod.price_cp : basePriceCp
   const adds = modifications.filter((m) => m !== replaceMod)
   const allPriced = typeof start === 'number' && adds.every((m) => typeof m.price_cp === 'number')
-  return allPriced ? adds.reduce((sum, m) => sum + m.price_cp, start) : null
+  return allPriced ? Math.round(adds.reduce((sum, m) => sum + m.price_cp, start)) : null
 }
 
 // THE precious-material price rule (76bn; pfsrd2's ruling, Devon confirmed "count from
@@ -72,7 +73,7 @@ function composedPriceCp(modifications, basePriceCp) {
 // Returns the copper price that REPLACES the base item's, or null when it can't be
 // priced honestly (the line then stays unpriced rather than mis-valued):
 //   shield (row.form)  → the row's flat price for that form
-//   ammunition         → the bare listed price (it's per 10; no Bulk add)
+//   ammunition         → a tenth of the listed price (it's per 10; no Bulk add)
 //   no per-Bulk add    → the flat listed price (e.g. Elven Chain)
 //   weapon / armor     → price_cp + cp_per_bulk × max(B, 1), where B is the integer
 //                        Bulk (L and – count as 1); for armor B is CARRIED Bulk
@@ -83,7 +84,7 @@ export function materialPriceCp(row, item) {
   if (!row || typeof row.price_cp !== 'number') return null
   if (row.form) return row.price_cp
   const sb = (item && item.stat_block) || item || {}
-  if (sb.statistics?.category === 'Ammunition') return row.price_cp
+  if (sb.statistics?.category === 'Ammunition') return row.price_cp / 10
   if (typeof row.cp_per_bulk !== 'number') return row.per_bulk_text ? null : row.price_cp // unparsed add → unpriced
   const worn = numericBulk(sb.bulk)
   if (worn == null) return null

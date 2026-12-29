@@ -1,8 +1,8 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { createElement } from 'react'
+import { createElement, useState } from 'react'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { bookItemLine, parseItemName, resolveRunes, searchBookItems, applyAtRank, heldSpellRank, reapplyStack, versionRank } from './itemQuery.js'
+import { bookItemLine, noItem, parseItemName, pickedLine, resolveRunes, searchBookItems, applyAtRank, heldSpellRank, reapplyStack, versionRank } from './itemQuery.js'
 import { monsterInput, treasureLineInput } from './model.js'
 import LoadoutView from './components/LoadoutView.jsx'
 import TreasureLine from './components/TreasureLine.jsx'
@@ -342,6 +342,120 @@ test('the treasure and equipment pickers offer the composed row and pass it on',
   await pickRow(createElement(LoadoutView, { loadout: [{ ...empty, _key: 'k' }], onChange: (l) => (loadout = l) }))
   assert.deepEqual([loadout[0].ref.game_id, loadout[0].qty, loadout[0]._compose.name], ['pick', 2, '+1 Striking Pick'])
 })
+
+// 755a: the books sell arrows in tens, and a row counts single pieces.
+const pack = (name, note) => ({ name, stat_block: { price: { value: 1, currency: 'sp', text: '1 sp', modifiers: note ? [{ name: note }] : [] } } })
+// The catalog these tests search and load: any query finds the item of that name.
+function serve(items) {
+  globalThis.fetch = async (url) => {
+    const u = new URL(String(url), 'http://x')
+    const q = u.searchParams.get('q')
+    const body = q ? [{ game_id: q, name: q, type: 'equipment' }] : await items[Object.keys(items).find((k) => u.pathname.includes(k))]
+    return { ok: Boolean(body), status: body ? 200 : 404, text: async () => JSON.stringify(body || {}) }
+  }
+}
+async function pickItem(q) {
+  fireEvent.change(await screen.findByTestId('item-search'), { target: { value: q } })
+  fireEvent.click(await screen.findByTestId('item-search-result', {}, { timeout: 2000 }))
+}
+
+test('a picked pack starts at its size, and any other number is left alone', async () => {
+  serve({ arrows: pack('Arrows', 'price for 10'), piercer: pack('Bolts', 'price for 5'), magazine: pack('Magazine', 'price for 5 bolts'), dart: pack('Dart') })
+  const qty = async (game_id, was = 1) => ({ qty: was, ...(await pickedLine({ game_id }, was)) }).qty
+  assert.deepEqual([await qty('arrows'), await qty('piercer'), await qty('magazine'), await qty('dart')], [10, 5, 1, 1])
+  assert.equal(await qty('arrows', 3), 3) // the GM's number
+  await assert.rejects(pickedLine({ game_id: 'lost' }, 1)) // never one arrow for want of an answer
+})
+
+test('taking the item off takes our pack size with it, but not a number the GM typed', () => {
+  const filled = { ref: { game_id: 'arrows' }, variant: '', qty: 10, _packQty: 10 }
+  assert.equal(noItem(filled).qty, 1)
+  assert.equal(noItem({ ...filled, qty: 20 }).qty, 20)
+  assert.equal({ ...filled, ...noItem({ ...filled, _packQty: undefined }) }.qty, 10)
+  assert.deepEqual(treasureLineInput(filled), { ref: { game_id: 'arrows' }, variant: '', qty: 10 }) // nothing client-only is sent
+})
+
+test('the row takes the item only once its pack size is known, on the rows as they are by then', async () => {
+  let load
+  serve({ arrows: new Promise((r) => (load = r)), rope: pack('Rope') })
+  const empty = (_key) => ({ _key, ref: { game_id: '' }, qty: 1, variant: '' })
+  const seen = []
+  const el = (loadout) => createElement(LoadoutView, { loadout, onChange: (l) => seen.push(l) })
+  const { rerender, unmount } = render(el([empty('a')]))
+  await pickItem('arrows')
+  assert.equal((await screen.findByText('Adding arrows…')).getAttribute('role'), 'status')
+  assert.deepEqual(seen, []) // so no save can hold a single arrow
+  const other = { _key: 'b', ref: { json: { name: 'Club' } }, qty: 4, variant: '' }
+  rerender(el([empty('a'), other])) // a row added meanwhile
+  load(pack('Arrows', 'price for 10'))
+  await waitFor(() => assert.equal(seen.length, 1))
+  assert.deepEqual(seen[0].map((x) => [x._key, x.qty]), [['a', 10], ['b', 4]])
+  assert.equal(monsterInput({ ref: { game_id: 'm' }, loadout: seen[0] }).loadout[0].qty, 10)
+  // Closing the list before the lookup is back drops the pick: the row still reads as empty.
+  unmount()
+  serve({ arrows: new Promise((r) => (load = r)) })
+  const closed = render(el([empty('a')]))
+  await pickItem('arrows')
+  closed.unmount()
+  load(pack('Arrows', 'price for 10'))
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(seen.length, 1)
+})
+
+test('a failed lookup leaves the row empty and says so; the newest pick wins', async () => {
+  const seen = []
+  const line = { _key: 'a', ref: { game_id: '' }, qty: 1, variant: '' }
+  render(createElement(LoadoutView, { loadout: [line], onChange: ([l]) => seen.push(l) }))
+  serve({})
+  await pickItem('arrows')
+  assert.match((await screen.findByRole('alert')).textContent, /^Couldn't add arrows: .*Pick it again\.$/)
+  assert.equal(screen.queryByText('Adding arrows…'), null)
+  assert.ok(screen.getByRole('alert').compareDocumentPosition(screen.getByTestId('item-search')) & 4) // above the list to pick from
+  assert.deepEqual(seen, [])
+  // Arrows again, slow this time, then rope before it is back.
+  let load
+  serve({ arrows: new Promise((r) => (load = r)), rope: pack('Rope') })
+  fireEvent.click(screen.getByTestId('item-search-result'))
+  await screen.findByText('Adding arrows…')
+  assert.equal(screen.queryByRole('alert'), null)
+  fireEvent.change(screen.getByTestId('item-search'), { target: { value: 'rope' } })
+  await waitFor(() => assert.match(screen.getByTestId('item-search-result').textContent, /rope/), { timeout: 2000 })
+  fireEvent.click(screen.getByTestId('item-search-result'))
+  await waitFor(() => assert.deepEqual(seen.map((l) => l.ref.game_id), ['rope']))
+  load(pack('Arrows', 'price for 10'))
+  await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(seen.map((l) => l.ref.game_id), ['rope'])
+})
+
+for (const [where, qtyLabel, open] of [
+  ['treasure', 'Qty', (line, set) => createElement(TreasureLine, { treasure: line, creatures: [], onChange: set, onRemove: () => {} })],
+  ['equipment', 'loadout qty', (line, set) => createElement(LoadoutView, { loadout: [line], onChange: ([l]) => set(l) })],
+]) {
+  test(`a ${where} row: picking Arrows makes it 10, a typed 10 survives changing the item`, async () => {
+    serve({ arrows: pack('Arrows', 'price for 10'), rope: pack('Rope') })
+    const Row = () => {
+      const [line, set] = useState({ _key: 'k', ref: { game_id: '' }, qty: 1, variant: '' })
+      return open(line, set)
+    }
+    render(createElement(Row))
+    const qty = () => screen.getByLabelText(qtyLabel).value
+    await pickItem('arrows')
+    await waitFor(() => assert.equal(qty(), '10'))
+    fireEvent.click(screen.getByText('change item'))
+    await pickItem('rope')
+    await screen.findByText('Rope')
+    assert.equal(qty(), '1')
+    fireEvent.click(screen.getByText('change item'))
+    await pickItem('arrows')
+    await waitFor(() => assert.equal(qty(), '10'))
+    fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '20' } })
+    fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '10' } })
+    fireEvent.click(screen.getByText('change item'))
+    await pickItem('rope')
+    await screen.findByText('Rope')
+    assert.equal(qty(), '10')
+  })
+}
 
 test('ItemComposeView: a failed load writes nothing for a plain line, or once unmounted', async () => {
   const entryFull = async () => { throw new Error('gone') }
