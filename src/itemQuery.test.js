@@ -364,8 +364,7 @@ test('a picked pack starts at its size, and any other number is left alone', asy
   const qty = async (game_id, was = 1) => ({ qty: was, ...(await pickedLine({ game_id }, was)) }).qty
   assert.deepEqual([await qty('arrows'), await qty('piercer'), await qty('magazine'), await qty('dart')], [10, 5, 1, 1])
   assert.equal(await qty('arrows', 3), 3) // the GM's number
-  console.warn = () => {}
-  assert.deepEqual(await pickedLine({ game_id: 'lost' }, 1), { ref: { game_id: 'lost' }, variant: '', _compose: undefined }) // still picked
+  await assert.rejects(pickedLine({ game_id: 'lost' }, 1)) // never one arrow for want of an answer
 })
 
 test('taking the item off takes our pack size with it, but not a number the GM typed', () => {
@@ -401,6 +400,30 @@ test('the row takes the item only once its pack size is known, on the rows as th
   load(pack('Arrows', 'price for 10'))
   await new Promise((r) => setTimeout(r, 20))
   assert.equal(seen.length, 1)
+})
+
+test('a failed lookup leaves the row empty and says so; the newest pick wins', async () => {
+  const seen = []
+  const line = { _key: 'a', ref: { game_id: '' }, qty: 1, variant: '' }
+  render(createElement(LoadoutView, { loadout: [line], onChange: ([l]) => seen.push(l) }))
+  serve({})
+  await pickItem('arrows')
+  assert.match((await screen.findByRole('alert')).textContent, /^Couldn't add arrows: .*Pick it again\.$/)
+  assert.equal(screen.queryByText('Adding arrows…'), null)
+  assert.deepEqual(seen, [])
+  // Arrows again, slow this time, then rope before it is back.
+  let load
+  serve({ arrows: new Promise((r) => (load = r)), rope: pack('Rope') })
+  fireEvent.click(screen.getByTestId('item-search-result'))
+  await screen.findByText('Adding arrows…')
+  assert.equal(screen.queryByRole('alert'), null)
+  fireEvent.change(screen.getByTestId('item-search'), { target: { value: 'rope' } })
+  await waitFor(() => assert.match(screen.getByTestId('item-search-result').textContent, /rope/), { timeout: 2000 })
+  fireEvent.click(screen.getByTestId('item-search-result'))
+  await waitFor(() => assert.deepEqual(seen.map((l) => l.ref.game_id), ['rope']))
+  load(pack('Arrows', 'price for 10'))
+  await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(seen.map((l) => l.ref.game_id), ['rope'])
 })
 
 for (const [where, qtyLabel, open] of [

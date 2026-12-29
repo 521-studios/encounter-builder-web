@@ -638,6 +638,8 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .ItemSearch__filters, .CreatureSearch__filters { margin: 0; }
 /* The treasure picker's filters fold behind a toggle on a phone (TreasureLine). */
 .item-search .filters-toggle { display: none; }
+.item-search:has([role="status"].adding-item) .ItemSearch__results { display: none; }
+.adding-item { scroll-margin: 9rem 0; } /* clear of the sticky bands */
 @media (max-width: 40rem) {
   .item-search .filters-toggle {
     display: block; min-height: 44px; margin-bottom: 6px; padding: 0 0.8rem;

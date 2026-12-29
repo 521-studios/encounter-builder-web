@@ -253,10 +253,10 @@ export function bookItemLine(row) {
 
 // 755a: a row's qty counts single pieces, but the books sell arrows in tens, so a picked
 // item starts at a full pack unless the GM has set a qty. _packQty (the number filled in
-// here) is client-only. A failed lookup still picks the item; the row then shows the error.
+// here) is client-only. Rejects when the item can't be looked up.
 export async function pickedLine(row, qty) {
   const line = bookItemLine(row)
-  const n = row.compose ? 1 : packSize(await pfsrd2.entryFull(entryKey(row)).catch(lookupFailed), line.variant || undefined)
+  const n = row.compose ? 1 : packSize(await pfsrd2.entryFull(entryKey(row)), line.variant || undefined)
   return { ...line, ...(n > 1 && qty === 1 ? { qty: n, _packQty: n } : {}) }
 }
 
