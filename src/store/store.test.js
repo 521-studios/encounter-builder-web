@@ -191,7 +191,8 @@ test('run context: paths split between the module and the run', async () => {
 test('markKill keeps an edit saved while it waited, and a later toggle that answered first', async () => {
   let kill = { killed: true, at: '2026-12-29T16:00:00.5Z' }
   stubFetch((url) => (url.endsWith('/kills') ? res({ id: 'e1', name: 'before the edit', kills: { a: kill } }) : res({ id: 'e1', name: 'edited', kills: { b: { killed: true } } })))
-  await store.encounters.get('r1', 'e1')
+  await store.encounters.markKill('r1', 'e1', 'a', true) // not cached yet: the next get fetches it whole
+  assert.equal((await store.encounters.get('r1', 'e1')).name, 'edited')
   await store.encounters.markKill('r1', 'e1', 'a', true)
   assert.deepEqual(await store.encounters.get('r1', 'e1'), { id: 'e1', name: 'edited', kills: { a: kill, b: { killed: true } } })
   const later = (kill = { killed: false, at: '2026-12-29T16:00:02Z' })

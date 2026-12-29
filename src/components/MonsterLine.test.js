@@ -288,3 +288,11 @@ test('MonsterLine: the Monster Lab tab searches community creatures too (h1hn.20
     Object.assign(monsterLab, real)
   }
 })
+
+// ribnv: each creature whose kill never reached Let's Roll is named by its number.
+test("MonsterLine names the creature Let's Roll didn't hear about", () => {
+  const monster = { ref: { game_id: 'Monsters:1' }, count: 3, nickname: '', adjustment: 'none' }
+  const kills = { 'm:1': { killed: true }, 'm:3': { killed: true, notSent: true } }
+  render(<MonsterLine monster={monster} itemId="m" kills={kills} onKill={noop} entryOf={entryOf} onChange={noop} onRemove={noop} />)
+  assert.equal(screen.getByTestId('monster-kills').querySelector('[role=status]').textContent, "Saved here, but Let's Roll didn't get it. Mark #3 down there too.")
+})
