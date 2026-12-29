@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import EncounterEditor from './EncounterEditor.jsx'
 import MonsterLine from './MonsterLine.jsx'
+import { EditionContext } from '../edition.js'
 import { WithReadingPanel } from '../readingPanel.jsx'
 import { setTokenProvider } from '../api/token.js'
 import { anyHeld, registerContext, resetStore, store } from '../store/store.js'
@@ -597,6 +598,19 @@ test('homebrew: pronouns keep the creature, are there on reopening, and clearing
   await waitFor(() => assert.deepEqual(at.row.ref, hag.ref))
 })
 
+test('a homebrew creature with no edition or alignment gets the module’s edition', async () => {
+  const { creature_type } = block.stat_block
+  const traits = creature_type.traits.filter((t) => !t.classes?.includes('alignment'))
+  assert.notEqual(traits.length, creature_type.traits.length)
+  const json = { ...hag.ref.json, stat_block: { ...block.stat_block, creature_type: { ...creature_type, traits } } }
+  render(<EditionContext.Provider value="legacy">{own({ monster: { ...hag, ref: { json } }, onUpdate: async () => {} })}</EditionContext.Provider>)
+  fireEvent.click(screen.getByRole('button', { name: 'Add a template to Marsh Hag' }))
+  await templateSearch()
+  await pressElite()
+  await waitFor(() => assert.equal(replayed.at(-1)?.steps.length, 1))
+  assert.equal(replayed.at(-1).base.json.edition, 'legacy')
+})
+
 // The request cap: a changed homebrew creature is in the encounter twice.
 test('a homebrew change that makes the encounter too big is told, and the original is saved again', async () => {
   const was = room.content
@@ -640,4 +654,14 @@ test('a homebrew creature that lacks numbers says which, once it has a name or a
   assert.equal(note(), undefined, 'a table row has no editor')
   show1(withBlock({}), { onUpdate: async () => {}, disabled: true })
   assert.equal(note(), undefined, 'nor has a released encounter')
+})
+
+test('a pasted creature that lacks a part still draws', async () => {
+  for (const part of ['senses', 'offense', 'creature_type', 'defense']) {
+    const { [part]: _, ...stat_block } = block.stat_block
+    render(own({ monster: { ...hag, ref: { json: { ...hag.ref.json, stat_block } } }, onUpdate: async () => {} }))
+    if (!level()) show()
+    assert.ok(document.querySelector('.Monster'), part)
+    cleanup()
+  }
 })
