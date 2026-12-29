@@ -13,7 +13,7 @@ import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
 import { baseIds, idsOf, refGameId } from '../ids.js'
 import { buildMonsterRef, labRefWithOverrides } from '../monsterRef.js'
-import { fromMonsterLab } from '../creatureHeader.js'
+import { fromMonsterLab, rowName } from '../creatureHeader.js'
 import { bookMarks } from '../bookMarks.js'
 import {
   OVERRIDES_TEMPLATE_NAME,
@@ -324,7 +324,7 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit })
   if (start) return <p className="muted" role="status">Opening the editor…</p>
   if (!current) return <p className="muted">Loading stat block…</p>
 
-  const nick = (monster.nickname || '').trim()
+  const title = (monster.nickname || '').trim() || rowName(current.name, monster) // the row's, so an Elite's block says so
   const layers = [...stack, ...(made?.marks ? [made.marks] : []), ...(layer ? [{ template: { name: OVERRIDES_TEMPLATE_NAME }, patches: layer.patches }] : [])]
   // The gear moves items around: earlier layers' highlights follow their items.
   const groups = gear
@@ -366,7 +366,7 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit })
       <GearNotes notes={gear?.notes} />
       <div className="statblock">
         <CreatureStatBlock
-          data={nick ? { ...shown, name: nick } : shown}
+          data={{ ...shown, name: title }}
           patches={groups?.length ? groups : null}
           appliedTemplates={made?.templates.length ? made.templates : appliedTemplates(stack)}
           onLoadMonster={print ? undefined : setOtherEdition}
