@@ -1274,6 +1274,12 @@ h2[tabindex="-1"]:focus { outline: none; }
   .editor-strip .difficulty-badge { flex: 0 0 auto; }
   .editor-head { gap: 0.4rem; }
   .tab { padding: 0.4rem 0.55rem; min-height: 44px; }
+  /* 00wtq: same on a chapter, but only its tabs pin. The header box is dissolved so
+     they can stay for the whole page, not just the header's own height. */
+  .chapter-detail .detail-header { display: contents; }
+  .chapter-detail .detail-header .detail-head { padding-top: 1.25rem; margin-bottom: -0.5rem; } /* 0.5rem above the tabs, as before */
+  .chapter-detail .detail-header .tabs { position: sticky; top: var(--app-head-h, 0px); z-index: 5; margin: 0 -1.5rem; padding: 0 1.5rem; background: var(--panel); }
+  html:has(.chapter-detail) { scroll-padding-top: calc(var(--app-head-h, 0px) + 45px); }
 }
 
 /* On a phone or touch, 44px like every other EB control. The corner × moves into the

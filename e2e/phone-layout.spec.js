@@ -70,5 +70,15 @@ test('phone width: open encounter fits 390px and hides the sidebar until Close',
   await page.getByRole('button', { name: 'Close' }).first().click()
   await expect(page.locator('.sidebar')).toBeVisible()
 
+  // 00wtq: on a chapter only the tabs stay pinned; its name and Close scroll away.
+  await page.setViewportSize({ width: 390, height: 400 })
+  await page.locator('.chapter-name', { hasText: chapter }).click()
+  const detail = page.getByTestId('chapter-detail')
+  await expect(detail).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(detail.getByLabel('chapter name')).not.toBeInViewport()
+  const [headBottom, tabsTop] = await page.evaluate(() => [document.querySelector('.app-head').getBoundingClientRect().bottom, document.querySelector('.chapter-detail .tabs').getBoundingClientRect().top])
+  expect(Math.abs(tabsTop - headBottom), 'the chapter tabs pin under the app head').toBeLessThanOrEqual(1)
+
   expect(apiErrors, 'no API request should return 4xx/5xx').toEqual([])
 })
