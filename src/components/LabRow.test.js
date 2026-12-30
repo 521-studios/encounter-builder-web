@@ -2,6 +2,7 @@ import { test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { apply, untagItems } from '@521studios/monster-lab/engine'
 import EncounterEditor from './EncounterEditor.jsx'
 import MonsterLine from './MonsterLine.jsx'
 import { EditionContext } from '../edition.js'
@@ -47,6 +48,12 @@ beforeEach(() => {
     if (String(url).includes('/api/ml/replay')) {
       const rec = JSON.parse(opts.body)
       replayed.push(rec)
+      if (!rec.base) { // from a road map, which the engine makes here as it does there
+        if (refusal) return { ok: false, status: refusal, headers: new Headers({ 'content-type': 'application/json' }), text: async () => '{"error":"too many changes"}' }
+        await gate
+        const json = rec.steps.filter((s) => s.kind !== 'template').reduce((c, s) => apply(c, s).creature, null)
+        return ok({ replay: 'done', json: { ...untagItems(json), name: rec.name }, ref: {}, level: 3 })
+      }
       const own = rec.base.json // a homebrew creature's
       if (own && !rec.steps.length) return ok({ replay: 'done', json: own, ref: {}, level: 1 })
       if (own) return ok({ replay: 'done', json: { ...own, name: `Elite ${rec.name}`, stat_block: { ...own.stat_block, creature_type: { ...own.stat_block.creature_type, level: 2 } } }, ref: {}, level: 2 })
@@ -664,4 +671,94 @@ test('a pasted creature that lacks a part still draws', async () => {
     assert.ok(document.querySelector('.Monster'), part)
     cleanup()
   }
+})
+
+// 6rxs.6
+const bare = { ...hag, ref: { json: { 'game-obj': 'Monsters', type: 'creature', name: 'Bog Thing', schema_version: 1.4, sources: [], stat_block: { type: 'stat_block', name: 'Bog Thing', creature_type: { level: 3 }, defense: { hitpoints: [{ hp: 77 }] } } } } }
+const roads = () => screen.queryByRole('group', { name: /^Start from a road map/ })
+const soldier = () => within(roads()).getByRole('button', { name: /^Soldier/ })
+
+test('a row with a name, level and HP starts from a road map: saved at once, open in the editor, and again later', async () => {
+  let at
+  const onUpdate = async (fn) => { at.row = fn(at.row); at.view.rerender(at.draw()) }
+  at = { row: bare }
+  at.draw = () => <EditionContext.Provider value="legacy">{own({ monster: at.row, onUpdate })}</EditionContext.Provider>
+  at.view = render(at.draw())
+  show()
+  fireEvent.click(soldier())
+  await screen.findByRole('button', { name: 'Done' })
+  assert.equal(at.row.lab_record.base, null)
+  assert.deepEqual(at.row.lab_record.steps.map((s) => s.kind), ['roadmap', 'set'])
+  assert.deepEqual([at.row.lab_record.steps[0].params.level, at.row.lab_record.steps[0].params.edition], [3, 'legacy'])
+  assert.deepEqual(Object.keys(at.row.ref), ['json'])
+  assert.equal(at.row.ref.json.stat_block.defense.hitpoints[0].hp, 77)
+  assert.equal(at.row.ref.json.name, 'Bog Thing')
+  assert.equal(level(), null)
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await screen.findByRole('button', { name: 'Edit creature' }) // the card stays open
+  assert.equal(level(), null, 'the Lab has its level now')
+  await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Edit creature' }).disabled, false))
+  await edit()
+  await pressElite()
+  await waitFor(() => assert.equal(at.row.lab_record.steps.length, 3))
+  assert.equal(at.row.lab_record.base, null)
+})
+
+test('a road map isn’t offered where it would drop something, or without a name and a level in the book’s tables', () => {
+  const block = bare.ref.json.stat_block
+  const see = (stat_block, name = 'Bog Thing') => {
+    cleanup()
+    render(own({ monster: { ...bare, ref: { json: { ...bare.ref.json, name, stat_block } } }, onUpdate: async () => {} }))
+    if (!screen.queryByLabelText('custom creature name')) show()
+    return screen.getByTestId('lab-gap').textContent
+  }
+  assert.match(see(block), /road map at level 3/)
+  for (const said of [see({ ...block, creature_type: { level: 25 } }), see({ ...block, creature_type: {} }), see(block, ' ')]) {
+    assert.match(said, /Give it a name and a level from −1 to 24/)
+    assert.equal(roads(), null)
+  }
+  assert.match(see({ ...block, senses: { perception: { value: 5 } } }), /build it in Monster Lab/)
+  assert.equal(roads(), null)
+})
+
+test('while a road map is made the fields wait; if it can’t be, the row stays and says why', async () => {
+  let open
+  gate = new Promise((done) => { open = done })
+  const at = kept(bare)
+  show()
+  fireEvent.click(soldier())
+  await waitFor(() => assert.equal(level().matches(':disabled'), true))
+  assert.equal(soldier().disabled, true)
+  refusal = 400
+  gate = null
+  cleanup()
+  open()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(at.row, bare, 'a row that has closed isn’t changed')
+  const again = kept(bare)
+  show()
+  fireEvent.click(soldier())
+  await within(roads()).findByRole('alert')
+  assert.equal(again.row, bare)
+  assert.equal(level().matches(':disabled'), false)
+  refusal = null
+  fireEvent.click(soldier())
+  await screen.findByRole('button', { name: 'Done' })
+})
+
+test('a road map’s creature that the server refuses gives the row back as it was', async () => {
+  const at = { row: bare, undone: 0 }
+  let first = true
+  const draw = () => own({ monster: at.row, onUpdate: async (fn, undo) => {
+    at.row = fn(at.row)
+    if (undo) at.undone++
+    at.view.rerender(draw())
+    if (first) { first = false; throw Object.assign(new Error('too big'), { status: 413 }) }
+  } })
+  at.view = render(draw())
+  show()
+  fireEvent.click(soldier())
+  await waitFor(() => assert.equal(at.undone, 1))
+  assert.deepEqual([at.row.ref, at.row.lab_record], [bare.ref, undefined])
+  await waitFor(() => assert.ok(soldier()))
 })

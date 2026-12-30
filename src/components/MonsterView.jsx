@@ -57,7 +57,8 @@ async function applyOverrides(creature, ov) {
 // 94yz: a creature row in a module or a one-off (`onUpdate` given) changes in Monster Lab's
 // editor instead, which opens here, one row at a time. A creature that a table places keeps
 // the picker and overrides, because the API keeps no Lab record there.
-// start (6rxs.4): 'template' opens the editor on its template search once the creature has loaded.
+// start: opens the editor once the creature has loaded: 'template' (6rxs.4) on its template search, 'edit' (6rxs.6) as
+// Edit creature does.
 // onEditing(open) follows the editor; onDone is for a Done after a start; onTaken: another row
 // took over, so a start that hasn't opened yet is off.
 let closeOpenRow = null
@@ -91,7 +92,7 @@ export default function MonsterView({ onUpdate, onOpenGear, start, moduleNote, o
   return (
     <div className="monster-view">
       {editing && inLab ? (
-        <LabRow monster={props.monster} stack={editing.stack} start={editing.start} moduleNote={moduleNote} onUpdate={onUpdate} onOpenGear={onOpenGear} onClose={closed} />
+        <LabRow monster={props.monster} stack={editing.stack} start={editing.start === 'template' ? 'template' : undefined} moduleNote={moduleNote} onUpdate={onUpdate} onOpenGear={onOpenGear} onClose={closed} />
       ) : (
         <Block {...props} onEdit={inLab ? (stack, start) => { setDone(false); setEditing({ stack, start }) } : null} start={inLab ? start : undefined} focusEdit={done} onFocused={() => setDone(false)} />
       )}
