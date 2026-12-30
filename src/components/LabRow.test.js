@@ -795,6 +795,49 @@ test('a road map’s creature that the server refuses gives the row back as it w
     assert.deepEqual(at.row, was)
     await waitFor(() => assert.equal(level().matches(':disabled'), false))
     assert.equal(document.activeElement, soldier())
+    fireEvent.click(screen.getByRole('button', { name: /^hide stat block/ }))
+    assert.equal(roads(), null)
+    show()
+    assert.notEqual(document.activeElement, soldier(), 'taken back once only')
     cleanup()
   }
+})
+
+test('the editor opening, or a refused save closing it, leaves the focus with a GM who has moved on (40s65)', async () => {
+  const at = {}
+  let refuse
+  const draw = () => <><input aria-label="elsewhere" />{own({ monster: at.row, onUpdate: (fn, undo) => {
+    at.row = fn(at.row)
+    at.view.rerender(draw())
+    return undo ? Promise.resolve() : new Promise((_, no) => { refuse = no })
+  } })}</>
+  const elsewhere = () => screen.getByLabelText('elsewhere')
+  const start = async () => {
+    at.row = bare
+    at.view = render(draw())
+    show()
+    fireEvent.click(soldier())
+  }
+  await start()
+  elsewhere().focus()
+  await screen.findByLabelText('pronouns')
+  assert.equal(document.activeElement, elsewhere())
+  refuse(new Error('too big'))
+  await waitFor(() => assert.ok(soldier()))
+  assert.equal(document.activeElement, elsewhere())
+  cleanup()
+
+  // Done, then another row's editor: it isn't this row's to leave.
+  await start()
+  await screen.findByLabelText('pronouns')
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await screen.findByRole('button', { name: 'Edit creature' })
+  const other = document.body.appendChild(document.createElement('div'))
+  other.className = 'lab'
+  const field = other.appendChild(document.createElement('input'))
+  field.focus()
+  refuse(new Error('too big'))
+  await waitFor(() => assert.ok(soldier()))
+  assert.equal(document.activeElement, field)
+  other.remove()
 })

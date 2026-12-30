@@ -39,6 +39,8 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
   const [editing, setEditing] = useState(false) // the editor is open, by either button
   const [added, setAdded] = useState(false) // Done just closed it: the button takes the focus back
   const putBack = useRef(null)
+  const open = useRef(false) // now, for a save that answers later
+  open.current = Boolean(adding || editing)
   const noteId = useId()
   const set = (fields) => onChange({ ...monster, ...fields })
   const gameId = gameIdOf(monster)
@@ -179,14 +181,13 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
       statView={
         custom ? (
           <CustomBlockEditor kind="monster" json={snapshot} disabled={disabled} fields={fields} busy={building} note={onUpdate && !disabled && gap && (
-            <LabGap {...gap} json={snapshot} refused={refused} onBuilding={setBuilding} onBuilt={(fields, key) => {
-              setRefused(null)
+            <LabGap {...gap} json={snapshot} refused={refused} onFocused={() => setRefused(null)} onBuilding={setBuilding} onBuilt={(fields, key) => {
               const { ref, adjustment } = monster
               // The save's own error shows. If the server refuses it, the row goes back.
               // Later, as the editor puts a change of its own back too, to the refused creature.
               onUpdate((row) => withFields(row, fields)).catch(() => setTimeout(() => {
                 const at = document.activeElement
-                if (at === document.body || at.closest('.lab')) setRefused(key) // the editor is about to go
+                if (open.current && (at === document.body || at.closest('.lab'))) setRefused(key) // this row's editor is about to go
                 setAdding(false)
                 onUpdate((row) => withFields(row, { ref, ...(adjustment !== undefined && { adjustment }) }), true).catch(() => {})
               }))
@@ -351,13 +352,14 @@ function LabGap({ missing, tooBig, json, ...start }) {
 
 // 6rxs.6: fills in the rest of a creature from one of GM Core's road maps, at the row's level. The Lab works
 // it out, and onBuilt gets the row's new fields, which the editor then opens on. refused: takes the focus back.
-function RoadMapStart({ json, refused, onBuilding, onBuilt }) {
+function RoadMapStart({ json, refused, onFocused, onBuilding, onBuilt }) {
   const edition = useContext(EditionContext)
   const [busy, setBusy] = useState(null) // the road map pressed
   const [error, setError] = useState(null)
   const alive = useRef(false)
   useEffect(() => {
     alive.current = true
+    if (refused) onFocused() // once, not each time it's shown
     return () => {
       alive.current = false
       onBuilding(false)
