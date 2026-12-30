@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { apply } from '@521studios/monster-lab/engine'
 import { homebrewRecord, labGap, onlyTyped, opensInLab, roadMapLevel, roadMapRecord } from './labBase.js'
 import { customBlock, setCustomField } from './model.js'
-import { ROAD_MAPS } from './roadmaps.js'
+import { ROAD_MAPS } from '@521studios/monster-lab/roadmaps'
 
 const stat_block = {
   creature_type: { level: 0 }, senses: { perception: { value: 0 } },
