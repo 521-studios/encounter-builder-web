@@ -7,7 +7,7 @@ import { config } from './config.js'
 config.authority = 'https://auth.test'
 const { default: App } = await import('./App.jsx')
 
-sessionStorage.setItem('eb.silentSignin', '1') // no silent try: there's no network here
+window.sessionStorage.setItem('eb.silentSignin', '1') // no silent try: there's no network here
 const real = UserManager.prototype.signinRedirect
 afterEach(() => { cleanup(); localStorage.clear(); UserManager.prototype.signinRedirect = real; window.history.replaceState({}, '', '/') })
 
