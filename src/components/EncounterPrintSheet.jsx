@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { formatGp } from '@521studios/pfsrd2-display'
 import {
@@ -43,6 +43,11 @@ import AfflictionView from './AfflictionView.jsx'
 // list shows name + qty (the reliable, fetch-free fields), not per-line prices.
 
 const noop = () => {}
+
+// 7evuv: taller than this (CSS px, about 3/4 of a Letter or A4 page) and an entry may break
+// across pages; under it, one still fits below the title. The sheet is as wide on screen as
+// on paper (44rem), so on-screen heights are close to the printed ones.
+const KEEP_WHOLE = 720
 
 const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 
@@ -269,6 +274,14 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
     }
   }
 
+  const page = useRef(null)
+  // 7evuv: a long entry kept in one piece would leave most of the page before it blank,
+  // so it may break across pages. Set as printing starts, when the blocks have loaded.
+  useEffect(() => {
+    const mark = () => page.current?.querySelectorAll('.print-entry').forEach((e) => e.classList.toggle('print-entry--long', e.offsetHeight > KEEP_WHOLE))
+    window.addEventListener('beforeprint', mark)
+    return () => window.removeEventListener('beforeprint', mark)
+  }, [])
   // Portal to <body> so the sheet is NOT nested inside the editor's `.main`
   // (overflow-y: auto, height-constrained). Nested, the @media print rules
   // couldn't lift it out of that clipping container or above the hidden editor
@@ -284,7 +297,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       </div>
 
       {/* bc0v: one white page with one shadow, so no seams show between rows. */}
-      <div className="print-page">
+      <div className="print-page" ref={page}>
       <header className="print-head">
         <h1 className="print-name">{enc.name || 'Untitled encounter'}</h1>
         <p className="print-meta">
