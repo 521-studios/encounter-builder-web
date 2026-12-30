@@ -30,6 +30,7 @@ body {
 .app { margin: 0; padding: 0 0 2rem; }
 .app > * { margin-inline: clamp(1rem, 3vw, 2.5rem); }
 .app > .app-head, .app > .two-pane, .app > .problem-reports { margin-inline: 0; }
+.problem-reports > p { padding: 0 16px; }
 .problem-reports { --report521-top: var(--app-head-h, 0px); }
 /* drhj (msr6): the impersonation banner, brand band and title bar stay put when the
    page scrolls. On a desktop module page the panes scroll instead, so this only bites

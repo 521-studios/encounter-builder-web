@@ -59,3 +59,7 @@ test('refreshed: a late save updates its own context and never pulls the GM back
   assert.equal(refreshed(saved)(other), other)
   assert.equal(refreshed(saved)(null), null)
 })
+
+test("the no-sign-in builder's address opens nothing for someone signed in", async () => {
+  assert.equal(await resolveContext('local'), null)
+})
