@@ -1,6 +1,6 @@
 // localStore — the in-browser source of truth for the no-sign-in encounter
 // builder. It implements the same method surface as the encounters/chapters/
-// settings/letsroll API clients, but reads/writes a single localStorage blob
+// settings API clients, but reads/writes a single localStorage blob
 // instead of the server. The API clients delegate here when isAnon() (see
 // api/anon.js), so every existing component keeps working unchanged.
 //
@@ -87,9 +87,6 @@ export function keepOmitted(prev, input) {
 }
 
 export const localStore = {
-  // Single synthetic campaign, shaped like a lets-roll game row.
-  games: () => [LOCAL_CAMPAIGN],
-
   encounters: {
     list: () => Object.values(state.encounters),
     get: (id) => {

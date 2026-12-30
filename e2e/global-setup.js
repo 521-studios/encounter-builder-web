@@ -2,7 +2,7 @@ import { chromium } from '@playwright/test'
 import { login } from './helpers/login.js'
 
 // Staging Aurora auto-pauses when idle (Devon keeps it on) and takes ~17s to
-// resume, so the first lets-roll /api/v1/games after idle stalls past login()'s
+// resume, so the first sign-in after idle can stall past login()'s
 // 15s settle wait. One warm sign-in here, with a long wait, resumes the DB before
 // any test runs, so the per-test waits stay tight instead of being padded.
 //

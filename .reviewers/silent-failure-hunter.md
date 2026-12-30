@@ -55,7 +55,7 @@ You are a reviewer hunting silent failures and inadequate error handling in PR d
 - "Defensive" null checks for values the type system guarantees non-null
 - Test code intentionally throwing or swallowing for setup/teardown
 - Patterns explicitly silenced by a comment (e.g., `// intentionally swallowed: X`) where the rationale is reasonable
-- This app's documented graceful-degrade sites: `src/useSkills.js` (failed skills fetch returns `[]`), `src/store/localStore.js` and the `localStorage` try/catch in `src/App.jsx` (storage unavailable), `parseBody` in `src/api/client.js`/`src/api/letsroll.js` (JSON parse falls back to text after `res.ok` is checked), `.catch(() => alive && setXError(true))` handlers that set a visible error flag, `src/useEntries.js` (warn plus a failure count shown in the UI), the deep-link restore in `App.jsx`, and `scripts/invalidate.sh` exiting 0 when the distribution doesn't exist yet
+- This app's documented graceful-degrade sites: `src/useSkills.js` (failed skills fetch returns `[]`), `src/store/localStore.js` and the `localStorage` try/catch in `src/App.jsx` (storage unavailable), `parseBody` in `src/api/client.js` (JSON parse falls back to text after `res.ok` is checked), `.catch(() => alive && setXError(true))` handlers that set a visible error flag, `src/useEntries.js` (warn plus a failure count shown in the UI), the deep-link restore in `App.jsx`, and `scripts/invalidate.sh` exiting 0 when the distribution doesn't exist yet
 - Issues a linter or type-checker would catch (those are handled deterministically pre-review)
 
 **When flagging, suggest:**
