@@ -332,3 +332,16 @@ test('hvag7: a hazard or affliction names its rules as buttons on screen, and as
   assert.equal(document.body.textContent.match(/You are clumsy\./g).length, 2)
   assert.equal(document.querySelector('.Monster__link'), null)
 })
+
+test('7evuv: printing marks an entry too tall to keep on one page, and no other', () => {
+  const hazard = (name) => ({ ref: { json: { hazard: { name, level: 1 } } }, count: 1 })
+  render(<EncounterPrintSheet enc={{ ...baseEnc, hazards: [hazard('Short'), hazard('Tall'), hazard('Short on a phone')] }} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+  const rows = screen.getAllByTestId('print-hazard')
+  const sizes = [[704, 700], [704, 1999], [358, 1200]]
+  rows.forEach((row, i) => {
+    Object.defineProperty(row, 'offsetWidth', { value: sizes[i][0] })
+    Object.defineProperty(row, 'offsetHeight', { value: sizes[i][1] })
+  })
+  window.dispatchEvent(new window.Event('beforeprint'))
+  assert.deepEqual(rows.map((row) => row.classList.contains('print-entry--long')), [false, true, false])
+})

@@ -1095,6 +1095,15 @@ button.chapter-name:hover { color: var(--gold); }
   border-radius: 4px;
   padding: 0.6rem 0.9rem;
 }
+/* 7evuv: a long one breaks between its abilities and sections instead. A box that scrolls
+   is never split, so the block's overflow goes too. */
+@media print {
+  .print-sheet :is(.print-entry-head, .print-overrides) { break-after: avoid; }
+  .print-sheet .print-entry--long, .print-sheet .print-entry--long :is(.statblock, .hazardcard, .afflictioncard, .Monster) { break-inside: auto; overflow: visible; box-decoration-break: clone; }
+  .print-sheet .print-entry--long :is(.Monster__header, .Monster__traits, .Monster__section-title) { break-after: avoid; }
+  .print-sheet .print-entry--long :is(.Monster__abilities, .Monster__offense) > div { break-inside: avoid; }
+  .print-sheet .print-entry--long .Monster__source { break-before: avoid; }
+}
 
 /* The sheet sets data-pf-theme="light", so the library's stat blocks use their light
    text set (hy5r); trait badges keep their own dark fills + white text. */
@@ -1132,6 +1141,7 @@ button.chapter-name:hover { color: var(--gold); }
      app is a clean `display: none` on #root — that removes its box entirely (no
      leading blank pages, no overflow clipping), and the now out-of-flow sheet
      flows onto paper from the top. */
+  :root { color-scheme: light; } /* 7m6t4: or the page margins print dark */
   body { background: #fff; }
   #root { display: none !important; }
   .print-toolbar { display: none !important; }
