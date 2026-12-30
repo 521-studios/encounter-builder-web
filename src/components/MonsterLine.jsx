@@ -34,10 +34,13 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
   const [equipment, setEquipment] = useState({ open: false }) // at: the row to go to, asked for from the editor
   // 6rxs.4: the card's button opens the editor on its template search; Done puts the card back.
   const [adding, setAdding] = useState(false) // 'template' or 'edit' (6rxs.6): the editor is on its way
+  const [refused, setRefused] = useState(null) // the road map whose creature the server refused
   const [building, setBuilding] = useState(false) // 6rxs.6: the Lab is making the road map's creature
   const [editing, setEditing] = useState(false) // the editor is open, by either button
   const [added, setAdded] = useState(false) // Done just closed it: the button takes the focus back
   const putBack = useRef(null)
+  const open = useRef(false) // now, for a save that answers later
+  open.current = Boolean(adding || editing)
   const noteId = useId()
   const set = (fields) => onChange({ ...monster, ...fields })
   const gameId = gameIdOf(monster)
@@ -178,11 +181,13 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
       statView={
         custom ? (
           <CustomBlockEditor kind="monster" json={snapshot} disabled={disabled} fields={fields} busy={building} note={onUpdate && !disabled && gap && (
-            <LabGap {...gap} json={snapshot} onBuilding={setBuilding} onBuilt={(fields) => {
+            <LabGap {...gap} json={snapshot} refused={refused} onFocused={() => setRefused(null)} onBuilding={setBuilding} onBuilt={(fields, key) => {
               const { ref, adjustment } = monster
               // The save's own error shows. If the server refuses it, the row goes back.
               // Later, as the editor puts a change of its own back too, to the refused creature.
               onUpdate((row) => withFields(row, fields)).catch(() => setTimeout(() => {
+                const at = document.activeElement
+                if (open.current && (at === document.body || at.closest('.lab'))) setRefused(key) // this row's editor is about to go
                 setAdding(false)
                 onUpdate((row) => withFields(row, { ref, ...(adjustment !== undefined && { adjustment }) }), true).catch(() => {})
               }))
@@ -346,14 +351,15 @@ function LabGap({ missing, tooBig, json, ...start }) {
 }
 
 // 6rxs.6: fills in the rest of a creature from one of GM Core's road maps, at the row's level. The Lab works
-// it out, and onBuilt gets the row's new fields, which the editor then opens on.
-function RoadMapStart({ json, onBuilding, onBuilt }) {
+// it out, and onBuilt gets the row's new fields, which the editor then opens on. refused: takes the focus back.
+function RoadMapStart({ json, refused, onFocused, onBuilding, onBuilt }) {
   const edition = useContext(EditionContext)
   const [busy, setBusy] = useState(null) // the road map pressed
   const [error, setError] = useState(null)
   const alive = useRef(false)
   useEffect(() => {
     alive.current = true
+    if (refused) onFocused() // once, not each time it's shown
     return () => {
       alive.current = false
       onBuilding(false)
@@ -361,6 +367,7 @@ function RoadMapStart({ json, onBuilding, onBuilt }) {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const level = String(json.stat_block.creature_type.level).replace('-', '−')
   const build = async (key) => {
+    if (busy) return
     setBusy(key)
     setError(null)
     onBuilding(true)
@@ -368,7 +375,7 @@ function RoadMapStart({ json, onBuilding, onBuilt }) {
       const record = roadMapRecord(json, key, edition)
       const made = await monsterLab.replay(record)
       if (made.replay !== 'done' || !made.json) throw new Error(made.replay_error || 'Monster Lab didn’t finish it')
-      if (alive.current) onBuilt({ ref: { json: made.json }, adjustment: 'none', lab_record: record })
+      if (alive.current) onBuilt({ ref: { json: made.json }, adjustment: 'none', lab_record: record }, key)
     } catch (e) {
       if (!alive.current) return
       setBusy(null)
@@ -382,7 +389,8 @@ function RoadMapStart({ json, onBuilding, onBuilt }) {
       <ul>
         {ROAD_MAPS.map(([key, name, line]) => (
           <li key={key}>
-            <button type="button" disabled={Boolean(busy)} onClick={() => build(key)}>
+            {/* The pressed one isn't disabled, or it would drop the focus (40s65). */}
+            <button type="button" disabled={Boolean(busy) && busy !== key} aria-disabled={busy === key || undefined} autoFocus={key === refused} onClick={() => build(key)}>
               <b>{name}</b> <small>{line}</small>
             </button>
           </li>

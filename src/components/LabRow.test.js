@@ -687,8 +687,11 @@ test('a row with a name, level and HP starts from a road map: saved at once, ope
   at.draw = () => <EditionContext.Provider value="legacy">{own({ monster: at.row, onUpdate })}</EditionContext.Provider>
   at.view = render(at.draw())
   show()
+  soldier().focus()
   fireEvent.click(soldier())
+  assert.equal(document.activeElement, soldier(), 'kept while it builds')
   await screen.findByRole('button', { name: 'Done' })
+  await waitFor(() => assert.equal(document.activeElement, screen.getByLabelText('Name')))
   assert.equal(document.querySelector('.lab.unfolded'), null, 'as Edit creature opens it')
   assert.equal(at.row.adjustment, 'none', 'the numbers are the road map’s own')
   assert.equal(at.row.lab_record.base, null)
@@ -739,7 +742,13 @@ test('while a road map is made the fields wait; if it can’t be, the row stays 
   fireEvent.click(soldier())
   await waitFor(() => assert.equal(level().matches(':disabled'), true))
   assert.equal(paste(), null)
-  assert.equal(soldier().disabled, true)
+  assert.deepEqual([soldier().disabled, soldier().getAttribute('aria-disabled')], [false, 'true'], 'it keeps the focus (40s65)')
+  assert.equal(within(roads()).getByRole('button', { name: /^Brute/ }).disabled, true)
+  const asks = () => asked.filter((u) => u.includes('/api/ml/replay')).length
+  await waitFor(() => assert.equal(asks(), 1))
+  fireEvent.click(soldier())
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(asks(), 1, 'pressed again, it does nothing')
   refusal = 400
   gate = null
   cleanup()
@@ -748,8 +757,10 @@ test('while a road map is made the fields wait; if it can’t be, the row stays 
   assert.equal(at.row, bare, 'a row that has closed isn’t changed')
   const again = kept(bare)
   show()
+  soldier().focus()
   fireEvent.click(soldier())
   await within(roads()).findByRole('alert')
+  assert.equal(document.activeElement, soldier())
   assert.equal(again.row, bare)
   assert.equal(level().matches(':disabled'), false)
   refusal = 'stuck'
@@ -781,11 +792,71 @@ test('a road map’s creature that the server refuses gives the row back as it w
       fireEvent.change(await screen.findByLabelText('pronouns'), { target: { value: 'it' } })
       assert.equal(refuse.length, 2)
     }
+    if (!change) document.activeElement.blur() // on the page, as after a click on nothing
     for (const no of refuse) no(Object.assign(new Error('too big'), { status: 413 })) // together, as the store does
     await waitFor(() => assert.equal(at.undone, change ? 2 : 1))
     assert.deepEqual(at.row, was)
     await waitFor(() => assert.equal(level().matches(':disabled'), false))
-    assert.ok(soldier())
+    assert.equal(document.activeElement, soldier())
+    fireEvent.click(screen.getByRole('button', { name: /^hide stat block/ }))
+    assert.equal(roads(), null)
+    show()
+    assert.notEqual(document.activeElement, soldier(), 'taken back once only')
     cleanup()
+  }
+})
+
+test('the editor opening, or a refused save closing it, leaves the focus with a GM who has moved on (40s65)', async () => {
+  const at = {}
+  let refuse
+  const draw = () => <><input aria-label="elsewhere" />{own({ monster: at.row, onUpdate: (fn, undo) => {
+    at.row = fn(at.row)
+    at.view.rerender(draw())
+    return undo ? Promise.resolve() : new Promise((_, no) => { refuse = no })
+  } })}</>
+  const elsewhere = () => screen.getByLabelText('elsewhere')
+  const start = async () => {
+    at.row = bare
+    at.view = render(draw())
+    show()
+    fireEvent.click(soldier())
+  }
+  await start()
+  elsewhere().focus()
+  await screen.findByLabelText('pronouns')
+  assert.equal(document.activeElement, elsewhere())
+  refuse(new Error('too big'))
+  await waitFor(() => assert.ok(soldier()))
+  assert.equal(document.activeElement, elsewhere())
+  cleanup()
+
+  // Done, then another row's editor: it isn't this row's to leave.
+  await start()
+  await screen.findByLabelText('pronouns')
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await screen.findByRole('button', { name: 'Edit creature' })
+  const other = document.body.appendChild(document.createElement('div'))
+  other.className = 'lab'
+  const field = other.appendChild(document.createElement('input'))
+  field.focus()
+  refuse(new Error('too big'))
+  await waitFor(() => assert.ok(soldier()))
+  assert.equal(document.activeElement, field)
+  other.remove()
+})
+
+test('on a touch screen the editor opens with the focus on Done, as a field would bring up the keyboard (40s65)', async () => {
+  const real = window.matchMedia
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+  try {
+    const at = { row: bare }
+    const draw = () => own({ monster: at.row, onUpdate: async (fn) => { at.row = fn(at.row); at.view.rerender(draw()) } })
+    at.view = render(draw())
+    show()
+    fireEvent.click(soldier())
+    await screen.findByLabelText('pronouns')
+    assert.equal(document.activeElement, screen.getByRole('button', { name: 'Done' }))
+  } finally {
+    window.matchMedia = real
   }
 })
