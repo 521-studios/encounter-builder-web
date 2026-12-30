@@ -744,9 +744,11 @@ test('while a road map is made the fields wait; if it can’t be, the row stays 
   assert.equal(paste(), null)
   assert.deepEqual([soldier().disabled, soldier().getAttribute('aria-disabled')], [false, 'true'], 'it keeps the focus (40s65)')
   assert.equal(within(roads()).getByRole('button', { name: /^Brute/ }).disabled, true)
-  const asks = asked.length
+  const asks = () => asked.filter((u) => u.includes('/api/ml/replay')).length
+  await waitFor(() => assert.equal(asks(), 1))
   fireEvent.click(soldier())
-  assert.equal(asked.length, asks, 'pressed again, it does nothing')
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(asks(), 1, 'pressed again, it does nothing')
   refusal = 400
   gate = null
   cleanup()
@@ -790,6 +792,7 @@ test('a road map’s creature that the server refuses gives the row back as it w
       fireEvent.change(await screen.findByLabelText('pronouns'), { target: { value: 'it' } })
       assert.equal(refuse.length, 2)
     }
+    if (!change) document.activeElement.blur() // on the page, as after a click on nothing
     for (const no of refuse) no(Object.assign(new Error('too big'), { status: 413 })) // together, as the store does
     await waitFor(() => assert.equal(at.undone, change ? 2 : 1))
     assert.deepEqual(at.row, was)
