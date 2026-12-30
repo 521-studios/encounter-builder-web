@@ -841,3 +841,19 @@ test('the editor opening, or a refused save closing it, leaves the focus with a 
   assert.equal(document.activeElement, field)
   other.remove()
 })
+
+test('on a touch screen the editor opens with the focus on Done, as a field would bring up the keyboard (40s65)', async () => {
+  const real = window.matchMedia
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+  try {
+    const at = { row: bare }
+    const draw = () => own({ monster: at.row, onUpdate: async (fn) => { at.row = fn(at.row); at.view.rerender(draw()) } })
+    at.view = render(draw())
+    show()
+    fireEvent.click(soldier())
+    await screen.findByLabelText('pronouns')
+    assert.equal(document.activeElement, screen.getByRole('button', { name: 'Done' }))
+  } finally {
+    window.matchMedia = real
+  }
+})
