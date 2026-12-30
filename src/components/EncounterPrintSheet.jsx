@@ -44,10 +44,12 @@ import AfflictionView from './AfflictionView.jsx'
 
 const noop = () => {}
 
-// 7evuv: taller than this (CSS px, about 3/4 of a Letter or A4 page) and an entry may break
-// across pages; under it, one still fits below the title. The sheet is as wide on screen as
-// on paper (44rem), so on-screen heights are close to the printed ones.
+// 7evuv: an entry that prints taller than this (CSS px, about 3/4 of a Letter or A4 page)
+// may break across pages; under it, one still fits below the title.
 const KEEP_WHOLE = 720
+const PAPER_WIDTH = 700
+// A screen narrower than the paper (a phone) wraps the text into a taller entry.
+const printedHeight = (e) => e.offsetHeight * Math.min(1, e.offsetWidth / PAPER_WIDTH)
 
 const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 
@@ -278,7 +280,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
   // 7evuv: a long entry kept in one piece would leave most of the page before it blank,
   // so it may break across pages. Set as printing starts, when the blocks have loaded.
   useEffect(() => {
-    const mark = () => page.current?.querySelectorAll('.print-entry').forEach((e) => e.classList.toggle('print-entry--long', e.offsetHeight > KEEP_WHOLE))
+    const mark = () => page.current?.querySelectorAll('.print-entry').forEach((e) => e.classList.toggle('print-entry--long', printedHeight(e) > KEEP_WHOLE))
     window.addEventListener('beforeprint', mark)
     return () => window.removeEventListener('beforeprint', mark)
   }, [])
