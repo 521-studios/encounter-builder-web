@@ -101,7 +101,6 @@ export default function MonsterView({ onUpdate, onOpenGear, start, moduleNote, o
 
 const isAdjustment = (template) => template.name === 'Elite' || template.name === 'Weak'
 
-// One layer of the stack: the template on that creature.
 async function applied(creature, template) {
   const { patches, creature: after, templateData } = await applyTemplate({
     post: pfsrd2.applyTemplatePost,
