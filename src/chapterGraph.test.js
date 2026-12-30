@@ -158,6 +158,26 @@ test('seedPositions: a saved position wins; a room added since the save auto-pla
   })
 })
 
+test('seedPositions: unplaced exits fan out beside their placed room, clear of other nodes', () => {
+  const enc = [
+    { id: 1, exits: [{ label: 'Outside' }, { label: 'Stairs up' }, { label: 'Stairs down' }, { to_encounter_id: 2 }] },
+    { id: 2, exits: [{ label: 'Out' }] },
+  ]
+  const { nodes, exitPorts, layout } = buildChapterGraph(enc)
+  const stored = { 1: { x: 3000, y: 2000 }, 2: { x: 3180, y: 2000 }, 'exit:2:0': { x: 7, y: 7 } }
+  const pos = seedPositions([...nodes, ...exitPorts], stored, layout)
+  assert.deepEqual(pos['exit:2:0'], { x: 7, y: 7 }) // a dragged circle stays put
+  const c = (id) => ({ x: pos[id].x + 18, y: pos[id].y + 18 })
+  const ports = ['exit:1:0', 'exit:1:1', 'exit:1:2'].map(c)
+  for (const p of ports) {
+    const [dx, dy] = [Math.abs(p.x - 3066), Math.abs(p.y - 2023)]
+    assert.ok(dx <= 121 && dy <= 81, 'beside its room')
+    assert.ok(dx >= 84 || dy >= 41, 'not on its room')
+    assert.ok(Math.abs(p.x - 3246) >= 84 || Math.abs(p.y - 2023) >= 41, 'not on the next room')
+  }
+  for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) assert.ok(Math.hypot(ports[p].x - ports[q].x, ports[p].y - ports[q].y) >= 36, 'not on each other')
+})
+
 test('sideText: words in a fixed order, secret · kind · label · skill check', () => {
   assert.equal(sideText(true, 'hidden panel', 'Perception', 18), 'secret · hidden panel · Perception DC 18')
   assert.equal(sideText(true, '', 'Thievery', 20, 'locked'), 'secret · locked · Thievery DC 20')

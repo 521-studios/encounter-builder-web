@@ -32,7 +32,7 @@ export function buildChapterGraph(encounters) {
         // — external, cross-chapter (dangling), OR a blank "— External —" placeholder
         // (no target + no label). All get a port circle so they're visible on the map.
         const portId = `exit:${from}:${idx}`
-        exitPorts.push({ id: portId, name: ex.label || 'Exit', kind: 'exit' })
+        exitPorts.push({ id: portId, name: ex.label || 'Exit', kind: 'exit', room: from })
         exitEdges.push({ id: `xe:${from}:${idx}`, source: from, target: portId, ...meta })
       }
     })
@@ -109,10 +109,39 @@ export function pairKey(a, b) {
 // auto-places. Nodes removed since the save simply aren't in `nodes`, so their stale
 // stored entries are ignored (and pruned on the next save, which rebuilds from the live
 // nodes). Exit-port ids (exit:<room>:<idx>) are stable while the room's exit list is.
+// An unplaced exit port whose room IS placed goes beside that room (c7f79): the force
+// layout knows nothing of where the GM put the room.
 export function seedPositions(nodes, stored, layout) {
   const out = {}
-  for (const n of nodes || []) out[n.id] = (stored && stored[n.id]) || layout[n.id] || { x: 0, y: 0 }
+  const beside = []
+  for (const n of nodes || []) {
+    if (!stored?.[n.id] && stored?.[n.room]) beside.push(n)
+    else out[n.id] = stored?.[n.id] || layout[n.id] || { x: 0, y: 0 }
+  }
+  const taken = (nodes || []).filter((n) => out[n.id]).map((n) => centre(n, out[n.id]))
+  for (const n of beside) {
+    const spot = freeSpotBeside(centre({}, stored[n.room]), taken)
+    taken.push(spot)
+    out[n.id] = { x: spot.x - PORT / 2, y: spot.y - PORT / 2 }
+  }
   return out
+}
+
+const PORT = 36 // .map-exit's diameter
+const centre = (n, p) => ({ x: p.x + (n.room ? PORT : NODE_W) / 2, y: p.y + (n.room ? PORT : NODE_H) / 2 })
+
+// Of 16 spots on an oval just outside the room's card, the one farthest from every
+// other node (the first of equals, so the same graph always lays out the same way).
+function freeSpotBeside(room, taken) {
+  let best = null
+  let bestGap = -1
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8
+    const spot = { x: room.x + 120 * Math.cos(a), y: room.y + 80 * Math.sin(a) }
+    const gap = Math.min(...taken.map((t) => Math.hypot(t.x - spot.x, t.y - spot.y)))
+    if (gap > bestGap) [best, bestGap] = [spot, gap]
+  }
+  return best
 }
 
 // muz0.4: a passage's GM-placed bend points live in map_positions under the EDGE id
