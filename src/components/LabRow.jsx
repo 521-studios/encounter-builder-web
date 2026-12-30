@@ -80,8 +80,8 @@ export default function LabRow({ monster, stack, start, moduleNote, onUpdate, on
   // 40s65: the button that opened it is gone. The template search takes the focus itself.
   // A ref, as the Lab shows its children only once it has the creature.
   const shown = useCallback((el) => {
-    if (el && !start && document.activeElement === document.body) el.closest('.lab')?.querySelector('.bar input')?.focus()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    if (el && document.activeElement === document.body) el.closest('.lab')?.querySelector('.bar input')?.focus()
+  }, [])
 
   const { gear, docs } = useGear(opened && opened.session.creature(), monster)
 
