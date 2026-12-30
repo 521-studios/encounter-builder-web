@@ -683,13 +683,14 @@ const soldier = () => within(roads()).getByRole('button', { name: /^Soldier/ })
 test('a row with a name, level and HP starts from a road map: saved at once, open in the editor, and again later', async () => {
   let at
   const onUpdate = async (fn) => { at.row = fn(at.row); at.view.rerender(at.draw()) }
-  at = { row: bare }
+  at = { row: { ...bare, adjustment: 'weak' } }
   at.draw = () => <EditionContext.Provider value="legacy">{own({ monster: at.row, onUpdate })}</EditionContext.Provider>
   at.view = render(at.draw())
   show()
   fireEvent.click(soldier())
   await screen.findByRole('button', { name: 'Done' })
   assert.equal(document.querySelector('.lab.unfolded'), null, 'as Edit creature opens it')
+  assert.equal(at.row.adjustment, 'none', 'the numbers are the road map’s own')
   assert.equal(at.row.lab_record.base, null)
   assert.deepEqual(at.row.lab_record.steps.map((s) => s.kind), ['roadmap', 'set'])
   assert.deepEqual([at.row.lab_record.steps[0].params.level, at.row.lab_record.steps[0].params.edition], [3, 'legacy'])
@@ -697,7 +698,12 @@ test('a row with a name, level and HP starts from a road map: saved at once, ope
   assert.equal(at.row.ref.json.stat_block.defense.hitpoints[0].hp, 77)
   assert.equal(at.row.ref.json.name, 'Bog Thing')
   assert.equal(level(), null)
+  const thrown = []
+  const onError = (e) => thrown.push(e.message)
+  window.addEventListener('error', onError)
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  window.removeEventListener('error', onError)
+  assert.deepEqual(thrown, [])
   await screen.findByRole('button', { name: 'Edit creature' }) // the card stays open
   assert.equal(level(), null, 'the Lab has its level now')
   await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Edit creature' }).disabled, false))
@@ -752,6 +758,7 @@ test('while a road map is made the fields wait; if it can’t be, the row stays 
   assert.equal(again.row, bare)
   refusal = null
   fireEvent.click(soldier())
+  assert.equal(within(roads()).queryByRole('alert'), null, 'gone while it tries again')
   await screen.findByRole('button', { name: 'Done' })
 })
 
