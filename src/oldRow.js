@@ -20,7 +20,7 @@ const ALIGNMENTS = {
 
 // The Lab's step ids: a ULID, when then chance.
 const DIGITS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
-function ulid() {
+export function ulid() {
   const now = Date.now()
   const when = Array.from({ length: 10 }, (_, i) => DIGITS[Math.floor(now / 32 ** (9 - i)) % 32])
   return [...when, ...Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => DIGITS[b % 32])].join('')

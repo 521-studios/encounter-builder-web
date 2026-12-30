@@ -6,7 +6,7 @@ import { isAnon } from './anon.js'
 
 const enc = encodeURIComponent
 // Signed out, send no token: the Lab serves shared creatures tokenless but 401s a stale one.
-const call = (path, opts) => request('GET', path, isAnon() ? { ...opts, tokenProvider: async () => null } : opts)
+const call = (path, opts, method = 'GET') => request(method, path, isAnon() ? { ...opts, tokenProvider: async () => null } : opts)
 
 export const monsterLab = {
   // LabCreatureSearch's search(q, { scope, levelMin, levelMax }) -> the Lab's creatures.
@@ -19,6 +19,8 @@ export const monsterLab = {
   // The creature as a ContentRef to keep on the row: {game_id, version} when unchanged,
   // else {base, modifications, json}. 503: being rebuilt; 409: no finished block.
   ref: (id, opts) => call(`/api/ml/creatures/${enc(id)}/ref`, opts),
+  // What a record { name, base, steps } comes to: { replay, replay_error, json, … }. The Lab keeps nothing.
+  replay: (record, opts) => call('/api/ml/replay', { ...opts, body: record }, 'POST'),
 }
 
 // What to tell the GM when a pick's /ref fails.

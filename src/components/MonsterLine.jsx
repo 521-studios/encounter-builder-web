@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { CreatureSearch, LabCreatureSearch } from '@521studios/pfsrd2-display'
-import { useEditionSearch } from '../edition.js'
+import { EditionContext, useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { monsterLab, labRefError } from '../api/monsterlab.js'
+import { errorMessage } from '../api/errors.js'
 import { isAnon } from '../api/anon.js'
 import { idsOf } from '../ids.js'
 import { gameIdOf, isCustomRef, customBlockEmpty, emptyLoadoutItem } from '../model.js'
@@ -13,7 +14,9 @@ import RemoveButton from './RemoveButton.jsx'
 import MonsterImage from './MonsterImage.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
 import { MONSTER_LAB } from './AppMenu.jsx'
-import { labGap } from '../labBase.js'
+import { labGap, onlyTyped, roadMapLevel, roadMapRecord } from '../labBase.js'
+import { withFields } from '../labSession.js'
+import { ROAD_MAPS } from '@521studios/monster-lab/roadmaps'
 import { overridesOf } from '../instanceOverrides.js'
 import LoadoutView from './LoadoutView.jsx'
 import ItemAbilities from './ItemAbilities.jsx'
@@ -30,7 +33,8 @@ import ItemAbilities from './ItemAbilities.jsx'
 export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onRetry, disabled, moduleNote, kills, onKill, images, onChange, onUpdate, onRemove }) {
   const [equipment, setEquipment] = useState({ open: false }) // at: the row to go to, asked for from the editor
   // 6rxs.4: the card's button opens the editor on its template search; Done puts the card back.
-  const [adding, setAdding] = useState(false) // pressed, the editor is on its way
+  const [adding, setAdding] = useState(false) // 'template' or 'edit' (6rxs.6): the editor is on its way
+  const [building, setBuilding] = useState(false) // 6rxs.6: the Lab is making the road map's creature
   const [editing, setEditing] = useState(false) // the editor is open, by either button
   const [added, setAdded] = useState(false) // Done just closed it: the button takes the focus back
   const putBack = useRef(null)
@@ -97,7 +101,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
         onClick={() => {
           putBack.current = () => setOpen(open)
           setAdded(false)
-          setAdding(true)
+          setAdding('template')
           setOpen(true)
         }}
       >
@@ -114,7 +118,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
       disabled={disabled}
       onUpdate={onUpdate}
       moduleNote={moduleNote}
-      start={adding ? 'template' : undefined}
+      start={adding || undefined}
       onEditing={(open) => {
         setEditing(open)
         if (!open) return
@@ -173,7 +177,19 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
       startOpen={custom && customBlockEmpty(snapshot, 'monster')}
       statView={
         custom ? (
-          <CustomBlockEditor kind="monster" json={snapshot} disabled={disabled} fields={fields} note={onUpdate && !disabled && gap && <LabGap {...gap} />} onChange={(json) => set({ ref: { ...monster.ref, json } })}>
+          <CustomBlockEditor kind="monster" json={snapshot} disabled={disabled} fields={fields} busy={building} note={onUpdate && !disabled && gap && (
+            <LabGap {...gap} json={snapshot} onBuilding={setBuilding} onBuilt={(fields) => {
+              const { ref, adjustment } = monster
+              // The save's own error shows. If the server refuses it, the row goes back.
+              // Later, as the editor puts a change of its own back too, to the refused creature.
+              onUpdate((row) => withFields(row, fields)).catch(() => setTimeout(() => {
+                setAdding(false)
+                onUpdate((row) => withFields(row, { ref, ...(adjustment !== undefined && { adjustment }) }), true).catch(() => {})
+              }))
+              putBack.current = () => {} // Done leaves the card open
+              setAdding('edit')
+            }} />
+          )} onChange={(json) => set({ ref: { ...monster.ref, json } })}>
             {/* The library block needs a whole creature (a pasted one); until then the fields are the view. */}
             {snapshot.stat_block?.statistics && view}
           </CustomBlockEditor>
@@ -312,17 +328,68 @@ export function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
 }
 
 // 6rxs.5: what a homebrew creature lacks for the Lab's editor. Information, not an error.
-function LabGap({ missing, tooBig }) {
+// json: the row's block. onBuilt(fields): it was started from a road map, see RoadMapStart.
+function LabGap({ missing, tooBig, json, ...start }) {
   if (tooBig) return <p className="muted" data-testid="lab-gap">This stat block is too big to add templates to.</p>
+  const paste = <>Paste one here, or <a href={MONSTER_LAB} target="_blank" rel="noopener noreferrer">build it in Monster Lab</a> and pick it from the Monster Lab tab.</>
   return (
-    <div className="muted lab-gap" data-testid="lab-gap">
-      <p>
+    <div className="lab-gap" data-testid="lab-gap">
+      <p className="muted">
         To add templates, this creature needs a whole stat block. Missing: {missing.slice(0, 3).join(', ')}
         {missing.length > 3 && ' and more'}.
       </p>
-      <p>
-        Paste one here, or <a href={MONSTER_LAB} target="_blank" rel="noopener noreferrer">build it in Monster Lab</a> and pick it from the Monster Lab tab.
-      </p>
+      {!onlyTyped(json) ? <p className="muted">{paste}</p>
+        : missing.includes('name') || !roadMapLevel(json) ? <p className="muted">Give it a name and a level from −1 to 24 to fill in the rest from a road map, or paste one here.</p>
+          : <RoadMapStart json={json} {...start} />}
+    </div>
+  )
+}
+
+// 6rxs.6: fills in the rest of a creature from one of GM Core's road maps, at the row's level. The Lab works
+// it out, and onBuilt gets the row's new fields, which the editor then opens on.
+function RoadMapStart({ json, onBuilding, onBuilt }) {
+  const edition = useContext(EditionContext)
+  const [busy, setBusy] = useState(null) // the road map pressed
+  const [error, setError] = useState(null)
+  const alive = useRef(false)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      onBuilding(false)
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const level = String(json.stat_block.creature_type.level).replace('-', '−')
+  const build = async (key) => {
+    setBusy(key)
+    setError(null)
+    onBuilding(true)
+    try {
+      const record = roadMapRecord(json, key, edition)
+      const made = await monsterLab.replay(record)
+      if (made.replay !== 'done' || !made.json) throw new Error(made.replay_error || 'Monster Lab didn’t finish it')
+      if (alive.current) onBuilt({ ref: { json: made.json }, adjustment: 'none', lab_record: record })
+    } catch (e) {
+      if (!alive.current) return
+      setBusy(null)
+      onBuilding(false)
+      setError(errorMessage(e))
+    }
+  }
+  return (
+    <div className="road-maps" role="group" aria-label={`Start from a road map at level ${level}`}>
+      <p className="muted">Paste one here, or fill in the rest from a road map at level {level}. You can change every number after.</p>
+      <ul>
+        {ROAD_MAPS.map(([key, name, line]) => (
+          <li key={key}>
+            <button type="button" disabled={Boolean(busy)} onClick={() => build(key)}>
+              <b>{name}</b> <small>{line}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p role="status" className="muted">{busy && 'Building…'}</p>
+      {error && <p className="error" role="alert">Couldn’t start from that road map: {error}</p>}
     </div>
   )
 }

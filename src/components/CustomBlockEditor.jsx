@@ -14,15 +14,15 @@ export function WriteOwn({ kind, onPick }) {
 // affliction). Every change goes straight to onChange (the encounter autosaves); none
 // is required (show, don't block). Read-only when disabled. `children` is the
 // rendered block, shown under the fields, or "No details yet" while it's empty.
-// fields: false leaves only the block. note: said under the paste link once there's a name or level.
-export default function CustomBlockEditor({ kind, json, disabled, fields = true, note, onChange, children }) {
+// busy: the block is about to be replaced, so it can't be changed. fields: false leaves only the block. note: said under the paste link once there's a name or level.
+export default function CustomBlockEditor({ kind, json, disabled, busy, fields = true, note, onChange, children }) {
   const val = (f) => customField(json, kind, f) ?? ''
   const set = (f, v) => onChange(setCustomField(json, kind, f, v))
   const num = (f) => (e) => set(f, e.target.value === '' ? undefined : Number(e.target.value))
   const noun = kind === 'monster' ? 'creature' : kind
   return (
     <div className="custom-block">
-      {fields && <fieldset className="custom-block-fields" disabled={disabled}>
+      {fields && <fieldset className="custom-block-fields" disabled={disabled || busy}>
         <label>
           Name <input aria-label={`custom ${noun} name`} value={val('name')} onChange={(e) => set('name', e.target.value)} />
         </label>
@@ -54,7 +54,7 @@ export default function CustomBlockEditor({ kind, json, disabled, fields = true,
           </label>
         )}
       </fieldset>}
-      {fields && !disabled && <PasteBlock kind={kind} noun={noun} onPaste={onChange} />}
+      {fields && !disabled && !busy && <PasteBlock kind={kind} noun={noun} onPaste={onChange} />}
       {fields && !customBlockEmpty(json, kind) && note}
       {customBlockEmpty(json, kind) ? <p className="muted">No details yet</p> : children}
     </div>
