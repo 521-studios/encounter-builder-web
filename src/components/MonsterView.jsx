@@ -99,6 +99,19 @@ export default function MonsterView({ onUpdate, onOpenGear, start, moduleNote, o
   )
 }
 
+const isAdjustment = (template) => template.name === 'Elite' || template.name === 'Weak'
+
+// One layer of the stack: the template on that creature.
+async function applied(creature, template) {
+  const { patches, creature: after, templateData } = await applyTemplate({
+    post: pfsrd2.applyTemplatePost,
+    get: pfsrd2.templatesGet,
+    creature,
+    templateGameId: entryKey(template),
+  })
+  return { template, patches, creature: after, templateData }
+}
+
 function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, onFocused }) {
   const ref = monster.ref || {}
   const baseGameId = refGameId(ref)
@@ -173,19 +186,8 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
         }
         for (const m of mods) {
           const ids = idsOf(m, { from: 'template_' })
-          const applied = await applyTemplate({
-            post: pfsrd2.applyTemplatePost,
-            get: pfsrd2.templatesGet,
-            creature: current,
-            templateGameId: entryKey(ids),
-          })
-          rebuilt.push({
-            template: { ...ids, name: m.template_name || entryKey(ids) },
-            patches: applied.patches,
-            creature: applied.creature,
-            templateData: applied.templateData,
-          })
-          current = applied.creature
+          rebuilt.push(await applied(current, { ...ids, name: m.template_name || entryKey(ids) }))
+          current = rebuilt.at(-1).creature
         }
         if (!alive) return
         setStack(rebuilt)
@@ -274,24 +276,15 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
     setAddError(null)
     const from = latestChanges.current
     try {
-      const applied = await applyTemplate({
-        post: pfsrd2.applyTemplatePost,
-        get: pfsrd2.templatesGet,
-        creature: top,
-        templateGameId: entryKey(template),
-      })
+      // 5fixa: Elite and Weak change a finished creature's numbers, so anything else goes under them.
+      const under = isAdjustment(template) ? -1 : stack.findIndex((x) => isAdjustment(x.template))
+      const next = under < 0 ? [...stack] : stack.slice(0, under)
+      for (const t of [{ ...idsOf(template), name: template.name }, ...stack.slice(next.length).map((x) => x.template)]) {
+        next.push(await applied(next.length ? next.at(-1).creature : base, t))
+      }
       if (latestChanges.current !== from) throw new Error('the creature changed meanwhile')
-      const next = [
-        ...stack,
-        {
-          template: { ...idsOf(template), name: template.name },
-          patches: applied.patches,
-          creature: applied.creature,
-          templateData: applied.templateData,
-        },
-      ]
       setStack(next)
-      await relayer(next, applied.creature)
+      await relayer(next, next.at(-1).creature)
     } catch (e) {
       console.warn('template not added:', e)
       setAddError(template.name)

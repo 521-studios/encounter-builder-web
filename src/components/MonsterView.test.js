@@ -325,6 +325,51 @@ test('a Monster Lab creature’s own template is fetched by entry id', async () 
   assert.deepEqual(asked.filter((u) => /entries\/(shared|T:it)/.test(u)), [])
 })
 
+// 5fixa: Elite and Weak change a finished creature's numbers.
+test('a template goes under Elite or Weak, which are applied again over it', async () => {
+  const part = (name, v) => `--b\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${JSON.stringify(v)}\r\n`
+  const template = (name) => ({ game_id: `T:${name}`, name, edition: hunter().edition })
+  const applied = []
+  let fails = null
+  answers({
+    '/entries/hunter/full': { ...hunter(), on: '' },
+    'type=monster_templates': { results: ['Elite', 'Weak', 'Ghoul', 'Vampire'].map(template), total: 4 },
+    '/templates/apply': ({ body }) => {
+      const { creature, template_game_id: id } = JSON.parse(body)
+      if (id === fails) return 500
+      const on = `${creature.on}>${id.slice(2)}`
+      applied.push(on)
+      return `${part('patches', { applied_patches: [] })}${part('creature', { ...creature, on })}--b--`
+    },
+  })
+  let row = { ref: { game_id: 'hunter' }, adjustment: 'none', count: 1, loadout: [] }
+  render(<MonsterView monster={row} onChange={(m) => (row = m)} />)
+  await screen.findByRole('option', { name: 'Elite' })
+  const add = async (name) => {
+    fireEvent.change(screen.getByTestId('template-select'), { target: { value: `T:${name}` } })
+    await waitFor(() => assert.equal(screen.getByTestId('template-select').disabled, false))
+  }
+  const saved = () => [row.ref.modifications.map((m) => m.template_name).join(), row.ref.json.on]
+  await add('Vampire')
+  await add('Elite')
+  assert.deepEqual(saved(), ['Vampire,Elite', '>Vampire>Elite'])
+  applied.length = 0
+  await add('Ghoul')
+  assert.deepEqual(saved(), ['Vampire,Ghoul,Elite', '>Vampire>Ghoul>Elite'])
+  assert.deepEqual(applied, ['>Vampire>Ghoul', '>Vampire>Ghoul>Elite'], 'what is below stays as it was')
+  await add('Weak')
+  assert.deepEqual(saved(), ['Vampire,Ghoul,Elite,Weak', '>Vampire>Ghoul>Elite>Weak'], 'Weak itself goes last')
+  await add('Vampire')
+  assert.deepEqual(saved(), ['Vampire,Ghoul,Vampire,Elite,Weak', '>Vampire>Ghoul>Vampire>Elite>Weak'], 'under the first of them')
+
+  const before = row
+  fails = 'T:Weak'
+  await add('Ghoul')
+  assert.match(screen.getByRole('alert').textContent, /^Could not add the Ghoul template/)
+  assert.equal(row, before, 'a later one that fails leaves the row as it was')
+  assert.equal(screen.getAllByTestId('template-tag').length, 5)
+})
+
 test('a failed template leaves the tweaks error up, each goes once it works, and nothing is removed mid-add', async () => {
   const part = (name, v) => `--b\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${JSON.stringify(v)}\r\n`
   const ok = `${part('patches', { applied_patches: [] })}${part('creature', hunter())}--b--`
