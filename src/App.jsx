@@ -35,7 +35,11 @@ import EncounterEditor from './components/EncounterEditor.jsx'
 import CampaignDetail from './components/CampaignDetail.jsx'
 import ChapterDetail from './components/ChapterDetail.jsx'
 
-const ProblemReports = lazy(() => import('./problemReports.js')) // admins only, so nobody else downloads it
+// Admins only, so nobody else downloads it. A failed download would otherwise blank the whole app.
+const ProblemReports = lazy(() => import('./problemReports.js').catch((e) => {
+  console.error('the problem reports page did not load', e)
+  return { default: () => <p role="alert">This page didn't load. Check your connection, then reload.</p> }
+}))
 
 // byy2: signing out drops the session first, so an edit that won't save has to be asked about here.
 async function signOut() {
@@ -124,7 +128,7 @@ export default function App() {
     }
     const { campaignId, view: target } = parseLocation(search)
     setLinkedGame('')
-    if (target.kind === 'reports') {
+    if (target.kind === 'reports' && !isAnon()) {
       setCampaign(null)
       return setView(target)
     }
@@ -209,6 +213,7 @@ export default function App() {
     setCampaign(null)
     setView({ kind: 'empty' })
     setStatus('anon')
+    window.history.replaceState({}, '', '/') // signing in returns to the address, and ?campaign=local isn't theirs
   }
 
   useEffect(() => {
