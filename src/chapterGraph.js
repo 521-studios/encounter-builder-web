@@ -130,8 +130,6 @@ export function seedPositions(nodes, stored, layout) {
 const PORT = 36 // .map-exit's diameter
 const centre = (n, p) => ({ x: p.x + (n.room ? PORT : NODE_W) / 2, y: p.y + (n.room ? PORT : NODE_H) / 2 })
 
-// Of 16 spots on an oval just outside the room's card, the one farthest from every
-// other node (the first of equals, so the same graph always lays out the same way).
 function freeSpotBeside(room, taken) {
   let best = null
   let bestGap = -1
