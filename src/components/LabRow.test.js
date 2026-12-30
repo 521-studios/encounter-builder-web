@@ -49,6 +49,7 @@ beforeEach(() => {
       const rec = JSON.parse(opts.body)
       replayed.push(rec)
       if (!rec.base) { // from a road map, which the engine makes here as it does there
+        if (refusal === 'stuck') return ok({ replay: 'failed', replay_error: 'the rules are down' })
         if (refusal) return { ok: false, status: refusal, headers: new Headers({ 'content-type': 'application/json' }), text: async () => '{"error":"too many changes"}' }
         await gate
         const json = rec.steps.filter((s) => s.kind !== 'template').reduce((c, s) => apply(c, s).creature, null)
@@ -676,6 +677,7 @@ test('a pasted creature that lacks a part still draws', async () => {
 // 6rxs.6
 const bare = { ...hag, ref: { json: { 'game-obj': 'Monsters', type: 'creature', name: 'Bog Thing', schema_version: 1.4, sources: [], stat_block: { type: 'stat_block', name: 'Bog Thing', creature_type: { level: 3 }, defense: { hitpoints: [{ hp: 77 }] } } } } }
 const roads = () => screen.queryByRole('group', { name: /^Start from a road map/ })
+const paste = () => screen.queryByRole('button', { name: 'paste a stat block (JSON)' })
 const soldier = () => within(roads()).getByRole('button', { name: /^Soldier/ })
 
 test('a row with a name, level and HP starts from a road map: saved at once, open in the editor, and again later', async () => {
@@ -687,6 +689,7 @@ test('a row with a name, level and HP starts from a road map: saved at once, ope
   show()
   fireEvent.click(soldier())
   await screen.findByRole('button', { name: 'Done' })
+  assert.equal(document.querySelector('.lab.unfolded'), null, 'as Edit creature opens it')
   assert.equal(at.row.lab_record.base, null)
   assert.deepEqual(at.row.lab_record.steps.map((s) => s.kind), ['roadmap', 'set'])
   assert.deepEqual([at.row.lab_record.steps[0].params.level, at.row.lab_record.steps[0].params.edition], [3, 'legacy'])
@@ -726,8 +729,10 @@ test('while a road map is made the fields wait; if it can’t be, the row stays 
   gate = new Promise((done) => { open = done })
   const at = kept(bare)
   show()
+  assert.ok(paste())
   fireEvent.click(soldier())
   await waitFor(() => assert.equal(level().matches(':disabled'), true))
+  assert.equal(paste(), null)
   assert.equal(soldier().disabled, true)
   refusal = 400
   gate = null
@@ -741,24 +746,39 @@ test('while a road map is made the fields wait; if it can’t be, the row stays 
   await within(roads()).findByRole('alert')
   assert.equal(again.row, bare)
   assert.equal(level().matches(':disabled'), false)
+  refusal = 'stuck'
+  fireEvent.click(soldier())
+  await within(roads()).findByText(/the rules are down/)
+  assert.equal(again.row, bare)
   refusal = null
   fireEvent.click(soldier())
   await screen.findByRole('button', { name: 'Done' })
 })
 
-test('a road map’s creature that the server refuses gives the row back as it was', async () => {
-  const at = { row: bare, undone: 0 }
-  let first = true
-  const draw = () => own({ monster: at.row, onUpdate: async (fn, undo) => {
-    at.row = fn(at.row)
-    if (undo) at.undone++
-    at.view.rerender(draw())
-    if (first) { first = false; throw Object.assign(new Error('too big'), { status: 413 }) }
-  } })
-  at.view = render(draw())
-  show()
-  fireEvent.click(soldier())
-  await waitFor(() => assert.equal(at.undone, 1))
-  assert.deepEqual([at.row.ref, at.row.lab_record], [bare.ref, undefined])
-  await waitFor(() => assert.ok(soldier()))
+test('a road map’s creature that the server refuses gives the row back as it was, a change made meanwhile too', async () => {
+  for (const change of [false, true]) {
+    const was = { ...bare, adjustment: 'weak' }
+    const at = { row: was, undone: 0 }
+    const refuse = []
+    const draw = () => own({ monster: at.row, onUpdate: (fn, undo) => {
+      at.row = fn(at.row)
+      if (undo) at.undone++
+      at.view.rerender(draw())
+      return undo ? Promise.resolve() : new Promise((_, no) => refuse.push(no))
+    } })
+    at.view = render(draw())
+    show()
+    fireEvent.click(soldier())
+    await screen.findByRole('button', { name: 'Done' })
+    if (change) {
+      fireEvent.change(await screen.findByLabelText('pronouns'), { target: { value: 'it' } })
+      assert.equal(refuse.length, 2)
+    }
+    for (const no of refuse) no(Object.assign(new Error('too big'), { status: 413 })) // together, as the store does
+    await waitFor(() => assert.equal(at.undone, change ? 2 : 1))
+    assert.deepEqual(at.row, was)
+    await waitFor(() => assert.equal(level().matches(':disabled'), false))
+    assert.ok(soldier())
+    cleanup()
+  }
 })

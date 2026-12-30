@@ -179,12 +179,13 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
         custom ? (
           <CustomBlockEditor kind="monster" json={snapshot} disabled={disabled} fields={fields} busy={building} note={onUpdate && !disabled && gap && (
             <LabGap {...gap} json={snapshot} onBuilding={setBuilding} onBuilt={(fields) => {
-              const { ref } = monster
+              const { ref, adjustment } = monster
               // The save's own error shows. If the server refuses it, the row goes back.
-              onUpdate((row) => withFields(row, fields)).catch(() => {
+              // Later, as the editor puts a change of its own back too, to the refused creature.
+              onUpdate((row) => withFields(row, fields)).catch(() => setTimeout(() => {
                 setAdding(false)
-                onUpdate((row) => withFields(row, { ref, adjustment: 'none' }), true).catch(() => {})
-              })
+                onUpdate((row) => withFields(row, { ref, ...(adjustment !== undefined && { adjustment }) }), true).catch(() => {})
+              }))
               putBack.current = () => {} // Done leaves the card open
               setAdding('edit')
             }} />

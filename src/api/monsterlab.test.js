@@ -44,3 +44,21 @@ test('signed out, community search and ref go without a token (a stale one would
     setAnon(false)
   }
 })
+
+test('replay posts the record, signed out too', async () => {
+  const record = { name: 'Bog Thing', base: null, steps: [] }
+  const fetchImpl = fake(ok({ replay: 'done', json: { name: 'Bog Thing' } }))
+  assert.equal((await monsterLab.replay(record, { tokenProvider: tok, fetchImpl })).json.name, 'Bog Thing')
+  setAnon(true)
+  try {
+    await monsterLab.replay(record, { tokenProvider: tok, fetchImpl })
+  } finally {
+    setAnon(false)
+  }
+  for (const { url, opts } of fetchImpl.calls) {
+    assert.match(url, /\/api\/ml\/replay$/)
+    assert.equal(opts.method, 'POST')
+    assert.deepEqual(JSON.parse(opts.body), record)
+  }
+  assert.deepEqual(fetchImpl.calls.map((c) => c.opts.headers['X-Access-Token']), ['jwt', undefined])
+})
