@@ -21,6 +21,10 @@ both and registers their API paths with the store. A run saves content to
 Linking a run to a Let's Roll game is opt-in, on its settings page.
 Let's Roll's `?campaign=<game_id>` link opens the run linked to that game.
 
+`?view=reports[&report=<id>]` is the admins' page for problem reports from every app
+(tpp4w.3). The page is report-service's, installed by commit; report-service decides
+who is an admin.
+
 E2E (`npm run e2e`) runs against deployed staging and needs `EB_EMAIL` /
 `EB_PASSWORD` (the staging GM login) in env; CI reads them from repo secrets.
 

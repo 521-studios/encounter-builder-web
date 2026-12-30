@@ -59,7 +59,7 @@ export function onUserChange(cb) {
 }
 
 export function login() {
-  return userManager.signinRedirect()
+  return userManager.signinRedirect({ url_state: window.location.pathname + window.location.search }) // back to the page they were on
 }
 
 // Called on /auth/callback: exchanges the code (+ PKCE verifier) for tokens and

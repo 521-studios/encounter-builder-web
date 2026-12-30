@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { clearSaveErrorOnSave } from './model.js'
 import {
   getAccessToken,
@@ -17,6 +17,7 @@ import {
 import { SIGNED_OUT_NOTE } from './auth/sso.js'
 import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
+import { callReports } from './api/reports.js'
 import { chapters as chaptersApi } from './api/chapters.js'
 import { encounters as encountersApi } from './api/encounters.js'
 import { emptyContentItem } from './model.js'
@@ -33,6 +34,8 @@ import ChapterTree from './components/ChapterTree.jsx'
 import EncounterEditor from './components/EncounterEditor.jsx'
 import CampaignDetail from './components/CampaignDetail.jsx'
 import ChapterDetail from './components/ChapterDetail.jsx'
+
+const ProblemReports = lazy(() => import('./problemReports.js')) // admins only, so nobody else downloads it
 
 // byy2: signing out drops the session first, so an edit that won't save has to be asked about here.
 async function signOut() {
@@ -121,6 +124,10 @@ export default function App() {
     }
     const { campaignId, view: target } = parseLocation(search)
     setLinkedGame('')
+    if (target.kind === 'reports') {
+      setCampaign(null)
+      return setView(target)
+    }
     if (!campaignId) return toCampaignList()
     try {
       // oxgu.2: a module, a run, or lets-roll's ?campaign=<game> link (that game's run).
@@ -236,7 +243,8 @@ export default function App() {
         // sign-in screen (which also offers the no-sign-in path).
         let wasAnon = false
         try { wasAnon = localStorage.getItem(ANON_ACTIVE_KEY) === '1' } catch { /* non-fatal */ }
-        if (wasAnon) await enterAnon(true)
+        const reports = parseLocation(window.location.search).view.kind === 'reports' // they need a sign-in
+        if (wasAnon && !reports) await enterAnon(true)
         else if (callbackFailed || stored || !(await trySilentLogin().catch((e) => (console.warn('silent sign-in failed', e), false)))) setStatus('anon') // signed in elsewhere? (once per tab)
         return
       }
@@ -304,7 +312,12 @@ export default function App() {
         </header>
         {status === 'authed' && !campaign && (
           <div className="titlebar">
-            <h2 className="titlebar-name">Your modules and runs</h2>
+            <h2 className="titlebar-name">{view.kind === 'reports' ? 'Problem reports' : 'Your modules and runs'}</h2>
+            {view.kind === 'reports' && (
+              <div className="titlebar-actions">
+                <button onClick={backToEmpty}>Your modules and runs</button>
+              </div>
+            )}
           </div>
         )}
         {status === 'authed' && campaign && (
@@ -354,7 +367,14 @@ export default function App() {
           </p>
         </div>
       )}
-      {status === 'authed' && !campaign && (
+      {status === 'authed' && view.kind === 'reports' && (
+        <div className="problem-reports">
+          <Suspense fallback={<p>Loading…</p>}>
+            <ProblemReports call={callReports} reportId={view.reportId} onOpen={(reportId) => setView({ kind: 'reports', reportId })} />
+          </Suspense>
+        </div>
+      )}
+      {status === 'authed' && !campaign && view.kind !== 'reports' && (
         <ModuleList
           gameId={linkedGame}
           onOpen={(c, { fresh } = {}) => {
