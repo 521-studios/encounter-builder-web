@@ -687,8 +687,11 @@ test('a row with a name, level and HP starts from a road map: saved at once, ope
   at.draw = () => <EditionContext.Provider value="legacy">{own({ monster: at.row, onUpdate })}</EditionContext.Provider>
   at.view = render(at.draw())
   show()
+  soldier().focus()
   fireEvent.click(soldier())
+  assert.equal(document.activeElement, soldier(), 'kept while it builds')
   await screen.findByRole('button', { name: 'Done' })
+  await waitFor(() => assert.equal(document.activeElement, screen.getByLabelText('Name')))
   assert.equal(document.querySelector('.lab.unfolded'), null, 'as Edit creature opens it')
   assert.equal(at.row.adjustment, 'none', 'the numbers are the road map’s own')
   assert.equal(at.row.lab_record.base, null)
@@ -739,7 +742,11 @@ test('while a road map is made the fields wait; if it can’t be, the row stays 
   fireEvent.click(soldier())
   await waitFor(() => assert.equal(level().matches(':disabled'), true))
   assert.equal(paste(), null)
-  assert.equal(soldier().disabled, true)
+  assert.deepEqual([soldier().disabled, soldier().getAttribute('aria-disabled')], [false, 'true'], 'it keeps the focus (40s65)')
+  assert.equal(within(roads()).getByRole('button', { name: /^Brute/ }).disabled, true)
+  const asks = asked.length
+  fireEvent.click(soldier())
+  assert.equal(asked.length, asks, 'pressed again, it does nothing')
   refusal = 400
   gate = null
   cleanup()
@@ -748,8 +755,10 @@ test('while a road map is made the fields wait; if it can’t be, the row stays 
   assert.equal(at.row, bare, 'a row that has closed isn’t changed')
   const again = kept(bare)
   show()
+  soldier().focus()
   fireEvent.click(soldier())
   await within(roads()).findByRole('alert')
+  assert.equal(document.activeElement, soldier())
   assert.equal(again.row, bare)
   assert.equal(level().matches(':disabled'), false)
   refusal = 'stuck'
@@ -785,7 +794,7 @@ test('a road map’s creature that the server refuses gives the row back as it w
     await waitFor(() => assert.equal(at.undone, change ? 2 : 1))
     assert.deepEqual(at.row, was)
     await waitFor(() => assert.equal(level().matches(':disabled'), false))
-    assert.ok(soldier())
+    assert.equal(document.activeElement, soldier())
     cleanup()
   }
 })
