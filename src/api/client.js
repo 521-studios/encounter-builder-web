@@ -74,6 +74,8 @@ async function send(method, path, { body, tokenProvider = getToken, fetchImpl = 
 const enc = encodeURIComponent
 export const api = {
   me: (opts) => request('GET', '/api/app/me', opts),
+  // The Let's Roll games you're in: [{ id, name, am_gm }], ids as text.
+  games: (opts) => request('GET', '/api/app/games', opts),
   // oxgu.2: a module is authored content; a run is one group's play-through of it.
   modules: (opts) => request('GET', '/api/app/modules', opts),
   module: (id, opts) => request('GET', `/api/app/modules/${enc(id)}`, opts),

@@ -71,11 +71,6 @@ test('mutations persist to localStorage (survive a reload)', () => {
   assert.equal(blob.encounters[a.id].name, 'Persisted')
 })
 
-test('games() returns the single synthetic campaign (am_gm so it lists)', () => {
-  assert.deepEqual(localStore.games(), [LOCAL_CAMPAIGN])
-  assert.equal(LOCAL_CAMPAIGN.am_gm, true)
-})
-
 test('chapters + settings round-trip through the store', () => {
   const ch = localStore.chapters.create({ name: 'Ch1', order: 0 })
   assert.ok(ch.id)

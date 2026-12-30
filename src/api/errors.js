@@ -1,4 +1,4 @@
-// Prefer the API's specific error reason (ApiError/LetsRollError carry the parsed
+// Prefer the API's specific error reason (ApiError carries the parsed
 // body, e.g. { error: "monster[0]: ref must reference content..." }) over the
 // generic "request failed: 400" message. Falls back for non-API errors.
 // Auth 401/403s put an RFC 6750 code in `error` and the human text in

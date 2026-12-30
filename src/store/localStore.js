@@ -87,9 +87,6 @@ export function keepOmitted(prev, input) {
 }
 
 export const localStore = {
-  // Single synthetic campaign, shaped like a lets-roll game row.
-  games: () => [LOCAL_CAMPAIGN],
-
   encounters: {
     list: () => Object.values(state.encounters),
     get: (id) => {

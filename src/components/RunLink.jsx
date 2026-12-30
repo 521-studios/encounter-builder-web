@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client.js'
-import { fetchGames } from '../api/letsroll.js'
 import { errorMessage } from '../api/errors.js'
 import { runContext } from '../context.js'
 
@@ -14,7 +13,8 @@ export default function RunLink({ run, onChange }) {
 
   useEffect(() => {
     let alive = true
-    fetchGames()
+    api
+      .games()
       .then((gs) => alive && setGames((gs || []).filter((g) => g.am_gm)))
       .catch((e) => alive && setError(`Could not load your Let’s Roll games: ${errorMessage(e)}`))
     return () => {
