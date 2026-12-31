@@ -75,15 +75,17 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
     active: () => !!ended || !!load()?.ticket,
     // The live session ({token, sub, act}), exchanging when the token is missing or
     // within 30 s of expiry. null when not impersonating. If auth-service says the
-    // session is over, it's dropped and marked ended; other errors propagate.
-    async session(actorToken) {
+    // session is over, or it's another account's (actorSub: who is signed in now, 1rq8z),
+    // it's dropped and marked ended; other errors propagate.
+    async session(actorToken, actorSub) {
       if (ended) throw ended
       const s = load()
       if (!s?.ticket) return null
-      if (s.token && s.exp - now() > 30_000) return s
-      if (!actorToken) return null
-      inflight ??= exchange(s, actorToken).finally(() => (inflight = null))
       try {
+        if (s.act && actorSub && s.act !== actorSub) throw Object.assign(new Error('The impersonation was started by another account.'), { ended: true })
+        if (s.token && s.exp - now() > 30_000) return s
+        if (!actorToken) return null
+        inflight ??= exchange(s, actorToken).finally(() => (inflight = null))
         return await inflight
       } catch (e) {
         if (e.ended) {

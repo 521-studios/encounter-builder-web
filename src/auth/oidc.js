@@ -91,7 +91,7 @@ export async function getImpersonation() {
   if (!impersonation.active()) return null
   const user = await getUser()
   try {
-    return await impersonation.session(user?.access_token)
+    return await impersonation.session(user?.access_token, user?.profile.sub)
   } catch (e) {
     if (e.ended) window.location.reload()
     throw e
