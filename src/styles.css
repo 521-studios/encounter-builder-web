@@ -432,6 +432,16 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 }
 .map-room-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .map-room-type { font-size: 10px; color: #556; }
+/* l7q7: over a map image, a marker at the centre of the (unseen) card; see RoomMarker. */
+.map-room--unseen { visibility: hidden; }
+.map-marker { position: absolute; left: 50%; top: 50%; pointer-events: all; cursor: pointer; min-width: 32px; min-height: 26px; box-sizing: border-box; width: max-content; padding: 0 5px; display: flex; gap: 4px; align-items: center; justify-content: center; border: 1.5px solid #1b1f22; border-radius: 13px; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.8); color: #222; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.map-marker-text { max-width: 7rem; overflow: hidden; text-overflow: ellipsis; }
+.map-marker--dot { min-width: 16px; min-height: 16px; width: 16px; height: 16px; padding: 0; }
+.map-marker-state { font-size: 11px; line-height: 1; }
+.map-marker-name { position: absolute; z-index: 6; width: max-content; max-width: 14rem; box-sizing: border-box; padding: 3px 8px; border-radius: 4px; background: #1b1f22; color: #fff; font-size: 13px; font-weight: 600; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+.react-flow__node:has(.map-marker:hover) { z-index: 1001 !important; } /* over its neighbours; React Flow sets it inline */
+.react-flow__node:focus-visible .map-marker { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (pointer: coarse) { .map-marker-name { pointer-events: auto; } /* a tap on the name opens the room, too */ .map-marker::before { content: ''; position: absolute; inset: -9px -6px; } .map-marker--dot::before { inset: -4px; } } /* 44px to a finger; a dot's 24px keeps off its neighbours */
 /* Boundary-exit port: a small circle hung off a room. */
 .map-exit { width: 36px; height: 36px; border-radius: 50%; background: #2a3033; border: 2px solid #8a8f98; }
 

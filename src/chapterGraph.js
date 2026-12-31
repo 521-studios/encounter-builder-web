@@ -1,4 +1,4 @@
-import { exitKindWord } from './model.js'
+import { canonicalStatus, exitKindWord } from './model.js'
 // Pure node-link graph for a chapter's connectivity map (8hda). Turns the chapter's
 // encounters + their 3qq7 exits into room nodes, undirected PASSAGES (a passage is
 // one-way unless BOTH rooms link it, in which case it's two-way), boundary EXIT PORTS
@@ -14,7 +14,7 @@ import { exitKindWord } from './model.js'
 export function buildChapterGraph(encounters) {
   const list = encounters || []
   const nodeIds = new Set(list.map((e) => String(e.id)))
-  const nodes = list.map((e) => ({ id: String(e.id), name: e.name || 'Untitled', roomType: e.room_type || 'combat', kind: 'room' }))
+  const nodes = list.map((e) => ({ id: String(e.id), name: e.name || 'Untitled', roomType: e.room_type || 'combat', status: canonicalStatus(e.status), kind: 'room' }))
 
   // Directed intra-chapter exits keyed for reciprocity lookup; boundary exits → ports.
   const directed = new Map() // "from>to" -> { label, secret }
@@ -63,7 +63,8 @@ export function buildChapterGraph(encounters) {
   }
 
   // A dead-end connects to at most one OTHER room (boundary exits don't count).
-  const deadEnds = new Set(nodes.filter((n) => neighbors[n.id].size <= 1).map((n) => n.id))
+  // With no passage entered at all, nothing is known, so none is called one (l7q7).
+  const deadEnds = new Set(passages.length ? nodes.filter((n) => neighbors[n.id].size <= 1).map((n) => n.id) : [])
 
   // Lay rooms + exit ports out together so each port settles next to its room.
   const layoutEdges = [

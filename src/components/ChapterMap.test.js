@@ -1,7 +1,7 @@
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import ChapterMap, { imageTransform, longPress, LONG_PRESS_MS, captionSpots, stackSpot, roomCode } from './ChapterMap.jsx'
+import ChapterMap, { imageTransform, longPress, LONG_PRESS_MS, captionSpots, stackSpot, roomCode, markerText, clearZooms, roomSays, namePlace } from './ChapterMap.jsx'
 
 afterEach(() => cleanup())
 
@@ -206,4 +206,98 @@ test('stackSpot moves a label off the line when too little of the line shows', (
   assert.ok(spot.leader) // off the line, with a leader
   const long = stackSpot(sb, { x: 300, y: 400 }, d, lines, ...far)
   assert.equal(long.leader, null) // plenty of line shows: stays on it
+})
+
+const fire = (el, type, init = {}, more = {}) => fireEvent(el, Object.assign(new window.MouseEvent(type, { bubbles: true, ...init }), more))
+
+test('l7q7: over a map image rooms are markers with their code and state; without it, cards', () => {
+  const rooms = [
+    { id: 1, name: 'I1. Guarded Infirmary', room_type: 'combat', status: 'executing', exits: [{ to_encounter_id: '2' }] },
+    { id: 2, name: 'Throne', room_type: 'social', exits: [] },
+  ]
+  const { container } = render(<ChapterMap encounters={rooms} onOpenEncounter={() => {}} mapImage={mapImage} />)
+  const labels = () => [...container.querySelectorAll('.react-flow__node-room')].map((e) => e.getAttribute('aria-label'))
+  assert.deepEqual(labels(), ['I1. Guarded Infirmary · Combat · Executing · dead-end', 'Throne · Social · dead-end'])
+  assert.deepEqual([...container.querySelectorAll('.map-marker-state')].map((e) => e.textContent), ['▶\uFE0E'])
+  fireEvent.mouseEnter(container.querySelectorAll('.react-flow__node-room')[1])
+  assert.equal(container.querySelector('.map-marker-name').textContent, 'Throne · Social · dead-end')
+  fireEvent.click(screen.getByRole('button', { name: 'Hide map image' }))
+  assert.equal(container.querySelector('.map-marker, .map-marker-name'), null)
+  assert.equal(container.querySelectorAll('.map-room:not(.map-room--unseen)').length, 2)
+})
+
+test('l7q7: on touch the first tap on a marker names it and the second opens it; a mouse or Enter opens at once', async () => {
+  const opened = []
+  const { container } = render(<ChapterMap encounters={chapter} onOpenEncounter={(id) => opened.push(id)} mapImage={mapImage} />)
+  const marker = (i) => container.querySelectorAll('.map-marker')[i]
+  fire(marker(0), 'click', {}, { pointerType: 'touch' })
+  await waitFor(() => assert.match(container.querySelector('.map-marker-name').textContent, /^A1 /))
+  assert.deepEqual(opened, [])
+  fireEvent.click(container.querySelector('.react-flow__node-mapImage')) // the picture puts the name away
+  await waitFor(() => assert.equal(container.querySelector('.map-marker-name'), null))
+  fire(marker(0), 'click', {}, { pointerType: 'touch' })
+  await waitFor(() => assert.ok(container.querySelector('.map-marker-name')))
+  assert.deepEqual(opened, [])
+  fire(marker(0), 'click', {}, { pointerType: 'touch' })
+  fire(marker(1), 'click', {}, { pointerType: 'mouse' })
+  fireEvent.keyDown(container.querySelectorAll('.react-flow__node-room')[2], { key: 'Enter', code: 'Enter' })
+  assert.deepEqual(opened, ['1', '2', '3'])
+})
+
+test('l7q7: a room is a dot only in a crowd, and never while it is being run', () => {
+  const rooms = [1, 2, 3].map((id) => ({ id, name: `A${id}`, status: id === 2 ? 'executing' : 'prepared', exits: [] }))
+  const positions = { 1: { x: 0, y: 0 }, 2: { x: 5, y: 0 }, 3: { x: 900, y: 900 } }
+  const { container } = render(<ChapterMap encounters={rooms} onOpenEncounter={() => {}} positions={positions} mapImage={mapImage} />)
+  assert.deepEqual([...container.querySelectorAll('.map-marker')].map((e) => e.classList.contains('map-marker--dot')), [true, false, false])
+})
+
+test('l7q7: markerText is a short code, else the name', () => {
+  assert.deepEqual(['I23. Hall', 'A3 Closet', 'Throne Room', 'Area-51-Annex north', ''].map(markerText), ['I23', 'A3', 'Throne Room', 'Area-51-Annex north', ''])
+})
+
+test('l7q7: clearZooms: the zoom where neighbours touch, and where they clear by 4px', () => {
+  const at = (id, x, y, status) => ({ id, position: { x, y }, data: { name: id, status } })
+  const z = clearZooms([at('A1', 0, 0), at('A2', 35, 0), at('A3', 0, 290)])
+  assert.deepEqual([z.A1.touch, z.A2.touch, z.A3.touch], [1, 1, 0.1])
+  assert.equal(z.A1.clear, 39 / 35)
+  assert.ok(clearZooms([at('Room 12', 0, 0, 'complete'), at('A2', 35, 0)]).A2.touch > 1) // wider with its state
+  assert.deepEqual(clearZooms([at('A1', 5, 5)]), { A1: { touch: 0, clear: 0 } })
+  assert.ok(Number.isFinite(clearZooms([at('A1', 0, 0), at('A2', 0, 0)]).A1.touch)) // on the same spot
+})
+
+test('l7q7: the name stays inside the map at its edges', () => {
+  const left = (x, w) => { const p = namePlace(x, 300, 340), pct = Number(p.transform.match(/-?([\d.]+)%/)[1]); return p.left - (pct / 100) * w }
+  for (const w of [60, 224]) for (const x of [0, 10, 119, 170, 330, 340]) assert.ok(left(x, w) >= 0 && left(x, w) + w <= 340.001, `x ${x}, ${w} wide`)
+  assert.match(namePlace(170, 30, 340).transform, /, 0%\)$/) // below its marker near the top
+  assert.match(namePlace(170, 300, 340).transform, /, -100%\)$/)
+})
+
+test('l7q7: roomSays names the state, except prepared', () => {
+  assert.equal(roomSays({ name: 'A1', roomType: 'combat', status: 'released' }), 'A1 · Combat · Released')
+  assert.equal(roomSays({ name: 'A1', roomType: 'combat', status: 'prepared', dead: true }), 'A1 · Combat · dead-end')
+})
+
+test('l7q7: a tap beside the markers names the nearest room, though the browser hovers the one touched', async () => {
+  const opened = []
+  const rooms = [{ id: 1, name: 'A1', exits: [] }, { id: 2, name: 'A2', exits: [] }]
+  const { container } = render(<ChapterMap encounters={rooms} onOpenEncounter={(id) => opened.push(id)} positions={{ 1: { x: 0, y: 0 }, 2: { x: 40, y: 0 } }} mapImage={mapImage} />)
+  const node = container.querySelectorAll('.react-flow__node-room')[0]
+  await new Promise((done) => setTimeout(done, 50)) // React Flow starts
+  fireEvent.mouseEnter(node)
+  fire(node.querySelector('.map-marker'), 'click', { clientX: 1000, clientY: 0 }, { pointerType: 'touch' })
+  await waitFor(() => assert.match(container.querySelector('.map-marker-name').textContent, /^A2 /))
+  fireEvent.click(container.querySelector('.map-marker-name'))
+  assert.deepEqual(opened, ['2'])
+})
+
+test('l7q7: a room moved with the arrow keys is saved on leaving the map', async () => {
+  const saves = []
+  const { container, unmount } = render(<ChapterMap encounters={chapter} onOpenEncounter={() => {}} onPositionsChange={(x) => saves.push(x)} />)
+  const room = container.querySelector('.react-flow__node-room')
+  fireEvent.keyDown(room, { key: ' ', code: 'Space' })
+  await waitFor(() => assert.ok(container.querySelector('.react-flow__node-room.selected')))
+  fireEvent.keyDown(room, { key: 'ArrowRight', code: 'ArrowRight' })
+  await new Promise((done) => setTimeout(done, 30))
+  unmount()
+  assert.equal(saves.length, 1)
 })
