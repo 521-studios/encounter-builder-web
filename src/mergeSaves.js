@@ -1,40 +1,48 @@
 import { same } from './mergeLate.js'
 
 // 65f2k: two people changed one thing (521-architect docs/architecture/module-sharing.md §5).
-// `was` is what my change started from, `mine` what I'm saving, `saved` what someone else saved
-// since. All three are save bodies. Answers { value, lost }: both people's changes together, and
-// the ones of mine that couldn't go in because they changed the same field: [{ path, mine, saved }].
+// `was` is what my change started from, `mine` what I'm saving, `saved` what's there now. `failed`
+// is a save of mine whose answer never came: where it's what's there now, that's no one else's.
+// All are save bodies. Answers { value, lost }: both people's changes together, and the ones of
+// mine that couldn't go in because they changed the same field: [{ path, mine, saved }].
 //
 // Rows go by id, so rows added, removed, moved or edited on either side all combine. An edited row
 // beats a removed one, so nobody's text goes without a word. A list without ids is one field.
-export function mergeSaves(was, mine, saved) {
+export function mergeSaves(was, mine, saved, failed) {
   const lost = []
-  return { value: merge(was, mine, saved, [], lost), lost }
+  return { value: merge(was, mine, saved, failed, [], lost), lost }
 }
 
-function merge(was, mine, saved, path, lost) {
-  if (same(mine, was) || same(mine, saved)) return saved
+// One thing each, taken whole: an item with its runes, a picture with its size, a creature's record.
+const WHOLE = ['ref', 'refs', 'map_image', 'map_region', 'lab_record']
+
+function merge(was, mine, saved, failed, path, lost) {
+  if (same(mine, saved)) return saved
+  const plain = failed === undefined || same(failed, was)
+  if (!plain && same(saved, failed)) return mine
+  if (plain && same(mine, was)) return saved
   if (same(saved, was)) return mine
-  if ([mine, saved].every(isRows) && isRows(was ?? [])) return mergeRows(was ?? [], mine, saved, path, lost)
-  // A ref is one item with its runes, and a type says what the rest of a row means: never half of each.
-  const whole = ['ref', 'refs'].includes(path.at(-1)) || mine?.type !== saved?.type
-  if (!whole && [was, mine, saved].every(isObject)) {
+  if ([mine, saved].every(isRows) && isRows(was ?? [])) return mergeRows(was ?? [], mine, saved, failed, path, lost)
+  // A row's type says what the rest of it means.
+  if (!WHOLE.includes(path.at(-1)) && mine?.type === saved?.type && [was, mine, saved].every(isObject)) {
     const out = {}
     for (const k of new Set([...Object.keys(saved), ...Object.keys(mine)])) {
-      const v = merge(was[k], mine[k], saved[k], [...path, k], lost)
+      const v = merge(was[k], mine[k], saved[k], failed?.[k], [...path, k], lost)
       if (v !== undefined) out[k] = v
     }
     return out
   }
+  if (same(mine, was)) return saved
   lost.push({ path, mine, saved })
   return saved
 }
 
-function mergeRows(was, mine, saved, path, lost) {
-  const [w, m, s] = [was, mine, saved].map((rows) => new Map(rows.map((r) => [r.id, r])))
+function mergeRows(was, mine, saved, failed, path, lost) {
+  const [w, m, s, f] = [was, mine, saved, isRows(failed) ? failed : []].map((rows) => new Map(rows.map((r) => [r.id, r])))
   const keep = (id) => {
-    const [a, b, c] = [w.get(id), m.get(id), s.get(id)]
-    if (b && c) return merge(a ?? {}, b, c, [...path, id], lost)
+    const [b, c] = [m.get(id), s.get(id)]
+    const a = w.get(id) ?? (c && f.get(id)) // a row that save of mine added
+    if (b && c) return merge(a ?? {}, b, c, f.get(id), [...path, id], lost)
     const left = b ?? c // the other side removed it, or never had it
     return a && same(a, left) ? null : left
   }
@@ -50,3 +58,11 @@ function mergeRows(was, mine, saved, path, lost) {
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const isRows = (v) => Array.isArray(v) && v.every((r) => isObject(r) && r.id) && new Set(v.map((r) => r.id)).size === v.length
+
+// What a save body has at a change's path, and the body with something else there.
+export const valueAt = (v, [k, ...rest]) => (k === undefined ? v : valueAt(Array.isArray(v) ? v.find((r) => r.id === k) : v?.[k], rest))
+export function putAt(v, [k, ...rest], value) {
+  if (k === undefined) return value
+  if (Array.isArray(v)) return v.map((r) => (r.id === k ? putAt(r, rest, value) : r))
+  return { ...v, [k]: putAt(v?.[k], rest, value) }
+}

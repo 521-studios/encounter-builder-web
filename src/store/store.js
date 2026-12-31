@@ -18,6 +18,7 @@ import { isAnon } from '../api/anon.js'
 import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localStore.js'
 import { buildInput, keyed } from '../model.js'
 import { saveOver, stamp } from '../revs.js'
+import { bothChangedRooms, forgetBothChanged } from '../bothChanged.js'
 
 const enc = encodeURIComponent
 
@@ -154,6 +155,7 @@ export function resetStore(cid) {
     cache.clear()
     resetFlush()
     forgetWrites()
+    forgetBothChanged()
     return
   }
   cache.delete(String(cid))
@@ -343,7 +345,7 @@ export function saveAll() {
   for (const fn of leaving) fn()
   return Promise.all([...meta].filter(([, x]) => x.dirty || x.saving).map(([key]) => flushNow(key)))
 }
-const unsaved = () => held.size > 0 || (isAnon() ? localUnsaved() : writing() || [...meta.values()].some((x) => x.dirty || x.saving))
+const unsaved = () => held.size > 0 || bothChangedRooms().length > 0 || (isAnon() ? localUnsaved() : writing() || [...meta.values()].some((x) => x.dirty || x.saving))
 // Save before Stop or Sign out, without hanging on a stuck save. False when something is still unsaved.
 export async function savedAll(ms = 5000) {
   let timer
@@ -386,6 +388,7 @@ export const store = {
     // cached record, else fetch and cache.
     async get(cid, id, opts) {
       const dx = meta.get(encKey(cid, id))
+      if (dx?.saving) await dx.inflight // or a room opened again would show itself from before
       if (dx?.dirty && dx.record) return dx.record // don't serve a stale record over unsaved edits
       const s = slice(cid)
       const k = String(id)
@@ -464,6 +467,7 @@ export const store = {
     },
     // Flush a pending edit now (leaving the editor); safe when nothing is pending.
     flush: (cid, id) => flushNow(encKey(cid, id)),
+    unsaved: (cid, id) => Boolean(meta.get(encKey(cid, id))?.dirty),
     whenSaved: (cid, id) => whenSaved(encKey(cid, id)),
     // Drop a pending debounced flush without persisting — for callers that take
     // over the write (release) or make it moot (delete). Resolves once a save

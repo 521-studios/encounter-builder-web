@@ -63,3 +63,17 @@ test('mergeSaves: a list with no ids is one field', () => {
   const { value, lost } = mergeSaves({ ...was, exits: [] }, mine, saved)
   assert.deepEqual([value.exits, lost.length], [saved.exits, 1])
 })
+
+test('mergeSaves: a save of mine whose answer never came is not someone else\'s change', () => {
+  const failed = { ...was, name: 'One', content: [...was.content, row('x')] } // it got there, with their note
+  const saved = { ...failed, notes: 'theirs' }
+  const mine = { ...was, name: 'Two', content: was.content } // since then: renamed again, x removed again
+  assert.deepEqual(mergeSaves(was, mine, saved, failed), { value: { ...was, name: 'Two', notes: 'theirs' }, lost: [] })
+  assert.equal(mergeSaves(was, { ...was }, saved, failed).value.name, 'Hall', 'back to how it was')
+})
+
+test('mergeSaves: a picture keeps its own size', () => {
+  const pic = (key, width) => ({ map_image: { key, width, height: 1 } })
+  const { value, lost } = mergeSaves(pic('a', 1), pic('b', 2), pic('c', 1))
+  assert.deepEqual([value, lost.length], [pic('c', 1), 1])
+})

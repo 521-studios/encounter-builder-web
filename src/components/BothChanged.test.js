@@ -2,69 +2,153 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react'
 import EncounterEditor from './EncounterEditor.jsx'
-import { resetStore, store } from '../store/store.js'
+import { registerContext, resetStore, savedAll, store } from '../store/store.js'
 import { moduleContext } from '../context.js'
+import { resetPartyTreasure } from '../partyTreasure.js'
+import { bothChangedRooms } from '../bothChanged.js'
 
 const realFetch = globalThis.fetch
+const realConfirm = window.confirm
 afterEach(() => {
   cleanup()
   resetStore()
+  resetPartyTreasure()
   globalThis.fetch = realFetch
+  window.confirm = realConfirm
 })
 const text = (id, title, body) => ({ id, type: 'markdown', markdown: { title, body } })
 
-test("65f2k: someone else's changes come into the open room, and mine that lost are kept to put back", async () => {
-  let room = { id: 'e1', module_id: 'c1', name: 'Hall', status: 'prepared', rev: 'r0', exits: [], content: [text('a', 'Door', 'a door'), text('b', 'Rug', 'a rug')] }
+
+// A room on a pretend API that checks revs; they() is someone else saving it.
+function serve(content, over = {}) {
+  const s = { room: { id: 'e1', module_id: 'c1', name: 'Hall', status: 'prepared', rev: 'r0', exits: [], content, ...over }, gate: null, released: 0 }
   let n = 0
-  let gate = null
-  const they = (fields) => { room = { ...room, ...fields, rev: `r${++n}` } }
+  s.they = (fields) => { s.room = { ...s.room, ...fields, rev: `r${++n}` } }
   const res = (obj, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(obj) })
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url)
+    if (/\/release/.test(u)) return res((s.released++, { ...s.room, status: 'released' }))
     if (init.method === 'PUT') {
       const { rev, ...rest } = JSON.parse(init.body)
-      if (gate) await gate
-      if (rev !== room.rev) return res({ error: 'stale', current: room }, 409)
-      they(rest)
-      return res(room)
+      if (s.gate) await s.gate
+      if (rev !== s.room.rev) return res({ error: 'stale', current: { ...s.room, ...(u.includes('/runs/') && { run_id: 'r' }) } }, 409)
+      if (!u.includes('/runs/')) s.they(rest)
+      return res(s.room)
     }
-    if (u.endsWith('/encounters/e1')) return res(room)
-    if (u.endsWith('/encounters')) return res([room])
+    if (u.endsWith('/api/app/me')) return res({ sub: 'gm', party_treasure: true, combat_push: true })
+    if (u.endsWith('/encounters/e1')) return res(s.room)
+    if (u.endsWith('/encounters')) return res([s.room])
     return res(u.endsWith('/settings') ? {} : [])
   }
-  render(<EncounterEditor campaignId="c1" context={moduleContext({ id: 'c1', name: 'M' })} encounterId="e1" />)
-  const edit = (i) => {
-    fireEvent.click(screen.getAllByRole('button', { name: /^edit / })[i])
-    return screen.getAllByRole('textbox', { name: / body$/ }).at(-1)
-  }
+  s.bodies = () => s.room.content.map((c) => c.markdown.body)
+  return s
+}
+const open = async (cid = 'c1', context = moduleContext({ id: 'c1', name: 'M' })) => {
+  const view = render(<EncounterEditor campaignId={cid} context={context} encounterId="e1" />)
   await screen.findByLabelText('encounter name')
+  await waitFor(() => screen.getAllByRole('button', { name: /^edit / }))
+  return view
+}
+const edit = (id) => {
+  const row = document.getElementById(`content-item-${id}`)
+  fireEvent.click(row.querySelector('button[aria-label^="edit "]'))
+  const el = row.querySelector('textarea')
+  el.focus()
+  return el
+}
+const type = (el, value) => fireEvent.change(el, { target: { value } })
+const flush = (cid = 'c1') => act(() => store.encounters.flush(cid, 'e1'))
+const box = () => screen.queryByTestId('both-changed')
 
-  they({ content: [text('a', 'Door', 'an iron door'), text('b', 'Rug', 'a rug'), text('c', 'Trap', 'a pit')] })
-  let open
-  gate = new Promise((r) => (open = r))
-  const door = edit(0)
-  assert.equal(door.value, 'a door')
-  fireEvent.change(door, { target: { value: 'an oak door' } })
-  const rug = edit(screen.getAllByRole('button', { name: /^edit / }).length - 1)
-  assert.equal(rug.value, 'a rug')
-  rug.focus()
-  fireEvent.change(rug, { target: { value: 'a red rug' } })
+test('65f2k: changes from somewhere else come in, and the row being typed in waits until it is left', async () => {
+  const s = serve([text('a', 'Door', 'a door'), text('b', 'Rug', 'a rug')])
+  await open()
+  const door = edit('a')
+  s.they({ notes: 'theirs', content: [text('a', 'Door', 'an iron door'), text('b', 'Rug', 'a rug'), text('c', 'Trap', 'a pit')] })
+  let go
+  s.gate = new Promise((r) => (go = r))
+  type(door, 'an oak door')
   let saving
   act(() => { saving = store.encounters.flush('c1', 'e1') })
-  fireEvent.change(rug, { target: { value: 'a red rug, torn' } }) // typed while the save is on its way
-  open()
+  type(door, 'an oak door, stuck') // typed while the save is on its way
+  go()
   await act(() => saving)
+  assert.match(document.body.textContent, /a pit/)
+  assert.deepEqual([document.activeElement === door, door.value, Boolean(box())], [true, 'an oak door, stuck', false], 'still mine while I type')
+  assert.match(screen.getByTestId('save-state').textContent, /somewhere else/)
+  type(door, 'an oak door, stuck fast')
+  await flush()
+  assert.deepEqual(s.bodies(), ['an iron door', 'a rug', 'a pit'])
+  assert.equal(s.room.notes, 'theirs')
 
-  await waitFor(() => assert.match(document.body.textContent, /an iron door.*a pit/s))
-  assert.equal(document.activeElement, rug, 'still typing in the same field')
-  assert.equal(rug.value, 'a red rug, torn')
-  const note = screen.getByTestId('both-changed')
-  assert.match(note.textContent, /Door.*text.*an oak door/)
-  await act(() => store.encounters.flush('c1', 'e1'))
-  assert.deepEqual(room.content.map((c) => c.markdown.body), ['an iron door', 'a red rug, torn', 'a pit'])
+  act(() => door.blur())
+  assert.equal(door.value, 'an iron door')
+  assert.match(box().textContent, /Markdown section “Door”, text.*an oak door, stuck fast/)
+  type(edit('b'), 'a red rug')
+  await flush()
+  assert.deepEqual(s.bodies(), ['an iron door', 'a red rug', 'a pit'])
+  type(door, 'an iron door, open') // theirs, changed further, is no conflict
+  await flush()
+  assert.equal(s.bodies()[0], 'an iron door, open')
 
-  fireEvent.click(screen.getByRole('button', { name: /Use my version/ }))
-  await act(() => store.encounters.flush('c1', 'e1'))
-  await waitFor(() => assert.equal(room.content[0].markdown.body, 'an oak door'))
-  assert.equal(screen.queryByTestId('both-changed'), null)
+  window.confirm = () => true // it has changed since
+  fireEvent.click(screen.getByRole('button', { name: /^Use mine/ }))
+  await flush()
+  assert.deepEqual([s.bodies()[0], Boolean(box())], ['an oak door, stuck fast', false])
+  assert.ok(document.getElementById('content-item-a').contains(document.activeElement), 'focus goes to the row')
+})
+
+test('65f2k: closing the room keeps what lost, for when it is opened again', async () => {
+  const s = serve([text('a', 'Door', 'a door')])
+  const view = await open()
+  const door = edit('a')
+  s.they({ content: [text('a', 'Door', 'an iron door')] })
+  type(door, 'an oak door')
+  view.unmount()
+  await flush()
+  await waitFor(() => assert.equal(bothChangedRooms().length, 1))
+  assert.equal(s.bodies()[0], 'an iron door')
+  await open()
+  assert.match(box().textContent, /an oak door/)
+  fireEvent.click(screen.getByRole('button', { name: 'Keep the other' }))
+  assert.deepEqual([Boolean(box()), bothChangedRooms()], [false, []])
+})
+
+test('65f2k: closing while the row still waits keeps it too', async () => {
+  const s = serve([text('a', 'Door', 'a door')])
+  const view = await open()
+  const door = edit('a')
+  s.they({ content: [text('a', 'Door', 'an iron door')] })
+  type(door, 'an oak door')
+  await flush()
+  assert.ok(!box())
+  view.unmount()
+  assert.equal(bothChangedRooms()[0].changes[0].mine, 'an oak door')
+  assert.equal(await savedAll(500), false, 'signing out asks first')
+  await flush()
+  assert.equal(s.bodies()[0], 'an iron door')
+})
+
+test("65f2k: nothing is released with changes the GM hasn't seen, or has yet to choose between", async () => {
+  registerContext('r', { moduleId: 'c1', runId: 'r' })
+  resetPartyTreasure()
+  window.confirm = () => true
+  const s = serve([text('a', 'Door', 'a door')], { status: 'complete' })
+  await open('r', { kind: 'run', runId: 'r', letsRollGameId: 'g1', partyId: 'p1' })
+  const release = () => screen.findByRole('button', { name: 'Release to party' }).then((b) => act(async () => fireEvent.click(b)))
+  s.they({ content: [text('a', 'Door', 'an iron door')] })
+  const door = edit('a')
+  type(door, 'an oak door')
+  await flush('r')
+  await release()
+  await screen.findByText(/^Not released: this was also changed/)
+  assert.match(box().textContent, /an oak door/)
+  fireEvent.click(screen.getByRole('button', { name: 'Keep the other' }))
+  await flush('r')
+  s.they({ notes: 'theirs' }) // now something they'd only find out about after the release
+  await release()
+  await screen.findByText(/^Not released: this was also changed/)
+  assert.deepEqual([s.released, s.room.notes], [0, 'theirs'])
+  await release()
+  await waitFor(() => assert.equal(s.released, 1))
 })

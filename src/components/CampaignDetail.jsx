@@ -16,6 +16,7 @@ import { ModuleFields } from './PageCite.jsx'
 import { RunVariantAll, setAllVariants } from './Variants.jsx'
 import { api } from '../api/client.js'
 import { isReadOnly } from '../context.js'
+import { fork } from '../revs.js'
 
 // Campaign detail: the base of the expected-party inheritance chain. Set the
 // campaign-wide default party level + PC count (persisted on change, no Save
@@ -72,7 +73,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     // encounters are the loot. If either fails, flag it so the rollup shows an
     // error instead of a plausible-but-wrong (or empty) total.
     chaptersApi.list(campaign.id).then((cs) => alive && setAllChapters(cs)).catch(() => alive && setRollupError(true))
-    encountersApi.list(campaign.id).then((es) => alive && setAllEncounters(es)).catch(() => alive && setRollupError(true))
+    encountersApi.list(campaign.id).then((es) => alive && setAllEncounters(es.map(fork))).catch(() => alive && setRollupError(true))
     return () => {
       alive = false
     }

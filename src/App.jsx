@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { bothChangedRooms, forgetBothChanged, subscribeBoth } from './bothChanged.js'
 import { clearSaveErrorOnSave } from './model.js'
 import {
   getAccessToken,
@@ -55,6 +56,7 @@ async function signOut() {
     if (!window.confirm("Some changes haven't been saved. Sign out and lose them?")) return
     resetStore()
   }
+  forgetBothChanged()
   forgetJoin() // the next person in this tab isn't who the link was for
   return logout()
 }
@@ -100,6 +102,7 @@ export default function App() {
   // what lets same-record recovery auto-clear without a DIFFERENT record's save wiping
   // record X's still-unsaved warning (views are mutually exclusive).
   const [saveError, setSaveError] = useState(null)
+  const both = useSyncExternalStore(subscribeBoth, bothChangedRooms) // 65f2k: rooms with a choice left to make
   const [renewing, setRenewing] = useState(false) // 34y24: the sign-in needs renewing, and there's unsaved work
   // drhj: the sticky head's height, so a page's own sticky header (the editor's, on a
   // phone where the page scrolls as one) pins under it, not behind it.
@@ -420,6 +423,12 @@ export default function App() {
         )}
       </div>
 
+      {status === 'authed' && both.filter((r) => r.cid === campaign?.id && r.id !== view.enc?.id).map((r) => (
+        <div key={r.key} className="save-error-banner both-changed-banner" role="status">
+          “{r.name || 'Untitled encounter'}” was also changed somewhere else. That version is saved; yours is kept until you choose.{' '}
+          <button type="button" className="link" onClick={() => setView({ kind: 'encounter', enc: { id: r.id } })}>Open it</button>
+        </div>
+      ))}
       {saveError && (
         <div className="save-error-banner" role="alert" data-testid="save-error-banner">
           A background save failed — your last change to {saveError.what} may not have been saved. Re-open it and check.{' '}

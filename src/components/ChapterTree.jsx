@@ -116,7 +116,7 @@ export default function ChapterTree({ campaignId, play = true, onEdit, onEditCha
   async function moveEncounter(enc, chapterId) {
     setBusy(true)
     try {
-      await encountersApi.update(campaignId, enc.id, { ...toEncounterInput(enc), chapter_id: chapterId })
+      await encountersApi.update(campaignId, enc.id, { ...toEncounterInput(enc), chapter_id: chapterId }, { from: enc })
       await load()
     } catch (e) {
       setError(errorMessage(e))

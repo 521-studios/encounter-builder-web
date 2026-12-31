@@ -647,7 +647,10 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .release-gaps:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .release-gaps-head { margin: 0 0 0.4rem; font-weight: 600; }
 .release-gaps-list { margin: 0 0 0.5rem; padding-left: 1.1rem; display: grid; gap: 0.2rem; }
-.both-changed-mine { margin: 0.2rem 0; padding-left: 0.6rem; border-left: 2px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow-y: auto; }
+.both-changed { max-height: min(40vh, 22rem); overflow-y: auto; }
+.both-changed-mine { margin: 0.2rem 0; padding-left: 0.6rem; border-left: 2px solid var(--border-strong); white-space: pre-wrap; overflow-wrap: anywhere; }
+.both-changed-away { position: fixed; bottom: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 15; width: max-content; max-width: calc(100vw - 2rem); min-height: 44px; background: var(--card); border: 1px solid var(--accent); }
+.both-changed-banner { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border-color: var(--accent); }
 .release-gaps-actions { display: flex; align-items: center; gap: 0.75rem; }
 @keyframes content-flash { from { background: color-mix(in srgb, var(--accent) 40%, transparent); } to { background: transparent; } }
 .content-flash { animation: content-flash 1.6s ease-out; border-radius: var(--radius); }

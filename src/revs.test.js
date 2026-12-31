@@ -1,7 +1,7 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { store, resetStore, resetFlush, registerContext } from './store/store.js'
-import { keyed } from './model.js'
+import { buildInput, keyed } from './model.js'
 import { MERGED } from './revs.js'
 
 const realFetch = globalThis.fetch
@@ -10,7 +10,7 @@ afterEach(() => { resetFlush(); resetStore(); globalThis.fetch = realFetch })
 const text = (id, body) => ({ id, type: 'markdown', markdown: { title: '', body } })
 // A server that keeps one room and checks revs as the API does; `lose` drops the next answer.
 function server(room) {
-  const s = { room: { ...room, rev: 'r0' }, n: 0, puts: [], lose: false, play: {} }
+  const s = { room: { ...room, rev: 'r0' }, n: 0, puts: [], lose: false, loseRun: false, play: {} }
   const save = (body) => { s.room = { ...s.room, ...body, rev: `r${++s.n}` } }
   s.theySave = save
   globalThis.fetch = async (url, { method, body }) => {
@@ -21,6 +21,7 @@ function server(room) {
     const { rev, ...rest } = JSON.parse(body)
     s.puts.push({ run, rev, ...rest })
     if (rev && rev !== s.room.rev) return answer({ error: 'someone else', current: view() }, 409)
+    if (run && s.loseRun) { s.loseRun = false; throw new TypeError('Failed to fetch') }
     if (run) s.play = { status: rest.status, variant: rest.variant, resolutions: rest.resolutions }
     else { const { status, variant, resolutions, found, rolled, points, closeout_notes, ...authored } = rest; save(authored) } // eslint-disable-line no-unused-vars
     if (s.lose) { s.lose = false; throw new TypeError('Failed to fetch') }
@@ -68,6 +69,48 @@ test("65f2k: in a run, the merge keeps the run's own play state", async () => {
   assert.equal(error, undefined)
   assert.deepEqual([s.room.name, s.room.notes, s.play.status, s.play.variant], ['Mine', 'theirs', 'executing', 'v1'])
   assert.deepEqual(saved[MERGED].lost, [])
+})
+
+// The page never took their change in (a list's copy, or typing at that moment): saving it again
+// mustn't undo it.
+test("65f2k: a page that hasn't taken in someone else's changes doesn't undo them", async () => {
+  const s = server(room)
+  const rec = await open()
+  s.theySave({ notes: 'theirs' })
+  await save('m', { ...rec, name: 'One' })
+  const { saved } = await save('m', { ...rec, name: 'Two' })
+  assert.deepEqual([s.room.name, s.room.notes, saved[MERGED].lost], ['Two', 'theirs', []])
+})
+
+test("65f2k: two copies of one answer don't undo each other", async () => {
+  const s = server(room)
+  const [listed] = await store.encounters.list('m')
+  const rec = await open() // the same answer, from the cache
+  await save('m', { ...rec, name: 'Edited' })
+  await store.encounters.update('m', 'e1', { ...buildInput(keyed(listed)), chapter_id: 'c2' }, { from: listed })
+  assert.deepEqual([s.room.name, s.room.chapter_id], ['Edited', 'c2'])
+  await save('m', { ...rec, name: 'Edited', notes: 'more' })
+  assert.deepEqual([s.room.chapter_id, s.room.notes], ['c2', 'more'])
+})
+
+test('65f2k: a lost answer, and a run save that half lands, leave nothing undone and blame no one', async () => {
+  registerContext('r', { moduleId: 'm', runId: 'r' })
+  const error = console.error
+  console.error = () => {}
+  try {
+    for (const [cid, fail] of [['m', 'lose'], ['r', 'loseRun']]) {
+      resetStore()
+      const s = server(room)
+      const rec = await open(cid)
+      s.theySave({ notes: 'theirs' })
+      s[fail] = true
+      assert.ok((await save(cid, { ...rec, name: 'abc' })).error)
+      const { saved } = await save(cid, { ...rec, name: 'abcdef' })
+      assert.deepEqual([s.room.name, s.room.notes, saved[MERGED].lost], ['abcdef', 'theirs', []], cid)
+    }
+  } finally {
+    console.error = error
+  }
 })
 
 test("65f2k: a save of ours whose answer was lost isn't someone else's change", async () => {

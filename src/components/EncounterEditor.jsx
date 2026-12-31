@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorMessage } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
-import { flushState, subscribeFlush, anyHeld, anyStalled, encKey, refused, saveFailed, SAVE_LABEL } from '../store/store.js'
+import { flushState, subscribeFlush, onLeave, anyHeld, anyStalled, encKey, refused, saveFailed, SAVE_LABEL } from '../store/store.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { settings as settingsApi } from '../api/settings.js'
 import { EditionContext } from '../edition.js'
@@ -63,9 +63,10 @@ import { isAnon } from '../api/anon.js'
 import { isPlay, isReadOnly } from '../context.js'
 import { SubsystemKinds } from './Subsystems.jsx'
 import { mergeLate, same } from '../mergeLate.js'
-import { mergeSaves } from '../mergeSaves.js'
-import { BASE, MERGED } from '../revs.js'
-import BothChanged, { putBack } from './BothChanged.jsx'
+import { mergeSaves, putAt, valueAt } from '../mergeSaves.js'
+import { BASE, MERGED, lineFrom } from '../revs.js'
+import { addBothChanged, bothChanged, dropBothChanged, subscribeBoth } from '../bothChanged.js'
+import BothChanged from './BothChanged.jsx'
 
 const ENCOUNTER_TABS = [
   { id: 'config', label: 'Config' },
@@ -77,6 +78,14 @@ const ENCOUNTER_TABS = [
 // The low/on/high flag shown beside the actual treasure value in the header chip.
 const TREASURE_FLAG_LABELS = { low: 'low', on: 'on budget', high: 'high' }
 
+// 65f2k: which row the GM is typing in: its id, '' for a field of the room itself, null for neither.
+const typedRow = (el) => {
+  if (!el?.matches?.('input:not([type=checkbox], [type=radio]), textarea') || !el.closest('.editor')) return null
+  return el.closest('[id^="content-item-"]')?.id.slice('content-item-'.length) ?? ''
+}
+const typingIn = () => typedRow(document.activeElement)
+const rowOf = ({ path: [field, id] }) => (field === 'content' && id) || ''
+
 // 94yz: the last opened editor of each encounter, by encKey.
 const newest = new Map()
 
@@ -85,7 +94,16 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const [enc, setEnc] = useState(null) // null = loading
   const [error, setError] = useState(null)
   const [releasing, setReleasing] = useState(false)
-  const [bothChanged, setBothChanged] = useState([]) // 65f2k: my changes that someone else's save beat
+  const bothChanges = useSyncExternalStore(subscribeBoth, () => bothChanged(encKey(campaignId, encounterId))) // 65f2k
+  const held = useRef([]) // the ones in the row being typed in, which wait until it's left
+  const settleRef = useRef(null)
+  useEffect(() => onLeave(() => settleRef.current?.()), []) // the tab is closing
+  const [combined, setCombined] = useState(false) // the last save took in changes from somewhere else
+  useEffect(() => {
+    if (!combined) return
+    const t = setTimeout(() => setCombined(false), 6000)
+    return () => clearTimeout(t)
+  }, [combined])
   const [releaseGaps, setReleaseGaps] = useState(null) // rvd4: unfinished items blocking release, or null
   const [retrying, setRetrying] = useState(false)
   // oxgu.2: a module is authored content only, so play state (status, kills,
@@ -176,7 +194,6 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     setEnc(null)
     setError(null)
     setLost(null)
-    setBothChanged([])
     encounters
       .get(campaignId, encounterId)
       .then((e) => {
@@ -203,6 +220,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // onError (the app-level banner), since the inline indicator is gone.
   useEffect(() => {
     return () => {
+      settleRef.current?.()
       encounters.flush(campaignId, encounterId)
     }
   }, [campaignId, encounterId])
@@ -306,22 +324,56 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // would delete them.
   const adoptAddedLines = (saved, handlers) => {
     const next = adoptAddedLines_(encRef.current?.content || [], saved?.content)
-    if (next) patch({ content: next }, handlers)
+    if (next) patch({ content: next, ...(saved[BASE] && { [BASE]: lineFrom(saved, buildInput(keyed(saved))) }) }, handlers)
   }
-  // 65f2k: the save took in someone else's changes. Put them into the working copy, under
-  // anything typed since it was sent, and list what they beat.
+  // 65f2k: the save took in changes made somewhere else. Put them into the working copy, under
+  // anything typed since it was sent. Where both changed one field, theirs shows and mine is kept
+  // in the box; but the row I'm typing in stays as I have it until I leave it (settle).
   const adoptMerge = (saved, handlers) => {
     const { sent, lost } = saved[MERGED] || {}
     if (!sent) return false
+    const now = buildInput(encRef.current)
     const body = buildInput(keyed(saved))
-    const { value, lost: since } = mergeSaves(sent, buildInput(encRef.current), body)
-    encRef.current = { ...fromInput(encRef.current, value, saved), [BASE]: saved[BASE] }
+    const { value, lost: since } = mergeSaves(sent, now, body)
+    const clash = new Map([...held.current, ...lost, ...since].map((c) => [c.path.join('\n'), c.path]))
+    const both = [...clash.values()].map((path) => ({ path, mine: valueAt(now, path), saved: valueAt(body, path) })).filter((c) => !same(c.mine, c.saved))
+    const row = typingIn()
+    held.current = both.filter((c) => row != null && row === rowOf(c))
+    const page = held.current.reduce((v, c) => putAt(v, c.path, valueAt(now, c.path)), value)
+    encRef.current = { ...fromInput(encRef.current, page, saved), [BASE]: lineFrom(saved, page) }
     setEnc(encRef.current)
-    const at = (l) => l.path.join()
-    const now = [...lost.filter((l) => !since.some((s) => at(s) === at(l))), ...since]
-    if (now.length) setBothChanged((was) => [...was.filter((l) => !now.some((n) => at(n) === at(l))), ...now])
-    if (!same(buildInput(encRef.current), body)) encounters.edit(campaignId, encounterId, encRef.current, handlers)
+    note(both.filter((c) => !held.current.includes(c)))
+    setCombined(true)
+    if (!same(value, body) || encounters.unsaved(campaignId, encounterId)) encounters.edit(campaignId, encounterId, encRef.current, handlers)
     return true
+  }
+  const note = (changes) => addBothChanged({ key: encKey(campaignId, encounterId), cid: campaignId, id: encounterId, name: encRef.current.name }, changes)
+  // I've left the row (or the room): theirs goes on the page, and all I typed into the box.
+  const settle = () => {
+    const both = held.current
+    if (!both.length || !encRef.current) return
+    held.current = []
+    const now = buildInput(encRef.current)
+    const theirs = (v) => both.reduce((out, c) => putAt(out, c.path, c.saved), v)
+    const { rec, input } = encRef.current[BASE]
+    encRef.current = { ...fromInput(encRef.current, theirs(now)), [BASE]: { own: true, rec, input: theirs(input) } }
+    setEnc(encRef.current)
+    note(both.map((c) => ({ ...c, mine: valueAt(now, c.path) })).filter((c) => !same(c.mine, c.saved)))
+    if (encounters.unsaved(campaignId, encounterId)) encounters.edit(campaignId, encounterId, encRef.current, autosave)
+  }
+  settleRef.current = settle
+  const useMine = (change) => {
+    const now = buildInput(encRef.current)
+    const at = valueAt(now, change.path)
+    if (!same(at, change.saved) && !same(at, change.mine) && !window.confirm('This has been changed again since. Replace it with yours?')) return
+    patch(fromInput(encRef.current, putAt(now, change.path, change.mine)))
+    dropBothChanged(encKey(campaignId, encounterId), change)
+    if (bothChanges.length === 1) focusChange(change)
+  }
+  const focusChange = ({ path: [field, id] }) => {
+    const row = field === 'content' && id && document.getElementById(`content-item-${id}`)
+    const el = (row && row.querySelector('input, textarea, select, button')) || nameRef.current
+    el?.focus()
   }
   // unpi: a refusal shows here and stays after the creature's editor closes, so the page's
   // banner is only for a GM who has left.
@@ -433,9 +485,20 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // Release and push save explicitly. If that save fails, the edit goes back to autosave,
   // so it's retried and still counts as unsaved (byy2). The retry leaves the error up: the
   // edit may land, but nothing was released or pushed.
-  async function saveFirst(rec) {
+  // 65f2k: false when there are changes from somewhere else the GM hasn't seen yet, or has yet to
+  // choose between: what goes out has to be what they saw.
+  async function saveFirst(rec, doing) {
+    const stop = () => {
+      setError(`Not ${doing}: this was also changed somewhere else. Check it, then try again.`)
+      return false
+    }
+    if (bothChanged(encKey(campaignId, encounterId)).length) {
+      patch({})
+      return stop()
+    }
     try {
-      adoptMerge(await encounters.update(campaignId, encounterId, buildInput(rec), { from: rec }), autosave)
+      const saved = await encounters.update(campaignId, encounterId, buildInput(rec), { from: rec })
+      return adoptMerge(saved, autosave) ? stop() : true
     } catch (e) {
       patch({}, retry)
       throw e
@@ -449,13 +512,14 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // if the API reports unfinished items (422), we surface them and let the GM either
   // fix each or "Release anyway" (which calls this again with force=true, no re-confirm).
   async function release(force = false) {
+    settle()
     if (!force && !window.confirm('Release this encounter to the party? It becomes read-only.')) return
     encounters.cancel(campaignId, encounterId) // drop the pending debounced flush; we save explicitly here
     setReleasing(true)
     setError(null)
     setReleaseGaps(null)
     try {
-      await saveFirst(enc)
+      if (!(await saveFirst(encRef.current, 'released'))) return
       const result = await encounters.release(campaignId, encounterId, { force })
       setEnc(keyed(result))
       onSaved && onSaved(result)
@@ -530,12 +594,13 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // encounter to executing; adopt its result so a later autosave doesn't send the
   // old status. Re-pushing syncs later edits (lets-roll upserts by encounter id).
   async function pushCombat() {
+    settle()
     encounters.cancel(campaignId, encounterId) // drop the pending flush; save explicitly
     setPushing(true)
     setError(null)
     try {
       const sent = encRef.current
-      await saveFirst(sent)
+      if (!(await saveFirst(sent, 'sent to the fight'))) return
       const result = await encounters.pushCombat(campaignId, encounterId)
       syncedRef.current = { name: result.name, chapter_id: result.chapter_id || '', status: result.status }
       if (encRef.current === sent) {
@@ -573,7 +638,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     )
   }
 
-  const saveLabel = { ...SAVE_LABEL, unsaved: stalled ? 'Unsaved: Monster Lab isn’t answering' : 'Unsaved changes…' }[saveState]
+  const saveLabel = saveState === 'saved' && combined ? 'Saved, with changes from somewhere else' : { ...SAVE_LABEL, unsaved: stalled ? 'Unsaved: Monster Lab isn’t answering' : 'Unsaved changes…' }[saveState]
 
   async function del() {
     if (!window.confirm(`Delete encounter "${enc.name || 'Untitled encounter'}"? This can't be undone.`)) return
@@ -609,7 +674,13 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   return (
     <EditionContext.Provider value={campaignSettings?.edition || null}>
     <WithReadingPanel>
-    <section className="editor">
+    <section
+      className="editor"
+      onBlur={(e) => {
+        // On to another field of the same row, it's still being typed in.
+        if (held.current.length && typedRow(e.relatedTarget) !== rowOf(held.current[0])) settle()
+      }}
+    >
       <SubsystemKinds />
       {/* Shared skill picker options (Perception + character skills), referenced by the
           skill-check and exit skill inputs via list="skill-options". */}
@@ -804,13 +875,16 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
         )}
         {error && <p className="error" role="alert">{error}</p>}
         <BothChanged
-          changes={bothChanged}
+          changes={bothChanges}
           enc={enc}
-          onPutBack={readOnly ? null : (change) => {
-            patch(fromInput(encRef.current, putBack(buildInput(encRef.current), change)))
-            setBothChanged((all) => all.filter((c) => c !== change))
+          entryOf={budget.entryOf}
+          chapters={chapters}
+          rooms={siblingEncounters}
+          onUseMine={released ? null : useMine}
+          onKeepOther={() => {
+            focusChange(bothChanges[0])
+            dropBothChanged(encKey(campaignId, encounterId))
           }}
-          onDismiss={() => setBothChanged([])}
         />
         {lost && (
           <p className="error" role="alert">
