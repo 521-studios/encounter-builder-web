@@ -428,3 +428,22 @@ test('a failed template leaves the tweaks error up, each goes once it works, and
   assert.deepEqual(tags(), [])
   assert.deepEqual(row.ref.modifications.map((m) => m.template_game_id).filter(Boolean), [])
 })
+
+// lkvo2: the text under the creature's own name stays open whatever the row calls it; other sections keep their headings.
+test('a nickname leaves the creature’s own text open', async () => {
+  const text = (name, words) => ({ name, type: 'section', text: words })
+  const json = { ...JSON.parse(readFileSync(new URL('../../test/fixtures/boggard-hunter-lab.json', import.meta.url))), name: 'Evil Mage', sections: [text('Evil Mage', 'Reads by candlelight.'), text('Habitat', 'Old towers.')] }
+  answers({})
+  const headings = (more) => {
+    const { container, unmount } = render(<MonsterView monster={{ ref: { json }, count: 1, loadout: [], ...more }} onChange={() => {}} disabled />)
+    const found = [...container.querySelectorAll('.Monster__section-title')].map((h) => h.textContent.trim())
+    assert.match(container.textContent, /Reads by candlelight/)
+    unmount()
+    return found
+  }
+  for (const more of [{}, { nickname: 'Glizzlegus' }]) {
+    const found = headings(more)
+    assert.equal(found.length, 1, JSON.stringify([more, found]))
+    assert.match(found[0], /Habitat/)
+  }
+})

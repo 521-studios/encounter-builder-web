@@ -329,6 +329,8 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
     ? [...(gear.remap(mergePatches(layers)) || []), ...(mergePatches([{ template: { name: 'Equipment' }, patches: gear.patches }]) || [])]
     : mergePatches(layers)
   const shown = gear?.creature || current
+  // lkvo2: the block leaves a creature's own text open, with no heading, only when it is named as the block's title is.
+  const sections = shown.sections?.map((s) => (s?.name === base.name ? { ...s, name: title } : s))
 
   return (
     <>
@@ -364,7 +366,7 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
       <GearNotes notes={gear?.notes} />
       <div className="statblock">
         <CreatureStatBlock
-          data={{ ...shown, name: title }}
+          data={{ ...shown, name: title, sections }}
           patches={groups?.length ? groups : null}
           appliedTemplates={made?.templates.length ? made.templates : appliedTemplates(stack)}
           onLoadMonster={print ? undefined : setOtherEdition}
