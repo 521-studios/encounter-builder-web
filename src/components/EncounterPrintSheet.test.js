@@ -494,7 +494,8 @@ test('7xeg7: a reward earned only under an outcome says which; the rest say noth
   assert.equal(document.querySelector('.print-xp').textContent, '40 XP — Peace · if Talked down') // another variant's outcome, which is on the sheet too
 
   cleanup()
-  const fought = [{ id: 'c', type: 'coin', if_resolved: ['fought'], coin: { gp: 5 } }] // its last resolution was deleted
+  const fought = [{ id: 'c', type: 'coin', if_resolved: ['fought'], coin: { gp: 5 } }, { id: 'x', type: 'xp_award', xp_award: { amount: 30 } }] // its last resolution was deleted
   render(<EncounterPrintSheet enc={{ ...baseEnc, content: fought }} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
   assert.equal(screen.getByTestId('print-coin').textContent, 'Coin: 5 gp')
+  assert.equal(document.querySelector('.print-xp').textContent, '30 XP') // no reason, no dash
 })

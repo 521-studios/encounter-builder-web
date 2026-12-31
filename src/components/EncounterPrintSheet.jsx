@@ -314,7 +314,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       case 'xp_award': {
         const a = c.xp_award || {}
         if (!(a.amount > 0)) return null
-        return <p className="print-xp" key={key}>{a.amount} XP — {a.reason || ''}{earnedIf(c)}</p>
+        return <p className="print-xp" key={key}>{a.amount} XP{a.reason ? ` — ${a.reason}` : ''}{earnedIf(c)}</p>
       }
       case 'image': {
         const img = c.image || {}
