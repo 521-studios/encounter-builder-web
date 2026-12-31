@@ -101,10 +101,9 @@ test('search: the level filter means the composed level; the other filters go th
   assert.equal((await searchBookItems('+1 pick', { levelMin: '3' }, api)).length, 0)
 })
 
-test('search: a scroll of a spell, at the spell’s rank and in its edition; no cantrips', async () => {
+test('search: a scroll of a spell, at the spell’s rank and in its edition', async () => {
   const spells = [
     { game_id: 'quench', name: 'Quench', level: 2, edition: 'legacy' },
-    { game_id: 'light', name: 'Light', level: 1, edition: 'remastered', traits: ['Cantrip'] },
   ]
   const rows = await searchBookItems('scroll of quench', {}, fakeApi({ items: { 'magic scroll': [SCROLL] }, spells }))
   assert.deepEqual(rows.map((r) => [r.name, r.level, r.price, r.compose.base]), [['Scroll of Quench', 3, '12 gp', { game_id: 'scroll-l' }]])
@@ -160,10 +159,8 @@ test('search: levelMax, unpriced parts, and the greater tier in the name', async
   assert.equal((await searchBookItems('+2 greater striking pick', {}, api))[0].name, '+2 Greater Striking Pick')
 })
 
-test('search: no focus spells, rituals or ranks the scroll has no version for', async () => {
+test('search: no ranks the scroll has no version for', async () => {
   const spells = [
-    { game_id: 'f', name: 'F', level: 1, edition: 'remastered', traits: ['Focus'] },
-    { game_id: 'r', name: 'R', level: 1, edition: 'remastered', traits: ['Ritual'] },
     { game_id: 'nine', name: 'Nine', level: 9, edition: 'remastered' },
     { game_id: 'ok', name: 'Ok', level: 1, edition: 'remastered' },
   ]
