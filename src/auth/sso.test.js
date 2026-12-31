@@ -244,6 +244,13 @@ test('back from a renewal, only the same account stays signed in; a plain sign-i
   assert.deepEqual(await from({ ...back, profile: { sub: 'other' } }), ['/?run=r1', [['remove']], true])
   assert.deepEqual(await from(Object.assign(none, back)), ['/?run=r1', [['remove']], true])
   assert.deepEqual(await from({ url_state: '/?run=r1', profile: { sub: 'other' } }), ['/?run=r1', [], false])
+
+  // The first silent try finding no session doesn't start the minute.
+  assert.deepEqual(await from(Object.assign(new Error('login_required'), { error: 'login_required', url_state: '/' })), ['/', [], false])
+  const s = storage() // the code exchange fails: the error has no state
+  const failed = createSso({ manager: fakeManager({ callback: async () => { throw new Error('Failed to fetch') } }), storage: s, location: loc() })
+  await assert.rejects(failed.completeLogin(), /Failed to fetch/)
+  assert.equal(await failed.canRenew(), false)
 })
 
 test('while the GM is asked to renew, an expired token does not sign them out', async () => {

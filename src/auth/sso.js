@@ -50,20 +50,27 @@ export function createSso({ manager, storage, location, now = () => Date.now() }
     async canRenew() {
       try {
         if (Math.abs(now() - Number(storage.getItem(RENEWED_KEY))) < 60_000) return false
-        storage.setItem(SILENT_KEY, '1') // its answer is the answer: no silent try after it
+        storage.setItem(SILENT_KEY, '1') // also proves the guards can be kept
       } catch {
         return false
       }
       return Boolean(await endSession()) // unreachable: rejects, so the user is kept and it's tried again
     },
     // The stored user stays until the answer: other tabs are still using it.
-    renew: (user) => manager.signinRedirect({ prompt: 'none', url_state: location.pathname + location.search, state: { renewing: user.profile.sub } }),
+    renew(user) {
+      try { storage.setItem(SILENT_KEY, '1') } catch { /* asked by the GM's own click */ } // its answer is the answer: no silent try after it
+      return manager.signinRedirect({ prompt: 'none', url_state: location.pathname + location.search, state: { renewing: user.profile.sub } })
+    },
     // On /auth/callback. Returns the path to land on; throws a real sign-in failure.
     async completeLogin() {
       const answer = await manager.signinRedirectCallback().catch((e) => e)
       const renewing = answer?.state?.renewing
-      if (renewing) storage.setItem(RENEWED_KEY, String(now()))
-      if (answer instanceof Error && !NO_SESSION.has(answer.error)) throw answer
+      const failed = answer instanceof Error && !NO_SESSION.has(answer.error)
+      // Any failure too: a failed code exchange doesn't say it was a renewal, and could repeat.
+      if (renewing || failed) {
+        try { storage.setItem(RENEWED_KEY, String(now())) } catch { /* canRenew then answers no */ }
+      }
+      if (failed) throw answer
       // No session, or someone else's: the renewed user is signed out.
       if (renewing && answer.profile?.sub !== renewing) await manager.removeUser()
       return safePath(answer?.url_state)

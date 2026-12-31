@@ -51,10 +51,14 @@ export const renewSignIn = async () => {
   return u ? sso.renew(u) : login()
 }
 async function renew(u) {
-  if (isAnon() || !(await sso.canRenew())) return false // the quick builder never redirects
-  if (await unsaved()) wait(u.refresh_token)
+  if (isAnon()) return false // the quick builder never redirects
+  if (await unsaved()) {
+    wait(u.refresh_token) // before canRenew: signing out would lose the work
+    return true
+  }
+  if (!(await sso.canRenew())) return false
   // The page goes. If the GM stops that, this never settles, and we hold the lock.
-  else await Promise.race([sso.renew(u), new Promise((r) => setTimeout(r, 10_000))])
+  await Promise.race([sso.renew(u), new Promise((r) => setTimeout(r, 10_000))])
   return true
 }
 const waiting = () => waitingOn !== null
