@@ -101,6 +101,15 @@ test('EncounterPrintSheet omits the difficulty for a Combat room with no challen
   assert.match(document.body.textContent, /Treasure 60 gp/)
 })
 
+test('ieyli: a Combat room prints its difficulty once a table roll puts a creature in it', () => {
+  const content = [{ id: 't', type: 'table', table: { name: 'Woods', die: 'd4', rows: [{ min: 1, max: 1, text: 'Wind.' }, { min: 2, max: 4, monster: { ref: { json: { name: 'Ogre' } }, count: 1 } }] } }]
+  for (const [value, shown] of [[1, 0], [3, 1]]) {
+    render(<EncounterPrintSheet enc={{ ...baseEnc, content, rolled: { t: [{ id: 'r', value }] } }} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+    assert.equal(screen.queryAllByTestId('print-difficulty').length, shown, `rolled ${value}`)
+    cleanup()
+  }
+})
+
 test('EncounterPrintSheet renders XP awards, rewards, skill checks, and exits read-only', () => {
   const enc = {
     ...baseEnc,

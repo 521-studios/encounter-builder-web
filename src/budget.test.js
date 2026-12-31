@@ -698,3 +698,13 @@ test('fnr8: No XP rows add up across chapters, but not where a resolution replac
   const r = rollupByChapter([{ id: 'c', name: 'One' }], [a, { ...a, id: 'b', chapter_id: '' }, solved], () => null, () => ({ level: 1, size: 4 }))
   assert.equal(r.totalNoXp, 2)
 })
+
+test('ieyli: a chapter counts what a run rolled, and a module with the same table counts nothing', () => {
+  const table = { rows: [{ min: 1, max: 1, monster: { ref: { game_id: 'Monsters:goblin' }, count: 1 } }, { min: 2, max: 2, treasure: { ref: { game_id: 'Weapons:1' }, qty: 1 } }] }
+  const module = { id: 'a', content: [{ id: 't', type: 'table', table }] }
+  const run = { ...module, rolled: { t: [{ id: 'x', value: 1 }, { id: 'y', value: 1 }, { id: 'z', value: 2 }] } }
+  const totals = (enc) => { const r = rollupEncounters([enc], entryOf, () => ({ level: 1, size: 4 })); return [r.totalXp, r.totalCp, r.rows[0].threat, r.rows[0].challenges] }
+  assert.deepEqual(totals(module), [0, 0, 'trivial', false])
+  assert.deepEqual(totals(run), [80, 10000, 'moderate', true])
+  assert.deepEqual([gameIdsInEncounter(module), gameIdsInEncounter(run)], [[], ['Monsters:goblin', 'Weapons:1']])
+})

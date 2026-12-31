@@ -328,7 +328,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const content = enc.content || []
   // A room with no monster/hazard/affliction item has no combat difficulty to show —
   // suppress the "Trivial 1" band and fall back to the room-type label.
-  const hasChallenges = content.some((c) => c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction')
+  const hasChallenges = (withRolls(enc).content || []).some((c) => c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction')
   const combat = isCombatRoom(budget.roomType) && hasChallenges
   const rated = hasThreat(budget.roomType) && hasChallenges // 0gok: a hazard or haunt room has a threat too
   const status = canonicalStatus(enc.status)
