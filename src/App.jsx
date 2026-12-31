@@ -17,6 +17,8 @@ import {
 import { SIGNED_OUT_NOTE } from './auth/sso.js'
 import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
+import { ReportButton } from '@521studios/report-a-problem'
+import '@521studios/report-a-problem/style.css'
 import { callReports } from './api/reports.js'
 import { chapters as chaptersApi } from './api/chapters.js'
 import { encounters as encountersApi } from './api/encounters.js'
@@ -298,7 +300,7 @@ export default function App() {
         {imp && (
           <div className="impersonating" role="status" data-testid="impersonation-banner">
             <span>
-              Viewing as <strong>{impName}</strong> (impersonating).
+              Viewing as <strong data-report-hide>{impName}</strong> (impersonating).
             </span>
             <button onClick={() => savedAll().then(stopImpersonation)}>Stop</button>
           </div>
@@ -310,11 +312,15 @@ export default function App() {
           ) : status === 'authed' ? (
             <span className="who">
               {accountURL && email ? (
-                <span className="account">
+                <span className="account" data-report-hide title={imp ? `${email} (as ${impName})` : email}>
                   <a href={accountURL}>{email}</a>
                   {imp ? <span className="as"> (as {impName})</span> : null}
                 </span>
               ) : null}
+              {config.reports && (
+                <ReportButton app="encounter-builder" version={config.build} call={callReports} adminHref="/?view=reports"
+                  context={{ game_id: campaign?.letsRollGameId || undefined, encounter_id: view.enc?.id }} />
+              )}
               <button className="link" onClick={() => signOut().catch((e) => setError(e.message || String(e)))}>Sign out</button>
             </span>
           ) : null}

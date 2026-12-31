@@ -23,7 +23,9 @@ Let's Roll's `?campaign=<game_id>` link opens the run linked to that game.
 
 `?view=reports[&report=<id>]` is the admins' page for problem reports from every app
 (tpp4w.3). The page is report-service's, installed by commit; report-service decides
-who is an admin.
+who is an admin. The Report a problem button in the band is the same package, on where
+`VITE_REPORTS=1`. Mark anything that shows an email `data-report-hide`, so it stays out of
+the picture a report takes.
 
 E2E (`npm run e2e`) runs against deployed staging and needs `EB_EMAIL` /
 `EB_PASSWORD` (the staging GM login) in env; CI reads them from repo secrets.

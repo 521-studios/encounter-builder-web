@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { UserManager } from 'oidc-client-ts'
 import { config } from './config.js'
+import { setAnon } from './api/anon.js'
 
 config.authority = 'https://auth.test'
 const { default: App } = await import('./App.jsx')
@@ -78,6 +79,53 @@ test('the no-sign-in builder never shows the signed-in list, and leaves Back no 
     assert.equal(window.history.length, before)
     assert.deepEqual(asked.filter((u) => u.includes('/api/app')), [])
   } finally {
+    globalThis.fetch = realFetch
+  }
+})
+
+test('the Report a problem button: signed in only, and it leaves every email out of its picture', async () => {
+  const seen = []
+  const sent = []
+  const realFetch = globalThis.fetch
+  const token = (claims) => `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`
+  config.reports = true
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true } // jsdom has none
+  window.HTMLDialogElement.prototype.close = function () { this.open = false }
+  setAnon(false)
+  globalThis.fetch = async (url, init = {}) => {
+    seen.push(String(url))
+    if (/report\/reports$/.test(url)) sent.push(JSON.parse(init.body))
+    const target = JSON.stringify(init.headers ?? {}).includes('as-target')
+    const body = /\/runs\/5$/.test(url) ? { id: 5, module_id: 3, name: 'Run', lets_roll_game_id: 77 } : /report\/summary/.test(url) ? { unread: false } : /openid-configuration/.test(url) ? { issuer: config.authority, userinfo_endpoint: `${config.authority}/userinfo` } : /userinfo/.test(url) ? { email: target ? 'player@example.com' : 'gm@example.com' } : []
+    return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
+  }
+  try {
+    render(<App />)
+    await screen.findByRole('button', { name: 'Sign in' })
+    assert.equal(screen.queryByRole('button', { name: 'Report a problem' }), null)
+    cleanup()
+
+    window.localStorage.setItem(`oidc.user:${config.authority}:${config.clientId}`, JSON.stringify({ access_token: token({ sub: '1' }), token_type: 'Bearer', profile: { sub: '1' } })) // no expiry, so no timer outlives the test
+    render(<App />)
+    await screen.findByRole('button', { name: 'Report a problem' })
+    await waitFor(() => assert.ok(seen.includes('/api/report/summary')))
+    assert.ok((await screen.findByText('gm@example.com')).closest('[data-report-hide]'))
+    cleanup()
+
+    window.sessionStorage.setItem('eb.impersonation', JSON.stringify({ ticket: 't', token: 'as-target', exp: Date.now() + 9e5, sub: '2', act: '1' }))
+    window.history.replaceState({}, '', '/?run=5&encounter=9')
+    render(<App />)
+    assert.ok((await screen.findByText('player@example.com')).closest('[data-report-hide]'))
+    await waitFor(() => assert.match(document.querySelector('.titlebar').textContent, /Run/))
+    fireEvent.click(screen.getByRole('button', { name: 'Report a problem' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: /What went wrong/ }), { target: { value: 'It broke' } })
+    fireEvent.click(await screen.findByRole('button', { name: /^Send/ }))
+    await waitFor(() => assert.equal(sent.length, 1))
+    assert.equal(String(sent[0].game_id), '77')
+    assert.equal(String(sent[0].encounter_id), '9')
+  } finally {
+    window.sessionStorage.clear()
+    config.reports = false
     globalThis.fetch = realFetch
   }
 })
