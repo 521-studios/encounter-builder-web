@@ -447,3 +447,13 @@ test('a nickname leaves the creature’s own text open', async () => {
     assert.match(found[0], /Habitat/)
   }
 })
+
+test('a book creature renamed in Monster Lab has its own text open too', async () => {
+  const json = JSON.parse(readFileSync(new URL('../../test/fixtures/boggard-hunter-lab.json', import.meta.url)))
+  assert.notEqual(json.name, json.sections[0].name)
+  answers({ '/entries/hunter/full': { ...json, name: json.sections[0].name } })
+  const { container } = render(<MonsterView monster={{ ref: { base: { game_id: 'hunter' }, modifications: [{ kind: 'bonus', id: '01B', v: 1, params: {} }], json }, count: 1, loadout: [] }} onChange={() => {}} disabled />)
+  await waitFor(() => assert.ok(container.querySelector('.Monster__section-text')))
+  assert.doesNotMatch([...container.querySelectorAll('.Monster__section-title')].map((h) => h.textContent).join(), /Boggard Hunter/)
+  assert.match(container.querySelector('.Monster__name').textContent, /Altered Hunter/)
+})
