@@ -13,7 +13,8 @@ export const withFields = (row, fields) => ({ ...Object.fromEntries(Object.entri
 
 // The same change is made again by a redo under another id, and the server may reorder keys.
 const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v)
-const content = ({ name, steps }) => JSON.stringify(sorted({ name, steps: steps.map(({ id, group, ...s }) => s) })) // eslint-disable-line no-unused-vars
+// tnuen: a switch to the other edition changes only the base.
+const content = ({ name, base, steps }) => JSON.stringify(sorted({ name, base: [base?.entry_id, base?.game_id, base?.version], steps: steps.map(({ id, group, ...s }) => s) })) // eslint-disable-line no-unused-vars
 
 // monster: the row as it was opened. value: the record the editor opened with. rest: the
 // overrides that record can't hold. snapshot: the finished creature the row stood for.
@@ -35,11 +36,11 @@ export function labSession({ monster, value, rest, snapshot, own = null, adjuste
 
   const fields = () => {
     if (made) {
-      const { name, steps, json } = made
+      const { name, steps, json, credits } = made
       const plain = !steps.length && !made.ref.base // the published creature, or a homebrew one, as it was
       const base = own ? { json: own } : made.base
       const ref = own && plain ? { json: name === own.name.trim() ? own : setCustomField(own, 'monster', 'name', name) } : made.ref
-      return { ref: refWithIdentity(ref, { ...rest, ...edits }, json), adjustment: 'none', ...(plain ? {} : { lab_record: { name, base, steps } }) }
+      return { ref: refWithIdentity(ref, { ...rest, ...edits }, json), adjustment: 'none', ...(plain ? {} : { lab_record: { name, base, steps, ...(credits ? { credits } : {}) } }) }
     }
     if (!Object.keys(edits).length) return original
     const ov = { ...overridesOf(original.ref), ...edits }
