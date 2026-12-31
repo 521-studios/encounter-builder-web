@@ -11,6 +11,7 @@ const CHAPTER_URL_TABS = ['summary', 'map'] // config is the default, never in t
 // parseLocation(search) → { campaignId, view } where view is one of:
 //   { kind: 'empty' } | { kind: 'campaign' }
 //   | { kind: 'encounter', encounterId } | { kind: 'chapter', chapterId[, tab] }
+//   | { kind: 'reports'[, reportId] }, the admins' problem reports (tpp4w.3), in no campaign
 // A chapter's non-default tab (summary/map) rides along as &tab= (irmr), so reload
 // and back/forward keep it; config is the default and stays out of the URL.
 // `search` is a location.search string (with or without the leading '?').
@@ -29,6 +30,7 @@ function contextKey(p) {
 export function parseLocation(search) {
   const p = new URLSearchParams(search || '')
   const campaignId = contextKey(p)
+  if (!campaignId && p.get('view') === 'reports') return { campaignId, view: { kind: 'reports', reportId: p.get('report') || undefined } }
   if (!campaignId) return { campaignId: null, view: { kind: 'empty' } }
 
   const encounterId = p.get('encounter')
@@ -47,8 +49,9 @@ export function parseLocation(search) {
 
 // locationFor(campaignId, view) → the query string (no leading '?') for that nav
 // state, or '' for the root (campaign list). `view` is the App's view object:
-//   { kind: 'empty' | 'campaign' | 'encounter'(enc.id) | 'chapter'(chapter.id) }
+//   { kind: 'empty' | 'campaign' | 'encounter'(enc.id) | 'chapter'(chapter.id) | 'reports'(reportId) }
 export function locationFor(campaignId, view = { kind: 'empty' }) {
+  if (view.kind === 'reports') return new URLSearchParams({ view: 'reports', ...(view.reportId && { report: view.reportId }) }).toString()
   if (!campaignId) return ''
   const [param, prefix] = KEY_PARAMS.find(([, pre]) => campaignId.startsWith(pre)) || ['campaign', campaignId.startsWith('game:') ? 'game:' : '']
   const p = new URLSearchParams({ [param]: campaignId.slice(prefix.length) })

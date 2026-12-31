@@ -96,3 +96,12 @@ test('oxgu.2: modules, runs, lets-roll game links and the local campaign', () =>
   assert.equal(parseLocation('?campaign=local').campaignId, 'local')
   assert.equal(locationFor('local', { kind: 'encounter', enc: { id: 'E' } }), 'campaign=local&encounter=E')
 })
+
+test('tpp4w.3: the problem reports page, with and without an open report', () => {
+  const id = '019b6f0c2a7d00112233445566778899'
+  assert.deepEqual(parseLocation('?view=reports'), { campaignId: null, view: { kind: 'reports', reportId: undefined } })
+  assert.equal(urlFor(undefined, { kind: 'reports' }), '/?view=reports')
+  assert.equal(urlFor(undefined, { kind: 'reports', reportId: id }), `/?view=reports&report=${id}`)
+  assert.deepEqual(parseLocation(`?view=reports&report=${id}`).view, { kind: 'reports', reportId: id })
+  assert.deepEqual(parseLocation('?run=C1&view=reports').view, { kind: 'empty' }) // a run has no such page
+})

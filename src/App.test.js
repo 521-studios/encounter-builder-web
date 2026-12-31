@@ -1,0 +1,44 @@
+import { test, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { UserManager } from 'oidc-client-ts'
+import { config } from './config.js'
+
+config.authority = 'https://auth.test'
+const { default: App } = await import('./App.jsx')
+
+window.sessionStorage.setItem('eb.silentSignin', '1') // no silent try: there's no network here
+const real = UserManager.prototype.signinRedirect
+afterEach(() => { cleanup(); localStorage.clear(); UserManager.prototype.signinRedirect = real; window.history.replaceState({}, '', '/') })
+
+// Answers where signing in would return to.
+async function signIn() {
+  let asked
+  UserManager.prototype.signinRedirect = async (args) => { asked = args }
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
+  return asked.url_state
+}
+
+test('signing in returns to the page it was asked on', async () => {
+  window.history.replaceState({}, '', '/?view=reports&report=r1')
+  localStorage.setItem('eb:anon:active', '1') // the reports page needs a sign-in, whatever they used last
+  render(<App />)
+  assert.equal(await signIn(), '/?view=reports&report=r1')
+})
+
+test('the no-sign-in builder: Exit then Sign in starts afresh, and it has no reports page', async () => {
+  const enter = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Use without signing in' }))
+    await waitFor(() => assert.match(window.location.search, /campaign=local/))
+  }
+  render(<App />)
+  await enter()
+  fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
+  assert.equal(await signIn(), '/')
+
+  await enter()
+  window.history.replaceState({}, '', '/?view=reports')
+  fireEvent.popState(window)
+  await waitFor(() => assert.equal(window.location.search, ''))
+  assert.equal(screen.queryByText('Problem reports'), null)
+})
