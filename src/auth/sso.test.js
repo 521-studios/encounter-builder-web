@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSso, SILENT_KEY, PARTIAL_SIGNOUT, SIGNED_OUT_KEY, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler, loadUser } from './sso.js'
+import { createSso, SILENT_KEY, RENEWED_KEY, PARTIAL_SIGNOUT, SIGNED_OUT_KEY, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler, loadUser } from './sso.js'
 
 const storage = () => {
   const m = new Map()
@@ -157,12 +157,13 @@ test('two tabs checking together make one token request, and neither is signed o
   assert.deepEqual([...a.calls, ...b.calls], [['load', NOW + 900]])
 })
 
-test('without the lock the same two tabs race, and the loser signs out (why the lock is there)', quiet(async () => {
+test('without the lock the same two tabs race: the loser is refused, and takes the tokens the winner stored', quiet(async () => {
   const { shared, tab } = tabs()
   const a = tab(), b = tab()
   await Promise.all([createSessionCheck({ manager: a, now })(), createSessionCheck({ manager: b, now })()])
   assert.equal(shared.requests, 2)
-  assert.equal(shared.user, null)
+  assert.deepEqual([...a.calls, ...b.calls], [['load', NOW + 900]])
+  assert.ok(shared.user)
 }))
 
 test('invalid_grant signs out; a network error or 5xx keeps the user and rejects', quiet(async () => {
@@ -178,6 +179,90 @@ test('invalid_grant signs out; a network error or 5xx keeps the user and rejects
     assert.ok(down.shared.user)
   }
 }))
+
+// 34y24: a page left while it refreshes loses the new refresh token, and the used one is refused.
+const refused = Object.assign(new Error('x'), { error: 'invalid_grant' })
+test('a refused refresh asks renew first, and keeps the user if that takes over', quiet(async () => {
+  for (const [renews, calls] of [[true, []], [false, ['remove']]]) {
+    const { tab, shared } = tabs({ fail: refused })
+    const t = tab(), asked = []
+    await createSessionCheck({ manager: t, locks: webLocks(), now, renew: async (u) => { asked.push(u.refresh_token); return renews } })()
+    assert.deepEqual([asked, t.calls, Boolean(shared.user)], [['r0'], calls, renews])
+  }
+  const down = tabs({ fail: refused })
+  const t = down.tab()
+  await assert.rejects(createSessionCheck({ manager: t, locks: webLocks(), now, renew: async () => { throw new Error('offline') } })())
+  assert.ok(down.shared.user) // auth-service can't be asked: kept, and tried again
+}))
+
+test('a refusal is dropped when the user signed out or in anew meanwhile; a paused check asks nothing', async () => {
+  for (const [user, calls] of [[null, []], [{ expires_at: NOW + 900, refresh_token: 'new' }, [['load', NOW + 900]]]]) {
+    const { tab, shared } = tabs({ fail: refused })
+    const t = tab()
+    const checking = createSessionCheck({ manager: t, locks: webLocks(), now, renew: async () => assert.fail('renewed') })()
+    await new Promise((done) => setTimeout(done, 1))
+    shared.user = user
+    await checking
+    assert.deepEqual([t.calls, shared.user], [calls, user])
+  }
+  const { tab, shared } = tabs()
+  await createSessionCheck({ manager: tab(), locks: webLocks(), now, paused: (u) => u.refresh_token === 'r0' })()
+  assert.equal(shared.requests, 0)
+})
+
+test('renew: a prompt=none redirect that says whose sign-in it is; not twice within a minute of an answer', async () => {
+  const manager = fakeManager(), s = storage()
+  let t = 1_000_000_000
+  const sso = createSso({ manager, storage: s, location: loc(), now: () => t })
+  assert.equal(await sso.canRenew(), true)
+  await sso.renew({ profile: { sub: 'gm' } })
+  assert.deepEqual(manager.calls, [['signin', { prompt: 'none', url_state: '/?module=m1', state: { renewing: 'gm' } }]])
+  assert.equal(await sso.trySilent(), false) // no second question if the answer is no session
+  assert.equal(await sso.canRenew(), true) // cut short before an answer: may try again
+  manager.signinRedirectCallback = async () => ({ url_state: '/?module=m1', state: { renewing: 'gm' }, profile: { sub: 'gm' } })
+  assert.equal(await sso.completeLogin(), '/?module=m1')
+  assert.equal(await sso.canRenew(), false)
+  t += 61_000
+  assert.equal(await sso.canRenew(), true)
+
+  assert.equal(await createSso({ manager: fakeManager({ endSession: null }), storage: storage(), location: loc() }).canRenew(), false)
+  const broken = { getItem: () => { throw new Error('denied') } }
+  assert.equal(await createSso({ manager, storage: broken, location: loc() }).canRenew(), false)
+  manager.metadataService.getEndSessionEndpoint = async () => { throw new Error('offline') }
+  await assert.rejects(sso.canRenew(), /offline/)
+})
+
+test('back from a renewal, only the same account stays signed in; a plain sign-in keeps anyone', async () => {
+  const none = Object.assign(new Error('login_required'), { error: 'login_required' })
+  const from = async (answer) => {
+    const s = storage()
+    const manager = fakeManager({ callback: async () => { if (answer instanceof Error) throw answer; return answer } })
+    return [await createSso({ manager, storage: s, location: loc() }).completeLogin(), manager.calls, Boolean(s.getItem(RENEWED_KEY))]
+  }
+  const back = { url_state: '/?run=r1', state: { renewing: 'gm' } }
+  assert.deepEqual(await from({ ...back, profile: { sub: 'gm' } }), ['/?run=r1', [], true])
+  assert.deepEqual(await from({ ...back, profile: { sub: 'other' } }), ['/?run=r1', [['remove']], true])
+  assert.deepEqual(await from(Object.assign(none, back)), ['/?run=r1', [['remove']], true])
+  assert.deepEqual(await from({ url_state: '/?run=r1', profile: { sub: 'other' } }), ['/?run=r1', [], false])
+
+  // The first silent try finding no session doesn't start the minute.
+  assert.deepEqual(await from(Object.assign(new Error('login_required'), { error: 'login_required', url_state: '/' })), ['/', [], false])
+  const s = storage() // the code exchange fails: the error has no state
+  const failed = createSso({ manager: fakeManager({ callback: async () => { throw new Error('Failed to fetch') } }), storage: s, location: loc() })
+  await assert.rejects(failed.completeLogin(), /Failed to fetch/)
+  assert.equal(await failed.canRenew(), false)
+})
+
+test('while the GM is asked to renew, an expired token does not sign them out', async () => {
+  const signedOut = []
+  let waiting = true
+  const expired = expiredHandler({ run: async () => {}, getUser: async () => null, cb: (u) => signedOut.push(u), waiting: () => waiting })
+  await expired()
+  assert.deepEqual(signedOut, [])
+  waiting = false
+  await expired()
+  assert.deepEqual(signedOut, [null])
+})
 
 test('a check within 5 s of a refresh makes no request; one 10 s after does', async () => {
   const { shared, tab } = tabs({ expiresIn: 900 - 3 })
@@ -203,7 +288,7 @@ test('no user (quick mode, or not signed in) is left alone: no sign-out event', 
   assert.deepEqual(t.calls, [])
 })
 
-const keeper = ({ user = { expires_at: NOW + 600 }, check = async () => {} } = {}) => {
+const keeper = ({ user = { expires_at: NOW + 600 }, check = async () => {}, waiting } = {}) => {
   const win = { l: {}, timers: [], cleared: 0 }
   win.addEventListener = (n, f) => (win.l[n] = f)
   win.removeEventListener = (n) => delete win.l[n]
@@ -220,7 +305,7 @@ const keeper = ({ user = { expires_at: NOW + 600 }, check = async () => {} } = {
     events: { addUserLoaded: (h) => (manager.loaded = h), removeUserLoaded: (h) => manager.calls.push(['unloadedOff', h === manager.loaded]) },
   }
   let checks = 0
-  const k = keepSessionFresh({ manager, checkSession: async () => (checks++, check()), win, doc, userKey: 'oidc.user:A:eb', now })
+  const k = keepSessionFresh({ manager, checkSession: async () => (checks++, check()), win, doc, userKey: 'oidc.user:A:eb', waiting, now })
   return { win, doc, manager, checks: () => checks, ...k }
 }
 const tick = () => new Promise((r) => setTimeout(r, 0))
@@ -277,6 +362,14 @@ test('a user removed in another tab, or storage cleared, signs this tab out; a r
   k.win.l.storage({ key: null, newValue: null })
   await settle()
   assert.deepEqual(k.manager.calls, ['remove', 'remove'])
+})
+
+test('34y24: while the GM is asked to renew, a refresh in another tab is taken at once', async () => {
+  const k = keeper({ waiting: () => true })
+  await settle()
+  const before = k.checks()
+  k.win.l.storage({ key: 'oidc.user:A:eb', newValue: '{"expires_at":1}' })
+  assert.equal(k.checks(), before + 1)
 })
 
 test('UserLoaded re-times the timer; stop clears it and every listener', async () => {

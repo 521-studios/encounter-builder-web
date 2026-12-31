@@ -9,6 +9,8 @@ import {
   loadUser,
   tookSignedOut,
   onUserChange,
+  onRenewal,
+  renewSignIn,
   impersonation,
   getImpersonation,
   stopImpersonation,
@@ -52,6 +54,11 @@ async function signOut() {
   return logout()
 }
 
+// 34y24: what a redirect to renew the sign-in would lose: a box that's open, a field in use, or a change that won't save.
+const FIELD = 'textarea, select, input:not([type=search], [type=checkbox], [type=radio])'
+const inUse = () => Boolean(document.querySelector('dialog[open], dialog:popover-open') || document.activeElement?.matches(FIELD))
+const unsavedWork = async () => inUse() || !(await savedAll()) || inUse()
+
 // The API clients pull the bearer from the live OIDC session.
 setTokenProvider(getAccessToken)
 
@@ -88,6 +95,7 @@ export default function App() {
   // what lets same-record recovery auto-clear without a DIFFERENT record's save wiping
   // record X's still-unsaved warning (views are mutually exclusive).
   const [saveError, setSaveError] = useState(null)
+  const [renewing, setRenewing] = useState(false) // 34y24: the sign-in needs renewing, and there's unsaved work
   // drhj: the sticky head's height, so a page's own sticky header (the editor's, on a
   // phone where the page scrolls as one) pins under it, not behind it.
   const headRef = useRef(null)
@@ -222,6 +230,7 @@ export default function App() {
     if (booted.current) return // once, even under StrictMode (the auth code is single-use)
     booted.current = true
     let callbackFailed = false
+    let gone = false // signed out while starting: the load check was refused
     ;(async () => {
       if (window.location.pathname === '/auth/callback') {
         let back = '/'
@@ -259,12 +268,16 @@ export default function App() {
       // Restore the deep-linked view before revealing the app, so a reload lands back
       // on the same encounter/chapter instead of flashing the campaign list.
       await restoreFromSearch(window.location.search)
-      setStatus('authed')
+      if (!gone) setStatus('authed')
     })().catch((e) => {
       setError(`Couldn't start: ${e.message || e}`)
       setStatus('anon')
     })
-    return onUserChange((u) => setStatus(u ? 'authed' : 'anon'))
+    onRenewal(unsavedWork, setRenewing)
+    return onUserChange((u) => {
+      gone = !u
+      setStatus(u ? 'authed' : 'anon')
+    })
   }, [restoreFromSearch, enterAnon])
 
   // Reflect the current nav state in the URL so reload/back/forward and shareable
@@ -303,6 +316,12 @@ export default function App() {
               Viewing as <strong data-report-hide>{impName}</strong> (impersonating).
             </span>
             <button onClick={() => savedAll().then(stopImpersonation)}>Stop</button>
+          </div>
+        )}
+        {renewing && (
+          <div className="save-error-banner renew" role="alert">
+            Your sign-in has run out, so changes may not save. Renewing it reloads the page: copy anything you haven't saved first.{' '}
+            <button type="button" onClick={() => renewSignIn().catch((e) => setError(e.message || String(e)))}>Renew sign-in</button>
           </div>
         )}
         <header className="topbar">

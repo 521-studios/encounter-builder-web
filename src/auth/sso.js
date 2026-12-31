@@ -25,7 +25,10 @@ export function takeSignedOut(storage) {
   }
 }
 
-export function createSso({ manager, storage, location }) {
+// 34y24: when a renewal sent to auth-service was answered. Not when we left, so one cut short may try again.
+export const RENEWED_KEY = 'eb.renewed'
+
+export function createSso({ manager, storage, location, now = () => Date.now() }) {
   // Resolves undefined when the provider has no end_session; rejects when discovery fails.
   const endSession = () => manager.metadataService.getEndSessionEndpoint()
   return {
@@ -41,14 +44,36 @@ export function createSso({ manager, storage, location }) {
       await manager.signinRedirect({ prompt: 'none', url_state: location.pathname + location.search })
       return true
     },
+    // 34y24: a page left while it refreshes loses the new refresh token, and the used one is then refused as
+    // if the session had ended. Only auth-service knows which, so ask it with a prompt=none redirect. False
+    // when we can't: no loop guard, no SSO, or it answered under a minute ago (a page always refused would loop).
+    async canRenew() {
+      try {
+        if (Math.abs(now() - Number(storage.getItem(RENEWED_KEY))) < 60_000) return false
+        storage.setItem(SILENT_KEY, '1') // also proves the guards can be kept
+      } catch {
+        return false
+      }
+      return Boolean(await endSession()) // unreachable: rejects, so the user is kept and it's tried again
+    },
+    // The stored user stays until the answer: other tabs are still using it.
+    renew(user) {
+      try { storage.setItem(SILENT_KEY, '1') } catch { /* asked by the GM's own click */ } // its answer is the answer: no silent try after it
+      return manager.signinRedirect({ prompt: 'none', url_state: location.pathname + location.search, state: { renewing: user.profile.sub } })
+    },
     // On /auth/callback. Returns the path to land on; throws a real sign-in failure.
     async completeLogin() {
-      try {
-        return safePath((await manager.signinRedirectCallback())?.url_state)
-      } catch (e) {
-        if (NO_SESSION.has(e?.error)) return safePath(e.url_state)
-        throw e
+      const answer = await manager.signinRedirectCallback().catch((e) => e)
+      const renewing = answer?.state?.renewing
+      const failed = answer instanceof Error && !NO_SESSION.has(answer.error)
+      // Any failure too: a failed code exchange doesn't say it was a renewal, and could repeat.
+      if (renewing || failed) {
+        try { storage.setItem(RENEWED_KEY, String(now())) } catch { /* canRenew then answers no */ }
       }
+      if (failed) throw answer
+      // No session, or someone else's: the renewed user is signed out.
+      if (renewing && answer.profile?.sub !== renewing) await manager.removeUser()
+      return safePath(answer?.url_state)
     },
     // Signs out of every 521 app in this browser (end_session), or only this one
     // where the provider has no end_session. Either way the next load won't sign
@@ -98,14 +123,16 @@ const FRESH_FOR = 15 * 60 - 5
 // together would leave the loser with invalid_grant: a spurious sign-out. The
 // refresh also asks auth-service whether the SSO session still stands, so a
 // sign-out in another app shows here on the next focus or load. Rejects when the
-// refresh failed for any other reason (the user is kept).
-export function createSessionCheck({ manager, locks, now = () => Date.now() / 1000 }) {
+// refresh failed for any other reason (the user is kept). A refused refresh goes to
+// renew(user), which answers false when it can't help; only then is the user signed out.
+// `paused(user)`: true when no check may run (34y24, see oidc.js).
+export function createSessionCheck({ manager, locks, renew = async () => false, paused = () => false, now = () => Date.now() / 1000 }) {
   const check = async () => {
     const u = await manager.getUser()
     // No user: nothing to check. Not removeUser: that raises UserUnloaded, which would
     // throw a quick-mode GM (no OIDC user) back to sign-in. The storage event covers
     // a user removed in another tab.
-    if (!u) return
+    if (!u || paused(u)) return
     if (u.expires_at - now() > FRESH_FOR) {
       manager.events.load(u) // another tab's tokens: move this tab's expiry timer onto them
       return
@@ -117,6 +144,10 @@ export function createSessionCheck({ manager, locks, now = () => Date.now() / 10
       await manager.signinSilent() // the refresh_token grant: one POST, no redirect
     } catch (e) {
       if (e?.error !== 'invalid_grant') throw e // network, 5xx: keep the user
+      const still = await manager.getUser()
+      if (!still) return // signed out here since: don't sign back in
+      if (still.refresh_token !== u.refresh_token) return manager.events.load(still) // signed in anew since
+      if (await renew(still)) return
       console.info('Session ended (refresh refused: invalid_grant); signing out')
       await manager.removeUser()
     }
@@ -128,7 +159,7 @@ export function createSessionCheck({ manager, locks, now = () => Date.now() / 10
 // and a minute before the token expires (in place of automaticSilentRenew). A user
 // removed in another tab shows as signed out here at once (the storage event).
 // Returns { run, stop }: run checks now (oidc.js runs it when the token expires).
-export function keepSessionFresh({ manager, checkSession, win, doc, userKey, now = () => Date.now() / 1000 }) {
+export function keepSessionFresh({ manager, checkSession, win, doc, userKey, waiting = () => false, now = () => Date.now() / 1000 }) {
   let timer
   let failures = 0
   const schedule = async () => {
@@ -153,6 +184,7 @@ export function keepSessionFresh({ manager, checkSession, win, doc, userKey, now
   const onStorage = (e) => {
     if (e.key !== userKey && e.key !== null) return // null: storage was cleared
     if (e.newValue == null) manager.removeUser().catch((err) => console.warn('Session: could not sign out this tab', err))
+    else if (waiting()) run() // another tab renewed: take its tokens now, and drop the notice
     else schedule() // another tab refreshed: time from its new expiry
   }
   doc.addEventListener('visibilitychange', onVisible)
@@ -177,12 +209,14 @@ export function keepSessionFresh({ manager, checkSession, win, doc, userKey, now
 
 // An expired token isn't a sign-out until a refresh fails: a tab waking from sleep
 // sees AccessTokenExpired before its refresh lands. Refresh first (success raises
-// UserLoaded); only with no valid user after it is the GM shown signed out.
-export function expiredHandler({ run, getUser, cb }) {
+// UserLoaded); only with no valid user after it is the GM shown signed out. Not while
+// `waiting` for the GM to renew (34y24): reading an expired user raises this event again
+// a second later, and signing out would close the editor over their unsaved work.
+export function expiredHandler({ run, getUser, cb, waiting = () => false }) {
   return () =>
-    run()
+    waiting() ? Promise.resolve() : run()
       .then(getUser)
-      .then((u) => u || cb(null))
+      .then((u) => u || waiting() || cb(null))
       .catch((e) => {
         console.warn('Session: could not re-check an expired token; signing out', e)
         cb(null)
