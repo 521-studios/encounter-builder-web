@@ -129,3 +129,28 @@ test('the Report a problem button: signed in only, and it leaves every email out
     globalThis.fetch = realFetch
   }
 })
+
+test('34y24: a sign-in refused while the app is starting ends signed out', async () => {
+  const realFetch = globalThis.fetch, { signinSilent } = UserManager.prototype
+  const key = `oidc.user:${config.authority}:${config.clientId}`
+  window.sessionStorage.setItem('eb.renewed', String(Date.now())) // asked auth-service just now: no redirect
+  let answer
+  globalThis.fetch = () => new Promise((resolve) => { answer = () => resolve(new Response('{}', { status: 404 })) }) // the run's own lookup, still on its way
+  UserManager.prototype.signinSilent = async () => { throw Object.assign(new Error('used'), { error: 'invalid_grant' }) }
+  try {
+    localStorage.setItem(key, JSON.stringify({ access_token: 'a', refresh_token: 'r', token_type: 'Bearer', profile: { sub: 'gm' }, expires_at: Math.floor(Date.now() / 1000) + 600 }))
+    window.history.replaceState({}, '', '/?run=r1')
+    render(<App />)
+    await waitFor(() => assert.ok(answer))
+    document.dispatchEvent(new window.Event('visibilitychange')) // the check
+    await waitFor(() => assert.equal(localStorage.getItem(key), null))
+    answer()
+    await new Promise((r) => setTimeout(r, 50))
+    assert.ok(screen.getByRole('button', { name: 'Sign in' }))
+    assert.equal(screen.queryByRole('button', { name: 'Sign out' }), null)
+  } finally {
+    globalThis.fetch = realFetch
+    UserManager.prototype.signinSilent = signinSilent
+    window.sessionStorage.removeItem('eb.renewed')
+  }
+})

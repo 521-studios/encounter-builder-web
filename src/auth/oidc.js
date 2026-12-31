@@ -8,6 +8,7 @@
 // them, one tab at a time, to keep a session across a long sitting.
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
+import { isAnon } from '../api/anon.js'
 import { createImpersonation } from './impersonation.js'
 import { createSso, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler, loadUser as loadStoredUser } from './sso.js'
 
@@ -31,9 +32,46 @@ const userManager = new UserManager({
 })
 
 const sso = createSso({ manager: userManager, storage: window.sessionStorage, location: window.location })
+
+// 34y24. Unsaved work, which a redirect would lose: App says what that is, and shows that
+// the sign-in needs renewing. waitingOn: the refused token the GM has been told about.
+let unsaved = async () => false
+let onWaiting = () => {}
+let waitingOn = null
+const wait = (token) => {
+  waitingOn = token
+  onWaiting(Boolean(token))
+}
+export function onRenewal(isUnsaved, cb) {
+  unsaved = isUnsaved
+  onWaiting = cb
+}
+export const renewSignIn = async () => {
+  const u = await userManager.getUser()
+  return u ? sso.renew(u) : login()
+}
+async function renew(u) {
+  if (isAnon() || !(await sso.canRenew())) return false // the quick builder never redirects
+  if (await unsaved()) wait(u.refresh_token)
+  // The page goes. If the GM stops that, this never settles, and we hold the lock.
+  else await Promise.race([sso.renew(u), new Promise((r) => setTimeout(r, 10_000))])
+  return true
+}
+const waiting = () => waitingOn !== null
+userManager.events.addUserLoaded(() => wait(null))
+userManager.events.addUserUnloaded(() => wait(null))
+
 const session = keepSessionFresh({
   manager: userManager,
-  checkSession: createSessionCheck({ manager: userManager, locks: navigator.locks }),
+  checkSession: createSessionCheck({
+    manager: userManager,
+    locks: navigator.locks,
+    renew,
+    // On the callback page the code is about to replace a user whose refresh token is used up.
+    // And a refused token isn't sent again while the GM is asked.
+    paused: (u) => window.location.pathname === '/auth/callback' || (waiting() && u.refresh_token === waitingOn),
+  }),
+  waiting,
   win: window,
   doc: document,
   userKey: `oidc.user:${config.authority}:${config.clientId}`, // oidc-client-ts's storage key
@@ -47,7 +85,7 @@ export function onUserChange(cb) {
   // unsubscribes (oidc-client-ts removes listeners by identity).
   const onLoaded = (u) => cb(u)
   const onGone = () => cb(null)
-  const onExpired = expiredHandler({ run: session.run, getUser, cb })
+  const onExpired = expiredHandler({ run: session.run, getUser, cb, waiting })
   userManager.events.addUserLoaded(onLoaded)
   userManager.events.addUserUnloaded(onGone)
   userManager.events.addAccessTokenExpired(onExpired)
