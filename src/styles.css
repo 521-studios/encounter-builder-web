@@ -1116,6 +1116,9 @@ button.chapter-name:hover { color: var(--gold); }
   .print-sheet .print-entry--long .Monster__ability_success { break-before: avoid; break-inside: avoid; }
   .print-sheet .budget-title { break-after: avoid; }
   .print-sheet .print-entry--long .Monster__source { break-before: avoid; }
+  /* j7cc4: a heading still folded has no text to print, so it goes too; the GM can open it in the preview. */
+  .print-sheet :has(> .Monster__collapsible[aria-expanded="false"]), .print-sheet .Monster__collapse-icon { display: none; }
+  .print-sheet .Monster > hr:has(+ .Monster__template):not(:has(~ .Monster__template > [aria-expanded="true"])) { display: none; } /* the templates' rule */
 }
 
 /* The sheet sets data-pf-theme="light", so the library's stat blocks use their light

@@ -373,6 +373,7 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
           onLoadMonster={print ? undefined : setOtherEdition}
           get={print ? undefined : pfsrd2.templatesGet}
           imageBaseUrl="/api/pfsrd2/images"
+          openSections={print}
         />
       </div>
       {otherEdition && <OtherEditionDialog id={otherEdition} onOpen={setOtherEdition} onClose={() => setOtherEdition(null)} />}
