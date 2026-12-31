@@ -248,8 +248,9 @@ export default function App() {
         // sign-in screen (which also offers the no-sign-in path).
         let wasAnon = false
         try { wasAnon = localStorage.getItem(ANON_ACTIVE_KEY) === '1' } catch { /* non-fatal */ }
-        const reports = parseLocation(window.location.search).view.kind === 'reports' // they need a sign-in
-        if (wasAnon && !reports) await enterAnon(true)
+        const { campaignId, view: linked } = parseLocation(window.location.search)
+        const needsSignIn = linked.kind === 'reports' || (campaignId && campaignId !== LOCAL_CAMPAIGN.id) // bsdti: keep the link for after it
+        if (wasAnon && !needsSignIn) await enterAnon(true)
         else if (callbackFailed || stored || !(await trySilentLogin().catch((e) => (console.warn('silent sign-in failed', e), false)))) setStatus('anon') // signed in elsewhere? (once per tab)
         return
       }
