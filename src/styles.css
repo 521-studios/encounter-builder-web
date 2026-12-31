@@ -1227,6 +1227,7 @@ button.chapter-name:hover { color: var(--gold); }
 .loadout-controls input[type=number] { width: 3.5rem; }
 .loadout-actions { display: flex; gap: 0.75rem; }
 .map-image-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
+.map-image-upload, .map-image-upload :is(label, input) { min-width: 0; max-width: 100%; } /* uwvic: a file box is about 365px wide by itself, more than a phone's column */
 /* muz0.7: the encounter's room view, a crop of the chapter map (or its own image). */
 .room-map, .room-image { display: block; width: 100%; max-height: 70vh; background: #1b1f22; border: 1px solid #3a4046; border-radius: 4px; }
 .room-image { object-fit: contain; }
