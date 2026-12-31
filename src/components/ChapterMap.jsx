@@ -486,6 +486,7 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
                 minZoom={0.1}
                 zoomOnDoubleClick={false} // double-click adds/removes passage bends
                 nodesConnectable={false}
+                deleteKeyCode={null} // nc359: rooms are the chapter's encounters, not the map's to delete
                 proOptions={{ hideAttribution: false }}
               >
                 <OpenReadable />
