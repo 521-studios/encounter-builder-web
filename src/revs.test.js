@@ -1,7 +1,7 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { store, resetStore, resetFlush, registerContext } from './store/store.js'
-import { buildInput, keyed } from './model.js'
+import { buildInput, fromInput, keyed } from './model.js'
 import { MERGED } from './revs.js'
 
 const realFetch = globalThis.fetch
@@ -24,6 +24,7 @@ function server(room) {
     if (run && s.loseRun) { s.loseRun = false; throw new TypeError('Failed to fetch') }
     if (run) s.play = { status: rest.status, variant: rest.variant, resolutions: rest.resolutions }
     else { const { status, variant, resolutions, found, rolled, points, closeout_notes, ...authored } = rest; save(authored) } // eslint-disable-line no-unused-vars
+    s.room.content?.forEach((c) => { if (c.treasure) c.treasure = { ...c.treasure, line_id: c.id, sale_class: c.treasure.sale_class || 'normal' } }) // as the API does
     if (s.lose) { s.lose = false; throw new TypeError('Failed to fetch') }
     return answer(view())
   }
@@ -145,4 +146,78 @@ test("65f2k: a save of ours whose answer was lost isn't someone else's change", 
   } finally {
     console.error = error
   }
+})
+
+// Rooms from before every row had an id: the merge goes by row id, so each reading must give the same ones.
+const mon = { ref: { json: { name: 'Hag', level: 2 } }, count: 1, loadout: [{ ref: { json: { name: 'Axe' } }, qty: 1 }] }
+const cup = { ref: { json: { name: 'Cup' } }, qty: 1 }
+const OLD = {
+  arrays: { description: 'Dark.', monsters: [mon, mon], hazards: [mon], afflictions: [mon], skill_checks: [{ skill: 'Arcana', dc: 15 }], challenge_blocks: [{ title: 'T', body: 'B' }],
+    treasure: [cup, { ...cup, pool_id: 'p' }], treasure_pools: [{ id: 'p', name: 'Chest', description: 'Locked' }], currency: { gp: 5 }, xp_awards: [{ xp: 10 }], rewards: [{ name: 'Fame' }] },
+  challenges: { challenges: [{ type: 'monster', monster: mon }, { id: 'c1', type: 'markdown', markdown: { title: '', body: 'x' } }], treasure: [cup] },
+  'content without ids': { content: [{ type: 'treasure', treasure: cup }, { type: 'coin', coin: { gp: 5 } }, text('a', 'a')] },
+}
+for (const [kind, old] of Object.entries(OLD)) {
+  for (const cid of ['m', 'r']) {
+    test(`65f2k: one person's saves of an old room (${kind}, ${cid}) keep its rows as they are`, async () => {
+      if (cid === 'r') registerContext('r', { moduleId: 'm', runId: 'r' })
+      const s = server({ id: 'e1', name: 'Hall', notes: '', ...old })
+      const rows = (r) => buildInput(keyed(r)).content
+      const before = rows(s.room)
+      const ids = before.map((c) => c.id)
+      assert.equal(new Set(ids).size, ids.length)
+      assert.ok(ids.every((id) => !/[:/]/.test(id)))
+      const rec = await open(cid)
+      for (const name of ['One', 'Two']) {
+        await store.encounters.list(cid)
+        const { saved, error } = await save(cid, { ...rec, name })
+        assert.equal(error, undefined)
+        assert.equal(saved[MERGED], undefined, 'nobody else was here')
+      }
+      assert.equal(s.room.name, 'Two')
+      assert.equal(s.puts.some((p) => p.run), cid === 'r')
+      const plain = (r) => rows(r).map(({ treasure: { line_id, sale_class, ...treasure } = {}, ...c }) => ({ ...c, treasure })) // eslint-disable-line no-unused-vars
+      assert.deepEqual(plain(s.room), plain({ id: 'e1', content: before }))
+    })
+  }
+}
+
+test('65f2k: two people changing an old room at once keep one set of its rows', async () => {
+  const s = server({ id: 'e1', name: 'Hall', notes: '', ...OLD['content without ids'] })
+  const [mine, theirs] = [await open(), await open()]
+  await save('m', { ...theirs, content: theirs.content.map((c) => (c.id === 'a' ? text('a', 'theirs') : c)) })
+  const { error } = await save('m', { ...mine, content: mine.content.filter((c) => c.type !== 'coin') })
+  assert.equal(error, undefined)
+  assert.deepEqual(s.room.content.map((c) => c.type), ['treasure', 'markdown'])
+  assert.equal(s.room.content[1].markdown.body, 'theirs')
+})
+
+test('65f2k: a row without an id never takes the id of one that has it', () => {
+  const read = () => keyed({ id: 'e1', content: [text('', 'new'), text('e1-row-0', 'old')] }).content.map((c) => c.id)
+  assert.equal(new Set(read()).size, 2)
+  assert.deepEqual(read(), read())
+})
+
+test('65f2k: what the API fills in on a new row is no one else\'s change, and a deleted new row stays deleted', async () => {
+  const s = server(room)
+  const rec = await open()
+  const line = { id: 't', type: 'treasure', treasure: { ref: { json: { name: 'Cup' } }, qty: 1 } }
+  const added = { ...rec, content: [...rec.content, line] }
+  assert.equal((await save('m', added)).saved[MERGED], undefined)
+  const { saved } = await save('m', { ...added, name: 'Two' })
+  assert.equal(saved[MERGED], undefined)
+  assert.equal(s.puts.at(-1).content.at(-1).treasure.line_id, 't', 'the save keeps it')
+  assert.equal((await save('m', { ...added, name: 'Three' })).saved[MERGED], undefined)
+  assert.equal((await save('m', { ...rec, name: 'Four' })).saved[MERGED], undefined)
+  assert.deepEqual(s.room.content.map((c) => c.id), ['a', 'b'])
+})
+
+test('65f2k: a merge into a row keeps the item whose runes are still being added', () => {
+  const line = { id: 't', type: 'treasure', treasure: { ref: { game_id: 'pick' }, variant: '', qty: 1, _compose: [{ name: 'Striking' }] } }
+  const cur = keyed({ id: 'e1', content: [line] })
+  const body = buildInput(cur) // its ref is left blank until they're on
+  const put = (treasure) => fromInput(cur, { ...body, content: [{ ...body.content[0], treasure: { ...body.content[0].treasure, ...treasure } }] }).content[0].treasure
+  assert.deepEqual(put({ line_id: 't' }), { ...cur.content[0].treasure, line_id: 't' })
+  const other = put({ ref: { game_id: 'axe' } })
+  assert.deepEqual([other.ref.game_id, other._compose], ['axe', undefined], 'someone else picked another item')
 })

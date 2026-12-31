@@ -472,18 +472,30 @@ export function emptyChallenge(type) {
   return { id, type: 'markdown', markdown: { title: '', body: '' } }
 }
 
+// 65f2k: rows stored without an id get one from their room and place, so every reading of one
+// version agrees: a save merges readings by row id, and with random ones it kept both sets. No
+// ':' or '/', which the API splits ids on.
+function withIds(e, rows, place = 'row') {
+  const taken = new Set(rows.map((r) => r.id))
+  return rows.map((r, i) => {
+    let id = r.id || (e?.id ? `${e.id}-${place}-${i}` : crypto.randomUUID())
+    while (!r.id && taken.has(id)) id += '-'
+    return { ...r, id }
+  })
+}
+
 // Build the unified list from a raw encounter: its `challenges` if present, else the
 // legacy arrays in their old section order (monsters, hazards, afflictions, skill
 // checks, then challenge markdown). Every item gets a stable id.
 export function migrateChallenges(e) {
-  if (e?.challenges?.length) return e.challenges.map((c) => ({ ...c, id: c.id || crypto.randomUUID() }))
+  if (e?.challenges?.length) return withIds(e, e.challenges, 'challenge')
   const out = []
-  for (const m of e?.monsters || []) out.push({ id: crypto.randomUUID(), type: 'monster', monster: m })
-  for (const h of e?.hazards || []) out.push({ id: crypto.randomUUID(), type: 'hazard', monster: h })
-  for (const a of e?.afflictions || []) out.push({ id: crypto.randomUUID(), type: 'affliction', monster: a })
-  for (const s of e?.skill_checks || []) out.push({ id: crypto.randomUUID(), type: 'skill_check', skill_check: s })
-  for (const b of e?.challenge_blocks || []) out.push({ id: crypto.randomUUID(), type: 'markdown', markdown: b })
-  return out
+  for (const m of e?.monsters || []) out.push({ type: 'monster', monster: m })
+  for (const h of e?.hazards || []) out.push({ type: 'hazard', monster: h })
+  for (const a of e?.afflictions || []) out.push({ type: 'affliction', monster: a })
+  for (const s of e?.skill_checks || []) out.push({ type: 'skill_check', skill_check: s })
+  for (const b of e?.challenge_blocks || []) out.push({ type: 'markdown', markdown: b })
+  return withIds(e, out, 'challenge')
 }
 
 export function challengeItems(enc) {
@@ -651,9 +663,9 @@ export function readAloudBlock(b) {
 // header followed by its treasure; the unnamed default pool's loot stays headerless;
 // then coins → one coin item, xp_awards, and non-treasure rewards.
 export function migrateContent(e) {
-  if (e?.content?.length) return e.content.map((c) => ({ ...c, id: c.id || crypto.randomUUID() }))
+  if (e?.content?.length) return withIds(e, e.content)
   const out = []
-  const add = (type, payload, key) => out.push({ id: crypto.randomUUID(), type, [key]: payload })
+  const add = (type, payload, key) => out.push({ type, [key]: payload })
   // Description (read-aloud blocks become box text; see readAloudBlock)
   for (const b of encounterBlocks(e)) {
     const box = readAloudBlock(b)
@@ -661,9 +673,9 @@ export function migrateContent(e) {
     else add('markdown', b, 'markdown')
   }
   // Challenges (challenges list if present, else the raw arrays via migrateChallenges)
-  const challenges = e?.challenges?.length ? e.challenges : migrateChallenges(e)
+  const challenges = migrateChallenges(e)
   for (const c of challenges) {
-    const item = { id: c.id || crypto.randomUUID(), type: c.type }
+    const item = { id: c.id, type: c.type }
     if (c.monster) item.monster = c.monster
     if (c.skill_check) item.skill_check = c.skill_check
     if (c.markdown) item.markdown = c.markdown
@@ -685,7 +697,7 @@ export function migrateContent(e) {
   if (cur.cp || cur.sp || cur.gp || cur.pp) add('coin', cur, 'coin')
   for (const a of e?.xp_awards || []) add('xp_award', a, 'xp_award')
   for (const r of e?.rewards || []) add('reward', r, 'reward')
-  return out
+  return withIds(e, out)
 }
 
 export function contentItems(enc) {
@@ -1383,6 +1395,19 @@ export function pendingRewards(enc) {
   return (variantEncounter(enc || {}).content || []).filter((c) => (c.type === 'treasure' || c.type === 'coin') && pendingReward(enc, c))
 }
 
+// `next` in place of the page's `cur`, whose save body is `was`: what the merge left alone stays as
+// the page has it, with what only the page knows (an item whose runes are still being added).
+function overlay(cur, was, next) {
+  if (same(was, next)) return cur
+  if ([cur, was, next].every(Array.isArray)) return cur.length === next.length && was.length === next.length ? next.map((x, i) => overlay(cur[i], was[i], x)) : next
+  if (![cur, was, next].every((v) => v && typeof v === 'object' && !Array.isArray(v))) return next
+  const sameRef = same(was.ref, next.ref)
+  const out = {}
+  for (const k of Object.keys(next)) out[k] = k === 'ref' ? (sameRef ? cur.ref : next.ref) : overlay(cur[k], was[k], next[k])
+  for (const k of Object.keys(cur)) if (k === '_key' || (k[0] === '_' && sameRef)) out[k] = cur[k]
+  return out
+}
+
 // 65f2k: the page's room `cur` with a merged save body put into it. What reads the same stays the
 // same object, so a field being typed in keeps its focus and its unsaved spaces. `saved` is the
 // server's answer, if there is one: it has what a save body leaves out (a picture's address).
@@ -1391,12 +1416,17 @@ export function fromInput(cur, input, saved) {
   const keep = (k, make) => (same(input[k], now[k]) ? cur[k] : make(input[k]))
   const row = (rows, want) => rows?.find((r) => r.id === want.id && same(contentInput({ content: [r] })[0], want))
   const theirs = keyed({ content: saved?.content || [] }).content
+  const merged = (want) => {
+    const mine = cur.content?.find((r) => r.id === want.id)
+    const next = row(theirs, want) || keyed({ content: [want] }).content[0]
+    return mine ? overlay(mine, contentInput({ content: [mine] })[0], next) : next
+  }
   const picture = [cur, saved].map((e) => e?.map_image).find((i) => i?.key && i.key === input.map_image?.key)
   const out = { ...cur }
   for (const k of new Set([...Object.keys(now), ...Object.keys(input)])) out[k] = keep(k, (v) => v)
   return {
     ...out,
-    content: input.content.map((r) => row(cur.content, r) || row(theirs, r) || keyed({ content: [r] }).content[0]),
+    content: input.content.map((r) => row(cur.content, r) || merged(r)),
     map_image: keep('map_image', (v) => (picture ? { ...picture, ...v } : v)),
     exits: keep('exits', (v) => v.map(withKey)),
     preconditions: keep('preconditions', (v) => v.map(withKey)),
