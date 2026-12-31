@@ -16,6 +16,7 @@ import {
   migrateContent,
   afflictionEntry,
   lineEntry,
+  monsterInput,
   monsterTitle,
   objectStatLine,
 } from '../model.js'
@@ -81,7 +82,7 @@ function rowGives(r, entryOf) {
 }
 
 // Two creatures with the same key print the same block.
-const blockKey = ({ ref, adjustment = 'none', nickname, loadout }) => JSON.stringify([ref, adjustment, nickname?.trim() || '', loadout?.length ? loadout : 0])
+const blockKey = (m) => JSON.stringify([m.ref, m.adjustment || 'none', m.nickname?.trim() || '', m.loadout_seeded, monsterInput(m).loadout])
 
 function hazardLevel(h, entryOf) {
   const e = lineEntry(h, entryOf)
@@ -157,8 +158,8 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       case 'monster':
         return creatureEntry(c.monster || {}, key)
       case 'table': {
-        const { name, die, rows = [] } = c.table || {}
-        const shown = rows.map((r) => ({ ...r, gives: rowGives(r, entryOf) })).filter((r) => r.text?.trim() || r.gives)
+        const { name, die, rows } = c.table || {}
+        const shown = (rows || []).map((r) => ({ ...r, gives: rowGives(r, entryOf) })).filter((r) => r.text?.trim() || r.gives)
         if (!shown.length) return null
         const fresh = shown.filter((r) => r.monster && !blocks.has(blockKey(r.monster)) && blocks.add(blockKey(r.monster)))
         return (
@@ -373,7 +374,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
   // 7evuv: a long entry kept in one piece would leave most of the page before it blank,
   // so it may break across pages. Set as printing starts, when the blocks have loaded.
   useEffect(() => {
-    const mark = () => page.current?.querySelectorAll('.print-entry').forEach((e) => e.classList.toggle('print-entry--long', printedHeight(e) > KEEP_WHOLE))
+    const mark = () => page.current?.querySelectorAll('.print-entry, .print-object').forEach((e) => e.classList.toggle('print-entry--long', printedHeight(e) > KEEP_WHOLE))
     window.addEventListener('beforeprint', mark)
     return () => window.removeEventListener('beforeprint', mark)
   }, [])

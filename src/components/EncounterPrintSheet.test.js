@@ -345,6 +345,13 @@ test('7evuv: printing marks an entry too tall to keep on one page, and no other'
   })
   window.dispatchEvent(new window.Event('beforeprint'))
   assert.deepEqual(rows.map((row) => row.classList.contains('print-entry--long')), [false, true, false])
+  cleanup()
+  render(<EncounterPrintSheet enc={{ ...baseEnc, content: [{ id: 's', type: 'subsystem', subsystem: { name: 'A long chase' } }] }} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+  const chase = screen.getByTestId('print-subsystem')
+  Object.defineProperty(chase, 'offsetWidth', { value: 704 })
+  Object.defineProperty(chase, 'offsetHeight', { value: 1999 })
+  window.dispatchEvent(new window.Event('beforeprint'))
+  assert.ok(chase.classList.contains('print-entry--long'))
 })
 
 test('pugmq: a nicknamed creature’s heading also says what it is', () => {
@@ -451,4 +458,16 @@ test('xmjp2: a chase prints its checks and thresholds with no tally; a clue and 
   assert.equal(chase.querySelector('input, button, .rolled'), null)
   assert.equal(screen.getByTestId('print-clue').textContent, 'Ralso’s journal — CLUEPerception DC 18 · needs The Dock firstNames the ferryman.')
   assert.equal(screen.getByTestId('print-resolution').textContent, 'Talked down — RESOLUTIONDiplomacy DC 20.Its awards replace the combat XP.')
+})
+
+test('pugtw: two creatures with the same gear share a block, and a table with no rows prints nothing', () => {
+  const armed = (_key, qty = 1) => ({ ref: { game_id: 'M:1' }, count: 1, loadout: [{ _key, ref: { game_id: 'I:1' }, qty }] })
+  const content = [
+    { id: 'c', type: 'monster', monster: armed('a') },
+    { id: 't', type: 'table', table: { name: 'Patrols', rows: [{ min: 1, max: 1, monster: armed('b') }, { min: 2, max: 2, monster: armed('c', 2) }] } },
+    { id: 'n', type: 'table', table: { name: 'Empty', rows: null } },
+  ]
+  render(<EncounterPrintSheet enc={{ ...baseEnc, content }} budget={{ ...budget, entryOf: () => ({ name: 'Guard' }) }} effectiveParty={effectiveParty} onClose={noop} />)
+  assert.equal(screen.getAllByTestId('print-table').length, 1)
+  assert.equal(screen.getAllByTestId('print-monster').length, 2) // the one on the sheet, and the one with two of the item
 })
