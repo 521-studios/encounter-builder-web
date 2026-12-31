@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { formatGp } from '@521studios/pfsrd2-display'
 import {
@@ -16,6 +16,7 @@ import {
   migrateContent,
   afflictionEntry,
   lineEntry,
+  monsterInput,
   monsterTitle,
   objectStatLine,
 } from '../model.js'
@@ -24,6 +25,9 @@ import { hazardComplexity, xpText } from '../budget.js'
 import { creatureHeader } from '../creatureHeader.js'
 import WikiMarkdown from './WikiMarkdown.jsx'
 import TreasureBudget from './TreasureBudget.jsx'
+import { rangeLabel } from './Tables.jsx'
+import { clueTrigger } from './Clues.jsx'
+import { SubsystemCard } from './Subsystems.jsx'
 import MonsterView from './MonsterView.jsx'
 import { overridesOf, overridesSummary } from '../instanceOverrides.js'
 import HazardView from './HazardView.jsx'
@@ -67,6 +71,19 @@ export function treasureName(t, entryOf) {
   return (entryOf && entryOf(gid)?.name) || gid || 'Item'
 }
 
+// What a table's row places or gives, as the row's own card names it.
+function rowGives(r, entryOf) {
+  if (r.monster) {
+    const name = monsterTitle(r.monster, entryOf) || (r.monster.ref?.json ? 'Custom creature' : '')
+    return name && (r.monster.count > 1 ? `${name}\u00a0(${r.monster.count})` : name)
+  }
+  if (!hasTreasureContent(r.treasure || {})) return ''
+  return `${r.treasure.qty > 1 ? `${r.treasure.qty} × ` : ''}${treasureName(r.treasure, entryOf)}`
+}
+
+// Two creatures with the same key print the same block.
+const blockKey = (m) => JSON.stringify([m.ref, m.adjustment || 'none', m.nickname?.trim() || '', m.loadout_seeded, monsterInput(m).loadout])
+
 function hazardLevel(h, entryOf) {
   const e = lineEntry(h, entryOf)
   return e ? (e.hazard || e).level : null
@@ -99,6 +116,30 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
     return t ? t.name || 'Untitled' : null
   }
 
+  // pugtw: a table's creature gets its block once, and none if the sheet has the same one already.
+  const blocks = new Set(items.filter((c) => c.type === 'monster' && c.monster).map((c) => blockKey(c.monster)))
+  const creatureEntry = (m, key, from) => {
+    const gid = gameIdOf(m)
+    if (!gid && !m.ref?.json?.stat_block) return null // a custom creature has no id
+    const hdr = creatureHeader(entryOf ? entryOf(gid) : null, m)
+    const count = m.count || 1
+    const name = monsterTitle(m, entryOf) || 'Custom creature' // syys: the same title as the row
+    const own = monsterTitle({ ...m, nickname: '' }, entryOf) // pugmq: under a nickname, what it is in the book
+    return (
+      <div className="print-entry" data-testid="print-monster" key={key}>
+        <h3 className="print-entry-head">
+          {name}{own !== name && own !== gid && <span className="print-entry-own"> ({own})</span>}{count > 1 ? `\u00a0(${count})` : ''}
+          {hdr.level != null && <span className="print-entry-level"> — CREATURE {hdr.level}</span>}
+          {from && <span className="print-entry-own"> · from {from}</span>}
+        </h3>
+        {overridesSummary(overridesOf(m.ref)) && (
+          <p className="print-overrides" data-testid="print-overrides">{overridesSummary(overridesOf(m.ref))}</p>
+        )}
+        <MonsterView monster={m} onChange={noop} disabled print />
+      </div>
+    )
+  }
+
   // Render one content item by type, in place. Returns null for a blank in-progress
   // row (no creature/loot/text yet) so a half-filled item doesn't print as noise.
   const renderItem = (c, i) => {
@@ -115,25 +156,36 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
           </section>
         )
       }
-      case 'monster': {
-        const m = c.monster || {}
-        const gid = gameIdOf(m)
-        if (!gid && !m.ref?.json?.stat_block) return null // a custom creature has no id
-        const hdr = creatureHeader(entryOf ? entryOf(gid) : null, m)
-        const count = m.count || 1
-        const name = monsterTitle(m, entryOf) || 'Custom creature' // syys: the same title as the row
-        const own = monsterTitle({ ...m, nickname: '' }, entryOf) // pugmq: under a nickname, what it is in the book
+      case 'monster':
+        return creatureEntry(c.monster || {}, key)
+      case 'table': {
+        const { name, die, rows } = c.table || {}
+        const shown = (rows || []).map((r) => ({ ...r, gives: rowGives(r, entryOf) })).filter((r) => r.text?.trim() || r.gives)
+        if (!shown.length) return null
+        const fresh = shown.filter((r) => r.monster && !blocks.has(blockKey(r.monster)) && blocks.add(blockKey(r.monster)))
         return (
-          <div className="print-entry" data-testid="print-monster" key={key}>
-            <h3 className="print-entry-head">
-              {name}{own !== name && own !== gid && <span className="print-entry-own"> ({own})</span>}{count > 1 ? `\u00a0(${count})` : ''}
-              {hdr.level != null && <span className="print-entry-level"> — CREATURE {hdr.level}</span>}
-            </h3>
-            {overridesSummary(overridesOf(m.ref)) && (
-              <p className="print-overrides" data-testid="print-overrides">{overridesSummary(overridesOf(m.ref))}</p>
-            )}
-            <MonsterView monster={m} onChange={noop} disabled print />
-          </div>
+          <Fragment key={key}>
+            <section className="print-section" data-testid="print-table">
+              <h2 className="print-block-title">{name || 'Unnamed table'}</h2>
+              <table className="rolltable">
+                <thead>
+                  <tr>
+                    <th scope="col">{die || 'Roll'}</th>
+                    <th scope="col">Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((r, n) => (
+                    <tr key={n}>
+                      <td className="nowrap">{rangeLabel(r, die)}</td>
+                      <td>{r.text}{r.text && r.gives ? ' ' : ''}{r.gives && <strong>{r.gives}</strong>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+            {fresh.map((r, n) => creatureEntry({ ...r.monster, count: 1 }, `${key}/${n}`, name || 'a table'))}
+          </Fragment>
         )
       }
       case 'hazard': {
@@ -181,7 +233,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
               <span className="print-entry-level"> — OBJECT</span>
             </h3>
             {stats && (
-              <p className="print-object-stats">
+              <p>
                 {/* Bold labels, as the book prints them. */}
                 {stats.split(/\b(AC|Hardness|HP|BT)\b/).map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t))}
               </p>
@@ -272,6 +324,48 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
           </div>
         )
       }
+      case 'clue': {
+        const k = c.clue || {}
+        const trigger = clueTrigger(k, siblings, enc.id)
+        if (!k.name && !k.text && !trigger) return null
+        return (
+          <div className="print-object" data-testid="print-clue" key={key}>
+            <h3 className="print-entry-head">
+              {k.name || 'Unnamed clue'}
+              <span className="print-entry-level"> — CLUE</span>
+            </h3>
+            {trigger && <p>{trigger}</p>}
+            {k.text && <p className="pre-line">{k.text}</p>}
+          </div>
+        )
+      }
+      case 'subsystem': {
+        const s = c.subsystem || {}
+        if (!s.name && !s.text && !s.obstacles?.length && !s.thresholds?.length) return null
+        return (
+          <div className="print-object" data-testid="print-subsystem" key={key}>
+            <h3 className="print-entry-head">
+              {s.name || 'Unnamed subsystem'}
+              <span className="print-entry-level"> — {(s.kind || 'subsystem').toUpperCase()}</span>
+            </h3>
+            <SubsystemCard subsystem={s} print />
+          </div>
+        )
+      }
+      case 'resolution': {
+        const r = c.resolution || {}
+        if (!r.name && !r.note) return null
+        return (
+          <div className="print-object" data-testid="print-resolution" key={key}>
+            <h3 className="print-entry-head">
+              {r.name || 'Unnamed resolution'}
+              <span className="print-entry-level"> — RESOLUTION</span>
+            </h3>
+            {r.note && <p>{r.note}</p>}
+            {r.replaces_combat_xp && <p>Its awards replace the combat XP.</p>}
+          </div>
+        )
+      }
       default:
         return null
     }
@@ -281,7 +375,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
   // 7evuv: a long entry kept in one piece would leave most of the page before it blank,
   // so it may break across pages. Set as printing starts, when the blocks have loaded.
   useEffect(() => {
-    const mark = () => page.current?.querySelectorAll('.print-entry').forEach((e) => e.classList.toggle('print-entry--long', printedHeight(e) > KEEP_WHOLE))
+    const mark = () => page.current?.querySelectorAll('.print-entry, .print-object').forEach((e) => e.classList.toggle('print-entry--long', printedHeight(e) > KEEP_WHOLE))
     window.addEventListener('beforeprint', mark)
     return () => window.removeEventListener('beforeprint', mark)
   }, [])

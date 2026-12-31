@@ -139,7 +139,8 @@ export function SubsystemEditor({ subsystem = {}, disabled, onChange, onRemove }
   )
 }
 
-export function SubsystemCard({ subsystem = {}, points = 0, disabled, onPoints }) {
+// print: for the sheet, which has its own heading and no tally.
+export function SubsystemCard({ subsystem = {}, points = 0, disabled, print, onPoints }) {
   const s = subsystem
   const [draft, setDraft] = useState(null) // what's typed until it's a whole number
   const degrees = DEGREES.filter(([k]) => s.degrees?.[k] != null)
@@ -153,10 +154,12 @@ export function SubsystemCard({ subsystem = {}, points = 0, disabled, onPoints }
   }
   return (
     <div className="content-table content-subsystem" data-testid="subsystem-card">
-      <div className="line table-head">
-        <strong>{s.name || 'Unnamed subsystem'}</strong>
-        {s.kind && <span className="muted">{s.kind}</span>}
-      </div>
+      {!print && (
+        <div className="line table-head">
+          <strong>{s.name || 'Unnamed subsystem'}</strong>
+          {s.kind && <span className="muted">{s.kind}</span>}
+        </div>
+      )}
       {s.text && <p className="pre-line">{s.text}</p>}
       {degrees.length > 0 && <p className="muted">{degrees.map(([k, label]) => `${label} ${signed(s.degrees[k])}`).join(' · ')}</p>}
       {(s.obstacles || []).length > 0 && (
@@ -171,14 +174,16 @@ export function SubsystemCard({ subsystem = {}, points = 0, disabled, onPoints }
           ))}
         </ul>
       )}
-      <div className="line subsystem-tally">
-        <span>Points</span>
-        {!disabled && <button type="button" aria-label="one point less" onClick={() => step(-1)}>−</button>}
-        <input type="number" step="1" aria-label={`${s.name || 'subsystem'} points`} value={draft ?? points} disabled={disabled}
-          onChange={(e) => type(e.target.value)} onBlur={() => setDraft(null)} />
-        {!disabled && <button type="button" aria-label="one point more" onClick={() => step(1)}>+</button>}
-        {draft != null && !/^-?\d+$/.test(draft.trim()) && <span className="muted" role="status">Whole numbers only; still {points}.</span>}
-      </div>
+      {!print && (
+        <div className="line subsystem-tally">
+          <span>Points</span>
+          {!disabled && <button type="button" aria-label="one point less" onClick={() => step(-1)}>−</button>}
+          <input type="number" step="1" aria-label={`${s.name || 'subsystem'} points`} value={draft ?? points} disabled={disabled}
+            onChange={(e) => type(e.target.value)} onBlur={() => setDraft(null)} />
+          {!disabled && <button type="button" aria-label="one point more" onClick={() => step(1)}>+</button>}
+          {draft != null && !/^-?\d+$/.test(draft.trim()) && <span className="muted" role="status">Whole numbers only; still {points}.</span>}
+        </div>
+      )}
       {(s.thresholds || []).length > 0 && (
         <table className="rolltable">
           <thead>
@@ -190,7 +195,7 @@ export function SubsystemCard({ subsystem = {}, points = 0, disabled, onPoints }
           <tbody>
             {sortedThresholds(s.thresholds).map((t, i) => {
               const at = Number(t.points) || 0
-              const reached = at < 0 ? points <= at : points >= at // a negative threshold (reputation's Hated) is reached going down
+              const reached = !print && (at < 0 ? points <= at : points >= at) // a negative threshold (reputation's Hated) is reached going down
               return (
                 <tr key={i} className={reached ? 'rolled' : undefined}>
                   <td className="nowrap">{t.points}</td>

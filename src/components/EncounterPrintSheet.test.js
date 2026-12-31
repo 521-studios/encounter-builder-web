@@ -2,6 +2,7 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import EncounterPrintSheet, { treasureName } from './EncounterPrintSheet.jsx'
+import { CONTENT_TYPE_LABELS } from '../model.js'
 
 afterEach(() => cleanup())
 
@@ -344,6 +345,13 @@ test('7evuv: printing marks an entry too tall to keep on one page, and no other'
   })
   window.dispatchEvent(new window.Event('beforeprint'))
   assert.deepEqual(rows.map((row) => row.classList.contains('print-entry--long')), [false, true, false])
+  cleanup()
+  render(<EncounterPrintSheet enc={{ ...baseEnc, content: [{ id: 's', type: 'subsystem', subsystem: { name: 'A long chase' } }] }} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+  const chase = screen.getByTestId('print-subsystem')
+  Object.defineProperty(chase, 'offsetWidth', { value: 704 })
+  Object.defineProperty(chase, 'offsetHeight', { value: 1999 })
+  window.dispatchEvent(new window.Event('beforeprint'))
+  assert.ok(chase.classList.contains('print-entry--long'))
 })
 
 test('pugmq: a nicknamed creature’s heading also says what it is', () => {
@@ -372,4 +380,94 @@ test('pugmq: a creature made from scratch prints, with its own name under a nick
   assert.equal(screen.getByTestId('print-monster').querySelector('h3').textContent, 'Custom creature')
   show({ ref: { json: { name: 'Y' } }, count: 1 }) // no stat block: skipped, as it would crash the sheet
   assert.equal(screen.queryByTestId('print-monster'), null)
+})
+
+test('pugtw: a random table prints its rows, then each creature’s block once', () => {
+  const names = { 'M:1': { name: 'Owlbear' }, 'M:2': { name: 'Goblin Warrior' }, 'I:1': { name: 'Healing Potion' } }
+  const m = (game_id, more) => ({ monster: { ref: { game_id }, count: 1, adjustment: 'none', nickname: '', loadout: [], ...more } })
+  const rows = [
+    { min: 1, max: 2, text: 'Something howls.', ...m('M:1', { count: 2 }) },
+    { min: 3, max: 3, ...m('M:1') },
+    { min: 4, max: 4, ...m('M:1', { adjustment: 'elite' }) },
+    { min: 5, max: 5, ...m('M:2', { count: 3 }) },
+    { min: 6, max: 6, treasure: { ref: { game_id: 'I:1' }, qty: 2 } },
+    { min: 7, max: 7, text: '' },
+    { min: 8, max: 8, text: 'Nothing.' },
+  ]
+  const content = [
+    { id: 't', type: 'table', table: { name: 'Night sounds', die: 'd8', rows } },
+    { id: 'c', type: 'monster', ...m('M:2') }, // on the sheet already, though further down
+    { id: 'u', type: 'table', table: { die: 'd%', rows: [{ min: 1, max: 5, ...m('M:1') }] } },
+  ]
+  render(<EncounterPrintSheet enc={{ ...baseEnc, content }} budget={{ ...budget, entryOf: (id) => names[id] || null }} effectiveParty={effectiveParty} onClose={noop} />)
+  const text = (e) => e.textContent.replace(/\u00a0/g, ' ')
+  const [one, two] = screen.getAllByTestId('print-table')
+  assert.equal(text(one.querySelector('h2')), 'Night sounds')
+  assert.deepEqual([...one.querySelectorAll('tr')].map((tr) => [...tr.children].map(text)), [
+    ['d8', 'Result'],
+    ['1–2', 'Something howls. Owlbear (2)'],
+    ['3', 'Owlbear'],
+    ['4', 'Elite Owlbear'],
+    ['5', 'Goblin Warrior (3)'],
+    ['6', '2 × Healing Potion'],
+    ['8', 'Nothing.'],
+  ])
+  assert.match(text(two), /^Unnamed table.*01–05Owlbear$/)
+  assert.deepEqual(screen.getAllByTestId('print-monster').map((e) => text(e.querySelector('h3'))), ['Owlbear · from Night sounds', 'Elite Owlbear · from Night sounds', 'Goblin Warrior'])
+})
+
+// xmjp2: a type the sheet doesn't know vanishes from it, so a new one must be added here too.
+test('xmjp2: every type of content row reaches the paper', () => {
+  const ref = { game_id: 'X:1' }
+  const rows = {
+    object: { object: { name: 'Zq' } },
+    clue: { clue: { name: 'Zq' } },
+    table: { table: { name: 'Zq', rows: [{ min: 1, max: 1, text: 'Wind' }] } },
+    subsystem: { subsystem: { name: 'Zq' } },
+    markdown: { markdown: { title: 'Zq' } },
+    box_text: { markdown: { title: 'Zq' } },
+    image: { image: { url: '/x.png', caption: 'Zq' } },
+    monster: { monster: { ref, nickname: 'Zq' } },
+    hazard: { monster: { ref, nickname: 'Zq' } },
+    affliction: { monster: { ref } },
+    skill_check: { skill_check: { skill: 'Zq', dc: 10 } },
+    pool: { pool: { name: 'Zq' } },
+    treasure: { treasure: { ref } },
+    coin: { coin: { gp: 7 } },
+    xp_award: { xp_award: { amount: 7, reason: 'Zq' } },
+    reward: { reward: { kind: 'other', label: 'Zq' } },
+    resolution: { resolution: { name: 'Zq' } },
+  }
+  for (const type of Object.keys(CONTENT_TYPE_LABELS)) {
+    render(<EncounterPrintSheet enc={{ ...baseEnc, content: [{ id: 'c', type, ...rows[type] }] }} budget={{ ...budget, entryOf: () => ({ name: 'Zq' }) }} effectiveParty={effectiveParty} onClose={noop} />)
+    assert.match(document.querySelector('.print-page').textContent, /Zq|7 gp/, type)
+    cleanup()
+  }
+})
+
+test('xmjp2: a chase prints its checks and thresholds with no tally; a clue and a resolution print whole', () => {
+  const content = [
+    { id: 's', type: 'subsystem', subsystem: { name: 'Chasing Phinick', kind: 'chase', text: 'Three rounds.', degrees: { success: 1, failure: 0 }, obstacles: [{ name: 'Crowded market', points: 2, checks: [{ skill: 'Acrobatics', dc: 18 }, { skill: 'Society', dc: 16 }] }], thresholds: [{ points: 6, text: 'Caught.' }, { points: 0, text: 'He is gone.' }] } },
+    { id: 'k', type: 'clue', clue: { name: 'Ralso’s journal', text: 'Names the ferryman.', check: { skill: 'Perception', dc: 18 }, after: ['e2'] } },
+    { id: 'r', type: 'resolution', resolution: { name: 'Talked down', note: 'Diplomacy DC 20.', replaces_combat_xp: true } },
+  ]
+  render(<EncounterPrintSheet enc={{ ...baseEnc, id: 'e1', content }} siblings={[{ id: 'e2', name: 'The Dock' }]} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+  const chase = screen.getByTestId('print-subsystem')
+  assert.equal(chase.querySelector('h3').textContent, 'Chasing Phinick — CHASE')
+  assert.match(chase.textContent, /Three rounds\..*Success \+1 · Failure 0.*Crowded market \(2 points\): Acrobatics DC 18 or Society DC 16.*0He is gone\.6Caught\./)
+  assert.equal(chase.querySelector('input, button, .rolled'), null)
+  assert.equal(screen.getByTestId('print-clue').textContent, 'Ralso’s journal — CLUEPerception DC 18 · needs The Dock firstNames the ferryman.')
+  assert.equal(screen.getByTestId('print-resolution').textContent, 'Talked down — RESOLUTIONDiplomacy DC 20.Its awards replace the combat XP.')
+})
+
+test('pugtw: two creatures with the same gear share a block, and a table with no rows prints nothing', () => {
+  const armed = (_key, qty = 1) => ({ ref: { game_id: 'M:1' }, count: 1, loadout: [{ _key, ref: { game_id: 'I:1' }, qty }] })
+  const content = [
+    { id: 'c', type: 'monster', monster: armed('a') },
+    { id: 't', type: 'table', table: { name: 'Patrols', rows: [{ min: 1, max: 1, monster: armed('b') }, { min: 2, max: 2, monster: armed('c', 2) }] } },
+    { id: 'n', type: 'table', table: { name: 'Empty', rows: null } },
+  ]
+  render(<EncounterPrintSheet enc={{ ...baseEnc, content }} budget={{ ...budget, entryOf: () => ({ name: 'Guard' }) }} effectiveParty={effectiveParty} onClose={noop} />)
+  assert.equal(screen.getAllByTestId('print-table').length, 1)
+  assert.equal(screen.getAllByTestId('print-monster').length, 2) // the one on the sheet, and the one with two of the item
 })
