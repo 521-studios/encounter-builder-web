@@ -12,7 +12,7 @@ import { isAnon } from '../api/anon.js'
 // "+ encounter" / "+ chapter" create an untitled record and open it immediately.
 // Chapterless/dangling encounters render under a synthetic "Unsorted" group.
 // play=false (a module) hides the progress rollup: a module has no play state.
-export default function ChapterTree({ campaignId, play = true, onEdit, onEditChapter, reloadKey, selectedId, openChapterId }) {
+export default function ChapterTree({ campaignId, play = true, onEdit, onEditChapter, reloadKey, selectedId, openChapterId, readOnly = false }) {
   const [chapters, setChapters] = useState(null) // null = loading
   const [encounters, setEncounters] = useState([])
   const [error, setError] = useState(null)
@@ -136,7 +136,8 @@ export default function ChapterTree({ campaignId, play = true, onEdit, onEditCha
   if (chapters === null) return <p>Loading…</p>
 
   // Always render an Unsorted group so it's a drop target even when empty.
-  const groups = ensureUnsortedGroup(groupEncountersByChapter(chapters, encounters))
+  const grouped = groupEncountersByChapter(chapters, encounters)
+  const groups = readOnly ? grouped : ensureUnsortedGroup(grouped)
 
   return (
     <section className="chapters" data-testid="chapter-tree">
@@ -200,7 +201,7 @@ export default function ChapterTree({ campaignId, play = true, onEdit, onEditCha
             {isOpen && (
               <div className="chapter-body">
                 {g.encounters.length === 0 && (
-                  <p className="muted drop-hint">Drop an encounter here</p>
+                  <p className="muted drop-hint">{readOnly ? 'No encounters here' : 'Drop an encounter here'}</p>
                 )}
                 <ul className="encounter-list">
                   {g.encounters.map((e) => (
@@ -208,7 +209,7 @@ export default function ChapterTree({ campaignId, play = true, onEdit, onEditCha
                       key={e.id}
                       className="encounter-row"
                       // Released encounters are read-only, so not draggable.
-                      draggable={e.status !== 'released' && !busy}
+                      draggable={e.status !== 'released' && !busy && !readOnly}
                       onDragStart={() => {
                         dragEnc.current = e
                       }}
@@ -231,7 +232,7 @@ export default function ChapterTree({ campaignId, play = true, onEdit, onEditCha
                     </li>
                   ))}
                 </ul>
-                {g.chapter && (
+                {g.chapter && !readOnly && (
                   <button
                     type="button"
                     className="link add-encounter"
@@ -248,14 +249,14 @@ export default function ChapterTree({ campaignId, play = true, onEdit, onEditCha
       })}
       {/* Always-present bottom controls: add an unsorted encounter, or a chapter.
           This is the only add-encounter path when there are no chapters yet. */}
-      <div className="tree-actions">
+      {!readOnly && <div className="tree-actions">
         <button type="button" className="link add-encounter" data-testid="new-encounter" disabled={busy} onClick={() => addEncounter(null)}>
           + encounter
         </button>
         <button type="button" className="link add-chapter" data-testid="add-chapter" disabled={busy} onClick={addChapter}>
           + chapter
         </button>
-      </div>
+      </div>}
     </section>
   )
 }

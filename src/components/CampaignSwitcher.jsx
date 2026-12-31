@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
-import { moduleContext, runContext } from '../context.js'
+import { moduleContext, runContext, isReadOnly } from '../context.js'
 
 // 6i52 (TEAM.md common patterns): the title bar under the brand band. The module or
 // run NAME opens the switcher (✓ on the current one, the full list last); the Module /
@@ -90,13 +90,14 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
       {open && <SwitchMenu list={list} row={row} moduleName={moduleName} runSub={runSub} onAll={() => (setOpen(false), onAll())} />}
       </div>
       {kind && (
-        <button type="button" className="kind-chip" data-testid="campaign-settings" onClick={onSettings} aria-label={`${kind} settings`}>
+        <button type="button" className="kind-chip" data-testid="campaign-settings" onClick={onSettings} aria-label={isReadOnly(campaign) ? 'About this module' : `${kind} settings`}>
           <span data-testid="campaign-kind">{kind}</span>
         </button>
       )}
       {campaign.kind === 'run' && campaign.moduleName && campaign.moduleName !== campaign.name && (
         <span className="muted titlebar-of">of {campaign.moduleName}</span>
       )}
+      {isReadOnly(campaign) && <span className="muted titlebar-of" data-testid="shared-by">Shared by {campaign.ownerName || 'its owner'}, to read</span>}
       {campaign.kind === 'run' && campaign.moduleSource && <span className="muted titlebar-of">Book: {campaign.moduleSource.name}</span>}
       {actions && <div className="titlebar-actions">{actions}</div>}
     </div>
@@ -116,7 +117,7 @@ function SwitchMenu({ list, row, moduleName, runSub, onAll }) {
       {list?.modules && (
         <ul>
           {list.modules.length > 0 && <li className="switch-group" aria-hidden="true">Modules</li>}
-          {list.modules.map((m) => row(`module:${m.id}`, m.name, 'Module', () => moduleContext(m)))}
+          {list.modules.map((m) => row(`module:${m.id}`, m.name, m.access === 'read' ? `Shared by ${m.owner_name || 'its owner'}` : 'Module', () => moduleContext(m)))}
           {list.runs.length > 0 && <li className="switch-group" aria-hidden="true">Runs</li>}
           {list.runs.map((r) => row(`run:${r.id}`, r.name, runSub(r), () => runContext(r, moduleName(r.module_id), list.modules?.find((m) => m.id === r.module_id)?.source)))}
         </ul>

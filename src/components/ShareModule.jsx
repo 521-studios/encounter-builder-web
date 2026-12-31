@@ -1,0 +1,126 @@
+import { useEffect, useRef, useState } from 'react'
+import { api } from '../api/client.js'
+import { errorMessage } from '../api/errors.js'
+import { inviteURL } from '../invites.js'
+
+const day = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+
+// 65f2k: the owner's Share button and its box: who can read the module, and a link for one more.
+export default function ShareModule({ module }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" data-testid="share-module" onClick={() => setOpen(true)}>Share</button>
+      {open && <ShareBox module={module} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function ShareBox({ module, onClose }) {
+  const box = useRef(null)
+  const linkField = useRef(null)
+  const [data, setData] = useState(null) // { owner_name, members, invites }
+  const [name, setName] = useState('')
+  const [ownerName, setOwnerName] = useState('')
+  const [made, setMade] = useState(null) // { id, url, name, expires_at }: shown this once
+  const [copied, setCopied] = useState(false)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const id = module.moduleId
+
+  const load = async () => {
+    const d = await api.sharing(id)
+    setData(d)
+    return d
+  }
+  useEffect(() => {
+    box.current.showModal()
+    load().then((d) => setOwnerName(d.owner_name || ''), (e) => setError(errorMessage(e)))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!made) return
+    linkField.current?.focus()
+    linkField.current?.select()
+  }, [made])
+
+  const act = async (fn) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await fn()
+      await load()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const invite = (e) => {
+    e.preventDefault()
+    act(async () => {
+      const inv = await api.invite(id, name, ownerName)
+      setMade({ id: inv.id, url: inviteURL(window.location.origin, inv.token), name: inv.name, expires_at: inv.expires_at })
+      setCopied(false)
+      setName('')
+    })
+  }
+  const copyLink = () =>
+    navigator.clipboard.writeText(made.url).then(() => setCopied(true), () => linkField.current?.select())
+
+  return (
+    <dialog ref={box} className="challenge-dialog share-dialog" aria-labelledby="share-title" onClose={onClose}>
+      <h3 id="share-title" className="challenge-dialog-title">Share “{module.name}”</h3>
+      <p>People you invite can read all of it, your GM notes too. Only share what you have the right to share. People you invite can make their own copy, and share that.</p>
+
+      <form onSubmit={invite}>
+        <label className="field">
+          <span>Who is it for?</span>
+          <input value={name} maxLength={80} required disabled={busy} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Your name, as they’ll see it</span>
+          <input value={ownerName} maxLength={80} required disabled={busy} onChange={(e) => setOwnerName(e.target.value)} />
+        </label>
+        <button type="submit" className="primary" disabled={busy || !data || !name.trim() || !ownerName.trim()}>Make a link</button>
+      </form>
+
+      {made && (
+        <div className="share-link">
+          <p>Send this link to {made.name}. Whoever opens it first gets in, and it works once. It lasts until {day(made.expires_at)}, and we can’t show it again.</p>
+          <div className="share-link-row">
+            <input ref={linkField} readOnly data-report-hide aria-label={`link for ${made.name}`} value={made.url} />
+            <button type="button" onClick={copyLink}>Copy link</button>
+          </div>
+          <p role="status" className="muted">{copied ? 'Copied.' : ''}</p>
+        </div>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+
+      {data && data.members.length + data.invites.length > 0 && (
+        <>
+          <h4>Who has it</h4>
+          <ul className="share-list">
+            {data.members.map((m) => (
+              <li key={m.id}>
+                <span>{m.name} <span className="muted">can read it, since {day(m.joined_at)}</span></span>
+                <button type="button" className="link danger" disabled={busy} aria-label={`Remove ${m.name}`}
+                  onClick={() => window.confirm(`Remove ${m.name}? They can’t open it any more. Copies they’ve made stay.`) && act(() => api.removeMember(id, m.id))}>
+                  Remove
+                </button>
+              </li>
+            ))}
+            {data.invites.map((i) => (
+              <li key={i.id}>
+                <span>{i.name} <span className="muted">hasn’t opened their link, which lasts until {day(i.expires_at)}</span></span>
+                <button type="button" className="link danger" disabled={busy} aria-label={`Cancel the link for ${i.name}`} onClick={() => act(() => api.cancelInvite(id, i.id).then(() => setMade((l) => (l?.id === i.id ? null : l))))}>
+                  Cancel link
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p><button type="button" className="link" onClick={() => box.current.close()}>Close</button></p>
+    </dialog>
+  )
+}

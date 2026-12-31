@@ -458,7 +458,9 @@ function PassageEdge({ id, source, target, data }) {
 }
 const edgeTypes = { passage: PassageEdge }
 const ARIA = { 'node.a11yDescription.default': 'Press Enter to open the room, or Space to select it and then the arrow keys to move it.' }
+const ARIA_FIXED = { 'node.a11yDescription.default': 'Press Enter to open the room.' }
 
+// Without onPositionsChange (a module shared to read, 65f2k) nothing on it moves.
 export default function ChapterMap({ encounters, onOpenEncounter, positions, onPositionsChange, mapImage, onMapImageChange }) {
   const [collapsed, setCollapsed] = useState(false)
   const [showImage, setShowImage] = useState(true)
@@ -480,7 +482,7 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
     const seeded = seedPositions([...rooms, ...exitPorts], reseedNodes(dirtyRef.current, latestRef.current.nodes, positionsRef.current), layout)
     setNodes([
       ...rooms.map((n) => ({ id: n.id, type: 'room', position: seeded[n.id], data: { name: n.name, roomType: n.roomType, status: n.status, dead: deadEnds.has(n.id) } })).map((n) => ({ ...n, ariaLabel: roomSays(n.data) })),
-      ...exitPorts.map((p) => ({ id: p.id, type: 'exit', position: seeded[p.id], data: {}, draggable: true })),
+      ...exitPorts.map((p) => ({ id: p.id, type: 'exit', position: seeded[p.id], data: {} })),
     ])
   }, [rooms, exitPorts, layout, deadEnds, setNodes])
 
@@ -606,7 +608,8 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
                 onInit={(rf) => (flow.current = rf)}
                 onNodeMouseEnter={(_, n) => setHovered(n.id)}
                 onNodeMouseLeave={() => setHovered(null)}
-                ariaLabelConfig={ARIA}
+                ariaLabelConfig={onPositionsChange ? ARIA : ARIA_FIXED}
+                nodesDraggable={Boolean(onPositionsChange)}
                 minZoom={0.1}
                 zoomOnDoubleClick={false} // double-click adds/removes passage bends
                 nodesConnectable={false}
@@ -635,8 +638,8 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
             </p>
             <details className="map-help muted">
               <summary>How to use the map</summary>
-              Drag to pan, scroll to zoom, drag a room to rearrange, click a room to open it (touch, over a map image: tap once for its name, again to open). Double-click (touch: long-press) a passage to bend it;
-              drag a bend to move it, double-click or long-press it to remove.
+              Drag to pan, scroll to zoom, {onPositionsChange && 'drag a room to rearrange, '}click a room to open it (touch, over a map image: tap once for its name, again to open).
+              {onPositionsChange && ' Double-click (touch: long-press) a passage to bend it; drag a bend to move it, double-click or long-press it to remove.'}
             </details>
           </>
         ))}

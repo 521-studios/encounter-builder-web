@@ -30,6 +30,11 @@ the picture a report takes.
 E2E (`npm run e2e`) runs against deployed staging and needs `EB_EMAIL` /
 `EB_PASSWORD` (the staging GM login) in env; CI reads them from repo secrets.
 
+Sharing (65f2k): a module with `access: 'read'` is someone else's; `isReadOnly(context)` locks
+every page of it, and a new editing control must respect it (`App.sharing.test.js` opens one full
+of hostile text and fails on any live control). A link is `/#join=<token>` (`src/invites.js`):
+never put the token in a query string, a path or a log.
+
 ## Auth
 
 Login uses `oidc-client-ts` (`src/auth/oidc.js`) against auth-service

@@ -59,7 +59,7 @@ import RoomView from './RoomView.jsx'
 import PageCite from './PageCite.jsx'
 import { uploadEncounterImage, uploadMonsterImage, monsterImageFromLink } from '../api/mapUpload.js'
 import { isAnon } from '../api/anon.js'
-import { isPlay } from '../context.js'
+import { isPlay, isReadOnly } from '../context.js'
 import { SubsystemKinds } from './Subsystems.jsx'
 import { mergeLate } from '../mergeLate.js'
 
@@ -187,7 +187,9 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     }
   }, [campaignId, encounterId])
 
-  const released = enc?.status === 'released'
+  const isReleased = enc?.status === 'released'
+  const readOnly = isReadOnly(context) // 65f2k: a module shared to read locks as a released encounter does
+  const released = isReleased || readOnly
 
   // Flush any pending (debounced) edit when leaving this encounter, so the last
   // <800ms aren't lost on a quick switch or close. The store's flush layer owns
@@ -320,6 +322,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const retry = { onSaved: (saved) => onRetrySaved(saved), onError: onRetryError } // see saveFirst
   const undoing = { onSaved: (saved) => onRetrySaved(saved, undoing), onError: onFlushError } // 94yz: a refused change was lost, so the banner stays too
   const patch = (fields, handlers = autosave) => {
+    if (readOnly) return
     const next = { ...encRef.current, ...fields }
     encRef.current = next
     setEnc(next)
@@ -357,7 +360,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // answers { lost: its name } when a table's creature it changes is gone (i8je).
   rowUpdate.current = (id, fn, undo) => {
     const row = liveContent().find((c) => c.id === id)
-    if (enc.status === 'released' || !row) return false
+    if (released || !row) return false
     const fields = fn(row, content)
     if (fields.lost) {
       if (!undo && here.current) setLost(fields.lost)
@@ -699,7 +702,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               </>
             )}
           </button>
-          {released ? (
+          {isReleased ? (
             <span className="status">released</span>
           ) : !play ? null : (
             // we5k.2.1 lifecycle; persists on change like every other field.
@@ -736,7 +739,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
             {enc.printed_threat && <li>The book prints {BAND_LABELS[enc.printed_threat]}</li>}
           </ul>
         )}
-        {released && <p className="muted">Released — read-only.</p>}
+        {isReleased && <p className="muted">Released — read-only.</p>}
         {play && status !== 'prepared' && <ResolutionTicks enc={enc} xp={budget.xp} totalXp={budget.totalXp} disabled={released} onChange={(resolutions) => patch({ resolutions })} />}
         {(status === 'complete' || status === 'skipped' || (released && enc.closeout_notes)) && (
           <label className="field closeout-notes">
@@ -762,7 +765,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
             saving={saveState === 'saving'}
           />
         )}
-        {released && partyTreasure && <ReleaseReceipt push={enc.release_push} onRetry={retryPush} retrying={retrying} />}
+        {isReleased && partyTreasure && <ReleaseReceipt push={enc.release_push} onRetry={retryPush} retrying={retrying} />}
         {enc.combat_push && (
           <p className="muted combat-push" data-testid="combat-push">
             In lets-roll as encounter #{enc.combat_push.lets_roll_encounter_id}
@@ -972,9 +975,11 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               </p>
             )}
             {/* ilm8: Delete lives at the bottom of Config, away from Close. */}
-            <p className="delete-zone">
-              <button type="button" className="link danger" aria-label={`Delete ${enc.name || 'Untitled encounter'}`} onClick={del}>Delete encounter</button>
-            </p>
+            {!readOnly && (
+              <p className="delete-zone">
+                <button type="button" className="link danger" aria-label={`Delete ${enc.name || 'Untitled encounter'}`} onClick={del}>Delete encounter</button>
+              </p>
+            )}
           </div>
         )}
 
@@ -1000,7 +1005,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               entryFailed={budget.failedOf}
               onRetryEntries={budget.onRetry}
               released={released}
-              releasedNotes={released ? releasedNotes(enc) : undefined}
+              releasedNotes={isReleased ? releasedNotes(enc) : undefined}
               siblings={siblingEncounters}
               onOpenEncounter={onOpenEncounter}
               onSetItem={setContentItem}

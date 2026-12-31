@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { moduleContext, runContext } from '../context.js'
+import CopyModuleButton from './CopyModuleButton.jsx'
 
 // oxgu.2: the signed-in landing page. A module is what you write; a run is one
 // group playing it. Nothing here needs a lets-roll game: linking one is a choice
@@ -45,7 +46,10 @@ export default function ModuleList({ onOpen, gameId = '' }) {
   }, [asking])
 
   if (!data && !error) return <p>Loading your modules…</p>
-  const { modules = [], runs = [] } = data || {}
+  const { modules: all = [], runs = [] } = data || {}
+  const modules = all.filter((m) => m.access !== 'read')
+  const theirs = all.filter((m) => m.access === 'read') // 65f2k: shared with this person
+  const haveCopy = (m) => modules.some((x) => x.copied_from === m.id)
   const moduleName = (id) => modules.find((m) => m.id === id)?.name || ''
   // Two runs of one module both default to its name; their start dates tell them apart.
   const shared = (r) => runs.filter((x) => x.name === r.name).length > 1
@@ -92,6 +96,20 @@ export default function ModuleList({ onOpen, gameId = '' }) {
             </li>
           ))}
         </ul>
+      )}
+      {theirs.length > 0 && (
+        <div className="shared-modules" data-testid="shared-modules">
+          <h3>Shared with you</h3>
+          <ul className="campaign-list card-grid">
+            {theirs.map((m) => (
+              <li key={m.id} className="module-row">
+                <button className="campaign module" onClick={() => onOpen(moduleContext(m))}>{m.name}</button>
+                <span className="muted">By {m.owner_name || 'its owner'}. You can read it{haveCopy(m) ? ', and you have a copy' : ''}.</span>
+                <CopyModuleButton moduleId={m.id} name={m.name} onCopied={onOpen} />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       </div>
 
