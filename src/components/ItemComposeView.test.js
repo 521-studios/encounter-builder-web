@@ -78,17 +78,45 @@ test('ItemComposeView surfaces a 409 boundary refusal INLINE, keeping the compos
   assert.ok(screen.getByTestId('picker'), 'the compose panel remains open after a refusal')
 })
 
-test('ItemComposeView surfaces a Customize/eligibility failure inline and restores the retry button (2zi8)', async () => {
-  const deps = makeDeps({ fetchEligible: async () => { throw new Error('boom') } })
+test('Customize says it is loading, then that it could not or opens the picker, and keeps the focus (2zi8, xfizj)', async () => {
+  let answer
+  const deps = makeDeps({ fetchEligible: () => new Promise((ok, fail) => { answer = { ok, fail } }) })
   render(<ItemComposeView treasure={{ ref: { game_id: 'Weapons:1' } }} onChange={() => {}} deps={deps} />)
   await screen.findByTestId('card') // base item still renders
+  const panel = screen.getByRole('group', { name: 'Customize' })
+  const loading = () => {
+    assert.equal(screen.getByRole('status').textContent, 'Loading what can be added…')
+    assert.equal(document.activeElement, panel)
+  }
   fireEvent.click(screen.getByTestId('customize-item'))
-  // Inline error, not the fatal "Could not load item" wrapper, and — since the picker
-  // never opened — we drop back out of customize mode so the Customize button returns.
-  const err = await screen.findByTestId('apply-error')
-  assert.match(err.textContent, /boom/)
-  assert.doesNotMatch(document.body.textContent, /Could not load item/)
-  assert.ok(screen.getByTestId('customize-item'), 'the Customize button is available again to retry')
+  loading()
+  await act(async () => answer.fail(new Error('Failed to fetch')))
+  assert.equal(screen.getByRole('alert').textContent, 'Couldn’t load what can be added to this item. Try again')
+  assert.equal(screen.queryByRole('status'), null)
+  assert.ok(screen.getByTestId('card'))
+  const again = screen.getByRole('button', { name: 'Try again' })
+  assert.equal(document.activeElement, again)
+
+  fireEvent.click(again)
+  loading()
+  assert.equal(screen.queryByRole('alert'), null)
+  await act(async () => answer.ok({ groups: [] }))
+  assert.ok(panel.contains(screen.getByTestId('picker')))
+  assert.equal(document.activeElement, panel)
+  assert.equal(screen.queryByRole('status'), null)
+})
+
+test('options that fail to load for an item since swapped say nothing on the new one (xfizj)', async () => {
+  let fail
+  const deps = makeDeps({ fetchEligible: () => new Promise((_, no) => { fail = no }) })
+  const view = (id) => <ItemComposeView treasure={{ ref: { game_id: id } }} onChange={() => {}} deps={deps} />
+  const { rerender } = render(view('Weapons:1'))
+  fireEvent.click(await screen.findByTestId('customize-item'))
+  rerender(view('Weapons:2'))
+  await screen.findByTestId('customize-item')
+  await act(async () => fail(new Error('Failed to fetch')))
+  assert.equal(screen.queryByRole('alert'), null)
+  assert.ok(screen.getByTestId('customize-item'))
 })
 
 test('ItemComposeView persists a derived ref on apply, then reverts to pristine on remove', async () => {
