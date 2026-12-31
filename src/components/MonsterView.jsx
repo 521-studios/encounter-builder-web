@@ -26,6 +26,7 @@ import OtherEditionDialog from './OtherEditionDialog.jsx'
 import LabRow, { GearNotes } from './LabRow.jsx'
 import { useGear } from '../useGear.js'
 import { useOutsideChanges } from '../useOutsideChanges.js'
+import { setCreatureText } from '../model.js'
 
 // Apply the overrides' tweaks over `creature` as an inline template (the last layer).
 // Resolves to { patches, creature }, or null when there are no tweaks.
@@ -102,7 +103,8 @@ async function applied(creature, template) {
   return { template, patches, creature: after, templateData }
 }
 
-function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, onFocused }) {
+// hideText: leave out a homebrew creature's own text, which is open in its box above.
+function Block({ monster, onChange, disabled, print, hideText, onEdit, start, focusEdit, onFocused }) {
   const ref = monster.ref || {}
   const baseGameId = refGameId(ref)
   // h1hn.35: a Monster Lab creature is drawn from its json. Its Mods are the Lab's
@@ -213,7 +215,7 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
   const shown = gear?.creature || current
   // lkvo2: the block leaves a creature's own text open, with no heading, only when it is named as the block's title is.
   // One renamed in the Lab keeps the book's name on it.
-  const sections = shown.sections?.map((s) => (s?.name && [base.name, made?.name].includes(s.name) ? { ...s, name: title } : s))
+  const sections = (hideText ? setCreatureText(shown, '') : shown).sections?.map((s) => (s?.name && [base.name, made?.name].includes(s.name) ? { ...s, name: title } : s))
 
   return (
     <>
