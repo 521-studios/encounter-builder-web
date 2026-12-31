@@ -154,3 +154,41 @@ test('34y24: a sign-in refused while the app is starting ends signed out', async
     window.sessionStorage.removeItem('eb.renewed')
   }
 })
+
+test('r0j20: a room opens at its top, and closing it goes back to where the list was', async () => {
+  const realFetch = globalThis.fetch, { scrollTo } = window
+  const key = `oidc.user:${config.authority}:${config.clientId}`
+  const room = (id) => ({ id, name: `Room ${id}`, status: 'prepared', content: [], monsters: [], treasure: [], currency: {}, exits: [] })
+  const answers = [[/\/modules\/m1$/, { id: 'm1', name: 'Mine' }], [/\/modules\/m2$/, { id: 'm2', name: 'Other' }], [/chapters$/, []], [/encounters$/, [room('a'), room('b')]], [/encounters\/a$/, room('a')], [/encounters\/b$/, room('b')]]
+  globalThis.fetch = async (url) => new Response(JSON.stringify(answers.find(([re]) => re.test(url))?.[1] ?? {}), { headers: { 'Content-Type': 'application/json' } })
+  let y = 0
+  window.scrollTo = (_x, to) => { y = to }
+  Object.defineProperty(window, 'scrollY', { get: () => y, configurable: true })
+  try {
+    localStorage.setItem(key, JSON.stringify({ access_token: 'a', token_type: 'Bearer', profile: { sub: 'gm' } }))
+    window.history.replaceState({}, '', '/?module=m1')
+    render(<App />)
+    const a = await screen.findByRole('button', { name: 'Room a' })
+    y = 700
+    fireEvent.click(a)
+    await screen.findByLabelText('encounter name')
+    assert.equal(y, 0, 'opened')
+    y = 300
+    document.querySelector('.main').scrollTop = 300 // where a wide screen scrolls
+    fireEvent.click(screen.getByRole('button', { name: 'Room b' }))
+    assert.deepEqual([y, document.querySelector('.main').scrollTop], [0, 0], 'the next room')
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }))
+    assert.equal(y, 700, 'back to the list')
+    fireEvent.click(await screen.findByRole('button', { name: 'Room a' }))
+    await screen.findByLabelText('encounter name')
+    window.history.pushState({}, '', '/?module=m2')
+    fireEvent.popState(window)
+    await waitFor(() => assert.ok(!screen.queryByLabelText('encounter name') && screen.getByText('Other')))
+    assert.equal(y, 0, "another module's list")
+  } finally {
+    globalThis.fetch = realFetch
+    window.scrollTo = scrollTo
+    delete window.scrollY
+    window.history.replaceState({}, '', '/')
+  }
+})
