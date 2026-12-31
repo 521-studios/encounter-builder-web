@@ -45,17 +45,22 @@ function ShareBox({ module, onClose }) {
     linkField.current?.select()
   }, [made])
 
+  // The button or field just used was disabled or has gone, which drops the focus.
+  useEffect(() => {
+    if (!busy && data && document.activeElement === document.body) nameField.current.focus()
+  }, [busy, data])
+
   const act = async (fn) => {
     setBusy(true)
     setError(null)
     try {
       await fn()
-      await load()
     } catch (e) {
       setError(errorMessage(e))
-    } finally {
-      setBusy(false)
     }
+    // After a failure too: a link that can't be cancelled is one someone has just used.
+    await load().catch((e) => setError((was) => was || errorMessage(e)))
+    setBusy(false)
   }
   const invite = (e) => {
     e.preventDefault()
@@ -74,10 +79,10 @@ function ShareBox({ module, onClose }) {
     })
 
   return (
-    <dialog ref={box} className="challenge-dialog edition-dialog share-dialog" aria-labelledby="share-title" onClose={onClose}>
+    <dialog ref={box} className="challenge-dialog edition-dialog share-dialog" aria-labelledby="share-title" onCancel={(e) => busy && e.preventDefault() /* a link being made would be lost */} onClose={onClose}>
       <div className="edition-dialog-bar">
         <h3 id="share-title">Share “{module.name}”</h3>
-        <button type="button" className="link" onClick={() => box.current.close()}>Close</button>
+        <button type="button" className="link" disabled={busy} onClick={() => box.current.close()}>Close</button>
       </div>
       <p>People you invite can read all of it, your GM notes too. Only share what you have the right to share. People you invite can make their own copy, and share that.</p>
 

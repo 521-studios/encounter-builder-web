@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { moduleContext } from '../context.js'
@@ -14,6 +14,13 @@ export default function CopyModuleButton({ moduleId, name, have, primary = false
   const [found, setFound] = useState(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const here = useRef(false) // gone elsewhere meanwhile: the copy waits in their list
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
   const lookUp = have === undefined
   useEffect(() => {
     if (!lookUp) return
@@ -30,7 +37,8 @@ export default function CopyModuleButton({ moduleId, name, have, primary = false
     setBusy(true)
     setError(null)
     try {
-      onOpen(moduleContext(await api.copyModule(moduleId)))
+      const made = await api.copyModule(moduleId)
+      if (here.current) onOpen(moduleContext(made))
     } catch (e) {
       setError(`Couldn’t make a copy: ${errorMessage(e)}`)
       setBusy(false)

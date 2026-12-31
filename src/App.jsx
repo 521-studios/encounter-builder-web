@@ -55,6 +55,7 @@ async function signOut() {
     if (!window.confirm("Some changes haven't been saved. Sign out and lose them?")) return
     resetStore()
   }
+  forgetJoin() // the next person in this tab isn't who the link was for
   return logout()
 }
 
@@ -431,7 +432,7 @@ export default function App() {
         <div className="signin">
           {join && <p>Someone has shared a module with you. Sign in to open it. New here? Make your account, then open this link again.</p>}
           <button className="primary" onClick={() => login()}>Sign in</button>
-          <button className="link" onClick={() => enterAnon(false)}>Use without signing in</button>
+          <button className="link" onClick={() => (leaveJoin(), enterAnon(false))}>Use without signing in</button>
           {signedOutNote && <p className="signin-note" role="status">{SIGNED_OUT_NOTE}</p>}
           <p className="signin-note">
             No account needed — build an encounter with the full Pathfinder 2e bestiary and stat blocks.
@@ -441,6 +442,7 @@ export default function App() {
       )}
       {joining && (
         <JoinModule
+          key={join}
           token={join}
           onCancel={leaveJoin}
           onOpen={(c) => {

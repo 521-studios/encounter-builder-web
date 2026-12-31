@@ -76,7 +76,7 @@ const room = {
     { type: 'object', object: { name: HOSTILE, ac: 12, text: HOSTILE } },
   ].map((c, i) => ({ id: `i${i}`, ...c })),
 }
-const chapter = { id: 'c1', name: `Chapter ${HOSTILE}`, order: 0, source: { name: HOSTILE, page: 2 }, map_positions: { e1: { x: 0, y: 0 } } }
+const chapter = { id: 'c1', name: `Chapter ${HOSTILE}`, order: 0, source: { name: HOSTILE, page: 2 }, map_positions: { e1: { x: 0, y: 0 } }, map_image: { key: 'maps/m1/c1/m.png', url: '/maps/m1/c1/m.png', width: 800, height: 600 } }
 const module1 = {
   'GET /modules': [shared],
   'GET /runs': [],
@@ -107,7 +107,7 @@ function assertSafeAndLocked(where) {
     const says = el.getAttribute('aria-label') || el.textContent
     assert.ok(READING.test(says) || !/^(\+|×|✕|edit|delete|remove|add|mark|upload|replace|clear|release|push|save|paste|write)/i.test(says.trim()), `${where}: button “${says.slice(0, 60)}”`)
   }
-  assert.equal(document.querySelector('[draggable=true]'), null, where)
+  assert.equal(document.querySelector('[draggable=true], .react-flow__node.draggable, .map-edge-hit, .map-image-controls input'), null, where)
 }
 
 test('a module shared to read: hostile text in every field stays text, and nothing can be changed', async () => {
@@ -121,6 +121,7 @@ test('a module shared to read: hostile text in every field stays text, and nothi
     if (tab === 'Encounter') await waitFor(() => assert.ok(document.querySelector('.editor').textContent.split('onerror=').length > 25, 'the text is drawn'))
     assertSafeAndLocked(tab)
   }
+  fireEvent.change(screen.getByLabelText('encounter name'), { target: { value: 'changed anyway' } }) // as if the lock were off
   assert.equal(screen.queryByText('Released — read-only.'), null)
   assert.equal(screen.queryByRole('button', { name: 'Run this module' }), null)
   assert.match(screen.getByTestId('shared-by').textContent, /^Shared by Olive/)
@@ -134,6 +135,7 @@ test('a module shared to read: hostile text in every field stays text, and nothi
   render(<App />)
   for (const tab of ['Config', 'Summary', 'Map']) {
     fireEvent.click(await screen.findByRole('tab', { name: tab }))
+    if (tab === 'Map') await waitFor(() => assert.ok(document.querySelector('.react-flow__node-room') && document.querySelector('.map-image-controls')))
     assertSafeAndLocked(`chapter ${tab}`)
   }
   await new Promise((r) => setTimeout(r, 900)) // past the autosave
@@ -219,6 +221,7 @@ test('Share: makes a link once, and lists, cancels and removes', async () => {
     'GET /modules/m2/sharing': () => [200, sharing],
     'POST /modules/m2/invites': () => { sharing = { ...sharing, owner_name: 'Olive', invites: [open] }; return [201, { ...open, token: 'TOK' }] },
     'DELETE /modules/m2/invites/i1': () => { sharing = { ...sharing, invites: [] }; return [204] },
+    'DELETE /modules/m2/invites/i2': () => { sharing = { ...sharing, invites: [], members: [...sharing.members, { id: 'p2', name: 'Bea', access: 'read', joined_at: '2026-12-02T12:00:00Z' }] }; return [404, { error: 'that link was already used or cancelled' }] },
     'DELETE /modules/m2/members/p1': () => { sharing = { ...sharing, members: [] }; return [204] },
   })
   window.history.replaceState({}, '', '/?module=m2')
@@ -236,9 +239,47 @@ test('Share: makes a link once, and lists, cancels and removes', async () => {
   fireEvent.click(await box.findByRole('button', { name: 'Cancel the link for Gus' }))
   await waitFor(() => assert.equal(box.queryByRole('button', { name: 'Cancel the link for Gus' }), null))
   assert.equal(box.queryByLabelText('link for Gus'), null, 'a cancelled link is no longer offered')
+  // Bea's link was used while the box was open: say so, and show her.
+  sharing = { ...sharing, invites: [{ ...open, id: 'i2', name: 'Bea' }] }
+  fireEvent.click(box.getByRole('button', { name: 'Close' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+  const again = within(document.querySelector('.share-dialog'))
+  fireEvent.click(await again.findByRole('button', { name: 'Cancel the link for Bea' }))
+  assert.ok(await again.findByRole('button', { name: 'Remove Bea' }))
+  assert.match(again.getByRole('alert').textContent, /already used/)
   const asked = []
   window.confirm = (m) => (asked.push(m), true)
-  fireEvent.click(box.getByRole('button', { name: 'Remove Ann' }))
-  await waitFor(() => assert.equal(box.queryByRole('button', { name: 'Remove Ann' }), null))
+  fireEvent.click(again.getByRole('button', { name: 'Remove Ann' }))
+  await waitFor(() => assert.equal(again.queryByRole('button', { name: 'Remove Ann' }), null))
   assert.match(asked[0], /Copies they’ve made stay/)
+})
+
+test('a copy still being made when its page is left opens nothing, and leaves the next page alone', async () => {
+  localStorage.setItem(userKey, SIGNED_IN)
+  let finish
+  const wait = new Promise((r) => { finish = r })
+  const theirs = (id, name) => ({ id, name, access: 'read', owner_name: 'Olive' })
+  serve({ ...module1, 'GET /modules': [theirs('m1', 'One'), theirs('m5', 'Two')], 'GET /modules/m1': theirs('m1', 'One'), 'GET /modules/m5/settings': {}, 'GET /modules/m5/chapters': [], 'GET /modules/m5/encounters': [] })
+  const answer = globalThis.fetch
+  globalThis.fetch = async (url, init) => (String(url).endsWith('/copy') ? (await wait, new Response(JSON.stringify({ id: 'm9', name: 'One', access: 'owner' }), { status: 201 })) : answer(url, init))
+  window.history.replaceState({}, '', '/?module=m1')
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Make my own copy of One' }))
+  fireEvent.click(screen.getByTestId('campaign-switcher'))
+  fireEvent.click(await screen.findByRole('button', { name: /^Two/ }))
+  assert.equal((await screen.findByRole('button', { name: 'Make my own copy of Two' })).disabled, false)
+  finish()
+  await new Promise((r) => setTimeout(r, 50))
+  assert.match(window.location.search, /module=m5/)
+})
+
+test('a link not accepted is dropped by using the builder without signing in', async () => {
+  serve({})
+  window.history.replaceState({}, '', '/#join=SECRET')
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Use without signing in' }))
+  await waitFor(() => assert.match(window.location.search, /campaign=local/))
+  cleanup()
+  render(<App />)
+  assert.ok(await screen.findByRole('button', { name: 'Exit' }), 'a reload stays in the builder')
 })

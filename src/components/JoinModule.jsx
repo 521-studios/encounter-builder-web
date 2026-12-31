@@ -65,7 +65,7 @@ export default function JoinModule({ token, onOpen, onCancel }) {
         </form>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-      <p><button type="button" className="link" onClick={onCancel}>{offer && !offer.already ? 'Not now' : 'Your modules and runs'}</button></p>
+      <p><button type="button" className="link" disabled={busy} onClick={onCancel}>{offer && !offer.already ? 'Not now' : 'Your modules and runs'}</button></p>
     </section>
   )
 }
