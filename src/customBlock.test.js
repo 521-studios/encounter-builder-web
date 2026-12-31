@@ -1,7 +1,7 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
-import { customBlock, customField, setCustomField, customBlockEmpty, customCreaturesLeftOut, isCustomRef, leftOutName, parsePastedBlock } from './model.js'
+import { creatureText, customBlock, customField, setCreatureText, setCustomField, customBlockEmpty, customCreaturesLeftOut, isCustomRef, leftOutName, parsePastedBlock } from './model.js'
 import AfflictionLine from './components/AfflictionLine.jsx'
 import CustomBlockEditor from './components/CustomBlockEditor.jsx'
 import { LeftOutOfPush } from './components/EncounterEditor.jsx'
@@ -228,4 +228,50 @@ test('paste: clearing the text clears the error, and cancel closes without chang
   assert.equal(screen.queryByLabelText('creature stat block JSON'), null)
   assert.equal(screen.queryByRole('alert'), null)
   assert.equal(calls, 0)
+})
+
+// l5qvq: a homebrew creature's own text.
+test('a creature’s text is the section called what it is: written, renamed with it, and gone once emptied', () => {
+  let j = setCustomField(customBlock('monster'), 'monster', 'name', 'Bog Thing')
+  const bare = j
+  assert.equal(creatureText(j), '')
+  j = setCreatureText(j, '**Slam** +5')
+  assert.deepEqual(j.sections, [{ name: 'Bog Thing', type: 'section', text: '**Slam** +5' }])
+  j = setCustomField(j, 'monster', 'name', 'Mire Thing')
+  assert.equal(j.sections[0].name, 'Mire Thing', 'or the block would fold it under the old name')
+  assert.equal(creatureText(j), '**Slam** +5')
+  assert.deepEqual(setCreatureText(setCustomField(j, 'monster', 'name', 'Bog Thing'), ''), bare)
+})
+
+test('a creature’s other sections, and what else its own one holds, are left as they are', () => {
+  const lore = { name: 'Bog Lore', text: 'Old.' }
+  const side = { name: 'Bog Hag', subtype: 'sidebar', text: 'Aside.' }
+  const own = { name: 'Bog Hag', text: 'Mine.', links: [1] }
+  const j = { name: 'Bog Hag', stat_block: {}, sections: [side, lore, own] }
+  assert.equal(creatureText(j), 'Mine.')
+  assert.deepEqual(setCreatureText(j, 'New.').sections, [side, lore, { ...own, text: 'New.' }])
+  assert.deepEqual(setCreatureText(j, '').sections, [side, lore, { name: 'Bog Hag', links: [1] }])
+  assert.deepEqual(setCreatureText({ name: 'X', sections: [lore] }, 'Mine.').sections.map((s) => s.text), ['Mine.', 'Old.'])
+  assert.equal(setCustomField(j, 'monster', 'name', 'Hag').sections[1].name, 'Bog Lore')
+  for (const sections of [null, {}, 'x', [null], [{ name: 'X', text: 7 }]]) {
+    assert.equal(creatureText({ name: 'X', sections }), '')
+    assert.equal(creatureText(setCreatureText({ name: 'X', sections }, 'Mine.')), 'Mine.')
+  }
+})
+
+test('a creature’s text can be typed, is drawn without a whole stat block, and is only read once released', () => {
+  let ref = { json: customBlock('monster') }
+  const row = (props) => <MonsterLine monster={{ ref, count: 1 }} entryOf={() => null} onChange={(m) => (ref = m.ref)} onRemove={noop} {...props} />
+  const { rerender } = render(row())
+  fireEvent.change(screen.getByLabelText('custom creature text'), { target: { value: '**Slam** +5 to hit' } })
+  rerender(row())
+  assert.equal(screen.getByText('Slam').tagName, 'STRONG')
+  assert.equal(screen.queryByText('No details yet'), null)
+  cleanup()
+  render(row({ disabled: true }))
+  assert.equal(screen.queryByLabelText('custom creature text'), null)
+  assert.ok(screen.getByText('Slam'))
+  cleanup()
+  render(<CustomBlockEditor kind="hazard" json={customBlock('hazard')} onChange={noop} />)
+  assert.equal(screen.queryByLabelText('custom creature text'), null)
 })

@@ -1,12 +1,12 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react'
-import { CreatureSearch, LabCreatureSearch } from '@521studios/pfsrd2-display'
+import { CreatureSearch, LabCreatureSearch, Markdown } from '@521studios/pfsrd2-display'
 import { EditionContext, useEditionSearch } from '../edition.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { monsterLab, labRefError } from '../api/monsterlab.js'
 import { errorMessage } from '../api/errors.js'
 import { isAnon } from '../api/anon.js'
 import { idsOf } from '../ids.js'
-import { gameIdOf, isCustomRef, customBlockEmpty, emptyLoadoutItem } from '../model.js'
+import { gameIdOf, isCustomRef, creatureText, customBlockEmpty, emptyLoadoutItem } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import { creatureHeader, rowName, fromMonsterLab, namedInLab } from '../creatureHeader.js'
 import MonsterView from './MonsterView.jsx'
@@ -195,8 +195,8 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
               setAdding('edit')
             }} />
           )} onChange={(json) => set({ ref: { ...monster.ref, json } })}>
-            {/* The library block needs a whole creature (a pasted one); until then the fields are the view. */}
-            {snapshot.stat_block?.statistics && view}
+            {/* The library block needs a whole creature (a pasted one); until then the fields and the text are the view. */}
+            {snapshot.stat_block?.statistics ? view : creatureText(snapshot) && <Markdown text={creatureText(snapshot)} />}
           </CustomBlockEditor>
         ) : (
           view

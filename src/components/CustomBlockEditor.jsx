@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { customBlock, customField, setCustomField, customBlockEmpty, parsePastedBlock } from '../model.js'
+import { customBlock, customField, setCustomField, customBlockEmpty, creatureText, parsePastedBlock, setCreatureText } from '../model.js'
 
 // The add slot's way out of the search: a fresh custom block of this kind.
 export function WriteOwn({ kind, onPick }) {
@@ -19,6 +19,7 @@ export default function CustomBlockEditor({ kind, json, disabled, busy, fields =
   const val = (f) => customField(json, kind, f) ?? ''
   const set = (f, v) => onChange(setCustomField(json, kind, f, v))
   const num = (f) => (e) => set(f, e.target.value === '' ? undefined : Number(e.target.value))
+  const text = kind === 'monster' ? creatureText(json) : ''
   const noun = kind === 'monster' ? 'creature' : kind
   return (
     <div className="custom-block">
@@ -53,10 +54,22 @@ export default function CustomBlockEditor({ kind, json, disabled, busy, fields =
             </select>
           </label>
         )}
+        {kind === 'monster' && !disabled && ( // read-only, the drawn text is enough
+          <label className="custom-block-text">
+            Text
+            <textarea
+              className="description-input"
+              aria-label="custom creature text"
+              value={text}
+              placeholder="Abilities, attacks, description… (markdown)"
+              onChange={(e) => onChange(setCreatureText(json, e.target.value))}
+            />
+          </label>
+        )}
       </fieldset>}
       {fields && !disabled && !busy && <PasteBlock kind={kind} noun={noun} onPaste={onChange} />}
       {fields && !customBlockEmpty(json, kind) && note}
-      {customBlockEmpty(json, kind) ? <p className="muted">No details yet</p> : children}
+      {customBlockEmpty(json, kind) && !text ? <p className="muted">No details yet</p> : children}
     </div>
   )
 }

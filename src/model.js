@@ -261,9 +261,33 @@ function setIn(o, [k, ...rest], value) {
 export function customField(json, kind, field) {
   return field === 'name' ? json?.name : getIn(json, CUSTOM_PATHS[kind][field])
 }
+// l5qvq: a homebrew creature's own text is the section called what the creature is, which the
+// stat block draws without a heading.
+const isOwnText = (json) => (s) => s && s.subtype !== 'sidebar' && (!s.name || s.name === json.name)
+const sectionsOf = (json) => (Array.isArray(json?.sections) ? json.sections : []) // a pasted block has what it has
+export const creatureText = (json) => {
+  const text = sectionsOf(json).find(isOwnText(json))?.text
+  return typeof text === 'string' ? text : ''
+}
+export function setCreatureText(json, text) {
+  const sections = sectionsOf(json)
+  const { sections: _was, ...rest } = json // eslint-disable-line no-unused-vars
+  const at = sections.findIndex(isOwnText(json))
+  const { text: _, ...had } = sections[at] || { name: json.name, type: 'section' } // eslint-disable-line no-unused-vars
+  // Emptied, it goes, unless there's more in it than its text.
+  const next = text ? [{ ...had, name: json.name, text }] : Object.keys(had).some((k) => k !== 'name' && k !== 'type') ? [had] : []
+  const all = at < 0 ? [...next, ...sections] : sections.toSpliced(at, 1, ...next)
+  return all.length ? { ...rest, sections: all } : rest
+}
 // value undefined removes the field (an emptied number is "not set", not 0).
 export function setCustomField(json, kind, field, value) {
-  if (field === 'name') return { ...json, name: value, [SECTION[kind]]: { ...json?.[SECTION[kind]], name: value } }
+  if (field === 'name') {
+    const own = kind === 'monster' && sectionsOf(json).find(isOwnText(json))
+    return {
+      ...json, name: value, [SECTION[kind]]: { ...json?.[SECTION[kind]], name: value },
+      ...(own ? { sections: json.sections.map((s) => (s === own ? { ...s, name: value } : s)) } : {}),
+    }
+  }
   const out = setIn(json, CUSTOM_PATHS[kind][field], value)
   if (kind === 'affliction' && field === 'affliction_type') out['game-obj'] = value === 'curse' ? 'Curses' : 'Diseases'
   return out
