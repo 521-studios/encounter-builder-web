@@ -20,6 +20,7 @@ import {
   monsterTitle,
   objectStatLine,
   outcomeOptions,
+  FOUGHT,
 } from '../model.js'
 import { bandLabel } from '../pf2eRules.js'
 import { hazardComplexity, xpText } from '../budget.js'
@@ -142,8 +143,10 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
   }
 
   // 7xeg7: a reward earned only under some outcomes says which, in the editor's words.
-  const outcomes = outcomeOptions(enc)
-  const earnedIf = (c) => c.if_resolved?.length > 0 && (
+  // The sheet prints every variant's rows, so it names every variant's outcomes. With no
+  // resolution left, a reward for the fight is simply earned.
+  const outcomes = outcomeOptions({ content: items })
+  const earnedIf = (c) => c.if_resolved?.length > 0 && (outcomes.length > 0 || !c.if_resolved.includes(FOUGHT)) && (
     <span className="print-entry-own"> · if {outcomes.filter((o) => c.if_resolved.includes(o.id)).map((o) => o.name).join(' or ') || 'an outcome'}</span>
   )
 

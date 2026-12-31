@@ -486,4 +486,15 @@ test('7xeg7: a reward earned only under an outcome says which; the rest say noth
   assert.deepEqual(screen.getAllByTestId('print-coin').map((e) => e.textContent), ['Coin: 5 gp · if Fought or Talked down', 'Coin: 2 sp'])
   assert.equal(document.querySelector('.print-xp').textContent, '40 XP — Peace · if Talked down')
   assert.match(screen.getByTestId('print-reward').querySelector('h3').textContent, /Safe passage · if an outcome$/)
+
+  cleanup()
+  const variants = [{ id: 'v1', name: 'Day' }, { id: 'v2', name: 'Night' }]
+  const tagged = content.map((c) => (c.id === 'r' ? { ...c, only_in: ['v2'] } : c))
+  render(<EncounterPrintSheet enc={{ ...baseEnc, variants, variant: 'v1', content: tagged }} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+  assert.equal(document.querySelector('.print-xp').textContent, '40 XP — Peace · if Talked down') // another variant's outcome, which is on the sheet too
+
+  cleanup()
+  const fought = [{ id: 'c', type: 'coin', if_resolved: ['fought'], coin: { gp: 5 } }] // its last resolution was deleted
+  render(<EncounterPrintSheet enc={{ ...baseEnc, content: fought }} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+  assert.equal(screen.getByTestId('print-coin').textContent, 'Coin: 5 gp')
 })
