@@ -469,6 +469,19 @@ test('xmjp2: a chase prints its checks and thresholds with no tally; a clue and 
   assert.equal(screen.getByTestId('print-resolution').textContent, 'Talked down — RESOLUTIONDiplomacy DC 20.Its awards replace the combat XP.')
 })
 
+test('h972h: a run’s sheet says what was rolled under the table; a module’s doesn’t', () => {
+  const rows = [{ min: 1, max: 3, text: 'Goblins.', monster: { ref: { json: { name: 'Goblin' } }, count: 4 } }, { min: 4, max: 4, monster: { ref: { json: { name: 'Ogre' } }, count: 2 } }, { min: 5, max: 5, text: '' }]
+  const enc = { ...baseEnc, content: [{ id: 't', type: 'table', table: { name: 'Woods', die: 'd8', rows } }] }
+  const sheet = (e) => render(<EncounterPrintSheet enc={e} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+  sheet(enc)
+  assert.equal(screen.queryByTestId('print-rolls'), null)
+  cleanup()
+  sheet({ ...enc, rolled: { t: [2, 4, 5, 8, 1].map((value, i) => ({ id: `r${i}`, value })) } })
+  assert.deepEqual([...screen.getByTestId('print-rolls').children].map((e) => e.textContent.replace(/\u00a0/g, ' ')), [
+    'Rolled 1–3: Goblins.', 'Rolled 4: Ogre (2)', 'Rolled 5', 'Rolled 8: no row covers it.', 'Rolled 1–3: Goblins.',
+  ])
+})
+
 test('pugtw: two creatures with the same gear share a block, and a table with no rows prints nothing', () => {
   const armed = (_key, qty = 1) => ({ ref: { game_id: 'M:1' }, count: 1, loadout: [{ _key, ref: { game_id: 'I:1' }, qty }] })
   const content = [

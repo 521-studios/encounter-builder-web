@@ -28,7 +28,7 @@ import { hazardComplexity, xpText } from '../budget.js'
 import { creatureHeader } from '../creatureHeader.js'
 import WikiMarkdown from './WikiMarkdown.jsx'
 import TreasureBudget from './TreasureBudget.jsx'
-import { rangeLabel } from './Tables.jsx'
+import { rangeLabel, rowFor } from './Tables.jsx'
 import { clueTrigger } from './Clues.jsx'
 import { SubsystemCard } from './Subsystems.jsx'
 import MonsterView from './MonsterView.jsx'
@@ -173,6 +173,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         const { name, die, rows } = c.table || {}
         const shown = (rows || []).map((r) => ({ ...r, gives: rowGives(r, entryOf) })).filter((r) => r.text?.trim() || r.gives)
         if (!shown.length) return null
+        const rolls = enc.rolled?.[c.id] || [] // h972h: a run's, which the totals count
         const fresh = shown.filter((r) => r.monster && !blocks.has(blockKey(r.monster)) && blocks.add(blockKey(r.monster)))
         return (
           <Fragment key={key}>
@@ -194,6 +195,15 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
                   ))}
                 </tbody>
               </table>
+              {rolls.length > 0 && (
+                <ul className="table-rolls" data-testid="print-rolls">
+                  {rolls.map((x) => {
+                    const r = rows[rowFor(rows, x.value)]
+                    const what = r && (r.text?.trim() || rowGives(r, entryOf))
+                    return <li key={x.id}>{r ? `Rolled ${rangeLabel(r, die)}${what ? `: ${what}` : ''}` : `Rolled ${x.value}: no row covers it.`}</li>
+                  })}
+                </ul>
+              )}
             </section>
             {fresh.map((r, n) => creatureEntry({ ...r.monster, count: 1 }, `${key}/${n}`, name || 'a table'))}
           </Fragment>
