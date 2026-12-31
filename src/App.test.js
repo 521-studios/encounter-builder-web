@@ -21,10 +21,23 @@ async function signIn() {
 }
 
 test('signing in returns to the page it was asked on', async () => {
-  window.history.replaceState({}, '', '/?view=reports&report=r1')
-  localStorage.setItem('eb:anon:active', '1') // the reports page needs a sign-in, whatever they used last
-  render(<App />)
-  assert.equal(await signIn(), '/?view=reports&report=r1')
+  localStorage.setItem('eb:anon:active', '1') // these pages need a sign-in, whatever they used last
+  for (const page of ['/?view=reports&report=r1', '/?module=m1&encounter=e1', '/?run=r1', '/?campaign=57']) {
+    window.history.replaceState({}, '', page)
+    render(<App />)
+    assert.equal(await signIn(), page)
+    cleanup()
+  }
+})
+
+test('the no-sign-in builder opens again at its own addresses', async () => {
+  for (const page of ['/', '/?campaign=local']) {
+    localStorage.setItem('eb:anon:active', '1')
+    window.history.replaceState({}, '', page)
+    render(<App />)
+    assert.ok(await screen.findByRole('button', { name: 'Exit' }), page)
+    cleanup()
+  }
 })
 
 test('the no-sign-in builder: Exit then Sign in starts afresh, and it has no reports page', async () => {
