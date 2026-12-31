@@ -368,4 +368,8 @@ test('pugmq: a creature made from scratch prints, with its own name under a nick
   await waitFor(() => assert.ok(screen.getByTestId('print-monster').querySelector('.Monster')))
   show({ ref: { json: { stat_block: {} } }, count: 1, nickname: 'Muckjaw' })
   assert.equal(screen.getByTestId('print-monster').querySelector('h3').textContent, 'Muckjaw')
+  show({ ref: { json: { stat_block: {} } }, count: 1 })
+  assert.equal(screen.getByTestId('print-monster').querySelector('h3').textContent, 'Custom creature')
+  show({ ref: { json: { name: 'Y' } }, count: 1 }) // no stat block: skipped, as it would crash the sheet
+  assert.equal(screen.queryByTestId('print-monster'), null)
 })
