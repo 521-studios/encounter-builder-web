@@ -925,6 +925,8 @@ button.chapter-name:hover { color: var(--gold); }
 .treasure-controls .check { white-space: nowrap; max-width: 100%; } /* 57t3: so its select can shrink to the card */
 .treasure-controls .check select { min-width: 0; }
 .itemcard { min-width: 0; max-width: 100%; }
+.customize-panel:focus { outline: none; }
+.customize-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .Monster__traits { flex-wrap: wrap; } /* pzsb: the library's trait row doesn't wrap */
 .Monster__collapsible { border-radius: 0; } /* hvag7: the app's button radius curves the fold underline */
 /* Prompt shown until a versioned item has a version locked in. */
