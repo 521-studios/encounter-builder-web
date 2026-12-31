@@ -146,6 +146,7 @@ test('stop clears it for good: an exchange in flight does not bring it back', as
   imp.stop()
   await assert.rejects(late, (e) => /stopped/.test(e.message) && !e.ended) // no reload over the sign-out
   assert.equal(storage.getItem('eb.impersonation'), null)
-  await assert.rejects(imp.session('GM', '1'), /stopped/)
+  assert.equal(imp.active(), false) // after a sign-out that only half worked, the quick builder's calls still go out
+  assert.equal(await imp.session(), null)
   assert.equal(imp.takeEnded(), false)
 })

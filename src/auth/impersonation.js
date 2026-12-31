@@ -54,7 +54,8 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
       err.ended = body.error === 'invalid_grant' || body.error === 'unauthorized_client'
       throw err
     }
-    if (ended) throw ended // it ended while this was in flight: don't bring it back
+    // It ended, or was stopped or replaced, while this was in flight: don't bring it back.
+    if (ended || load()?.ticket !== s.ticket) throw ended || new Error('impersonation stopped')
     const c = claims(body.access_token) || {}
     const next = { ...s, token: body.access_token, exp: (c.exp || 0) * 1000, sub: c.sub, act: c.act?.sub }
     save(next)
@@ -101,11 +102,7 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
         throw e
       }
     },
-    // Signing out: the page is about to go, and until then its calls fail.
-    stop() {
-      storage.removeItem(KEY)
-      ended = new Error('impersonation stopped')
-    },
+    stop: () => storage.removeItem(KEY),
     // Reload as the impersonator. The session is dropped only once the page really goes:
     // if the GM answers "stay" to unsaved edits, this page is still the impersonated one.
     leave(win) {
