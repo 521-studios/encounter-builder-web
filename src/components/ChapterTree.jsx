@@ -5,6 +5,7 @@ import { chapters as chaptersApi } from '../api/chapters.js'
 import { groupEncountersByChapter, nextChapterOrder, ensureUnsortedGroup, UNSORTED } from '../chapters.js'
 import { toEncounterInput, canonicalStatus, statusRollup, isDone, emptyContentItem } from '../model.js'
 import { isAnon } from '../api/anon.js'
+import { noteLost } from '../store/store.js'
 
 // The sidebar chapter tree: chapters (in order) each expand to their encounters
 // (natural-sorted). Direct manipulation — click a chapter's NAME to open its
@@ -116,7 +117,8 @@ export default function ChapterTree({ campaignId, play = true, onEdit, onEditCha
   async function moveEncounter(enc, chapterId) {
     setBusy(true)
     try {
-      await encountersApi.update(campaignId, enc.id, { ...toEncounterInput(enc), chapter_id: chapterId })
+      const saved = await encountersApi.update(campaignId, enc.id, { ...toEncounterInput(enc), chapter_id: chapterId }, { from: enc })
+      noteLost(campaignId, saved)
       await load()
     } catch (e) {
       setError(errorMessage(e))

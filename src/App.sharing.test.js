@@ -229,9 +229,9 @@ test('Share: makes a link once, and lists, cancels and removes', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
   const box = within(document.querySelector('.share-dialog'))
   assert.ok(box.getByText(/Only share what you have the right to share\. People you invite can make their own copy, and share that\./))
+  fireEvent.change(box.getByLabelText('Your name, as they’ll see it'), { target: { value: 'Olive' } }) // before the list is here: loading it mustn't take the name back
   assert.ok(await box.findByText('Ann'))
   fireEvent.change(box.getByLabelText('Who is it for?'), { target: { value: 'Gus' } })
-  fireEvent.change(box.getByLabelText('Your name, as they’ll see it'), { target: { value: 'Olive' } })
   fireEvent.click(box.getByRole('button', { name: 'Make a link' }))
   assert.equal((await box.findByLabelText('link for Gus')).value, 'http://localhost/#join=TOK')
   assert.deepEqual(sent, [['POST /modules/m2/invites', { name: 'Gus', access: 'read', owner_name: 'Olive' }]])

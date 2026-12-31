@@ -37,7 +37,7 @@ function ShareBox({ module, onClose }) {
   useEffect(() => {
     box.current.showModal()
     nameField.current.focus() // not Close, which comes first
-    load().then((d) => setOwnerName(d.owner_name || ''), (e) => setError(errorMessage(e)))
+    load().then((d) => setOwnerName((was) => was || d.owner_name || ''), (e) => setError(errorMessage(e)))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!made) return
