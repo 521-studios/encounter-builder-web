@@ -1099,6 +1099,7 @@ button.chapter-name:hover { color: var(--gold); }
    on a B&W handout, so it must be consistent, not just on treasure/coin. */
 .print-sheet .print-treasure-line { padding: 0.05rem 0 0.05rem 0.6rem; }
 .print-sheet .rolltable :is(th, td) { border-color: #ccc; }
+.print-sheet .table-rolls { margin-top: 0.5rem; }
 .print-sheet .content-table { padding-right: 0; }
 .print-sheet .print-coin { padding-left: 0.6rem; margin: 0.15rem 0; }
 .print-sheet .print-xp { padding-left: 0.6rem; margin: 0.15rem 0; }
@@ -1354,6 +1355,7 @@ h2[tabindex="-1"]:focus { outline: none; }
 .custom-block-fields input { min-width: 0; }
 .custom-block-fields input[type='number'] { width: 5rem; }
 /* nwki: its own full-width line that wraps, so a phone never scrolls sideways */
+@media (pointer: coarse) { .editor-release > button { min-height: 44px; } }
 .push-left-out { font-size: .85rem; flex-basis: 100%; white-space: normal; }
 .lab-gap p { margin: .25rem 0; }
 .lab-gap a { color: var(--accent); }

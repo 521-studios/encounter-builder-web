@@ -115,8 +115,9 @@ export const pfsrd2 = {
   // Spell autocomplete for the item composer's spell-holder typeahead (a scroll or
   // wand of X). Returns [{ game_id, name, level, ... }]; the apply endpoint enforces
   // the holder's rank/type boundary. Neither holds a cantrip or focus spell (26ypw).
-  suggestSpells: async (q, opts = {}) => {
-    const params = new URLSearchParams({ q, limit: '10' })
+  // tradition: arcane, divine, occult or primal; left out, any (2sbrn).
+  suggestSpells: async (q, { tradition, ...opts } = {}) => {
+    const params = new URLSearchParams({ q, limit: '10', ...(tradition && { tradition }) })
     params.append('type', 'spells')
     const rows = await request('GET', `/api/pfsrd2/search/suggest/unified?${params.toString()}`, opts)
     return rows?.filter((s) => s.spell_type !== 'focus' && s.spell_type !== 'cantrip')

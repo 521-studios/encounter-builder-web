@@ -172,6 +172,9 @@ test('suggestSpells queries suggest/unified for type=spells', async () => {
   assert.match(url, /\/search\/suggest\/unified\?/)
   assert.match(url, /type=spells/)
   assert.match(url, /q=fire/)
+  assert.doesNotMatch(url, /tradition/)
+  await pfsrd2.suggestSpells('fire', { tradition: 'arcane', tokenProvider: tok, fetchImpl })
+  assert.match(fetchImpl.calls[1].url, /tradition=arcane/)
 })
 
 test('suggestSpells leaves out what no scroll or wand holds: focus spells and cantrips, by type and not trait (26ypw)', async () => {
