@@ -249,14 +249,28 @@ test('a creature’s other sections, and what else its own one holds, are left a
   const own = { name: 'Bog Hag', text: 'Mine.', links: [1] }
   const j = { name: 'Bog Hag', stat_block: {}, sections: [side, lore, own] }
   assert.equal(creatureText(j), 'Mine.')
-  assert.deepEqual(setCreatureText(j, 'New.').sections, [side, lore, { ...own, text: 'New.' }])
-  assert.deepEqual(setCreatureText(j, '').sections, [side, lore, { name: 'Bog Hag', links: [1] }])
+  assert.deepEqual(setCreatureText(j, 'New.').sections, [{ type: 'section', ...own, text: 'New.' }, side, lore])
+  assert.deepEqual(setCreatureText(j, '').sections, [{ type: 'section', name: 'Bog Hag', links: [1] }, side, lore])
   assert.deepEqual(setCreatureText({ name: 'X', sections: [lore] }, 'Mine.').sections.map((s) => s.text), ['Mine.', 'Old.'])
-  assert.equal(setCustomField(j, 'monster', 'name', 'Hag').sections[1].name, 'Bog Lore')
+  assert.equal(setCustomField(j, 'monster', 'name', 'Hag').sections[2].name, 'Bog Lore')
   for (const sections of [null, {}, 'x', [null], [{ name: 'X', text: 7 }]]) {
     assert.equal(creatureText({ name: 'X', sections }), '')
     assert.equal(creatureText(setCreatureText({ name: 'X', sections }, 'Mine.')), 'Mine.')
   }
+})
+
+test('a name typed a letter at a time never takes another section for the creature’s text', () => {
+  const type = (j, ...names) => names.reduce((x, n) => setCustomField(x, 'monster', 'name', n), j)
+  const lore = { name: 'Bog', text: 'Lore.' }
+  const both = type({ name: 'Bog Hag', sections: [lore, { name: 'Bog Hag', text: 'Mine.' }] }, 'Bog H', 'Bog', '', 'B', 'Bog', 'Bog K')
+  assert.deepEqual(both.sections, [{ type: 'section', name: 'Bog K', text: 'Mine.' }, lore])
+  const none = type({ name: 'Bo', sections: [lore] }, 'Bog', 'Bog K')
+  assert.deepEqual(none.sections, [lore], 'and leaves nothing behind')
+  assert.equal(creatureText(type({ name: 'Bo', sections: [lore] }, 'Bog')), '')
+  const intro = { text: 'Intro.' }
+  const named = type({ name: 'Ab', sections: [intro, { name: 'Ab', text: 'Mine.' }] }, 'Abc')
+  assert.deepEqual([creatureText(named), named.sections[1]], ['Mine.', intro])
+  assert.equal(creatureText(setCreatureText(named, '')), '', 'emptied, the next one doesn’t fill the box')
 })
 
 test('a creature’s text can be typed, is drawn without a whole stat block, and is only read once released', () => {
@@ -272,6 +286,9 @@ test('a creature’s text can be typed, is drawn without a whole stat block, and
   assert.equal(screen.queryByLabelText('custom creature text'), null)
   assert.ok(screen.getByText('Slam'))
   cleanup()
-  render(<CustomBlockEditor kind="hazard" json={customBlock('hazard')} onChange={noop} />)
-  assert.equal(screen.queryByLabelText('custom creature text'), null)
+  for (const props of [{ kind: 'hazard', json: customBlock('hazard') }, { kind: 'monster', json: ref.json, fields: false }]) {
+    render(<CustomBlockEditor {...props} onChange={noop} />)
+    assert.equal(screen.queryByLabelText('custom creature text'), null)
+    cleanup()
+  }
 })

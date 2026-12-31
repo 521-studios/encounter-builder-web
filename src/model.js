@@ -262,31 +262,33 @@ export function customField(json, kind, field) {
   return field === 'name' ? json?.name : getIn(json, CUSTOM_PATHS[kind][field])
 }
 // l5qvq: a homebrew creature's own text is the section called what the creature is, which the
-// stat block draws without a heading.
-const isOwnText = (json) => (s) => s && s.subtype !== 'sidebar' && (!s.name || s.name === json.name)
+// stat block draws without a heading; else one with no name.
 const sectionsOf = (json) => (Array.isArray(json?.sections) ? json.sections : []) // a pasted block has what it has
+function ownText(json) {
+  const prose = sectionsOf(json).filter((s) => s && s.subtype !== 'sidebar')
+  return prose.find((s) => (s.name || '') === (json.name || '')) || prose.find((s) => !s.name)
+}
+// own goes first, so it's still the one found when a name being typed is, for a letter, another
+// section's. An empty one is kept only while another would be taken for it.
+function withOwnText(json, name, { text, ...had } = {}) {
+  const was = ownText(json)
+  const { sections: _, ...rest } = json // eslint-disable-line no-unused-vars
+  const others = sectionsOf(json).filter((s) => s !== was)
+  const own = { type: 'section', ...had, name, ...(text ? { text } : {}) }
+  const keep = Object.keys(own).length > 2 || ownText({ name, sections: others })
+  const sections = keep ? [own, ...others] : others
+  return { ...rest, name, ...(sections.length ? { sections } : {}) }
+}
 export const creatureText = (json) => {
-  const text = sectionsOf(json).find(isOwnText(json))?.text
+  const text = ownText(json)?.text
   return typeof text === 'string' ? text : ''
 }
-export function setCreatureText(json, text) {
-  const sections = sectionsOf(json)
-  const { sections: _was, ...rest } = json // eslint-disable-line no-unused-vars
-  const at = sections.findIndex(isOwnText(json))
-  const { text: _, ...had } = sections[at] || { name: json.name, type: 'section' } // eslint-disable-line no-unused-vars
-  // Emptied, it goes, unless there's more in it than its text.
-  const next = text ? [{ ...had, name: json.name, text }] : Object.keys(had).some((k) => k !== 'name' && k !== 'type') ? [had] : []
-  const all = at < 0 ? [...next, ...sections] : sections.toSpliced(at, 1, ...next)
-  return all.length ? { ...rest, sections: all } : rest
-}
+export const setCreatureText = (json, text) => withOwnText(json, json.name, { ...ownText(json), text })
 // value undefined removes the field (an emptied number is "not set", not 0).
 export function setCustomField(json, kind, field, value) {
   if (field === 'name') {
-    const own = kind === 'monster' && sectionsOf(json).find(isOwnText(json))
-    return {
-      ...json, name: value, [SECTION[kind]]: { ...json?.[SECTION[kind]], name: value },
-      ...(own ? { sections: json.sections.map((s) => (s === own ? { ...s, name: value } : s)) } : {}),
-    }
+    const named = kind === 'monster' ? withOwnText(json, value, ownText(json)) : { ...json, name: value }
+    return { ...named, [SECTION[kind]]: { ...json?.[SECTION[kind]], name: value } }
   }
   const out = setIn(json, CUSTOM_PATHS[kind][field], value)
   if (kind === 'affliction' && field === 'affliction_type') out['game-obj'] = value === 'curse' ? 'Curses' : 'Diseases'
