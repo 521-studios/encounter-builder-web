@@ -109,17 +109,19 @@ export default function App() {
   // r0j20: a room, chapter or settings page opens at its top, and closing it goes back to
   // where the list was: on a phone they share the page's one scroll.
   const mainRef = useRef(null)
-  const listAt = useRef(0)
-  const shown = useRef('empty')
-  const showing = view.kind === 'empty' ? 'empty' : `${campaign?.id} ${view.kind} ${view.enc?.id || view.chapter?.id || ''}`
+  const listAt = useRef({}) // { of: the module or run, y }
+  const shown = useRef({ page: '' })
+  const of = campaign?.id, page = view.kind === 'empty' ? '' : `${view.kind} ${view.enc?.id || view.chapter?.id || ''}`
+  // Else, on Forward, the browser moves the list to where the room was before the room is here.
+  useEffect(() => { window.history.scrollRestoration = 'manual' }, [])
   useLayoutEffect(() => {
     const was = shown.current
-    shown.current = showing
-    if (was === showing || status !== 'authed') return // a reload keeps its place
-    if (was === 'empty') listAt.current = window.scrollY
-    window.scrollTo(0, showing === 'empty' ? listAt.current : 0)
+    shown.current = { of, page }
+    if (status !== 'authed' || (was.page === page && (was.of === of || !was.of))) return
+    if (!was.page) listAt.current = { of: was.of, y: window.scrollY }
+    window.scrollTo(0, !page && listAt.current.of === of ? listAt.current.y : 0)
     if (mainRef.current) mainRef.current.scrollTop = 0
-  }, [showing, status])
+  }, [of, page, status])
   const [email, setEmail] = useState(null) // mine, for the account link
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
   const booted = useRef(false)
