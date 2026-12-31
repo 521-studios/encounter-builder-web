@@ -15,6 +15,7 @@ import RunLink from './RunLink.jsx'
 import { ModuleFields } from './PageCite.jsx'
 import { RunVariantAll, setAllVariants } from './Variants.jsx'
 import { api } from '../api/client.js'
+import { isReadOnly } from '../context.js'
 
 // Campaign detail: the base of the expected-party inheritance chain. Set the
 // campaign-wide default party level + PC count (persisted on change, no Save
@@ -25,11 +26,12 @@ const DELETE_CONFIRM = {
   run: (c) =>
     `Delete the run "${c.name}"? Its play state (kills, progress, release records) goes for good. ` +
     `Treasure already released stays with the party, combat already sent stays in Let’s Roll, and the module ${c.moduleName ? `"${c.moduleName}" ` : ''}is kept.`,
-  module: (c) => `Delete the module "${c.name}" with all its chapters and encounters? This can't be undone.`,
+  module: (c) => `Delete the module "${c.name}" with all its chapters and encounters? If you’ve shared it, the people you invited lose it too, but copies they’ve made stay. This can't be undone.`,
 }
 
 export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted, onOpenRun, fresh = false }) {
   const [value, setValue] = useState(null) // { party_level, party_size, edition } | null while loading
+  const readOnly = isReadOnly(campaign)
   const [allChapters, setAllChapters] = useState([]) // for per-encounter inheritance in the rollup
   const [allEncounters, setAllEncounters] = useState([]) // every encounter (campaign-wide rollup)
   const [error, setError] = useState(null)
@@ -121,6 +123,18 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   // A module's runs, fresh: a module with runs can't be deleted (no cascade).
   const runsOfModule = async () => ((await api.runs()) || []).filter((r) => r.module_id === campaign.moduleId)
 
+  // 65f2k: a guest ends their own access.
+  async function leave() {
+    if (!window.confirm(`Leave "${campaign.name}"? It goes from your list, and you’d need a new link to come back. Copies you’ve made stay.`)) return
+    setDeleteError(null)
+    try {
+      await api.leaveModule(campaign.moduleId)
+      onDeleted && onDeleted()
+    } catch (e) {
+      setDeleteError(errorMessage(e))
+    }
+  }
+
   async function del() {
     setDeleteError(null)
     setBlockingRuns(null)
@@ -165,10 +179,10 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     <section className="detail campaign-detail" data-testid="campaign-detail">
       <div className="detail-head">
         <h2>{campaign.name}</h2>
-        <span className={`save-state${saveFailed(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{SAVE_LABEL[headState]}</span>
+        {!readOnly && <span className={`save-state${saveFailed(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{SAVE_LABEL[headState]}</span>}
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
-      {campaign.kind === 'module' && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} />}
+      {campaign.kind === 'module' && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} disabled={readOnly} />}
       <p className="muted">
         {campaign.kind === 'run' && (
           <span data-testid="run-of">A run of {campaign.moduleName || 'a module'}. Content edits here change the module. </span>
@@ -180,16 +194,17 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
       <PartyFields
         value={value}
         inherited={inherited}
+        disabled={readOnly}
         onChange={commit}
       />
       {/* fe1z: a legacy book's creatures cite Bestiary pages, not Monster Core's. */}
       <label className="field edition-field">
         <span>Edition</span>
-        <select aria-label="edition" value={value.edition || ''} onChange={(e) => commit({ ...value, edition: e.target.value || null })}>
+        <select aria-label="edition" value={value.edition || ''} disabled={readOnly} onChange={(e) => commit({ ...value, edition: e.target.value || null })}>
           <option value="">Remastered</option>
           <option value="legacy">Legacy</option>
         </select>
-        <span className="muted">Search lists this edition’s creatures, hazards, afflictions and items first, and picks them.</span>
+        {!readOnly && <span className="muted">Search lists this edition’s creatures, hazards, afflictions and items first, and picks them.</span>}
       </label>
 
       {campaign.kind === 'run' && <RunLink run={campaign} onChange={onCampaignChange} />}
@@ -210,7 +225,12 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         loadError={rollupError}
         onReload={() => setReloadKey((k) => k + 1)}
       />
-      {DELETE_CONFIRM[campaign.kind] && (
+      {readOnly && (
+        <p className="delete-zone">
+          <button type="button" className="link danger" onClick={leave}>Leave this module</button>
+        </p>
+      )}
+      {DELETE_CONFIRM[campaign.kind] && !readOnly && (
         // ilm8: Delete lives at the bottom, away from Close.
         <p className="delete-zone">
           <button type="button" className="link danger" aria-label={`Delete ${campaign.kind} ${campaign.name}`} onClick={del}>

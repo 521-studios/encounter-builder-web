@@ -29,10 +29,14 @@ import { parseLocation, urlFor } from './router.js'
 import { setAnon, isAnon } from './api/anon.js'
 import AppMenu from './components/AppMenu.jsx'
 import RunModuleButton from './components/RunModuleButton.jsx'
+import ShareModule from './components/ShareModule.jsx'
+import CopyModuleButton from './components/CopyModuleButton.jsx'
+import JoinModule from './components/JoinModule.jsx'
+import { takeJoinLink, joinToken, forgetJoin } from './invites.js'
 import { savedAll, resetStore } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import ModuleList from './components/ModuleList.jsx'
-import { resolveContext, isPlay, runContext, refreshed } from './context.js'
+import { resolveContext, isPlay, isReadOnly, runContext, refreshed } from './context.js'
 import CampaignSwitcher from './components/CampaignSwitcher.jsx'
 import ChapterTree from './components/ChapterTree.jsx'
 import EncounterEditor from './components/EncounterEditor.jsx'
@@ -51,6 +55,7 @@ async function signOut() {
     if (!window.confirm("Some changes haven't been saved. Sign out and lose them?")) return
     resetStore()
   }
+  forgetJoin() // the next person in this tab isn't who the link was for
   return logout()
 }
 
@@ -124,6 +129,11 @@ export default function App() {
   }, [of, page, status])
   const [email, setEmail] = useState(null) // mine, for the account link
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
+  const [join, setJoin] = useState(null) // 65f2k: the token of a link to someone's module
+  const leaveJoin = () => {
+    forgetJoin()
+    setJoin(null)
+  }
   const booted = useRef(false)
   const backToEmpty = () => setView({ kind: 'empty' })
   const onSaved = (saved) => {
@@ -247,6 +257,8 @@ export default function App() {
     booted.current = true
     let callbackFailed = false
     let gone = false // signed out while starting: the load check was refused
+    takeJoinLink() // first: nothing may keep an address with the token in it
+    setJoin(joinToken())
     ;(async () => {
       if (window.location.pathname === '/auth/callback') {
         let back = '/'
@@ -276,7 +288,7 @@ export default function App() {
         let wasAnon = false
         try { wasAnon = localStorage.getItem(ANON_ACTIVE_KEY) === '1' } catch { /* non-fatal */ }
         const { campaignId, view: linked } = parseLocation(window.location.search)
-        const needsSignIn = linked.kind === 'reports' || (campaignId && campaignId !== LOCAL_CAMPAIGN.id) // bsdti: keep the link for after it
+        const needsSignIn = joinToken() || linked.kind === 'reports' || (campaignId && campaignId !== LOCAL_CAMPAIGN.id) // bsdti: keep the link for after it
         if (wasAnon && !needsSignIn) await enterAnon(true)
         else if (callbackFailed || stored || !(await trySilentLogin().catch((e) => (console.warn('silent sign-in failed', e), false)))) setStatus('anon') // signed in elsewhere? (once per tab)
         return
@@ -320,6 +332,18 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop)
   }, [status, restoreFromSearch])
 
+  // A link opened in a tab that's already here changes only the fragment.
+  useEffect(() => {
+    const onHash = () => {
+      if (!takeJoinLink()) return
+      if (isAnon()) window.location.reload() // it needs a sign-in
+      else setJoin(joinToken())
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  const joining = status === 'authed' && Boolean(join) && !isAnon()
+
   const impName = imp && (imp.email || `user ${imp.sub}`)
   return (
     <>
@@ -360,17 +384,17 @@ export default function App() {
             </span>
           ) : null}
         </header>
-        {status === 'authed' && !campaign && (
+        {status === 'authed' && (joining || !campaign) && (
           <div className="titlebar">
-            <h2 className="titlebar-name">{view.kind === 'reports' ? 'Problem reports' : 'Your modules and runs'}</h2>
-            {view.kind === 'reports' && (
+            <h2 className="titlebar-name">{joining ? 'A module shared with you' : view.kind === 'reports' ? 'Problem reports' : 'Your modules and runs'}</h2>
+            {view.kind === 'reports' && !joining && (
               <div className="titlebar-actions">
                 <button onClick={backToEmpty}>Your modules and runs</button>
               </div>
             )}
           </div>
         )}
-        {status === 'authed' && campaign && (
+        {status === 'authed' && !joining && campaign && (
           <CampaignSwitcher
             campaign={campaign}
             anon={isAnon()}
@@ -384,15 +408,29 @@ export default function App() {
             }}
             onSettings={() => setView({ kind: 'campaign' })}
             actions={
-              campaign.kind === 'module' && (
-                <RunModuleButton
-                  module={campaign}
-                  onStarted={(run) => {
-                    setCampaign(run)
+              campaign.kind === 'module' && (isReadOnly(campaign) ? (
+                <CopyModuleButton
+                  key={campaign.id}
+                  primary
+                  moduleId={campaign.moduleId}
+                  name={campaign.name}
+                  onOpen={(mine) => {
+                    setCampaign(mine)
                     backToEmpty()
                   }}
                 />
-              )
+              ) : (
+                <>
+                  <ShareModule key={campaign.id} module={campaign} />
+                  <RunModuleButton
+                    module={campaign}
+                    onStarted={(run) => {
+                      setCampaign(run)
+                      backToEmpty()
+                    }}
+                  />
+                </>
+              ))
             }
           />
         )}
@@ -408,8 +446,9 @@ export default function App() {
       {status === 'loading' && <p>Loading…</p>}
       {status === 'anon' && (
         <div className="signin">
+          {join && <p>Someone has shared a module with you. Sign in to open it. New here? Make your account, then open this link again.</p>}
           <button className="primary" onClick={() => login()}>Sign in</button>
-          <button className="link" onClick={() => enterAnon(false)}>Use without signing in</button>
+          <button className="link" onClick={() => (leaveJoin(), enterAnon(false))}>Use without signing in</button>
           {signedOutNote && <p className="signin-note" role="status">{SIGNED_OUT_NOTE}</p>}
           <p className="signin-note">
             No account needed — build an encounter with the full Pathfinder 2e bestiary and stat blocks.
@@ -417,14 +456,26 @@ export default function App() {
           </p>
         </div>
       )}
-      {status === 'authed' && view.kind === 'reports' && (
+      {joining && (
+        <JoinModule
+          key={join}
+          token={join}
+          onCancel={leaveJoin}
+          onOpen={(c) => {
+            leaveJoin()
+            setCampaign(c)
+            backToEmpty()
+          }}
+        />
+      )}
+      {status === 'authed' && !joining && view.kind === 'reports' && (
         <div className="problem-reports">
           <Suspense fallback={<p>Loading…</p>}>
             <ProblemReports call={callReports} reportId={view.reportId} onOpen={(reportId) => setView({ kind: 'reports', reportId })} />
           </Suspense>
         </div>
       )}
-      {status === 'authed' && !campaign && view.kind !== 'reports' && (
+      {status === 'authed' && !joining && !campaign && view.kind !== 'reports' && (
         <ModuleList
           gameId={linkedGame}
           onOpen={(c, { fresh } = {}) => {
@@ -436,12 +487,13 @@ export default function App() {
         />
       )}
 
-      {status === 'authed' && campaign && (
+      {status === 'authed' && !joining && campaign && (
         <div className="two-pane">
           <aside className="sidebar">
             <ChapterTree
               campaignId={campaign.id}
               play={isPlay(campaign)}
+              readOnly={isReadOnly(campaign)}
               reloadKey={reloadKey}
               onEdit={(enc) => setView({ kind: 'encounter', enc })}
               onEditChapter={(chapter) => setView({ kind: 'chapter', chapter })}
@@ -497,6 +549,7 @@ export default function App() {
               <ChapterDetail
                 key={view.chapter.id}
                 campaignId={campaign.id}
+                readOnly={isReadOnly(campaign)}
                 chapter={view.chapter}
                 initialTab={view.tab || 'config'}
                 onTabChange={(tab) => setView((v) => ({ ...v, tab }))}
@@ -515,7 +568,7 @@ export default function App() {
             )}
             {view.kind === 'empty' && (
               <div className="empty-main" data-testid="empty-main">
-                Select an encounter, or create one in the sidebar.
+                {isReadOnly(campaign) ? 'Select an encounter to read it.' : 'Select an encounter, or create one in the sidebar.'}
               </div>
             )}
           </section>

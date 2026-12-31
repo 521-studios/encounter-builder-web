@@ -82,6 +82,15 @@ export const api = {
   createModule: (name, opts) => request('POST', '/api/app/modules', { body: { name }, ...opts }),
   // b9wd: refused (409) while the module has runs; delete those first.
   deleteModule: (id, opts) => request('DELETE', `/api/app/modules/${enc(id)}`, opts),
+  // 65f2k: sharing a module. A link's token goes only in a body, never an address.
+  copyModule: (id, opts) => request('POST', `/api/app/modules/${enc(id)}/copy`, opts),
+  leaveModule: (id, opts) => request('DELETE', `/api/app/modules/${enc(id)}/members/me`, opts),
+  sharing: (id, opts) => request('GET', `/api/app/modules/${enc(id)}/sharing`, opts),
+  invite: (id, name, ownerName, opts) => request('POST', `/api/app/modules/${enc(id)}/invites`, { body: { name, access: 'read', owner_name: ownerName }, ...opts }),
+  cancelInvite: (id, inviteId, opts) => request('DELETE', `/api/app/modules/${enc(id)}/invites/${enc(inviteId)}`, opts),
+  removeMember: (id, memberId, opts) => request('DELETE', `/api/app/modules/${enc(id)}/members/${enc(memberId)}`, opts),
+  lookAtInvite: (token, opts) => request('POST', '/api/app/invites/look', { body: { token }, ...opts }),
+  acceptInvite: (token, name, opts) => request('POST', '/api/app/invites/accept', { body: { token, name }, ...opts }),
   runs: (opts) => request('GET', '/api/app/runs', opts),
   run: (id, opts) => request('GET', `/api/app/runs/${enc(id)}`, opts),
   createRun: (moduleId, name, opts) => request('POST', '/api/app/runs', { body: { module_id: moduleId, name }, ...opts }),
