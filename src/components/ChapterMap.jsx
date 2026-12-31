@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
-import { ReactFlow, Background, Controls, MiniMap, Handle, Position, useNodesState, useInternalNode, useReactFlow, useNodesInitialized, EdgeLabelRenderer } from '@xyflow/react'
+import { ReactFlow, Background, Controls, MiniMap, Handle, Position, useNodesState, useInternalNode, useReactFlow, useNodesInitialized, useStore, EdgeLabelRenderer } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { onLeave } from '../store/store.js'
 import { buildChapterGraph, boundaryPoint, sideText, edgeStroke, midPoint, seedPositions, reseedBends, reseedNodes, insertWaypoint, withBends, layoutSnapshot } from '../chapterGraph.js'
@@ -31,15 +31,88 @@ const FIT = { padding: { top: 0.1, right: 0.1, bottom: 0.1, left: '70px' } }
 // and the opaque card hides the stub; edges attach at the card edge via geometry below.
 const CENTRED_HANDLE = { left: '50%', top: '50%', transform: 'translate(-50%, -50%)', width: 1, height: 1, minWidth: 1, minHeight: 1, border: 'none', opacity: 0, pointerEvents: 'none' }
 
+// l7q7: over a map image a room is a small marker, the same size on screen at any zoom, so
+// it neither covers the art nor shrinks away. It sits at the centre of the room's card,
+// which stays (unseen) as the node's box, so saved places mean the same either way.
+const MARKER_HALF = { hw: 16, hh: 13 } // its half-size on screen, where passages stop
+const zoomOf = (s) => s.transform[2]
+
+// What a marker says: the room's code when the name starts with a short one ("I23."), else the name.
+export function markerText(name = '') {
+  const code = roomCode(name).replace(/[.:,)]+$/, '')
+  return code.length <= 5 ? code : name
+}
+
+// A room's state, readable without colour, in the status menu's words. Prepared says nothing.
+// U+FE0E keeps an iPhone from drawing the triangle as an emoji.
+const STATES = { executing: ['▶\uFE0E', 'Executing'], complete: ['✓', 'Complete'], released: ['✓', 'Released'], skipped: ['–', 'Skipped'] }
+export const roomSays = (d) => [d.name, ROOM_TYPE_LABELS[d.roomType] || d.roomType, STATES[d.status]?.[1], d.dead && 'dead-end'].filter(Boolean).join(' · ')
+
+// The zooms at which each room's marker touches its nearest neighbour's (below it, both
+// are dots) and clears it by 4px (from there, markers again; the gap stops flicker).
+// Sizes are on screen, edge included; widths are estimated, as captionSpots does.
+const markerWidth = (d) => Math.min(141, Math.max(35, markerText(d.name).length * 8 + 15 + (STATES[d.status] ? 14 : 0)))
+export function clearZooms(rooms) {
+  const at = (a, b, gap) => 1 / Math.max(
+    Math.abs(a.position.x - b.position.x) / ((markerWidth(a.data) + markerWidth(b.data)) / 2 + gap),
+    Math.abs(a.position.y - b.position.y) / (29 + gap),
+    0.01,
+  )
+  const most = (a, gap) => Math.max(0, ...rooms.filter((b) => b !== a).map((b) => at(a, b, gap)))
+  return Object.fromEntries(rooms.map((a) => [a.id, { touch: most(a, 0), clear: most(a, 4) }]))
+}
+
+function RoomMarker({ data }) {
+  const zoom = useStore(zoomOf)
+  const [crowded, setCrowded] = useState(zoom < data.zooms.clear)
+  const now = zoom < (crowded ? data.zooms.clear : data.zooms.touch)
+  if (now !== crowded) setCrowded(now)
+  const dot = crowded && !data.pinned
+  return (
+    // Hidden from screen readers: the node's own label says it all.
+    <div className={`map-marker${dot ? ' map-marker--dot' : ''}`} aria-hidden="true" style={{ background: ROOM_FILL[data.roomType] || ROOM_FILL.empty, transform: `translate(-50%, -50%) scale(${1 / zoom})` }}>
+      {!dot && <span className="map-marker-text">{markerText(data.name)}</span>}
+      {STATES[data.status] && <span className="map-marker-state">{STATES[data.status][0]}</span>}
+    </div>
+  )
+}
+
+// The full name of the room pointed at, focused or tapped. One label for the map, drawn over
+// the pane and not in it, so it can keep inside: below the marker near the top edge, and
+// sliding along the marker near the sides.
+const NAME_HALF = 120 // a little over half the label's widest (.map-marker-name)
+export function namePlace(x, y, width) {
+  const pct = x < NAME_HALF ? (x / NAME_HALF) * 50 : width - x < NAME_HALF ? 100 - ((width - x) / NAME_HALF) * 50 : 50
+  const below = y < 90
+  return { left: x, top: y + (below ? 20 : -20), transform: `translate(${-Math.min(100, Math.max(0, pct))}%, ${below ? 0 : -100}%)` }
+}
+function RoomName({ id }) {
+  const n = useInternalNode(id)
+  const [tx, ty, zoom] = useStore((s) => s.transform)
+  const width = useStore((s) => s.width)
+  if (!n?.data.marker) return null
+  const c = boxOf(n, zoom)
+  return <div className="map-marker-name" aria-hidden="true" style={namePlace(c.x * zoom + tx, c.y * zoom + ty, width)}>{roomSays(n.data)}</div>
+}
+
 function RoomNode({ data }) {
   return (
+    <>
+      <RoomCard data={data} />
+      {data.marker && <RoomMarker data={data} />}
+    </>
+  )
+}
+
+function RoomCard({ data }) {
+  return (
     <div
-      className="map-room"
+      className={`map-room${data.marker ? ' map-room--unseen' : ''}`}
       data-dead-end={data.dead || undefined}
       // xgxb: no red outline — most dungeon rooms are dead ends, so red stopped meaning
       // anything; the type line still says "dead-end".
       style={{ background: ROOM_FILL[data.roomType] || ROOM_FILL.empty }}
-      title={data.name}
+      title={data.marker ? undefined : data.name}
     >
       <Handle type="target" position={Position.Top} style={CENTRED_HANDLE} />
       <Handle type="source" position={Position.Top} style={CENTRED_HANDLE} />
@@ -144,11 +217,12 @@ function MapImageControls({ mapImage, onChange }) {
 }
 
 // The centre + half-extents of an internal React Flow node (measured, with fallbacks).
-function boxOf(n) {
+function boxOf(n, zoom) {
   const w = n.measured?.width || (n.type === 'exit' ? 36 : 132)
   const h = n.measured?.height || (n.type === 'exit' ? 36 : 46)
   const x = n.internals.positionAbsolute.x + w / 2
   const y = n.internals.positionAbsolute.y + h / 2
+  if (n.data?.marker) return { x, y, hw: MARKER_HALF.hw / zoom, hh: MARKER_HALF.hh / zoom }
   return { x, y, hw: w / 2, hh: h / 2 }
 }
 
@@ -261,11 +335,12 @@ function PassageEdge({ id, source, target, data }) {
   const s = useInternalNode(source)
   const t = useInternalNode(target)
   const { screenToFlowPosition } = useReactFlow()
+  const zoom = useStore(zoomOf)
   const pressRef = useRef(null)
   useEffect(() => () => clearTimeout(pressRef.current?.timer), []) // no press fires after unmount
   if (!s || !t) return null
-  const sc = boxOf(s)
-  const tc = boxOf(t)
+  const sc = boxOf(s, zoom)
+  const tc = boxOf(t, zoom)
   const wps = data.waypoints || []
   const first = wps[0] || tc // the point the line leaves the source toward
   const last = wps[wps.length - 1] || sc // the point the line enters the target from
@@ -380,6 +455,7 @@ function PassageEdge({ id, source, target, data }) {
   )
 }
 const edgeTypes = { passage: PassageEdge }
+const ARIA = { 'node.a11yDescription.default': 'Press Enter to open the room, or Space to select it and then the arrow keys to move it.' }
 
 export default function ChapterMap({ encounters, onOpenEncounter, positions, onPositionsChange, mapImage, onMapImageChange }) {
   const [collapsed, setCollapsed] = useState(false)
@@ -401,7 +477,7 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
     // nodes auto-place). Port ids (exit:<room>:<idx>) are stable while the exit list is.
     const seeded = seedPositions([...rooms, ...exitPorts], reseedNodes(dirtyRef.current, latestRef.current.nodes, positionsRef.current), layout)
     setNodes([
-      ...rooms.map((n) => ({ id: n.id, type: 'room', position: seeded[n.id], data: { name: n.name, roomType: n.roomType, dead: deadEnds.has(n.id) } })),
+      ...rooms.map((n) => ({ id: n.id, type: 'room', position: seeded[n.id], data: { name: n.name, roomType: n.roomType, status: n.status, dead: deadEnds.has(n.id) } })).map((n) => ({ ...n, ariaLabel: roomSays(n.data) })),
       ...exitPorts.map((p) => ({ id: p.id, type: 'exit', position: seeded[p.id], data: {}, draggable: true })),
     ])
   }, [rooms, exitPorts, layout, deadEnds, setNodes])
@@ -414,7 +490,18 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
         : null,
     [mapImage, showImage],
   )
-  const allNodes = useMemo(() => (imageNode ? [imageNode, ...nodes] : nodes), [imageNode, nodes])
+  const markers = Boolean(imageNode) && showImage
+  const [hovered, setHovered] = useState(null)
+  const [focused, setFocused] = useState(null)
+  const named = hovered || focused || nodes.find((n) => n.selected)?.id
+  const allNodes = useMemo(() => {
+    // The unseen card takes no taps (they'd land on the wrong room); the marker does.
+    const zooms = markers ? clearZooms(nodes.filter((n) => n.type === 'room')) : {}
+    // The room being run, tapped or focused is a marker at any zoom, over its neighbours.
+    const pinned = (n) => n.data.status === 'executing' || n.selected || n.id === focused
+    const drawn = markers ? nodes.map((n) => (n.type === 'room' ? { ...n, data: { ...n.data, marker: true, zooms: zooms[n.id], pinned: pinned(n) }, zIndex: pinned(n) ? 1000 : 0, style: { pointerEvents: 'none' } } : n)) : nodes
+    return imageNode ? [imageNode, ...drawn] : drawn
+  }, [imageNode, markers, nodes, focused])
 
   // Drags (rooms, ports, bends) only mutate local state; mark the layout dirty and flush
   // ONE save of the full layout (live nodes + bends, gone ones pruned) on unmount —
@@ -458,7 +545,26 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
     ]
   }, [passages, exitEdges, waypoints, onWaypointsChange, onPositionsChange])
 
-  const onNodeClick = useCallback((_, node) => node.type === 'room' && onOpenEncounter(node.id), [onOpenEncounter])
+  const flow = useRef(null)
+  const onNodeClick = useCallback((e, clicked) => {
+    if (clicked.type !== 'room') return
+    if (!clicked.data.marker || e.nativeEvent?.pointerType !== 'touch') return onOpenEncounter(clicked.id)
+    // A finger can't hover: the first tap names a room (zooming in on a dot until its
+    // marker fits, if it can), the next opens it. Fingers' areas overlap in a crowd, so a
+    // tap beside the markers goes to the nearest.
+    const r = e.target.closest('.map-marker').getBoundingClientRect()
+    const hit = !flow.current || (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)
+    const p = hit ? null : flow.current.screenToFlowPosition({ x: e.clientX, y: e.clientY })
+    const centre = (n) => ({ x: n.position.x + (n.measured?.width ?? 132) / 2, y: n.position.y + (n.measured?.height ?? 46) / 2 })
+    const far = (n) => Math.hypot(centre(n).x - p.x, centre(n).y - p.y)
+    const node = hit ? clicked : allNodes.filter((n) => n.type === 'room').reduce((a, b) => (far(b) < far(a) ? b : a))
+    if (node.selected) return onOpenEncounter(node.id)
+    if (node.id !== clicked.id) setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === node.id }))) // React Flow picked the other
+    const zoom = Math.min(2, node.data.zooms.clear * 1.01) // 2 is React Flow's own maximum
+    if (!node.data.pinned && flow.current?.getZoom() < zoom) flow.current.setCenter(centre(node).x, centre(node).y, { zoom, duration: 200 })
+  }, [onOpenEncounter, allNodes, setNodes])
+  // The keyboard: focus names a room, Enter opens it.
+  const roomOf = (e) => (e.target.matches?.('.react-flow__node-room') ? e.target.dataset.id : null)
   const hasContent = passages.length > 0 || exitPorts.length > 0 || Boolean(imageNode)
 
   return (
@@ -474,7 +580,13 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
           <p className="muted">{stats.rooms ? 'No exits on these rooms yet — add Exits on an encounter.' : 'No encounters in this chapter yet.'}</p>
         ) : (
           <>
-            <div className="map-canvas" data-testid="map-canvas">
+            <div
+              className="map-canvas"
+              data-testid="map-canvas"
+              onFocus={(e) => setFocused(e.target.matches(':focus-visible') ? roomOf(e) : null)}
+              onBlur={() => setFocused(null)}
+              onKeyDown={(e) => e.key === 'Enter' && roomOf(e) && onOpenEncounter(roomOf(e))}
+            >
               <ReactFlow
                 nodes={allNodes}
                 edges={edges}
@@ -483,6 +595,10 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
                 onNodesChange={onNodesChange}
                 onNodeDragStop={onNodeDragStop}
                 onNodeClick={onNodeClick}
+                onInit={(rf) => (flow.current = rf)}
+                onNodeMouseEnter={(_, n) => setHovered(n.id)}
+                onNodeMouseLeave={() => setHovered(null)}
+                ariaLabelConfig={ARIA}
                 minZoom={0.1}
                 zoomOnDoubleClick={false} // double-click adds/removes passage bends
                 nodesConnectable={false}
@@ -490,6 +606,7 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
                 proOptions={{ hideAttribution: false }}
               >
                 <OpenReadable />
+                {markers && named && <RoomName id={named} />}
                 <Background gap={20} color="#2a3033" />
                 <Controls showInteractive={false} fitViewOptions={FIT} />
                 <MiniMap pannable zoomable bgColor="var(--panel)" maskColor="rgba(0, 0, 0, 0.55)" nodeColor={(n) => (n.type === 'mapImage' ? 'transparent' : n.type === 'exit' ? '#8a8f98' : ROOM_FILL[n.data?.roomType] || ROOM_FILL.empty)} />
@@ -506,10 +623,11 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
             <p className="map-legend muted">
               <LegendStroke /> two-way · <LegendStroke arrow /> one-way · <LegendStroke dash="6 4" /> secret (captioned on the side it's hidden from) ·{' '}
               <LegendStroke double /> stairs · <LegendStroke dash="1 4" /> teleport · ○ exit leaving the chapter
+              {markers && ' · ▶\uFE0E executing · ✓ complete or released · – skipped · a dot is a room in a crowd: zoom in'}
             </p>
             <details className="map-help muted">
               <summary>How to use the map</summary>
-              Drag to pan, scroll to zoom, drag a room to rearrange, click a room to open it. Double-click (touch: long-press) a passage to bend it;
+              Drag to pan, scroll to zoom, drag a room to rearrange, click a room to open it (touch, over a map image: tap once for its name, again to open). Double-click (touch: long-press) a passage to bend it;
               drag a bend to move it, double-click or long-press it to remove.
             </details>
           </>

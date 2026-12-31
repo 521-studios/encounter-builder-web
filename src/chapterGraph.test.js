@@ -328,6 +328,11 @@ test('buildChapterGraph: disconnected components + an isolated node all get posi
   assert.ok(g.deadEnds.has('5')) // isolated node is a dead-end (0 neighbours)
 })
 
+test('buildChapterGraph: with no passage entered, no room is called a dead-end (l7q7)', () => {
+  const g = buildChapterGraph([{ id: 1, name: 'A', exits: [] }, { id: 2, name: 'B', exits: [{ label: 'stairs up' }] }])
+  assert.equal(g.deadEnds.size, 0)
+})
+
 test('buildChapterGraph tolerates empty / missing input', () => {
   const g = buildChapterGraph([])
   assert.deepEqual(g.nodes, [])
