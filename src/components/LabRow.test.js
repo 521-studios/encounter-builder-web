@@ -401,6 +401,7 @@ test('a creature on a random table opens in the editor, keeps its template and o
   assert.equal((await screen.findByRole('button', { name: 'Elite' })).getAttribute('aria-pressed'), 'true', 'from its old adjustment')
   assert.equal(screen.queryByTestId('module-note'), null)
   rename(screen.getByLabelText('Name'), 'Grub')
+  await waitFor(() => assert.equal(anyHeld(), true))
   await waitFor(() => assert.equal(anyHeld(), false))
   const [wind, row] = await savedRows()
   assert.deepEqual(wind, { min: 1, max: 1, text: 'Wind' }, 'no client keys')
@@ -415,7 +416,7 @@ test('a creature on a random table opens in the editor, keeps its template and o
 }))
 
 test('a change to a table’s creature that finishes late finds its row, or is dropped and the GM told', () => inTable([{ text: 'Wind' }, { text: 'A hunter', monster: plain }], async () => {
-  const gone = () => screen.queryByText(/^A creature’s row left its table/)
+  const gone = () => screen.queryByText(/^\S.* was removed from its table before/)
   const confirm = window.confirm
   window.confirm = () => true
   const kind = (n, value) => fireEvent.change(screen.getByLabelText(`row ${n} result`), { target: { value } })
@@ -451,6 +452,7 @@ test('a change to a table’s creature that finishes late finds its row, or is d
       const rows = await savedRows()
       assert.deepEqual(rows.map((r) => r.monster?.lab_record?.name), kept, what)
       assert.equal(Boolean(gone()), !kept.includes('Grub'), what)
+      if (gone()) assert.match(gone().textContent, /^Boggard Hunter was removed/)
       if (gone()) fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
       assert.equal(gone(), null)
       cleanup()

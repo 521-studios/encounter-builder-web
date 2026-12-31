@@ -54,11 +54,12 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
   const set = (fields) => onChange({ ...table, ...fields })
   const setRow = (i, fields) => set({ rows: rows.map((r, j) => (j === i ? { ...r, ...fields } : r)) })
   const removeRow = (i) => set({ rows: rows.filter((_, j) => j !== i) })
-  // i8je: a Monster Lab change can land after its row moved, changed or went (then nothing changes).
+  // i8je: a Monster Lab change can land after its row moved, or after the creature went: then nothing
+  // changes, and `lost` names it for the GM.
   const updateMonster = (i) => (fn, undo) =>
     onUpdate((now) => {
       const at = findCreature(rows, i, now.rows || [])
-      return at < 0 ? null : { ...now, rows: now.rows.map((r, j) => (j === at ? { ...r, monster: fn(r.monster) } : r)) }
+      return at < 0 ? { lost: monsterTitle(rows[i].monster, entryOf) || 'A creature' } : { table: { ...now, rows: now.rows.map((r, j) => (j === at ? { ...r, monster: fn(r.monster) } : r)) } }
     }, undo)
   const setKind = (i, k) =>
     setRow(i, {

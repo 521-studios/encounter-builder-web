@@ -197,7 +197,7 @@ export default function EncounterContent({
               onRolls={(rolls) => { const next = { ...rolled }; if (rolls.length) next[c.id] = rolls; else delete next[c.id]; onRolled(next) }} />
           )
         return <TableEditor table={c.table} itemId={c.id} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(table) => setItem(c, { table })}
-          onUpdate={onUpdateItem && ((fn, undo) => onUpdateItem(c.id, (x) => { const next = fn(x.table || {}); return next && { table: next } }, undo))} onRemove={() => onRemove(c.id)} />
+          onUpdate={onUpdateItem && ((fn, undo) => onUpdateItem(c.id, (x) => fn(x.table || {}), undo))} onRemove={() => onRemove(c.id)} />
       case 'subsystem':
         if (play)
           return <SubsystemCard subsystem={c.subsystem} points={points[c.id] || 0} disabled={released} onPoints={(n) => onPoints({ ...points, [c.id]: n })} />
