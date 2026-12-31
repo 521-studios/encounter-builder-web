@@ -457,3 +457,16 @@ test('a book creature renamed in Monster Lab has its own text open too', async (
   assert.doesNotMatch([...container.querySelectorAll('.Monster__section-title')].map((h) => h.textContent).join(), /Boggard Hunter/)
   assert.match(container.querySelector('.Monster__name').textContent, /Altered Hunter/)
 })
+
+// j7cc4: nobody can open a section on paper.
+test('the print sheet’s block starts with the creature’s own sections open', async () => {
+  const json = { ...JSON.parse(readFileSync(new URL('../../test/fixtures/boggard-hunter-lab.json', import.meta.url))), sections: [{ name: 'Habitat', type: 'section', text: 'Old towers.' }] }
+  answers({})
+  const view = (print) => render(<MonsterView monster={{ ref: { json }, count: 1, loadout: [] }} onChange={() => {}} disabled print={print} />)
+  const { unmount } = view(false)
+  await screen.findByRole('button', { name: 'Habitat', expanded: false })
+  unmount()
+  view(true)
+  await screen.findByRole('button', { name: 'Habitat', expanded: true })
+  assert.ok(screen.getByText(/Old towers/))
+})
