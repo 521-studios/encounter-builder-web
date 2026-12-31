@@ -317,9 +317,9 @@ button.danger { color: var(--danger); }
 .tree-actions { display: flex; gap: 1rem; padding: 0.25rem 0.15rem; }
 .tree-actions .link { font-size: 0.9rem; }
 
-.encounter-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.2rem; }
+.encounter-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
 .encounter-list li { display: flex; align-items: center; gap: 0.5rem; }
-button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-height: 1.3; } /* 0vby: ~18 rooms fit at 900px */
+button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6rem; line-height: 1.3; } /* 0vby: ~18 rooms fit at 900px */
 /* 0vby: tight rows are for a mouse; on a phone or touch screen keep a 44px tap target. */
 @media (max-width: 40rem), (pointer: coarse) { button.encounter { min-height: 44px; } }
 
@@ -589,6 +589,7 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 @media (max-width: 40rem), (pointer: coarse) { .subsystem-tally button { min-width: 44px; min-height: 44px; } }
 .rolltable { border-collapse: collapse; width: 100%; }
 .rolltable th, .rolltable td { text-align: left; padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.rolltable td:not(.nowrap) { overflow-wrap: anywhere; } /* no scroll wrapper, so the text column gives way */
 .rolltable td.nowrap { white-space: nowrap; }
 .rolltable tr.rolled td { background: var(--raised); color: var(--gold); font-weight: 600; }
 .table-rolls { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
@@ -605,7 +606,7 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .print-sheet .print-object p { margin: 0 0 0.3rem; }
 .resolution-ticks { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
 .resolution-ticks .check { min-height: 44px; display: flex; align-items: center; gap: 0.4rem; }
-.resolution-ticks .check > span { min-width: 0; }
+.resolution-ticks .check > span, .table-head > strong, .content-clue label.check > span, .skill-check-head > .check-label { min-width: 0; }
 .pending-reward { font-size: 0.85rem; }
 .content-image { position: relative; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .content-image img, .print-sheet .print-image img { max-width: 100%; height: auto; border-radius: 4px; }
@@ -693,7 +694,7 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
    for the hand-rolled dropdown are gone with MonsterSearch.jsx. */
 .picked { font-weight: 600; }
 /* Book-style creature stat header (name + CREATURE level / source / initiative). */
-.monster-header { display: grid; gap: 0.1rem; font-weight: 400; }
+.monster-header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; font-weight: 400; }
 .monster-header-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding-right: 2rem; } /* on a phone the level and tags drop under a whole name */
 .monster-header-name { flex: 1 1 auto; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; min-width: 0; overflow-wrap: break-word; } /* basis auto: a name that doesn't fit beside the level sends the level down, not itself into pieces; break-word still breaks a raw id */
 /* The creature's book name, shown as a line above the source when a custom name is set. */
