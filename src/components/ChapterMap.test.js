@@ -1,6 +1,6 @@
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import ChapterMap, { imageTransform, longPress, LONG_PRESS_MS, captionSpots, stackSpot, roomCode } from './ChapterMap.jsx'
 
 afterEach(() => cleanup())
@@ -51,6 +51,19 @@ test('ChapterMap: an empty chapter (no rooms) shows the no-encounters hint', () 
   render(<ChapterMap encounters={[]} onOpenEncounter={() => {}} />)
   assert.equal(screen.queryByTestId('map-canvas'), null)
   assert.match(screen.getByText(/No encounters in this chapter/).textContent, /No encounters/)
+})
+
+// nc359: React Flow deletes the selected node on Backspace unless told not to.
+test('ChapterMap: Backspace leaves the selected room on the map', async () => {
+  const { container } = render(<ChapterMap encounters={chapter} onOpenEncounter={() => {}} />)
+  const rooms = () => container.querySelectorAll('.react-flow__node-room').length
+  assert.equal(rooms(), 4)
+  fireEvent.keyDown(container.querySelector('.react-flow__node-room'), { key: 'Enter', code: 'Enter' })
+  fireEvent.keyUp(container.querySelector('.react-flow__node-room'), { key: 'Enter', code: 'Enter' })
+  await waitFor(() => assert.ok(container.querySelector('.react-flow__node-room.selected')))
+  fireEvent.keyDown(document.body, { key: 'Backspace', code: 'Backspace' })
+  await new Promise((done) => setTimeout(done, 50))
+  assert.equal(rooms(), 4)
 })
 
 // muz0.2: the chapter's battle-map image renders behind the graph, with a toggle.
