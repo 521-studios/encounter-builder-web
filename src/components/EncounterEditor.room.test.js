@@ -99,7 +99,7 @@ test('EncounterEditor: the Room tab links to connected rooms and out to its chap
   render(<EncounterEditor campaignId="c1" encounterId="e1" onClose={() => {}} onOpenEncounter={(id) => opened.push(id)} onOpenChapter={(ch) => openedChapters.push(ch.id)} />)
   fireEvent.click(await screen.findByRole('tab', { name: 'Room' }))
   fireEvent.click(await screen.findByRole('button', { name: 'A2 (door)' }))
-  fireEvent.click(screen.getByRole('button', { name: 'A3 (stairs)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'A3 (leads here)' }))
   fireEvent.click(screen.getByRole('button', { name: 'Open chapter map' }))
   assert.deepEqual(opened, ['e2', 'e3'])
   assert.deepEqual(openedChapters, ['ch2'])

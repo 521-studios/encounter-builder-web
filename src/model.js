@@ -1074,7 +1074,7 @@ export function roomNeighbours(encounterId, exits, siblings) {
   for (const inc of incomingLinks(encounterId, siblings, exits)) {
     if (seen.has(inc.id)) continue
     seen.add(inc.id)
-    out.push({ id: inc.id, name: inc.name, label: inc.label })
+    out.push({ id: inc.id, name: inc.name, label: 'leads here' }) // 8ntbh: its own label describes the way in, not the way back
   }
   return out
 }
