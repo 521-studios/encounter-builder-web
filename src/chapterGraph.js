@@ -1,4 +1,4 @@
-import { exitKindWord } from './model.js'
+import { canonicalStatus, exitKindWord } from './model.js'
 // Pure node-link graph for a chapter's connectivity map (8hda). Turns the chapter's
 // encounters + their 3qq7 exits into room nodes, undirected PASSAGES (a passage is
 // one-way unless BOTH rooms link it, in which case it's two-way), boundary EXIT PORTS
@@ -14,7 +14,7 @@ import { exitKindWord } from './model.js'
 export function buildChapterGraph(encounters) {
   const list = encounters || []
   const nodeIds = new Set(list.map((e) => String(e.id)))
-  const nodes = list.map((e) => ({ id: String(e.id), name: e.name || 'Untitled', roomType: e.room_type || 'combat', status: e.status || 'prepared', kind: 'room' }))
+  const nodes = list.map((e) => ({ id: String(e.id), name: e.name || 'Untitled', roomType: e.room_type || 'combat', status: canonicalStatus(e.status), kind: 'room' }))
 
   // Directed intra-chapter exits keyed for reciprocity lookup; boundary exits → ports.
   const directed = new Map() // "from>to" -> { label, secret }

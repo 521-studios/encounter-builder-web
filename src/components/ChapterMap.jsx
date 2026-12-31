@@ -34,7 +34,6 @@ const CENTRED_HANDLE = { left: '50%', top: '50%', transform: 'translate(-50%, -5
 // l7q7: over a map image a room is a small marker, the same size on screen at any zoom, so
 // it neither covers the art nor shrinks away. It sits at the centre of the room's card,
 // which stays (unseen) as the node's box, so saved places mean the same either way.
-const MARKER_HALF = { hw: 16, hh: 13 } // its half-size on screen, where passages stop
 const zoomOf = (s) => s.transform[2]
 
 // What a marker says: the room's code when the name starts with a short one ("I23."), else the name.
@@ -86,13 +85,13 @@ export function namePlace(x, y, width) {
   const below = y < 90
   return { left: x, top: y + (below ? 20 : -20), transform: `translate(${-Math.min(100, Math.max(0, pct))}%, ${below ? 0 : -100}%)` }
 }
-function RoomName({ id }) {
+function RoomName({ id, onOpen }) {
   const n = useInternalNode(id)
   const [tx, ty, zoom] = useStore((s) => s.transform)
   const width = useStore((s) => s.width)
   if (!n?.data.marker) return null
   const c = boxOf(n, zoom)
-  return <div className="map-marker-name" aria-hidden="true" style={namePlace(c.x * zoom + tx, c.y * zoom + ty, width)}>{roomSays(n.data)}</div>
+  return <div className="map-marker-name" aria-hidden="true" onClick={() => onOpen(id)} style={namePlace(c.x * zoom + tx, c.y * zoom + ty, width)}>{roomSays(n.data)}</div>
 }
 
 function RoomNode({ data }) {
@@ -222,7 +221,10 @@ function boxOf(n, zoom) {
   const h = n.measured?.height || (n.type === 'exit' ? 36 : 46)
   const x = n.internals.positionAbsolute.x + w / 2
   const y = n.internals.positionAbsolute.y + h / 2
-  if (n.data?.marker) return { x, y, hw: MARKER_HALF.hw / zoom, hh: MARKER_HALF.hh / zoom }
+  if (n.data?.marker) {
+    const dot = !n.data.pinned && zoom < n.data.zooms.touch
+    return { x, y, hw: (dot ? 9.5 : markerWidth(n.data) / 2) / zoom, hh: (dot ? 9.5 : 14.5) / zoom } // on screen, so passages stop at the marker
+  }
   return { x, y, hw: w / 2, hh: h / 2 }
 }
 
@@ -493,7 +495,7 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
   const markers = Boolean(imageNode) && showImage
   const [hovered, setHovered] = useState(null)
   const [focused, setFocused] = useState(null)
-  const named = hovered || focused || nodes.find((n) => n.selected)?.id
+  const named = [hovered, focused].find((id) => id && nodes.some((n) => n.id === id)) || nodes.find((n) => n.selected)?.id
   const allNodes = useMemo(() => {
     // The unseen card takes no taps (they'd land on the wrong room); the marker does.
     const zooms = markers ? clearZooms(nodes.filter((n) => n.type === 'room')) : {}
@@ -521,6 +523,10 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
   const onNodeDragStop = useCallback(() => {
     dirtyRef.current = true
   }, [])
+  const onChanges = useCallback((changes) => {
+    if (changes.some((c) => c.type === 'position' && !c.dragging)) dirtyRef.current = true // moved with the arrow keys
+    onNodesChange(changes)
+  }, [onNodesChange])
   const saveRef = useRef(onPositionsChange)
   saveRef.current = onPositionsChange
   useEffect(() => {
@@ -547,8 +553,10 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
 
   const flow = useRef(null)
   const onNodeClick = useCallback((e, clicked) => {
+    if (clicked.type === 'mapImage') setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n))) // as a click on the bare pane does
     if (clicked.type !== 'room') return
     if (!clicked.data.marker || e.nativeEvent?.pointerType !== 'touch') return onOpenEncounter(clicked.id)
+    setHovered(null) // a tap counts as hovering what it touched, which may not be the room it names
     // A finger can't hover: the first tap names a room (zooming in on a dot until its
     // marker fits, if it can), the next opens it. Fingers' areas overlap in a crowd, so a
     // tap beside the markers goes to the nearest.
@@ -592,7 +600,7 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
                 edges={edges}
                 nodeTypes={nodeTypes}
                 edgeTypes={edgeTypes}
-                onNodesChange={onNodesChange}
+                onNodesChange={onChanges}
                 onNodeDragStop={onNodeDragStop}
                 onNodeClick={onNodeClick}
                 onInit={(rf) => (flow.current = rf)}
@@ -606,7 +614,7 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
                 proOptions={{ hideAttribution: false }}
               >
                 <OpenReadable />
-                {markers && named && <RoomName id={named} />}
+                {markers && named && <RoomName id={named} onOpen={onOpenEncounter} />}
                 <Background gap={20} color="#2a3033" />
                 <Controls showInteractive={false} fitViewOptions={FIT} />
                 <MiniMap pannable zoomable bgColor="var(--panel)" maskColor="rgba(0, 0, 0, 0.55)" nodeColor={(n) => (n.type === 'mapImage' ? 'transparent' : n.type === 'exit' ? '#8a8f98' : ROOM_FILL[n.data?.roomType] || ROOM_FILL.empty)} />

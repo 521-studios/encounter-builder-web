@@ -333,6 +333,11 @@ test('buildChapterGraph: with no passage entered, no room is called a dead-end (
   assert.equal(g.deadEnds.size, 0)
 })
 
+test('buildChapterGraph: a room carries its status, old names read as today’s (l7q7)', () => {
+  const g = buildChapterGraph([{ id: 1, name: 'A', status: 'run' }, { id: 2, name: 'B' }])
+  assert.deepEqual(g.nodes.map((n) => n.status), ['executing', 'prepared'])
+})
+
 test('buildChapterGraph tolerates empty / missing input', () => {
   const g = buildChapterGraph([])
   assert.deepEqual(g.nodes, [])
