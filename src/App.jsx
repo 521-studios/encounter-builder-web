@@ -123,7 +123,7 @@ export default function App() {
   // (only setters + module imports), so effects can depend on it.
   const restoreFromSearch = useCallback(async (search) => {
     const toCampaignList = () => {
-      setCampaign(null)
+      setCampaign(isAnon() ? LOCAL_CAMPAIGN : null) // aruo3: the list needs a sign-in
       setView({ kind: 'empty' })
     }
     const { campaignId, view: target } = parseLocation(search)
@@ -273,7 +273,10 @@ export default function App() {
     // matg: while the list asks which run, keep ?campaign=<game> so a reload asks again.
     const target = urlFor(campaign?.id || (linkedGame && `game:${linkedGame}`), view)
     if (target !== window.location.pathname + window.location.search) {
-      window.history.pushState({}, '', target)
+      // aruo3: without a sign-in only the local campaign has a page. An entry for any other address would send Back
+      // there, and from there straight here again.
+      const stray = isAnon() && parseLocation(window.location.search).campaignId !== LOCAL_CAMPAIGN.id
+      window.history[stray ? 'replaceState' : 'pushState']({}, '', target)
     }
   }, [campaign, view, status, linkedGame])
 
