@@ -1,4 +1,4 @@
-import { mergeSaves } from './mergeSaves.js'
+import { mergeSaves, putAt } from './mergeSaves.js'
 import { same } from './mergeLate.js'
 
 // 65f2k: every record the API answers carries `rev`, the version it is. A page's copy of one
@@ -27,13 +27,14 @@ export function fork(rec) {
 // The line of a page that has just taken in `rec` and now reads as `input`.
 export const lineFrom = (rec, input) => ({ own: true, rec: rec[BASE].rec, input })
 
-// The API fills in fields of a new row (its line id), which the page doesn't take in. That's no
-// one's change: carry puts the page's changes, `was` to `now`, on `filled`, which is `was` with
-// those in it. A row the page removed stays removed.
+// The API fills in what a row leaves out (a treasure row's state), which the page doesn't take in.
+// That's no one's change: carry puts the page's changes, `was` to `now`, on `filled`, which is `was`
+// with those in it. The page's change to a filled-in field wins, and a row it removed stays removed.
 export function carry(was, now, filled) {
   const [had, has] = [was, now].map((b) => new Set((b.content || []).map((c) => c.id)))
   const content = filled.content?.filter((c) => has.has(c.id) || !had.has(c.id))
-  return mergeSaves(was, now, content ? { ...filled, content } : filled).value
+  const { value, lost } = mergeSaves(was, now, content ? { ...filled, content } : filled)
+  return lost.reduce((out, c) => putAt(out, c.path, c.mine), value)
 }
 
 // saveOver saves `input`, an edit of `from`, through put(body), with whatever others have saved

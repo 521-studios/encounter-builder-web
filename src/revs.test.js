@@ -10,12 +10,13 @@ afterEach(() => { resetFlush(); resetStore(); globalThis.fetch = realFetch })
 const text = (id, body) => ({ id, type: 'markdown', markdown: { title: '', body } })
 // A server that keeps one room and checks revs as the API does; `lose` drops the next answer.
 function server(room) {
-  const s = { room: { ...room, rev: 'r0' }, n: 0, puts: [], lose: false, loseRun: false, play: {} }
+  const s = { room: { ...room, rev: 'r0' }, n: 0, puts: [], lose: false, loseRun: false, play: {}, states: {} }
   const save = (body) => { s.room = { ...s.room, ...body, rev: `r${++s.n}` } }
   s.theySave = save
   globalThis.fetch = async (url, { method, body }) => {
     const run = url.includes('/runs/')
-    const view = () => ({ ...s.room, ...(run ? { run_id: 'r', ...s.play } : { module_id: 'm' }) })
+    const withState = (c) => (s.states[c.id] ? { ...c, treasure: { ...c.treasure, state: s.states[c.id] } } : c)
+    const view = () => ({ ...s.room, ...(run ? { run_id: 'r', ...s.play, content: s.room.content?.map(withState) } : { module_id: 'm' }) })
     const answer = (o, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(o) })
     if (method === 'GET') return answer(/encounters$/.test(url) ? [view()] : view())
     const { rev, ...rest } = JSON.parse(body)
@@ -24,7 +25,9 @@ function server(room) {
     if (run && s.loseRun) { s.loseRun = false; throw new TypeError('Failed to fetch') }
     if (run) s.play = { status: rest.status, variant: rest.variant, resolutions: rest.resolutions }
     else { const { status, variant, resolutions, found, rolled, points, closeout_notes, ...authored } = rest; save(authored) } // eslint-disable-line no-unused-vars
-    s.room.content?.forEach((c) => { if (c.treasure) c.treasure = { ...c.treasure, line_id: c.id, sale_class: c.treasure.sale_class || 'normal' } }) // as the API does
+    // As the API does: it fills in what a treasure row leaves out, and a run keeps its state.
+    if (run) rest.content.forEach((c) => { if (c.treasure) s.states[c.id] = c.treasure.state || 'intact' })
+    s.room.content?.forEach((c) => { if (c.treasure) c.treasure = { ...c.treasure, state: undefined, sale_class: c.treasure.sale_class || 'normal' } })
     if (s.lose) { s.lose = false; throw new TypeError('Failed to fetch') }
     return answer(view())
   }
@@ -176,7 +179,7 @@ for (const [kind, old] of Object.entries(OLD)) {
       }
       assert.equal(s.room.name, 'Two')
       assert.equal(s.puts.some((p) => p.run), cid === 'r')
-      const plain = (r) => rows(r).map(({ treasure: { line_id, sale_class, ...treasure } = {}, ...c }) => ({ ...c, treasure })) // eslint-disable-line no-unused-vars
+      const plain = (r) => rows(r).map(({ treasure: { state, sale_class, ...treasure } = {}, ...c }) => ({ ...c, treasure })) // eslint-disable-line no-unused-vars
       assert.deepEqual(plain(s.room), plain({ id: 'e1', content: before }))
     })
   }
@@ -206,7 +209,7 @@ test('65f2k: what the API fills in on a new row is no one else\'s change, and a 
   assert.equal((await save('m', added)).saved[MERGED], undefined)
   const { saved } = await save('m', { ...added, name: 'Two' })
   assert.equal(saved[MERGED], undefined)
-  assert.equal(s.puts.at(-1).content.at(-1).treasure.line_id, 't', 'the save keeps it')
+  assert.equal(s.puts.at(-1).content.at(-1).treasure.sale_class, 'normal', 'the save keeps it')
   assert.equal((await save('m', { ...added, name: 'Three' })).saved[MERGED], undefined)
   assert.equal((await save('m', { ...rec, name: 'Four' })).saved[MERGED], undefined)
   assert.deepEqual(s.room.content.map((c) => c.id), ['a', 'b'])
@@ -220,4 +223,18 @@ test('65f2k: a merge into a row keeps the item whose runes are still being added
   assert.deepEqual(put({ line_id: 't' }), { ...cur.content[0].treasure, line_id: 't' })
   const other = put({ ref: { game_id: 'axe' } })
   assert.deepEqual([other.ref.game_id, other._compose], ['axe', undefined], 'someone else picked another item')
+})
+
+test('65f2k: what I choose for a field the API had filled in is what gets saved', async () => {
+  registerContext('r', { moduleId: 'm', runId: 'r' })
+  const line = (state) => ({ id: 't', type: 'treasure', treasure: { ref: { json: { name: 'Cup' } }, qty: 1, ...(state && { state }) } })
+  const s = server({ ...room, content: [line()] })
+  const rec = await open('r')
+  await save('r', { ...rec, status: 'complete' })
+  assert.equal(s.states.t, 'intact')
+  for (const state of ['consumed', 'destroyed', 'intact']) {
+    const { saved } = await save('r', { ...rec, status: 'complete', content: [line(state)] })
+    assert.equal(s.states.t, state)
+    assert.equal(saved[MERGED], undefined)
+  }
 })
