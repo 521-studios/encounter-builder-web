@@ -25,6 +25,8 @@ import { creatureHeader } from '../creatureHeader.js'
 import WikiMarkdown from './WikiMarkdown.jsx'
 import TreasureBudget from './TreasureBudget.jsx'
 import { rangeLabel } from './Tables.jsx'
+import { clueTrigger } from './Clues.jsx'
+import { SubsystemCard } from './Subsystems.jsx'
 import MonsterView from './MonsterView.jsx'
 import { overridesOf, overridesSummary } from '../instanceOverrides.js'
 import HazardView from './HazardView.jsx'
@@ -229,7 +231,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
               <span className="print-entry-level"> — OBJECT</span>
             </h3>
             {stats && (
-              <p className="print-object-stats">
+              <p>
                 {/* Bold labels, as the book prints them. */}
                 {stats.split(/\b(AC|Hardness|HP|BT)\b/).map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t))}
               </p>
@@ -317,6 +319,48 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
           <div className="print-reward" data-testid="print-reward" key={key}>
             <h3 className="print-entry-head">{REWARD_KIND_LABELS[r.kind] || r.kind}: {r.label || ''}</h3>
             {r.description && <WikiMarkdown text={r.description} encounters={siblings} onOpenEncounter={noop} />}
+          </div>
+        )
+      }
+      case 'clue': {
+        const k = c.clue || {}
+        const trigger = clueTrigger(k, siblings, enc.id)
+        if (!k.name && !k.text && !trigger) return null
+        return (
+          <div className="print-object" data-testid="print-clue" key={key}>
+            <h3 className="print-entry-head">
+              {k.name || 'Unnamed clue'}
+              <span className="print-entry-level"> — CLUE</span>
+            </h3>
+            {trigger && <p>{trigger}</p>}
+            {k.text && <p className="pre-line">{k.text}</p>}
+          </div>
+        )
+      }
+      case 'subsystem': {
+        const s = c.subsystem || {}
+        if (!s.name && !s.text && !s.obstacles?.length && !s.thresholds?.length) return null
+        return (
+          <div className="print-object" data-testid="print-subsystem" key={key}>
+            <h3 className="print-entry-head">
+              {s.name || 'Unnamed subsystem'}
+              <span className="print-entry-level"> — {(s.kind || 'subsystem').toUpperCase()}</span>
+            </h3>
+            <SubsystemCard subsystem={s} print />
+          </div>
+        )
+      }
+      case 'resolution': {
+        const r = c.resolution || {}
+        if (!r.name && !r.note) return null
+        return (
+          <div className="print-object" data-testid="print-resolution" key={key}>
+            <h3 className="print-entry-head">
+              {r.name || 'Unnamed resolution'}
+              <span className="print-entry-level"> — RESOLUTION</span>
+            </h3>
+            {r.note && <p>{r.note}</p>}
+            {r.replaces_combat_xp && <p>Its awards replace the combat XP.</p>}
           </div>
         )
       }

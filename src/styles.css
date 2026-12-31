@@ -589,7 +589,7 @@ button.encounter { flex: 1; text-align: left; padding: 0.2rem 0.6rem; line-heigh
 .content-object .object-stats { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; }
 .content-object .object-stats label { display: inline-flex; align-items: center; gap: 0.3rem; }
 .content-object .object-stats input { width: 4.5rem; }
-.print-sheet .print-object-stats { margin: 0 0 0.3rem; }
+.print-sheet .print-object p { margin: 0 0 0.3rem; }
 .resolution-ticks { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
 .resolution-ticks .check { min-height: 44px; display: flex; align-items: center; gap: 0.4rem; }
 .pending-reward { font-size: 0.85rem; }
@@ -1080,6 +1080,7 @@ button.chapter-name:hover { color: var(--gold); }
    on a B&W handout, so it must be consistent, not just on treasure/coin. */
 .print-sheet .print-treasure-line { padding: 0.05rem 0 0.05rem 0.6rem; }
 .print-sheet .rolltable :is(th, td) { border-color: #ccc; }
+.print-sheet .content-table { padding-right: 0; }
 .print-sheet .print-coin { padding-left: 0.6rem; margin: 0.15rem 0; }
 .print-sheet .print-xp { padding-left: 0.6rem; margin: 0.15rem 0; }
 .print-sheet .print-reward { padding-left: 0.6rem; }
@@ -1097,7 +1098,7 @@ button.chapter-name:hover { color: var(--gold); }
 /* Keep an entry (header + its stat block) together on a page when it fits. The
    *View wrappers carry the app's dark card background (--card) — override to a
    light parchment inset so the block reads like a Paizo stat-block box on paper. */
-.print-sheet .print-entry { break-inside: avoid; }
+.print-sheet :is(.print-entry, .print-object, .print-skill-check, .print-reward) { break-inside: avoid; }
 .print-sheet .statblock,
 .print-sheet .hazardcard,
 .print-sheet .afflictioncard {
