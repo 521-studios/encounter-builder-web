@@ -5,8 +5,6 @@ import {
   templateMods,
   hasOverrides,
   overridesTemplate,
-  tweaksKey,
-  unmatchedTweaks,
   overridesSummary,
 } from './instanceOverrides.js'
 
@@ -56,17 +54,6 @@ test('overridesTemplate turns tweaks into adjustment effects on the right paths'
     t.monster_template.changes.map((c) => c.text),
     ['Stealth +2', 'perception -1', 'AC +1', 'Will +3', "Lore (Gorum's) +1", 'constructor +1'],
   )
-})
-
-test('tweaksKey changes only when an effective tweak changes', () => {
-  assert.equal(tweaksKey({ pronouns: 'a', tweaks: [] }), tweaksKey({ pronouns: 'b', tweaks: [{ stat: '', delta: '' }] }))
-  assert.notEqual(tweaksKey({ tweaks: [{ stat: 'AC', delta: 1 }] }), tweaksKey({ tweaks: [{ stat: 'AC', delta: 2 }] }))
-})
-
-test('unmatchedTweaks flags a skill the creature lacks, never a fixed stat', () => {
-  const creature = { stat_block: { statistics: { skills: [{ name: 'Athletics' }] } } }
-  const tw = { tweaks: [{ stat: 'Athletics', delta: 1 }, { stat: 'Stealth', delta: 1 }, { stat: 'AC', delta: 1 }, { stat: '', delta: 1 }] }
-  assert.deepEqual(unmatchedTweaks(tw, creature), [1])
 })
 
 test('overridesSummary joins the set lines', () => {

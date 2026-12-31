@@ -1,8 +1,8 @@
-import { useRef } from 'react'
 import RemoveButton from './RemoveButton.jsx'
 import MonsterLine, { KillToggles } from './MonsterLine.jsx'
 import TreasureLine from './TreasureLine.jsx'
-import { emptyTreasure, monsterTitle, rolledTreasure, rowFor } from '../model.js'
+import { emptyMonster, emptyTreasure, monsterTitle, rolledTreasure, rowFor, withKey } from '../model.js'
+import { findCreature } from '../mergeLate.js'
 
 // gql1.5 rollable tables (521-architect, encounter-lifecycle-bridge.md "Rollable
 // tables"): a die and its printed rows. A run records rolls ({id, value}: what the die
@@ -48,27 +48,26 @@ export function rowProblems(rows, die) {
 
 const num = (v) => (v === '' ? '' : Number(v))
 
-export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry, disabled, onChange, onRemove }) {
+// onUpdate(fn, undo): changes the table as it is by then, see EncounterEditor's updateContentItem.
+export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry, disabled, onChange, onUpdate, onRemove }) {
   const rows = table.rows || []
   const set = (fields) => onChange({ ...table, ...fields })
   const setRow = (i, fields) => set({ rows: rows.map((r, j) => (j === i ? { ...r, ...fields } : r)) })
-  // Rows have no id. A React key for each lets a creature or item view stay with its row
-  // when another is removed (rfvm).
-  const keys = useRef([])
-  const lastKey = useRef(0)
-  while (keys.current.length < rows.length) keys.current.push(++lastKey.current)
-  const removeRow = (i) => {
-    keys.current.splice(i, 1)
-    set({ rows: rows.filter((_, j) => j !== i) })
-  }
+  const removeRow = (i) => set({ rows: rows.filter((_, j) => j !== i) })
+  // i8je: a Monster Lab change can land after its row moved, changed or went (then nothing changes).
+  const updateMonster = (i) => (fn, undo) =>
+    onUpdate((now) => {
+      const at = findCreature(rows, i, now.rows || [])
+      return at < 0 ? null : { ...now, rows: now.rows.map((r, j) => (j === at ? { ...r, monster: fn(r.monster) } : r)) }
+    }, undo)
   const setKind = (i, k) =>
     setRow(i, {
-      monster: k === 'creature' ? { ref: { game_id: '' }, count: 1, adjustment: 'none', nickname: '', loadout: [] } : undefined,
+      monster: k === 'creature' ? emptyMonster() : undefined,
       treasure: k === 'item' ? emptyTreasure() : undefined,
     })
   const addRow = () => {
     const next = rows.length ? (Number(rows[rows.length - 1].max) || 0) + 1 : 1
-    set({ rows: [...rows, { min: next, max: next, text: '' }] })
+    set({ rows: [...rows, withKey({ min: next, max: next, text: '' })] })
   }
   return (
     <div className="content-table" data-testid="table">
@@ -86,7 +85,7 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
       </div>
       <ol className="table-rows">
         {rows.map((r, i) => (
-          <li key={keys.current[i]} className="table-row-edit">
+          <li key={r._key || i} className="table-row-edit">
             <div className="line">
               <input aria-label={`row ${i + 1} from`} type="number" value={r.min} disabled={disabled} onChange={(e) => setRow(i, { min: num(e.target.value) })} />
               <span>–</span>
@@ -100,7 +99,7 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
             </div>
             <textarea rows={3} aria-label={`row ${i + 1} text`} placeholder="The printed result" value={r.text || ''} disabled={disabled} onChange={(e) => setRow(i, { text: e.target.value })} />
             {r.monster && (
-              <MonsterLine monster={r.monster} itemId={`${itemId}-row${i}`} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetry} disabled={disabled} onChange={(monster) => setRow(i, { monster })} onRemove={() => setKind(i, 'text')} />
+              <MonsterLine monster={r.monster} itemId={`${itemId}-row${i}`} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetry} disabled={disabled} onChange={(monster) => setRow(i, { monster })} onUpdate={onUpdate && updateMonster(i)} onRemove={() => setKind(i, 'text')} />
             )}
             {r.treasure && <TreasureLine treasure={r.treasure} creatures={[]} play={false} disabled={disabled} onChange={(treasure) => setRow(i, { treasure })} onRemove={() => setKind(i, 'text')} />}
           </li>

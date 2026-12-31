@@ -13,7 +13,7 @@ afterEach(() => {
 
 // h1hn.35: a Monster Lab creature based on a published one carries the Lab's Mods
 // ({kind, …}), which EB can't re-apply. It's drawn from its json: no template apply,
-// and no EB template or override controls that would rewrite the Lab's ref.
+// and nothing that would rewrite the Lab's ref.
 test('a Monster Lab creature based on a published one draws from its json, with no template apply', async () => {
   setTokenProvider(async () => 't')
   const calls = []
@@ -37,8 +37,6 @@ test('a Monster Lab creature based on a published one draws from its json, with 
   await waitFor(() => assert.match(container.textContent, /Altered Hunter/))
   assert.equal(container.textContent.includes('Could not load stat block'), false)
   assert.deepEqual(calls.filter((c) => c.startsWith('POST')), [], 'no template apply')
-  assert.equal(screen.queryByTestId('template-select'), null, "EB's template picker would drop the Lab's Mods")
-  assert.equal(screen.getByTestId('lab-templates-note').textContent, 'Templates for this creature are added in Monster Lab')
   assert.deepEqual(changes, [], "the Lab's ref is never rewritten")
 })
 
@@ -55,7 +53,6 @@ test('a Monster Lab creature takes identity overrides, kept after its Mods', asy
   const { rerender } = render(view(monster))
   const alignment = await screen.findByLabelText('alignment')
   assert.equal(screen.getByLabelText('pronouns').value, 'he/him', 'stored overrides load')
-  assert.equal(screen.queryByText('+ tweak'), null, 'no stat tweaks on a Lab row')
   fireEvent.change(alignment, { target: { value: 'CE' } })
   const ref = changes.at(-1).ref
   assert.deepEqual(ref.modifications, [...mods, { instance_overrides: { pronouns: 'he/him', alignment: 'CE', initiative: '' } }])
@@ -232,19 +229,17 @@ test('a creature changed in the Lab marks what differs from the book, and lists 
 })
 
 // 9bvc
-for (const [adjustment, name] of [['elite', 'Elite'], ['weak', 'Weak']]) test(`a row with the old ${name} adjustment shows ${name} numbers, and a change keeps them as a template`, async () => {
+for (const [adjustment, name] of [['elite', 'Elite'], ['weak', 'Weak']]) test(`a row with the old ${name} adjustment shows ${name} numbers`, async () => {
   const book = hunter()
   const elite = hunter()
   elite.stat_block.defense.ac.value += 2
   const patches = { applied_patches: [{ change_category: 'ac', operations: [{ op: 'replace', path: '/stat_block/defense/ac/value', value: elite.stat_block.defense.ac.value }] }] }
-  const early = []
   const part = (name, v) => `--b\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${JSON.stringify(v)}\r\n`
   answers({
     '/entries/hunter/full': book,
     '/entries/T:it/full': { name },
     '/templates/apply': async () => {
       await screen.findByText(/Creature 7/) // the plain block is up
-      early.push(screen.queryByLabelText('pronouns'))
       return `${part('patches', patches)}${part('creature', elite)}--b--`
     },
     'type=monster_templates': { results: [{ game_id: 'T:other', name, edition: 'neither' }, { game_id: 'T:it', name, edition: book.edition }], total: 2 },
@@ -253,11 +248,7 @@ for (const [adjustment, name] of [['elite', 'Elite'], ['weak', 'Weak']]) test(`a
   const { container } = render(<MonsterView monster={{ ref: { game_id: 'hunter' }, adjustment, count: 1, loadout: [] }} onChange={(m) => changes.push(m)} />)
   await waitFor(() => assert.match(changed(container).join('|'), new RegExp(String(elite.stat_block.defense.ac.value))))
   assert.deepEqual(changes, [], 'opening it changes nothing')
-  assert.deepEqual(early, [null], 'nothing to edit until the template is on')
   assert.equal(container.querySelector('.Monster__name').textContent, `${name} ${book.name}`)
-  fireEvent.change(await screen.findByLabelText('pronouns'), { target: { value: 'she/her' } })
-  assert.equal(changes[0].adjustment, 'none')
-  assert.deepEqual(changes[0].ref.modifications.map((m) => m.template_game_id).filter(Boolean), ['T:it'])
 })
 
 test('an old Elite row whose template is missing says so, not the plain numbers', async () => {
@@ -266,30 +257,8 @@ test('an old Elite row whose template is missing says so, not the plain numbers'
   await waitFor(() => assert.match(container.textContent, /Could not load stat block: couldn’t find the elite template/))
 })
 
-// c59n: a creature on a table keeps the picker.
-test('a template list or a template that fails says so inline, and the stat block stays', async () => {
-  const list = { results: [{ game_id: 'T:it', name: 'Elite', edition: hunter().edition }], total: 1 }
-  const row = { ref: { game_id: 'hunter' }, adjustment: 'none', count: 1, loadout: [] }
-  answers({ '/entries/hunter/full': hunter(), 'type=monster_templates': 500 })
-  const { unmount } = render(<MonsterView monster={row} onChange={() => {}} />)
-  await screen.findByText(/The templates didn’t load/)
-  assert.ok(screen.getByText(/^Perception/))
-  unmount()
-
-  const changes = []
-  answers({ '/entries/hunter/full': hunter(), '/templates/apply': 500, 'type=monster_templates': list })
-  render(<MonsterView monster={row} onChange={(m) => changes.push(m)} />)
-  await screen.findByRole('option', { name: 'Elite' })
-  assert.equal(screen.queryByText(/The templates didn’t load/), null)
-  fireEvent.change(screen.getByTestId('template-select'), { target: { value: 'T:it' } })
-  assert.match((await screen.findByRole('alert')).textContent, /^Could not add the Elite template. Try again.$/)
-  assert.ok(screen.getByText(/^Perception/))
-  assert.deepEqual(changes, [], 'the row is as it was')
-  assert.equal(screen.getByTestId('template-select').disabled, false, 'it can be tried again')
-})
-
 // quck.5.4: the Unseen Servant monster and spell share a game_id.
-test('a creature and its templates load and save by entry id', async () => {
+test('a creature and its templates load by entry id', async () => {
   const part = (name, v) => `--b\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${JSON.stringify(v)}\r\n`
   const applied = []
   answers({
@@ -298,19 +267,14 @@ test('a creature and its templates load and save by entry id', async () => {
     '/templates/apply': ({ body }) => (applied.push(JSON.parse(body).template_game_id), `${part('patches', { applied_patches: [] })}${part('creature', hunter())}--b--`),
   })
   const ref = { entry_id: 'c1', game_id: 'shared' }
-  let row = { ref, adjustment: 'none', count: 1, loadout: [] }
-  const { unmount } = render(<MonsterView monster={row} onChange={(m) => (row = m)} />)
-  await screen.findByRole('option', { name: 'Elite' })
-  fireEvent.change(screen.getByTestId('template-select'), { target: { value: 't1' } })
-  await waitFor(() => assert.ok(row.ref.base))
-  assert.deepEqual([row.ref.base, row.ref.modifications], [ref, [{ template_entry_id: 't1', template_game_id: 'T:it', template_name: 'Elite' }]])
-  unmount()
-  const { unmount: close } = render(<MonsterView monster={row} onChange={() => {}} />)
-  await screen.findByTestId('template-tag')
-  close()
-  render(<MonsterView monster={{ ref, adjustment: 'elite', count: 1, loadout: [] }} onChange={() => {}} />)
-  await screen.findByTestId('template-tag')
-  assert.deepEqual(applied, ['t1', 't1', 't1'], 'when added, when opened again, and for an old Elite row')
+  const kept = { base: ref, modifications: [{ template_entry_id: 't1', template_game_id: 'T:it', template_name: 'Elite' }], json: hunter() }
+  for (const row of [{ ref: kept, adjustment: 'none' }, { ref, adjustment: 'elite' }]) {
+    const { container, unmount } = render(<MonsterView monster={{ count: 1, loadout: [], ...row }} onChange={() => {}} />)
+    await waitFor(() => assert.match(container.textContent, /Elite Template|Elite/))
+    await waitFor(() => assert.equal(applied.length, row.adjustment === 'elite' ? 2 : 1))
+    unmount()
+  }
+  assert.deepEqual(applied, ['t1', 't1'], 'a kept template, and an old Elite row')
 })
 
 test('a Monster Lab creature’s own template is fetched by entry id', async () => {
@@ -323,110 +287,6 @@ test('a Monster Lab creature’s own template is fetched by entry id', async () 
   await waitFor(() => assert.ok(asked.some((u) => u.includes('/entries/t1/'))))
   assert.ok(asked.some((u) => u.includes('/entries/c1/')))
   assert.deepEqual(asked.filter((u) => /entries\/(shared|T:it)/.test(u)), [])
-})
-
-// 5fixa: Elite and Weak change a finished creature's numbers.
-test('a template goes under Elite or Weak, which are applied again over it', async () => {
-  const part = (name, v) => `--b\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${JSON.stringify(v)}\r\n`
-  const template = (name) => ({ game_id: `T:${name}`, name, edition: hunter().edition })
-  const applied = []
-  let fails = null
-  answers({
-    '/entries/hunter/full': { ...hunter(), on: '' },
-    'type=monster_templates': { results: ['Elite', 'Weak', 'Ghoul', 'Vampire'].map(template), total: 4 },
-    '/templates/apply': ({ body }) => {
-      const { creature, template_game_id: id } = JSON.parse(body)
-      if (id === fails) return 500
-      const on = `${creature.on}>${id.slice(2)}`
-      applied.push(on)
-      return `${part('patches', { applied_patches: [] })}${part('creature', { ...creature, on })}--b--`
-    },
-  })
-  let row = { ref: { game_id: 'hunter' }, adjustment: 'none', count: 1, loadout: [] }
-  render(<MonsterView monster={row} onChange={(m) => (row = m)} />)
-  await screen.findByRole('option', { name: 'Elite' })
-  const add = async (name) => {
-    fireEvent.change(screen.getByTestId('template-select'), { target: { value: `T:${name}` } })
-    await waitFor(() => assert.equal(screen.getByTestId('template-select').disabled, false))
-  }
-  const saved = () => [row.ref.modifications.map((m) => m.template_name).join(), row.ref.json.on]
-  await add('Vampire')
-  await add('Elite')
-  assert.deepEqual(saved(), ['Vampire,Elite', '>Vampire>Elite'])
-  applied.length = 0
-  await add('Ghoul')
-  assert.deepEqual(saved(), ['Vampire,Ghoul,Elite', '>Vampire>Ghoul>Elite'])
-  assert.deepEqual(applied, ['>Vampire>Ghoul', '>Vampire>Ghoul>Elite'], 'what is below stays as it was')
-  await add('Weak')
-  assert.deepEqual(saved(), ['Vampire,Ghoul,Elite,Weak', '>Vampire>Ghoul>Elite>Weak'], 'Weak itself goes last')
-  await add('Vampire')
-  assert.deepEqual(saved(), ['Vampire,Ghoul,Vampire,Elite,Weak', '>Vampire>Ghoul>Vampire>Elite>Weak'], 'under the first of them')
-
-  const before = row
-  fails = 'T:Weak'
-  await add('Ghoul')
-  assert.match(screen.getByRole('alert').textContent, /^Could not add the Ghoul template/)
-  assert.equal(row, before, 'a later one that fails leaves the row as it was')
-  assert.equal(screen.getAllByTestId('template-tag').length, 5)
-})
-
-test('a failed template leaves the tweaks error up, each goes once it works, and nothing is removed mid-add', async () => {
-  const part = (name, v) => `--b\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${JSON.stringify(v)}\r\n`
-  const ok = `${part('patches', { applied_patches: [] })}${part('creature', hunter())}--b--`
-  const template = (name) => ({ game_id: `T:${name}`, name, edition: hunter().edition })
-  let addsFail = false
-  let tweaksFail = false
-  let gate = null
-  answers({
-    '/entries/hunter/full': hunter(),
-    'type=monster_templates': { results: [template('Elite'), template('Weak')], total: 2 },
-    '/templates/apply': async ({ body }) => {
-      const adding = /"T:(Elite|Weak)"/.test(body)
-      if (adding) await gate
-      return (adding ? addsFail : tweaksFail) ? 500 : ok
-    },
-  })
-  let row = { ref: { game_id: 'hunter' }, adjustment: 'none', count: 1, loadout: [] }
-  render(<MonsterView monster={row} onChange={(m) => (row = m)} />)
-  await screen.findByRole('option', { name: 'Elite' })
-  const add = (name) => fireEvent.change(screen.getByTestId('template-select'), { target: { value: `T:${name}` } })
-  const tags = () => screen.queryAllByTestId('template-tag').map((t) => t.textContent.replace('×', ''))
-  const settled = () => waitFor(() => assert.equal(screen.getByTestId('template-select').disabled, false))
-  add('Elite')
-  await waitFor(() => assert.deepEqual(tags(), ['Elite']))
-  await settled()
-
-  tweaksFail = true
-  fireEvent.click(screen.getByRole('button', { name: '+ tweak' }))
-  fireEvent.change(screen.getByLabelText('tweak 1 stat'), { target: { value: 'AC' } })
-  fireEvent.change(screen.getByLabelText('tweak 1 amount'), { target: { value: '2' } })
-  await screen.findByText(/^Could not apply the overrides’ tweaks/)
-  addsFail = true
-  add('Weak')
-  await screen.findByText('Could not add the Weak template. Try again.')
-  assert.ok(screen.getByText(/^Could not apply the overrides’ tweaks/), 'still true')
-
-  tweaksFail = addsFail = false
-  let open
-  gate = new Promise((r) => (open = r))
-  add('Weak')
-  await waitFor(() => assert.equal(screen.getByTestId('template-select').disabled, true))
-  fireEvent.click(screen.getByRole('button', { name: 'Remove Elite' }))
-  assert.deepEqual(tags(), ['Elite'])
-  open()
-  await waitFor(() => assert.deepEqual(tags(), ['Elite', 'Weak']))
-  await settled()
-  assert.deepEqual(screen.queryAllByRole('alert'), [])
-  gate = new Promise((r) => (open = r))
-  add('Elite')
-  await waitFor(() => assert.equal(screen.getByTestId('template-select').disabled, true))
-  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
-  assert.deepEqual(tags(), ['Elite', 'Weak'])
-  open()
-  await settled()
-  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
-  assert.deepEqual(tags(), [])
-  assert.deepEqual(row.ref.modifications.map((m) => m.template_game_id).filter(Boolean), [])
 })
 
 // lkvo2: the text under the creature's own name stays open whatever the row calls it; other sections keep their headings.

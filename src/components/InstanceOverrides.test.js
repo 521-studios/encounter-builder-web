@@ -5,27 +5,9 @@ import InstanceOverrides from './InstanceOverrides.jsx'
 
 afterEach(() => cleanup())
 
-test('each edit persists at once (no Save) and tweaks add, edit and remove', () => {
+test('each edit persists at once (no Save) and keeps the other fields', () => {
   const calls = []
-  const onChange = (v) => calls.push(v)
-  const { rerender } = render(<InstanceOverrides overrides={null} onChange={onChange} />)
+  render(<InstanceOverrides overrides={{ alignment: 'CE' }} onChange={(v) => calls.push(v)} />)
   fireEvent.change(screen.getByLabelText('pronouns'), { target: { value: 'they/them' } })
-  assert.equal(calls.at(-1).pronouns, 'they/them')
-  fireEvent.click(screen.getByText('+ tweak'))
-  assert.deepEqual(calls.at(-1).tweaks, [{ stat: '', delta: '' }])
-
-  const ov = { pronouns: '', alignment: '', initiative: '', tweaks: [{ stat: 'Stealth', delta: 1 }, { stat: 'Swim', delta: 2 }] }
-  rerender(<InstanceOverrides overrides={ov} unmatched={[1]} onChange={onChange} />)
-  fireEvent.change(screen.getByLabelText('tweak 1 amount'), { target: { value: '3' } })
-  assert.deepEqual(calls.at(-1).tweaks[0], { stat: 'Stealth', delta: 3 })
-  // a stat the creature lacks is shown, not refused
-  assert.equal(screen.getAllByText(/not on this creature/).length, 1)
-  const orig = window.confirm
-  window.confirm = () => true
-  try {
-    fireEvent.click(screen.getByLabelText('Remove tweak 1'))
-  } finally {
-    window.confirm = orig
-  }
-  assert.deepEqual(calls.at(-1).tweaks, [{ stat: 'Swim', delta: 2 }])
+  assert.deepEqual([calls.at(-1).pronouns, calls.at(-1).alignment], ['they/them', 'CE'])
 })

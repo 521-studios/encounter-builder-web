@@ -119,6 +119,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const syncedRef = useRef({ name: null, chapter_id: null, status: null })
   encRef.current = enc
   const rowUpdate = useRef(null) // see updateContentItem
+  const [lost, setLost] = useState(false) // i8je: apart from error, which the next save clears
   const here = useRef(false) // this encounter is on the page
   useEffect(() => {
     here.current = true
@@ -168,6 +169,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     let alive = true
     setEnc(null)
     setError(null)
+    setLost(false)
     encounters
       .get(campaignId, encounterId)
       .then((e) => {
@@ -349,10 +351,18 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const liveContent = () => encRef.current?.content || []
   // 94yz: change a row as it is now; true if it's there to change. A change can finish after
   // this encounter closed, or was opened again: then the newest editor of it takes the change,
-  // because that one has the latest edits. fn also gets the rows on the page (content).
+  // because that one has the latest edits. fn also gets the rows on the page (content), and
+  // answers null when what it changes is gone from the row (a table's creature, i8je).
   rowUpdate.current = (id, fn, undo) => {
-    if (enc.status === 'released' || !liveContent().some((c) => c.id === id)) return false
-    patch({ content: liveContent().map((c) => (c.id === id ? { ...c, ...fn(c, content) } : c)) }, undo ? undoing : autosave)
+    const row = liveContent().find((c) => c.id === id)
+    if (enc.status === 'released' || !row) return false
+    const fields = fn(row, content)
+    if (!fields) {
+      if (!undo && here.current) setLost(true)
+      else if (!undo) onSaveError?.(`a creature on a table in encounter “${enc.name || 'Untitled encounter'}”`, encounterId)
+      return false
+    }
+    patch({ content: liveContent().map((c) => (c.id === id ? { ...c, ...fields } : c)) }, undo ? undoing : autosave)
     return true
   }
   const changeRow = (...args) => (newest.get(encKey(campaignId, encounterId)) || rowUpdate).current(...args)
@@ -767,6 +777,12 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           </p>
         )}
         {error && <p className="error" role="alert">{error}</p>}
+        {lost && (
+          <p className="error" role="alert">
+            A creature’s row left its table before your last change to it was saved, so that change is gone.{' '}
+            <button type="button" className="link" onClick={() => setLost(false)}>Dismiss</button>
+          </p>
+        )}
 
         {releaseGaps && (
           <div
