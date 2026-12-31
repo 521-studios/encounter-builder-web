@@ -125,7 +125,7 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
   const [ready, setReady] = useState(false) // every template is back on
   const [stack, setStack] = useState([]) // [{ template:{entry_id,game_id,name}, patches, creature, templateData }]
   const [overrides, setOverrides] = useState(() => overridesOf(ref))
-  const [made, setMade] = useState(null) // a Lab creature's { marks (null when the book's entry didn't load), templates }
+  const [made, setMade] = useState(null) // a Lab creature's { name (the book's), marks (null when the book's entry didn't load), templates }
   const [layer, setLayer] = useState(null) // { patches, creature } of the overrides' tweaks, or null
   const [templates, setTemplates] = useState([]) // null when they didn't load
   const [busy, setBusy] = useState(false)
@@ -206,7 +206,7 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
       const changes = templateMods(ref)
       const used = changes.filter((m) => m.kind === 'template' && entryKey(m.params))
       const [book, ...templates] = await Promise.all([get(baseGameId, ref.base?.version), ...used.map((m) => get(entryKey(m.params), m.params.version))])
-      if (alive) setMade({ marks: book && bookMarks(book, ref.json, changes.length === 1 && used.length ? used[0].params.name : 'Monster Lab'), templates: templates.map((t, i) => t || { name: used[i].params.name }) })
+      if (alive) setMade({ name: book?.name, marks: book && bookMarks(book, ref.json, changes.length === 1 && used.length ? used[0].params.name : 'Monster Lab'), templates: templates.map((t, i) => t || { name: used[i].params.name }) })
     })()
     return () => {
       alive = false
@@ -329,6 +329,9 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
     ? [...(gear.remap(mergePatches(layers)) || []), ...(mergePatches([{ template: { name: 'Equipment' }, patches: gear.patches }]) || [])]
     : mergePatches(layers)
   const shown = gear?.creature || current
+  // lkvo2: the block leaves a creature's own text open, with no heading, only when it is named as the block's title is.
+  // One renamed in the Lab keeps the book's name on it.
+  const sections = shown.sections?.map((s) => (s?.name && [base.name, made?.name].includes(s.name) ? { ...s, name: title } : s))
 
   return (
     <>
@@ -364,7 +367,7 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
       <GearNotes notes={gear?.notes} />
       <div className="statblock">
         <CreatureStatBlock
-          data={{ ...shown, name: title }}
+          data={{ ...shown, name: title, sections }}
           patches={groups?.length ? groups : null}
           appliedTemplates={made?.templates.length ? made.templates : appliedTemplates(stack)}
           onLoadMonster={print ? undefined : setOtherEdition}
