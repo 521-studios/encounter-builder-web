@@ -16,7 +16,9 @@
 import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
 import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localStore.js'
-import { buildInput } from '../model.js'
+import { buildInput, keyed } from '../model.js'
+import { MERGED, saveOver, stamp } from '../revs.js'
+import { addBothChanged, bothChangedRooms, dropBothChanged, forgetBothChanged } from '../bothChanged.js'
 
 const enc = encodeURIComponent
 
@@ -47,38 +49,45 @@ const playBase = (cid) => `${runBase(cid)}/encounters`
 // The API backend: the request()-based CRUD (the authed path, verbatim). Async.
 const apiBackend = {
   encounters: {
-    list: (cid, opts = {}) => request('GET', readBase(cid), opts),
-    get: (cid, id, opts = {}) => request('GET', `${readBase(cid)}/${enc(id)}`, opts),
-    create: (cid, input, opts = {}) => request('POST', encBase(cid), { body: input, ...opts }),
+    list: async (cid, opts = {}) => (await request('GET', readBase(cid), opts))?.map(stamp),
+    get: async (cid, id, opts = {}) => stamp(await request('GET', `${readBase(cid)}/${enc(id)}`, opts)),
+    create: async (cid, input, opts = {}) => stamp(await request('POST', encBase(cid), { body: input, ...opts })),
     // A run writes play state only (an authored change is a 400), so an edit made in
     // a run saves the content to the module first, then the play state to the run.
     // The module ignores play fields; the run then sees no authored change.
-    update: async (cid, id, input, opts = {}) => {
+    // `from` is the page's copy that input was made of: someone else's changes since are merged (65f2k).
+    update: (cid, id, input, { from, ...opts } = {}) => saveOver(from, input, {
+      put: (body) => apiBackend.encounters.put(cid, id, body, opts),
+      toInput: (rec) => buildInput(keyed(rec)),
+      // The module's answer has no play state, which would read as someone clearing the run's.
+      fresh: (current) => (ctxOf(cid).runId && !current.run_id ? request('GET', `${readBase(cid)}/${enc(id)}`, opts) : current),
+    }),
+    put: async (cid, id, input, opts = {}) => {
       const saved = await request('PUT', `${encBase(cid)}/${enc(id)}`, { body: input, ...opts })
       if (!ctxOf(cid).runId) return saved
       // gql1.8: the module's save may add gear lines (a new loadout item), so the run
       // gets the module's content as saved, with this edit's own rows (their play state).
       const mine = new Map((input.content || []).map((c) => [c.id, c]))
       const content = saved?.content ? saved.content.map((c) => mine.get(c.id) ?? c) : input.content
-      return request('PUT', `${playBase(cid)}/${enc(id)}`, { body: { ...input, content }, ...opts })
+      return request('PUT', `${playBase(cid)}/${enc(id)}`, { body: { ...input, content, ...(input.rev && { rev: saved.rev }) }, ...opts })
     },
     // A run deletes through /runs so its own release receipt doesn't block it; only
     // another run's release does. A module deletes on the module.
     remove: (cid, id, opts = {}) =>
       request('DELETE', `${ctxOf(cid).runId ? playBase(cid) : encBase(cid)}/${enc(id)}`, opts),
-    release: (cid, id, opts = {}) => {
+    release: async (cid, id, opts = {}) => {
       // force=true releases past the draft→done completeness gate (rvd4); the API
       // reads it off the query string, not the body.
       const { force, ...rest } = opts
-      return request('POST', `${playBase(cid)}/${enc(id)}/release${force ? '?force=true' : ''}`, rest)
+      return stamp(await request('POST', `${playBase(cid)}/${enc(id)}/release${force ? '?force=true' : ''}`, rest))
     },
     // Re-push a released encounter's loot to party-treasure (same client_ulid, so
     // a push that did land is replayed, not duplicated). API-only: anon has no
     // party-treasure, and the editor hides the control there.
-    retryRelease: (cid, id, opts = {}) => request('POST', `${playBase(cid)}/${enc(id)}/release/retry`, opts),
+    retryRelease: async (cid, id, opts = {}) => stamp(await request('POST', `${playBase(cid)}/${enc(id)}/release/retry`, opts)),
     // we5k.2.3: push the encounter's monsters into the lets-roll game (an upsert,
     // so a re-push syncs). API-only; the editor hides it when not wired up.
-    pushCombat: (cid, id, opts = {}) => request('POST', `${playBase(cid)}/${enc(id)}/push-combat`, opts),
+    pushCombat: async (cid, id, opts = {}) => stamp(await request('POST', `${playBase(cid)}/${enc(id)}/push-combat`, opts)),
     // we5k.2.4: the GM marks one creature killed or alive (server-stamped).
     markKill: (cid, id, key, killed, opts = {}) =>
       request('POST', `${playBase(cid)}/${enc(id)}/kills`, { body: { eb_monster_key: key, killed }, ...opts }),
@@ -146,6 +155,7 @@ export function resetStore(cid) {
     cache.clear()
     resetFlush()
     forgetWrites()
+    forgetBothChanged()
     return
   }
   cache.delete(String(cid))
@@ -181,6 +191,8 @@ export const saveFailed = (state) => state === 'error' || state === 'unstored'
 // Flush keys — all prefixed by `${cid}::` so resetStore(cid) prunes a campaign's
 // whole flush set in one sweep, regardless of entity.
 export const encKey = (cid, id) => `${String(cid)}::enc::${String(id)}`
+// 65f2k: after a save made outside the room's own page (a move to another chapter), keep what lost.
+export const noteLost = (cid, saved) => addBothChanged({ key: encKey(cid, saved.id), cid, id: saved.id, name: saved.name }, saved[MERGED]?.lost || [])
 export const chKey = (cid, id) => `${String(cid)}::ch::${String(id)}`
 export const setKey = (cid) => `${String(cid)}::set`
 export const modKey = (cid) => `${String(cid)}::mod`
@@ -335,7 +347,7 @@ export function saveAll() {
   for (const fn of leaving) fn()
   return Promise.all([...meta].filter(([, x]) => x.dirty || x.saving).map(([key]) => flushNow(key)))
 }
-const unsaved = () => held.size > 0 || (isAnon() ? localUnsaved() : writing() || [...meta.values()].some((x) => x.dirty || x.saving))
+const unsaved = () => held.size > 0 || bothChangedRooms().length > 0 || (isAnon() ? localUnsaved() : writing() || [...meta.values()].some((x) => x.dirty || x.saving))
 // Save before Stop or Sign out, without hanging on a stuck save. False when something is still unsaved.
 export async function savedAll(ms = 5000) {
   let timer
@@ -378,11 +390,20 @@ export const store = {
     // cached record, else fetch and cache.
     async get(cid, id, opts) {
       const dx = meta.get(encKey(cid, id))
+      // Or a room opened again would show itself from before. Not for long, on a bad connection.
+      if (dx?.saving) await Promise.race([dx.inflight, new Promise((r) => setTimeout(r, 3000))])
+      if (dx?.saving && dx.record) return dx.record
       if (dx?.dirty && dx.record) return dx.record // don't serve a stale record over unsaved edits
       const s = slice(cid)
       const k = String(id)
       if (s.encounters.has(k)) return s.encounters.get(k)
-      const rec = await backend().encounters.get(cid, id, opts)
+      let rec
+      try {
+        rec = await backend().encounters.get(cid, id, opts)
+      } catch (e) {
+        if (e?.status === 404) dropBothChanged(encKey(cid, id)) // someone deleted it: there's nothing left to choose
+        throw e
+      }
       s.encounters.set(k, rec)
       return rec
     },
@@ -409,6 +430,7 @@ export const store = {
     async remove(cid, id, opts) {
       const r = await backend().encounters.remove(cid, id, opts)
       slice(cid).encounters.delete(String(id))
+      dropBothChanged(encKey(cid, id))
       return r
     },
     async release(cid, id, opts) {
@@ -446,7 +468,7 @@ export const store = {
     edit(cid, id, record, handlers = {}) {
       flushEdit(encKey(cid, id), record, {
         persist: async (rec) => {
-          const saved = await backend().encounters.update(cid, id, buildInput(rec))
+          const saved = await backend().encounters.update(cid, id, buildInput(rec), { from: rec })
           slice(cid).encounters.set(String(id), saved)
           return saved
         },
@@ -456,6 +478,7 @@ export const store = {
     },
     // Flush a pending edit now (leaving the editor); safe when nothing is pending.
     flush: (cid, id) => flushNow(encKey(cid, id)),
+    unsaved: (cid, id) => Boolean(meta.get(encKey(cid, id))?.dirty),
     whenSaved: (cid, id) => whenSaved(encKey(cid, id)),
     // Drop a pending debounced flush without persisting — for callers that take
     // over the write (release) or make it moot (delete). Resolves once a save

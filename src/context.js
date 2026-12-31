@@ -8,7 +8,7 @@ import { registerContext } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 
 export function moduleContext(m) {
-  const ctx = { id: `module:${m.id}`, kind: 'module', name: m.name, moduleId: m.id, source: m.source || null }
+  const ctx = { id: `module:${m.id}`, kind: 'module', name: m.name, moduleId: m.id, source: m.source || null, access: m.access || 'owner', ownerName: m.owner_name || '' }
   registerContext(ctx.id, ctx)
   return ctx
 }
@@ -37,6 +37,9 @@ export const refreshed = (ctx) => (current) => (current?.id === ctx.id ? ctx : c
 // Whether play-state controls (status, kills, release, push) belong here: a run, or
 // the no-sign-in builder (whose one local campaign is both).
 export const isPlay = (ctx) => !ctx || ctx.kind !== 'module'
+
+// 65f2k: someone else's module, shared with the caller to read. They copy it to change or run it.
+export const isReadOnly = (ctx) => ctx?.access === 'read'
 
 // Resolve a URL key back to a context, or null when it names nothing the caller can
 // open. 'game:<id>' is lets-roll's deep link: the caller's run linked to that game.

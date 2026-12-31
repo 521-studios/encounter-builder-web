@@ -1,6 +1,8 @@
 import { partyFields } from './party.js'
 import { rowName } from './creatureHeader.js'
 import { refGameId } from './ids.js'
+import { same } from './mergeLate.js'
+import { fork } from './revs.js'
 
 // Enum values mirroring encounter-builder-api's model (internal/model/model.go).
 // The API validates + normalizes these, so the UI just offers the valid choices.
@@ -204,7 +206,7 @@ export function keyed(e) {
     if (c.type === 'treasure') return { ...c, treasure: withKey(c.treasure || {}) }
     return c
   })
-  return { ...e, content, exits: (e.exits || []).map(withKey), preconditions: (e.preconditions || []).map(withKey) }
+  return { ...fork(e), content, exits: (e.exits || []).map(withKey), preconditions: (e.preconditions || []).map(withKey) }
 }
 
 // gameIdOf resolves a monster/treasure line's content game_id — the single rule
@@ -261,9 +263,35 @@ function setIn(o, [k, ...rest], value) {
 export function customField(json, kind, field) {
   return field === 'name' ? json?.name : getIn(json, CUSTOM_PATHS[kind][field])
 }
+// l5qvq: a homebrew creature's own text is the section called what the creature is, which the
+// stat block draws without a heading; else one with no name.
+const sectionsOf = (json) => (Array.isArray(json?.sections) ? json.sections : []) // a pasted block has what it has
+function ownText(json) {
+  const prose = sectionsOf(json).filter((s) => s && s.subtype !== 'sidebar')
+  return prose.find((s) => (s.name || '') === (json.name || '')) || prose.find((s) => !s.name)
+}
+// own goes first, so it's still the one found when a name being typed is, for a letter, another
+// section's. An empty one is kept only while another would be taken for it.
+function withOwnText(json, name, { text, ...had } = {}) {
+  const was = ownText(json)
+  const { sections: _, ...rest } = json // eslint-disable-line no-unused-vars
+  const others = sectionsOf(json).filter((s) => s !== was)
+  const own = { type: 'section', ...had, name, ...(text ? { text } : {}) }
+  const keep = Object.keys(own).length > 2 || ownText({ name, sections: others })
+  const sections = keep ? [own, ...others] : others
+  return { ...rest, name, ...(sections.length ? { sections } : {}) }
+}
+export const creatureText = (json) => {
+  const text = ownText(json)?.text
+  return typeof text === 'string' ? text : ''
+}
+export const setCreatureText = (json, text) => withOwnText(json, json.name, { ...ownText(json), text })
 // value undefined removes the field (an emptied number is "not set", not 0).
 export function setCustomField(json, kind, field, value) {
-  if (field === 'name') return { ...json, name: value, [SECTION[kind]]: { ...json?.[SECTION[kind]], name: value } }
+  if (field === 'name') {
+    const named = kind === 'monster' ? withOwnText(json, value, ownText(json)) : { ...json, name: value }
+    return { ...named, [SECTION[kind]]: { ...json?.[SECTION[kind]], name: value } }
+  }
   const out = setIn(json, CUSTOM_PATHS[kind][field], value)
   if (kind === 'affliction' && field === 'affliction_type') out['game-obj'] = value === 'curse' ? 'Curses' : 'Diseases'
   return out
@@ -1353,4 +1381,24 @@ export function packagePatch(enc, rows) {
 // for the close-out package to show without counting.
 export function pendingRewards(enc) {
   return (variantEncounter(enc || {}).content || []).filter((c) => (c.type === 'treasure' || c.type === 'coin') && pendingReward(enc, c))
+}
+
+// 65f2k: the page's room `cur` with a merged save body put into it. What reads the same stays the
+// same object, so a field being typed in keeps its focus and its unsaved spaces. `saved` is the
+// server's answer, if there is one: it has what a save body leaves out (a picture's address).
+export function fromInput(cur, input, saved) {
+  const now = toEncounterInput(cur)
+  const keep = (k, make) => (same(input[k], now[k]) ? cur[k] : make(input[k]))
+  const row = (rows, want) => rows?.find((r) => r.id === want.id && same(contentInput({ content: [r] })[0], want))
+  const theirs = keyed({ content: saved?.content || [] }).content
+  const picture = [cur, saved].map((e) => e?.map_image).find((i) => i?.key && i.key === input.map_image?.key)
+  const out = { ...cur }
+  for (const k of new Set([...Object.keys(now), ...Object.keys(input)])) out[k] = keep(k, (v) => v)
+  return {
+    ...out,
+    content: input.content.map((r) => row(cur.content, r) || row(theirs, r) || keyed({ content: [r] }).content[0]),
+    map_image: keep('map_image', (v) => (picture ? { ...picture, ...v } : v)),
+    exits: keep('exits', (v) => v.map(withKey)),
+    preconditions: keep('preconditions', (v) => v.map(withKey)),
+  }
 }
