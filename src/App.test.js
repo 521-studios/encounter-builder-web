@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { UserManager } from 'oidc-client-ts'
 import { config } from './config.js'
+import { setAnon } from './api/anon.js'
 
 config.authority = 'https://auth.test'
 const { default: App } = await import('./App.jsx')
@@ -65,6 +66,34 @@ test('the no-sign-in builder never shows the signed-in list, and leaves Back no 
     assert.equal(window.history.length, before)
     assert.deepEqual(asked.filter((u) => u.includes('/api/app')), [])
   } finally {
+    globalThis.fetch = realFetch
+  }
+})
+
+test('the Report a problem button: signed in only, and it leaves every email out of its picture', async () => {
+  const seen = []
+  const realFetch = globalThis.fetch
+  const token = (claims) => `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`
+  config.reports = true
+  setAnon(false)
+  globalThis.fetch = async (url) => {
+    seen.push(String(url))
+    const body = /report\/summary/.test(url) ? { unread: false } : /openid-configuration/.test(url) ? { issuer: config.authority, userinfo_endpoint: `${config.authority}/userinfo` } : /userinfo/.test(url) ? { email: 'gm@example.com' } : []
+    return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
+  }
+  try {
+    render(<App />)
+    await screen.findByRole('button', { name: 'Sign in' })
+    assert.equal(screen.queryByRole('button', { name: 'Report a problem' }), null)
+    cleanup()
+
+    window.localStorage.setItem(`oidc.user:${config.authority}:${config.clientId}`, JSON.stringify({ access_token: token({ sub: '1' }), token_type: 'Bearer', profile: { sub: '1' } })) // no expiry, so no timer outlives the test
+    render(<App />)
+    await screen.findByRole('button', { name: 'Report a problem' })
+    await waitFor(() => assert.ok(seen.includes('/api/report/summary')))
+    assert.ok((await screen.findByText('gm@example.com')).closest('[data-report-hide]'))
+  } finally {
+    config.reports = false
     globalThis.fetch = realFetch
   }
 })
