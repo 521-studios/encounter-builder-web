@@ -31,6 +31,7 @@ import {
   pendingRewards,
   packagePatch,
   withRolls,
+  contentMonsters,
   releasedNotes,
   customCreaturesLeftOut,
   leftOutName,
@@ -327,13 +328,12 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const content = enc.content || []
   // A room with no monster/hazard/affliction item has no combat difficulty to show —
   // suppress the "Trivial 1" band and fall back to the room-type label.
-  const isChallenge = (c) => c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction'
-  const hasChallenges = content.some(isChallenge)
+  const hasChallenges = content.some((c) => c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction')
   const combat = isCombatRoom(budget.roomType) && hasChallenges
   const rated = hasThreat(budget.roomType) && hasChallenges // 0gok: a hazard or haunt room has a threat too
   const status = canonicalStatus(enc.status)
-  // hvqsb: the push sends the creatures rolled on a table too, so they're enough for it.
-  const canPush = combatPush && isCombatRoom(budget.roomType) && (withRolls(enc).content || []).some(isChallenge) && (status === 'prepared' || status === 'executing')
+  // hvqsb: what the push sends: the active variant's creatures, rolled ones too. With none, the API refuses it.
+  const canPush = combatPush && isCombatRoom(budget.roomType) && contentMonsters(activeEncounter(withRolls(enc))).length > 0 && (status === 'prepared' || status === 'executing')
   const moduleNote = context?.kind === 'run'
     ? `This changes the module, so every run of it gets the change.${canPush && enc.combat_push ? ' Press “Update lets-roll” to send it to the fight.' : ''}`
     : undefined

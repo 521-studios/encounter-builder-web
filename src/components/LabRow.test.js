@@ -309,12 +309,15 @@ const openRoom = async (props) => {
   show()
 }
 
-test('hvqsb: a room whose only creature was rolled on a table can be sent; one with nothing rolled can’t', async () => {
+test('hvqsb: a room whose only creature was rolled on a table can be sent; one with no creature to send can’t', async () => {
   registerContext('run:r1', { moduleId: 'm1', runId: 'r1' })
   const was = { ...room }
   try {
-    room.content = [{ id: 't', type: 'table', table: { name: 'Woods', die: 'd6', rows: [{ min: 1, max: 3, text: 'Wind.' }, { min: 4, max: 6, monster: plain }] } }]
-    for (const [value, sendable] of [[null, false], [1, false], [5, true]]) {
+    const table = { id: 't', type: 'table', table: { name: 'Woods', die: 'd6', rows: [{ min: 1, max: 3, text: 'Wind.' }, { min: 4, max: 6, monster: plain }] } }
+    const hazard = { id: 'h', type: 'hazard', monster: plain }
+    const outcome = { id: 'o', type: 'resolution', resolution: { name: 'They call for help' } }
+    for (const [value, sendable, content] of [[null, false, [table]], [1, false, [table]], [5, true, [table]], [null, false, [table, hazard]], [5, false, [outcome, { ...table, if_resolved: ['o'] }]]]) {
+      room.content = content
       room.rolled = value ? { t: [{ id: 'r', value }] } : {}
       render(<EncounterEditor campaignId="run:r1" context={{ kind: 'run', letsRollGameId: 'g1' }} encounterId="e1" onClose={() => {}} />)
       fireEvent.click(await screen.findByRole('tab', { name: 'Encounter' }))
@@ -322,7 +325,7 @@ test('hvqsb: a room whose only creature was rolled on a table can be sent; one w
       if (sendable) await screen.findByTestId('push-combat')
       else {
         await new Promise((r) => setTimeout(r, 50)) // the flag has come
-        assert.equal(screen.queryByTestId('push-combat'), null, `rolled ${value}`)
+        assert.equal(screen.queryByTestId('push-combat'), null, `rolled ${value}, ${content.map((c) => c.type)}`)
       }
       cleanup()
       resetStore()
