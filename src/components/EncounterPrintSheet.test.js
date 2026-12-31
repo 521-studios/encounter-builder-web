@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import EncounterPrintSheet, { treasureName } from './EncounterPrintSheet.jsx'
 
 afterEach(() => cleanup())
@@ -344,4 +344,32 @@ test('7evuv: printing marks an entry too tall to keep on one page, and no other'
   })
   window.dispatchEvent(new window.Event('beforeprint'))
   assert.deepEqual(rows.map((row) => row.classList.contains('print-entry--long')), [false, true, false])
+})
+
+test('pugmq: a nicknamed creature’s heading also says what it is', () => {
+  const owl = { ref: { game_id: 'M:1' }, count: 1 }
+  const heading = (monster, names = { 'M:1': { name: 'Owlbear' } }) => {
+    cleanup()
+    render(<EncounterPrintSheet enc={{ ...baseEnc, content: [{ id: 'c1', type: 'monster', monster }] }} budget={{ ...budget, entryOf: (id) => names[id] || null }} effectiveParty={effectiveParty} onClose={noop} />)
+    return screen.getByTestId('print-monster').querySelector('h3').textContent.replace(/\u00a0/g, ' ')
+  }
+  assert.equal(heading({ ...owl, nickname: 'Old Hooter' }), 'Old Hooter (Owlbear)')
+  assert.equal(heading({ ...owl, nickname: 'Old Hooter', count: 2, adjustment: 'elite' }), 'Old Hooter (Elite Owlbear) (2)')
+  assert.equal(heading(owl), 'Owlbear')
+  assert.equal(heading({ ...owl, nickname: ' Owlbear ' }), 'Owlbear')
+  assert.equal(heading({ ...owl, nickname: 'Old Hooter' }, {}), 'Old Hooter') // not loaded yet: no game id on paper
+})
+
+test('pugmq: a creature made from scratch prints, with its own name under a nickname', async () => {
+  const json = { name: 'Bog Thing', type: 'creature', stat_block: { name: 'Bog Thing', creature_type: { level: 3 } } }
+  const show = (monster) => { cleanup(); render(<EncounterPrintSheet enc={{ ...baseEnc, content: [{ id: 'c1', type: 'monster', monster }] }} budget={budget} effectiveParty={effectiveParty} onClose={noop} />) }
+  show({ ref: { json }, count: 1, nickname: 'Muckjaw' })
+  assert.equal(screen.getByTestId('print-monster').querySelector('h3').textContent, 'Muckjaw (Bog Thing) — CREATURE 3')
+  await waitFor(() => assert.ok(screen.getByTestId('print-monster').querySelector('.Monster')))
+  show({ ref: { json: { stat_block: {} } }, count: 1, nickname: 'Muckjaw' })
+  assert.equal(screen.getByTestId('print-monster').querySelector('h3').textContent, 'Muckjaw')
+  show({ ref: { json: { stat_block: {} } }, count: 1 })
+  assert.equal(screen.getByTestId('print-monster').querySelector('h3').textContent, 'Custom creature')
+  show({ ref: { json: { name: 'Y' } }, count: 1 }) // no stat block: skipped, as it would crash the sheet
+  assert.equal(screen.queryByTestId('print-monster'), null)
 })
