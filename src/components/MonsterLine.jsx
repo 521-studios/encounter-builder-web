@@ -114,8 +114,9 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
     </span>
   ))
 
-  const view = (
+  const view = (hideText) => (
     <MonsterView
+      hideText={hideText}
       monster={monster}
       onChange={onChange}
       disabled={disabled}
@@ -196,10 +197,10 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
             }} />
           )} onChange={(json) => set({ ref: { ...monster.ref, json } })}>
             {/* The library block needs a whole creature (a pasted one); until then the fields and the text are the view. */}
-            {snapshot.stat_block?.statistics ? view : creatureText(snapshot) && <Markdown text={creatureText(snapshot)} />}
+            {(writing) => (snapshot.stat_block?.statistics ? view(writing) : !writing && creatureText(snapshot) && <Markdown text={creatureText(snapshot)} />)}
           </CustomBlockEditor>
         ) : (
-          view
+          view()
         )
       }
       footer={<ItemAbilities loadout={monster.loadout} />}

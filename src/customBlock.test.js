@@ -273,22 +273,61 @@ test('a name typed a letter at a time never takes another section for the creatu
   assert.equal(creatureText(setCreatureText(named, '')), '', 'emptied, the next one doesn’t fill the box')
 })
 
-test('a creature’s text can be typed, is drawn without a whole stat block, and is only read once released', () => {
+test('a creature’s text is its box or drawn, never both; typing keeps the box, Done and a closed card draw it', () => {
   let ref = { json: customBlock('monster') }
   const row = (props) => <MonsterLine monster={{ ref, count: 1 }} entryOf={() => null} onChange={(m) => (ref = m.ref)} onRemove={noop} {...props} />
-  const { rerender } = render(row())
-  fireEvent.change(screen.getByLabelText('custom creature text'), { target: { value: '**Slam** +5 to hit' } })
-  rerender(row())
-  assert.equal(screen.getByText('Slam').tagName, 'STRONG')
+  let view = render(row())
+  const again = () => { cleanup(); view = render(row()) }
+  const box = () => screen.queryByLabelText('custom creature text')
+  const type = (value) => { fireEvent.change(box(), { target: { value } }); view.rerender(row()) }
+  const press = (name) => fireEvent.click(screen.getByRole('button', { name }))
+  assert.notEqual(document.activeElement, box(), 'an empty box doesn’t take the focus')
+  assert.equal(screen.queryByRole('button', { name: 'Done' }), null)
+  type('*')
+  type('**Slam** +5 to hit')
+  assert.ok(box())
+  assert.equal(screen.queryByText('Slam'), null)
   assert.equal(screen.queryByText('No details yet'), null)
+  press('Done')
+  assert.equal(box(), null)
+  assert.equal(screen.getByText('Slam').tagName, 'STRONG')
+  assert.equal(document.activeElement, screen.getByRole('button', { name: 'Edit text' }))
+  press('Edit text')
+  assert.equal(document.activeElement, box())
+  assert.equal(screen.queryByText('Slam'), null)
+  type('')
+  type('**Bite** +6')
+  assert.ok(box(), 'emptied and started again')
+  again()
+  assert.equal(box(), null, 'a card opens on the drawn text')
+  assert.ok(screen.getByText('Bite'))
   cleanup()
   render(row({ disabled: true }))
-  assert.equal(screen.queryByLabelText('custom creature text'), null)
-  assert.ok(screen.getByText('Slam'))
+  assert.ok(screen.getByText('Bite'))
+  assert.equal(box(), null)
+  assert.equal(screen.queryByRole('button', { name: 'Edit text' }), null)
   cleanup()
-  for (const props of [{ kind: 'hazard', json: customBlock('hazard') }, { kind: 'monster', json: ref.json, fields: false }]) {
+  for (const props of [{ kind: 'hazard', json: customBlock('hazard') }, { kind: 'monster', json: customBlock('monster'), fields: false }]) {
     render(<CustomBlockEditor {...props} onChange={noop} />)
-    assert.equal(screen.queryByLabelText('custom creature text'), null)
+    assert.equal(box(), null)
     cleanup()
   }
+})
+
+test('while a stat block’s text is open in its box, the rest of the block stays; a paste closes the box', async () => {
+  const block = (text) => ({ name: 'Bog', schema_version: 1.4, stat_block: { name: 'Bog', statistics: { str: 4 } }, sections: [{ name: 'Bog', text }, { name: 'Lair', text: 'A well.' }] })
+  let ref = { json: block('**Slam** +5') }
+  const row = () => <MonsterLine monster={{ ref, count: 1 }} entryOf={() => null} onChange={(m) => (ref = m.ref)} onRemove={noop} />
+  const { rerender } = render(row())
+  fireEvent.click(screen.getByRole('button', { name: /show stat block/ }))
+  await screen.findByText('Slam')
+  fireEvent.click(screen.getByRole('button', { name: 'Edit text' }))
+  assert.equal(screen.queryByText('Slam'), null)
+  assert.ok(screen.getByText('Lair'))
+  assert.equal(ref.json.sections[0].text, '**Slam** +5')
+  fireEvent.click(screen.getByText('paste a stat block (JSON)'))
+  fireEvent.change(screen.getByLabelText('creature stat block JSON'), { target: { value: JSON.stringify(block('**Bite** +6')) } })
+  rerender(row())
+  await screen.findByText('Bite')
+  assert.equal(screen.queryByLabelText('custom creature text'), null)
 })
