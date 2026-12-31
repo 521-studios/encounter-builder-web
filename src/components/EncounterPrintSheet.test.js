@@ -345,3 +345,17 @@ test('7evuv: printing marks an entry too tall to keep on one page, and no other'
   window.dispatchEvent(new window.Event('beforeprint'))
   assert.deepEqual(rows.map((row) => row.classList.contains('print-entry--long')), [false, true, false])
 })
+
+test('pugmq: a nicknamed creature’s heading also says what it is', () => {
+  const owl = { ref: { game_id: 'M:1' }, count: 1 }
+  const heading = (monster, names = { 'M:1': { name: 'Owlbear' } }) => {
+    cleanup()
+    render(<EncounterPrintSheet enc={{ ...baseEnc, content: [{ id: 'c1', type: 'monster', monster }] }} budget={{ ...budget, entryOf: (id) => names[id] || null }} effectiveParty={effectiveParty} onClose={noop} />)
+    return screen.getByTestId('print-monster').querySelector('h3').textContent.replace(/\u00a0/g, ' ')
+  }
+  assert.equal(heading({ ...owl, nickname: 'Old Hooter' }), 'Old Hooter (Owlbear)')
+  assert.equal(heading({ ...owl, nickname: 'Old Hooter', count: 2, adjustment: 'elite' }), 'Old Hooter (Elite Owlbear) (2)')
+  assert.equal(heading(owl), 'Owlbear')
+  assert.equal(heading({ ...owl, nickname: ' Owlbear ' }), 'Owlbear')
+  assert.equal(heading({ ...owl, nickname: 'Old Hooter' }, {}), 'Old Hooter') // not loaded yet: no game id on paper
+})

@@ -1088,6 +1088,7 @@ button.chapter-name:hover { color: var(--gold); }
   font-weight: 700;
   letter-spacing: 0.03em;
 }
+.print-sheet .print-entry-own { color: #555; font-size: 0.9rem; font-weight: 400; }
 .print-sheet .print-notes { white-space: pre-wrap; }
 .print-sheet .print-treasure { margin: 0; padding-left: 1.25rem; }
 .print-sheet .print-treasure li { margin: 0.15rem 0; }

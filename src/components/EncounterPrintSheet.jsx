@@ -122,10 +122,11 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         const hdr = creatureHeader(entryOf ? entryOf(gid) : null, m)
         const count = m.count || 1
         const name = monsterTitle(m, entryOf) // syys: the same title as the row
+        const own = monsterTitle({ ...m, nickname: '' }, entryOf) // pugmq: under a nickname, what it is in the book
         return (
           <div className="print-entry" data-testid="print-monster" key={key}>
             <h3 className="print-entry-head">
-              {name}{count > 1 ? `\u00a0(${count})` : ''}
+              {name}{own !== name && own !== gid && <span className="print-entry-own"> ({own})</span>}{count > 1 ? `\u00a0(${count})` : ''}
               {hdr.level != null && <span className="print-entry-level"> — CREATURE {hdr.level}</span>}
             </h3>
             {overridesSummary(overridesOf(m.ref)) && (
