@@ -39,6 +39,32 @@ test('the no-sign-in builder: Exit then Sign in starts afresh, and it has no rep
   await enter()
   window.history.replaceState({}, '', '/?view=reports')
   fireEvent.popState(window)
-  await waitFor(() => assert.equal(window.location.search, ''))
+  await waitFor(() => assert.equal(window.location.search, '?campaign=local'))
   assert.equal(screen.queryByText('Problem reports'), null)
+})
+
+// aruo3
+test('the no-sign-in builder never shows the signed-in list, and leaves Back no address to bounce off', async () => {
+  const asked = []
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (url) => { asked.push(String(url)); throw new Error('offline') }
+  try {
+    render(<App />)
+    const before = window.history.length
+    fireEvent.click(await screen.findByRole('button', { name: 'Use without signing in' }))
+    await waitFor(() => assert.match(window.location.search, /campaign=local&encounter=/))
+    assert.equal(window.history.length, before, 'it took the place of the sign-in page')
+
+    for (const address of ['/', '/?module=theirs']) {
+      window.history.replaceState({}, '', address)
+      fireEvent.popState(window)
+      await waitFor(() => assert.equal(window.location.search, '?campaign=local'))
+      assert.ok(await screen.findByTestId('empty-main'))
+      assert.equal(screen.queryByText('Your modules and runs'), null)
+    }
+    assert.equal(window.history.length, before)
+    assert.deepEqual(asked.filter((u) => u.includes('/api/app')), [])
+  } finally {
+    globalThis.fetch = realFetch
+  }
 })
