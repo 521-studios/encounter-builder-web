@@ -71,7 +71,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const [reranking, setReranking] = useState(false) // re-applying the spell for a newly chosen version
   const [error, setError] = useState(null) // FATAL: the base item couldn't load — nothing to show
   const [applyError, setApplyError] = useState(null) // non-fatal: a customize/apply refusal, shown inline
-  const [refused, setRefused] = useState([]) // saved effects this item can't take (wmaa): the line stays as saved until the GM removes them (pqny4)
+  const [refused, setRefused] = useState([]) // [{ name, reason }] of saved effects this item can't take (wmaa): the line stays as saved until the GM removes them (pqny4)
   // The line as it is now, for writes that follow an await (a qty typed meanwhile stays).
   const latest = useRef()
   latest.current = { treasure, onChange, name }
@@ -91,6 +91,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     setEligibility(null)
     setError(null)
     setApplyError(null)
+    setRefused([])
     setBusy(false)
     ;(async () => {
       try {
@@ -107,7 +108,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
           }
         })
         const refusals = []
-        const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne, (x, e) => refusals.push(`${x.effect.name} doesn’t fit this item any more: ${refusalReason(e)}.`))
+        const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne, (x, e) => refusals.push({ name: x.effect.name, reason: refusalReason(e) }))
         if (!alive) return
         // Shown only now: a change made before the effects are back on would save the item without them.
         setBase(b)
@@ -335,6 +336,13 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     setName('')
     persist([], '')
   }
+  // A version picked elsewhere since the save changes what a scroll's or wand's spell costs.
+  function takeOffRefused() {
+    if (!stack.length) return onClearAll()
+    const priced = priceSpells(stack, itemPriceCp(base, latest.current.treasure.variant || undefined))
+    setStack(priced)
+    persist(priced, name)
+  }
   function onNameChange(v) {
     setName(v)
     persist(stack, v)
@@ -343,6 +351,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   if (error) return <p className="error">Could not load item: {error}</p>
   if (!current) return <p className="muted">Loading item…</p>
 
+  const them = refused.length > 1 ? 'these effects' : refused[0]?.name
   const needsPick = variants.length > 1 && vIndex < 0 && !disabled && !customizing && !busy && !kept
   return (
     <div className="itemcard">
@@ -359,19 +368,15 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
       )}
       {kept && (
         <div data-testid="refused-effects">
-          {refused.map((text, i) => (
-            <p key={i} className="error">
-              {text}
-              {!disabled && i === refused.length - 1 && (
-                <>
-                  {' '}The item stays as you saved it. To change it, remove {refused.length > 1 ? 'these' : 'this'} first.{' '}
-                  <button type="button" className="link" onClick={() => (stack.length ? persist(stack, name) : onClearAll())}>
-                    {refused.length > 1 ? 'Remove all' : 'Remove'}
-                  </button>
-                </>
-              )}
-            </p>
+          {refused.map((x, i) => (
+            <p key={i} className="error">{x.name} doesn’t fit this item any more: {x.reason}.</p>
           ))}
+          {!disabled && (
+            <p>
+              The item stays as you saved it. To change it, take {them} off first.{!stack.length && name.trim() ? ' That also clears its name.' : ''}{' '}
+              <button type="button" className="link" onClick={takeOffRefused}>Take off {them}</button>
+            </p>
+          )}
         </div>
       )}
       {customizing && eligibility && !disabled && (
