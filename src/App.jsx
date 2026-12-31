@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { clearSaveErrorOnSave } from './model.js'
 import {
   getAccessToken,
@@ -106,6 +106,20 @@ export default function App() {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  // r0j20: a room, chapter or settings page opens at its top, and closing it goes back to
+  // where the list was: on a phone they share the page's one scroll.
+  const mainRef = useRef(null)
+  const listAt = useRef(0)
+  const shown = useRef('empty')
+  const showing = view.kind === 'empty' ? 'empty' : `${campaign?.id} ${view.kind} ${view.enc?.id || view.chapter?.id || ''}`
+  useLayoutEffect(() => {
+    const was = shown.current
+    shown.current = showing
+    if (was === showing || status !== 'authed') return // a reload keeps its place
+    if (was === 'empty') listAt.current = window.scrollY
+    window.scrollTo(0, showing === 'empty' ? listAt.current : 0)
+    if (mainRef.current) mainRef.current.scrollTop = 0
+  }, [showing, status])
   const [email, setEmail] = useState(null) // mine, for the account link
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
   const booted = useRef(false)
@@ -433,7 +447,7 @@ export default function App() {
               openChapterId={view.kind === 'chapter' ? view.chapter.id : null}
             />
           </aside>
-          <section className="main">
+          <section className="main" ref={mainRef}>
             {view.kind === 'encounter' && (
               <EncounterEditor
                 // Remount per encounter so autosave refs (dirty/saving/enc) are
