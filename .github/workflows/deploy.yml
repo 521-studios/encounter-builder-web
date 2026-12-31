@@ -49,7 +49,7 @@ jobs:
           VITE_OIDC_AUTHORITY: https://auth.staging.521studios.com
           VITE_OIDC_CLIENT_ID: encounter-builder-web-staging # auth-service clients are <app>-<env>
           VITE_LETS_ROLL_URL: https://lets-roll.staging.521studios.com
-          # Report a problem (tpp4w.5): production waits for the whole feature's release.
+          # Report a problem (tpp4w.5).
           VITE_REPORTS: "1"
           VITE_BUILD: ${{ github.sha }}
         run: |
@@ -126,6 +126,7 @@ jobs:
           VITE_OIDC_AUTHORITY: https://auth.521studios.com
           VITE_OIDC_CLIENT_ID: encounter-builder-web-production # auth-service clients are <app>-<env>
           VITE_LETS_ROLL_URL: https://lets-roll.521studios.com
+          VITE_REPORTS: "1"
           VITE_BUILD: ${{ github.sha }}
         run: |
           # npm pins the public pfsrd2-display git dep as git+ssh; CI has no ssh
