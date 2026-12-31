@@ -54,6 +54,8 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
       err.ended = body.error === 'invalid_grant' || body.error === 'unauthorized_client'
       throw err
     }
+    // It ended, or was stopped or replaced, while this was in flight: don't bring it back.
+    if (ended || load()?.ticket !== s.ticket) throw ended || new Error('impersonation stopped')
     const c = claims(body.access_token) || {}
     const next = { ...s, token: body.access_token, exp: (c.exp || 0) * 1000, sub: c.sub, act: c.act?.sub }
     save(next)
@@ -78,15 +80,19 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
     // session is over, or it's another account's (actorSub: who is signed in now, 1rq8z),
     // it's dropped and marked ended; other errors propagate.
     async session(actorToken, actorSub) {
+      const mine = (s) => {
+        if (s.act && actorSub && s.act !== actorSub) throw Object.assign(new Error('The impersonation was started by another account.'), { ended: true })
+        return s
+      }
       if (ended) throw ended
       const s = load()
       if (!s?.ticket) return null
       try {
-        if (s.act && actorSub && s.act !== actorSub) throw Object.assign(new Error('The impersonation was started by another account.'), { ended: true })
+        mine(s)
         if (s.token && s.exp - now() > 30_000) return s
         if (!actorToken) return null
         inflight ??= exchange(s, actorToken).finally(() => (inflight = null))
-        return await inflight
+        return mine(await inflight) // again: another account's call may have started it
       } catch (e) {
         if (e.ended) {
           storage.removeItem(KEY)

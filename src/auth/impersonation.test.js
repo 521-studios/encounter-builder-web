@@ -102,6 +102,29 @@ test('1rq8z: another account signed in never gets the stored token; the session 
   assert.equal(imp.takeEnded(), true) // and the reload says so
 })
 
+test('1rq8z: another account joining an exchange in flight gets no token', async () => {
+  const { imp, storage } = setup([[200, { access_token: jwt({ sub: '7', act: { sub: '1' }, exp: 2_000 }) }]])
+  imp.take('#impersonation_ticket=T')
+  const [a, b] = await Promise.allSettled([imp.session('GM', '1'), imp.session('OTHER', '2')])
+  assert.equal(a.value.sub, '7')
+  assert.equal(b.reason?.ended, true)
+  assert.equal(storage.getItem('eb.impersonation'), null)
+})
+
+test('1rq8z: an exchange that lands after the session ended does not bring it back', async () => {
+  const { imp, storage, advance } = setup([
+    [200, { access_token: jwt({ sub: '7', act: { sub: '1' }, exp: 1_900 }) }],
+    [200, { access_token: jwt({ sub: '7', act: { sub: '1' }, exp: 2_800 }) }],
+  ])
+  imp.take('#impersonation_ticket=T')
+  await imp.session('GM', '1')
+  advance(880_000)
+  const [a, b] = await Promise.allSettled([imp.session('GM', '1'), imp.session('OTHER', '2')])
+  assert.equal(a.status, 'rejected')
+  assert.equal(b.reason?.ended, true)
+  assert.equal(storage.getItem('eb.impersonation'), null)
+})
+
 test('leave reloads, and drops the session only when the page goes', async () => {
   const { imp, storage } = setup([])
   imp.take('#impersonation_ticket=T')
@@ -116,9 +139,14 @@ test('leave reloads, and drops the session only when the page goes', async () =>
   await assert.rejects(imp.session('GM'), /stopped/) // not as the impersonator
 })
 
-test('stop clears it', () => {
-  const { imp } = setup([])
+test('stop clears it for good: an exchange in flight does not bring it back', async () => {
+  const { imp, storage } = setup([[200, { access_token: jwt({ sub: '7', act: { sub: '1' }, exp: 2_000 }) }]])
   imp.take('#impersonation_ticket=T')
+  const late = imp.session('GM', '1')
   imp.stop()
-  assert.equal(imp.active(), false)
+  await assert.rejects(late, (e) => /stopped/.test(e.message) && !e.ended) // no reload over the sign-out
+  assert.equal(storage.getItem('eb.impersonation'), null)
+  assert.equal(imp.active(), false) // after a sign-out that only half worked, the quick builder's calls still go out
+  assert.equal(await imp.session(), null)
+  assert.equal(imp.takeEnded(), false)
 })
