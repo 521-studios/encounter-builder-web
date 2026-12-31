@@ -126,3 +126,19 @@ test("h9kj: a table's creature is fetched for its row and leaves the budget alon
     console.warn = warn
   }
 })
+
+test("pugtw: a table's item is fetched for its name and counts towards no treasure", async () => {
+  const real = pfsrd2.entryFull
+  const asked = []
+  pfsrd2.entryFull = async (g) => (asked.push(g), { name: g, stat_block: { price: { value: 50, currency: 'gp' } } })
+  try {
+    const enc = { content: [{ id: 't', type: 'table', table: { rows: [{ min: 1, max: 1, treasure: { ref: { game_id: 'pugtw-potion' }, qty: 1 } }] } }] }
+    const { result } = renderHook(() => useEncounterBudget(enc, 5, 4))
+    await waitFor(() => assert.equal(result.current.entryOf('pugtw-potion')?.name, 'pugtw-potion'))
+    assert.deepEqual(asked, ['pugtw-potion'])
+    assert.equal(result.current.cp, 0)
+    assert.equal(result.current.unpricedCount, 0)
+  } finally {
+    pfsrd2.entryFull = real
+  }
+})

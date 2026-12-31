@@ -373,3 +373,37 @@ test('pugmq: a creature made from scratch prints, with its own name under a nick
   show({ ref: { json: { name: 'Y' } }, count: 1 }) // no stat block: skipped, as it would crash the sheet
   assert.equal(screen.queryByTestId('print-monster'), null)
 })
+
+test('pugtw: a random table prints its rows, then each creature’s block once', () => {
+  const names = { 'M:1': { name: 'Owlbear' }, 'M:2': { name: 'Goblin Warrior' }, 'I:1': { name: 'Healing Potion' } }
+  const m = (game_id, more) => ({ monster: { ref: { game_id }, count: 1, adjustment: 'none', nickname: '', loadout: [], ...more } })
+  const rows = [
+    { min: 1, max: 2, text: 'Something howls.', ...m('M:1', { count: 2 }) },
+    { min: 3, max: 3, ...m('M:1') },
+    { min: 4, max: 4, ...m('M:1', { adjustment: 'elite' }) },
+    { min: 5, max: 5, ...m('M:2', { count: 3 }) },
+    { min: 6, max: 6, treasure: { ref: { game_id: 'I:1' }, qty: 2 } },
+    { min: 7, max: 7, text: '' },
+    { min: 8, max: 8, text: 'Nothing.' },
+  ]
+  const content = [
+    { id: 't', type: 'table', table: { name: 'Night sounds', die: 'd8', rows } },
+    { id: 'c', type: 'monster', ...m('M:2') }, // on the sheet already, though further down
+    { id: 'u', type: 'table', table: { die: 'd%', rows: [{ min: 1, max: 5, ...m('M:1') }] } },
+  ]
+  render(<EncounterPrintSheet enc={{ ...baseEnc, content }} budget={{ ...budget, entryOf: (id) => names[id] || null }} effectiveParty={effectiveParty} onClose={noop} />)
+  const text = (e) => e.textContent.replace(/\u00a0/g, ' ')
+  const [one, two] = screen.getAllByTestId('print-table')
+  assert.equal(text(one.querySelector('h2')), 'Night sounds')
+  assert.deepEqual([...one.querySelectorAll('tr')].map((tr) => [...tr.children].map(text)), [
+    ['d8', 'Result'],
+    ['1–2', 'Something howls. Owlbear (2)'],
+    ['3', 'Owlbear'],
+    ['4', 'Elite Owlbear'],
+    ['5', 'Goblin Warrior (3)'],
+    ['6', '2 × Healing Potion'],
+    ['8', 'Nothing.'],
+  ])
+  assert.match(text(two), /^Unnamed table.*01–05Owlbear$/)
+  assert.deepEqual(screen.getAllByTestId('print-monster').map((e) => text(e.querySelector('h3'))), ['Owlbear', 'Elite Owlbear', 'Goblin Warrior'])
+})
