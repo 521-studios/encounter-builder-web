@@ -859,7 +859,7 @@ test('roomNeighbours: own linked exits first, then rooms that lead here; deduped
   assert.deepEqual(roomNeighbours('me', exits, siblings), [
     { id: 'c', name: 'Untitled', label: 'hall' },
     { id: 'a', name: 'A1', label: 'up' },
-    { id: 'b', name: 'A2', label: 'back door' },
+    { id: 'b', name: 'A2', label: 'leads here' },
   ])
   assert.deepEqual(roomNeighbours('me', [], []), [])
 })
