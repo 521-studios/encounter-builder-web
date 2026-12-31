@@ -31,6 +31,7 @@ import {
   pendingRewards,
   packagePatch,
   withRolls,
+  contentMonsters,
   releasedNotes,
   customCreaturesLeftOut,
   leftOutName,
@@ -331,7 +332,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const combat = isCombatRoom(budget.roomType) && hasChallenges
   const rated = hasThreat(budget.roomType) && hasChallenges // 0gok: a hazard or haunt room has a threat too
   const status = canonicalStatus(enc.status)
-  const canPush = combatPush && combat && (status === 'prepared' || status === 'executing')
+  // hvqsb: what the push sends: the active variant's creatures, rolled ones too. With none, the API refuses it.
+  const canPush = combatPush && isCombatRoom(budget.roomType) && contentMonsters(activeEncounter(withRolls(enc))).length > 0 && (status === 'prepared' || status === 'executing')
   const moduleNote = context?.kind === 'run'
     ? `This changes the module, so every run of it gets the change.${canPush && enc.combat_push ? ' Press “Update lets-roll” to send it to the fight.' : ''}`
     : undefined
@@ -1181,7 +1183,7 @@ function ReleaseReceipt({ push, onRetry, retrying }) {
 // gql1.7: lets-roll refuses a custom creature without a name and HP (and with it the
 // whole push), so the push leaves those out. Say which, before the GM sends.
 export function LeftOutOfPush({ enc }) {
-  const left = customCreaturesLeftOut(enc)
+  const left = customCreaturesLeftOut(withRolls(enc))
   if (!left.length) return null
   return (
     <span className="muted push-left-out" data-testid="push-left-out">
