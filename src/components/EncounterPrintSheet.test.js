@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import EncounterPrintSheet, { treasureName } from './EncounterPrintSheet.jsx'
 
 afterEach(() => cleanup())
@@ -358,4 +358,14 @@ test('pugmq: a nicknamed creature’s heading also says what it is', () => {
   assert.equal(heading(owl), 'Owlbear')
   assert.equal(heading({ ...owl, nickname: ' Owlbear ' }), 'Owlbear')
   assert.equal(heading({ ...owl, nickname: 'Old Hooter' }, {}), 'Old Hooter') // not loaded yet: no game id on paper
+})
+
+test('pugmq: a creature made from scratch prints, with its own name under a nickname', async () => {
+  const json = { name: 'Bog Thing', type: 'creature', stat_block: { name: 'Bog Thing', creature_type: { level: 3 } } }
+  const show = (monster) => { cleanup(); render(<EncounterPrintSheet enc={{ ...baseEnc, content: [{ id: 'c1', type: 'monster', monster }] }} budget={budget} effectiveParty={effectiveParty} onClose={noop} />) }
+  show({ ref: { json }, count: 1, nickname: 'Muckjaw' })
+  assert.equal(screen.getByTestId('print-monster').querySelector('h3').textContent, 'Muckjaw (Bog Thing) — CREATURE 3')
+  await waitFor(() => assert.ok(screen.getByTestId('print-monster').querySelector('.Monster')))
+  show({ ref: { json: { stat_block: {} } }, count: 1, nickname: 'Muckjaw' })
+  assert.equal(screen.getByTestId('print-monster').querySelector('h3').textContent, 'Muckjaw')
 })

@@ -1115,7 +1115,7 @@ button.chapter-name:hover { color: var(--gold); }
   .print-sheet .print-entry--long :is(.Monster__header, .Monster > hr, .Monster__traits, .Monster__section-title) { break-after: avoid; }
   .print-sheet .print-entry--long :is(.Monster__abilities, .Monster__offense) > div { orphans: 3; widows: 3; } /* keeps up to 5 lines whole */
   .print-sheet .print-entry--long .Monster__ability_success { break-before: avoid; break-inside: avoid; }
-  .print-sheet .budget-title { break-after: avoid; }
+  .print-sheet .treasure-budget { break-inside: avoid; }
   .print-sheet .print-entry--long .Monster__source { break-before: avoid; }
   /* j7cc4: a heading still folded has no text to print, so it goes too; the GM can open it in the preview. */
   .print-sheet :has(> .Monster__collapsible[aria-expanded="false"]), .print-sheet .Monster__collapse-icon { display: none; }

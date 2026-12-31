@@ -118,7 +118,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       case 'monster': {
         const m = c.monster || {}
         const gid = gameIdOf(m)
-        if (!gid) return null
+        if (!gid && !m.ref?.json) return null // a custom creature has no id
         const hdr = creatureHeader(entryOf ? entryOf(gid) : null, m)
         const count = m.count || 1
         const name = monsterTitle(m, entryOf) // syys: the same title as the row
@@ -126,7 +126,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         return (
           <div className="print-entry" data-testid="print-monster" key={key}>
             <h3 className="print-entry-head">
-              {name}{own !== name && own !== gid && <span className="print-entry-own"> ({own})</span>}{count > 1 ? `\u00a0(${count})` : ''}
+              {name}{own && own !== name && own !== gid && <span className="print-entry-own"> ({own})</span>}{count > 1 ? `\u00a0(${count})` : ''}
               {hdr.level != null && <span className="print-entry-level"> — CREATURE {hdr.level}</span>}
             </h3>
             {overridesSummary(overridesOf(m.ref)) && (
