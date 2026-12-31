@@ -166,13 +166,14 @@ button.primary:hover { filter: brightness(1.05); }
 @media (max-width: 40rem) {
   /* Design: one line on a phone, the name left and Sign out right (the email drops;
      the account menu replaces both later). */
-  .topbar { position: relative; padding-block: 0; flex-wrap: nowrap; column-gap: 0.5rem; }
+  .topbar { position: relative; padding-block: 0; padding-right: 0.6rem; flex-wrap: nowrap; column-gap: 0.25rem; }
+  .app-menu summary { gap: 4px; }
   .app-menu { position: static; }
   .app-menu ul { left: 6px; right: 6px; top: calc(100% + 2px); }
   .app-menu a { min-height: 48px; }
-  .topbar .who { flex-basis: auto; }
+  .topbar .who { flex: none; gap: 0.25rem; } /* the app's name gives way first */
   .topbar .who .account { display: none; }
-  .topbar h1 { font-size: clamp(0.8rem, 4vw, 1.05rem); }
+  .topbar h1 { font-size: clamp(0.8rem, 3.5vw, 1.05rem); letter-spacing: 0.02em; }
   .titlebar { padding-block: 0.4rem; }
   .titlebar-name { font-size: 1.1rem; }
   .switch-menu { left: 0; width: 100%; border-radius: 0; }
@@ -184,11 +185,10 @@ button.primary:hover { filter: brightness(1.05); }
 .who {
   display: flex;
   gap: 1rem;
-  align-items: baseline;
+  align-items: center;
   min-width: 0;
 }
 .who button { white-space: nowrap; }
-.who .Report521__button { align-self: center; }
 .who .account { min-width: 0; overflow-wrap: anywhere; }
 .who a { color: var(--fg); }
 .who .as { color: var(--muted); }
