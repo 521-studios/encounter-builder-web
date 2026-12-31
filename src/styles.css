@@ -562,6 +562,7 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .content-pool, .content-coin, .content-xp, .content-reward, .content-resolution, .content-clue { position: relative; padding-right: 2rem; }
 .content-clue { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
 .content-clue input, .content-clue textarea, .content-clue select { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.content-clue input[type='checkbox'] { flex: none; } /* min-width: 0 let a long name squash it */
 .content-clue p { margin: 0; }
 /* gql1.5 rollable tables: reads like the book's table; a rolled row is highlighted. */
 .content-table { position: relative; padding-right: 2rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
@@ -589,7 +590,7 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 @media (max-width: 40rem), (pointer: coarse) { .subsystem-tally button { min-width: 44px; min-height: 44px; } }
 .rolltable { border-collapse: collapse; width: 100%; }
 .rolltable th, .rolltable td { text-align: left; padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-.rolltable td:not(.nowrap) { overflow-wrap: anywhere; } /* no scroll wrapper, so the text column gives way */
+.rolltable .nowrap + td { overflow-wrap: anywhere; } /* no scroll wrapper, so the text column gives way; not the Mark column */
 .rolltable td.nowrap { white-space: nowrap; }
 .rolltable tr.rolled td { background: var(--raised); color: var(--gold); font-weight: 600; }
 .table-rolls { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
