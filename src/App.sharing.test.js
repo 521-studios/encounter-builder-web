@@ -144,6 +144,7 @@ test('the list: shared modules are apart, say whose they are and whether there i
   localStorage.setItem(userKey, SIGNED_IN)
   serve({
     'GET /runs': [],
+    'GET /modules/m1': { id: 'm1', name: 'Theirs', access: 'read', owner_name: 'Olive' },
     'GET /modules': [{ id: 'mine', name: 'Mine', access: 'owner', copied_from: 'm1' }, { id: 'm1', name: 'Theirs', access: 'read', owner_name: 'Olive' }],
     'POST /modules/m1/copy': () => [201, { id: 'm9', name: 'Theirs', access: 'owner' }],
   })
@@ -152,7 +153,16 @@ test('the list: shared modules are apart, say whose they are and whether there i
   assert.ok(list.getByText('By Olive. You can read it, and you have a copy.'))
   assert.equal(screen.queryByRole('button', { name: 'Run Theirs' }), null)
   assert.ok(screen.getByRole('button', { name: 'Run Mine' }))
-  fireEvent.click(list.getByRole('button', { name: 'Make my own copy of Theirs' }))
+  assert.equal(list.queryByRole('button', { name: 'Make my own copy of Theirs' }), null)
+  fireEvent.click(list.getByRole('button', { name: 'Open my copy of Theirs' }))
+  await waitFor(() => assert.match(window.location.search, /module=mine/))
+  assert.deepEqual(sent, [], 'opening a copy makes none')
+
+  cleanup()
+  window.history.replaceState({}, '', '/?module=m1') // the title bar offers the same two
+  render(<App />)
+  assert.ok(await screen.findByRole('button', { name: 'Open my copy of Theirs' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Make another copy of Theirs' }))
   assert.ok(await screen.findByRole('button', { name: 'Run this module' }))
   assert.match(window.location.search, /module=m9/)
 })

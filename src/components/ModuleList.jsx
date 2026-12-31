@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { moduleContext, runContext } from '../context.js'
-import CopyModuleButton from './CopyModuleButton.jsx'
+import CopyModuleButton, { copyOf } from './CopyModuleButton.jsx'
 
 // oxgu.2: the signed-in landing page. A module is what you write; a run is one
 // group playing it. Nothing here needs a lets-roll game: linking one is a choice
@@ -49,7 +49,6 @@ export default function ModuleList({ onOpen, gameId = '' }) {
   const { modules: all = [], runs = [] } = data || {}
   const modules = all.filter((m) => m.access !== 'read')
   const theirs = all.filter((m) => m.access === 'read') // 65f2k: shared with this person
-  const haveCopy = (m) => modules.some((x) => x.copied_from === m.id)
   const moduleName = (id) => modules.find((m) => m.id === id)?.name || ''
   // Two runs of one module both default to its name; their start dates tell them apart.
   const shared = (r) => runs.filter((x) => x.name === r.name).length > 1
@@ -104,8 +103,8 @@ export default function ModuleList({ onOpen, gameId = '' }) {
             {theirs.map((m) => (
               <li key={m.id} className="module-row">
                 <button className="campaign module" onClick={() => onOpen(moduleContext(m))}>{m.name}</button>
-                <span className="muted">By {m.owner_name || 'its owner'}. You can read it{haveCopy(m) ? ', and you have a copy' : ''}.</span>
-                <CopyModuleButton moduleId={m.id} name={m.name} onCopied={onOpen} />
+                <span className="muted">By {m.owner_name || 'its owner'}. You can read it{copyOf(modules, m.id) ? ', and you have a copy' : ''}.</span>
+                <div className="copy-actions"><CopyModuleButton moduleId={m.id} name={m.name} have={copyOf(modules, m.id)} onOpen={onOpen} /></div>
               </li>
             ))}
           </ul>

@@ -19,11 +19,12 @@ export default function ShareModule({ module }) {
 function ShareBox({ module, onClose }) {
   const box = useRef(null)
   const linkField = useRef(null)
+  const nameField = useRef(null)
   const [data, setData] = useState(null) // { owner_name, members, invites }
   const [name, setName] = useState('')
   const [ownerName, setOwnerName] = useState('')
   const [made, setMade] = useState(null) // { id, url, name, expires_at }: shown this once
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState('') // what became of Copy link
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const id = module.moduleId
@@ -35,6 +36,7 @@ function ShareBox({ module, onClose }) {
   }
   useEffect(() => {
     box.current.showModal()
+    nameField.current.focus() // not Close, which comes first
     load().then((d) => setOwnerName(d.owner_name || ''), (e) => setError(errorMessage(e)))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -60,22 +62,29 @@ function ShareBox({ module, onClose }) {
     act(async () => {
       const inv = await api.invite(id, name, ownerName)
       setMade({ id: inv.id, url: inviteURL(window.location.origin, inv.token), name: inv.name, expires_at: inv.expires_at })
-      setCopied(false)
+      setCopied('')
       setName('')
     })
   }
   const copyLink = () =>
-    navigator.clipboard.writeText(made.url).then(() => setCopied(true), () => linkField.current?.select())
+    navigator.clipboard.writeText(made.url).then(() => setCopied('Copied.'), () => {
+      linkField.current?.focus()
+      linkField.current?.select()
+      setCopied('Couldn’t copy. The link is selected: copy it yourself.')
+    })
 
   return (
-    <dialog ref={box} className="challenge-dialog share-dialog" aria-labelledby="share-title" onClose={onClose}>
-      <h3 id="share-title" className="challenge-dialog-title">Share “{module.name}”</h3>
+    <dialog ref={box} className="challenge-dialog edition-dialog share-dialog" aria-labelledby="share-title" onClose={onClose}>
+      <div className="edition-dialog-bar">
+        <h3 id="share-title">Share “{module.name}”</h3>
+        <button type="button" className="link" onClick={() => box.current.close()}>Close</button>
+      </div>
       <p>People you invite can read all of it, your GM notes too. Only share what you have the right to share. People you invite can make their own copy, and share that.</p>
 
       <form onSubmit={invite}>
         <label className="field">
           <span>Who is it for?</span>
-          <input value={name} maxLength={80} required disabled={busy} onChange={(e) => setName(e.target.value)} />
+          <input ref={nameField} value={name} maxLength={80} required disabled={busy} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="field">
           <span>Your name, as they’ll see it</span>
@@ -91,14 +100,14 @@ function ShareBox({ module, onClose }) {
             <input ref={linkField} readOnly data-report-hide aria-label={`link for ${made.name}`} value={made.url} />
             <button type="button" onClick={copyLink}>Copy link</button>
           </div>
-          <p role="status" className="muted">{copied ? 'Copied.' : ''}</p>
+          <p role="status" className="muted">{copied}</p>
         </div>
       )}
       {error && <p className="error" role="alert">{error}</p>}
 
       {data && data.members.length + data.invites.length > 0 && (
         <>
-          <h4>Who has it</h4>
+          <h4>People you’ve invited</h4>
           <ul className="share-list">
             {data.members.map((m) => (
               <li key={m.id}>
@@ -120,7 +129,6 @@ function ShareBox({ module, onClose }) {
           </ul>
         </>
       )}
-      <p><button type="button" className="link" onClick={() => box.current.close()}>Close</button></p>
     </dialog>
   )
 }

@@ -393,10 +393,11 @@ export default function App() {
             actions={
               campaign.kind === 'module' && (isReadOnly(campaign) ? (
                 <CopyModuleButton
+                  key={campaign.id}
                   primary
                   moduleId={campaign.moduleId}
                   name={campaign.name}
-                  onCopied={(mine) => {
+                  onOpen={(mine) => {
                     setCampaign(mine)
                     backToEmpty()
                   }}

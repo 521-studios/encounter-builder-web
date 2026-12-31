@@ -1,27 +1,53 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { moduleContext } from '../context.js'
 
-// 65f2k: a module shared to read becomes the caller's own, then opens.
-export default function CopyModuleButton({ moduleId, name, primary = false, onCopied }) {
+// The newest copy of a module among the caller's own, or null.
+export const copyOf = (modules, moduleId) =>
+  modules.filter((m) => m.copied_from === moduleId).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || null
+
+// 65f2k: a module shared to read becomes the caller's own, then opens. Someone who has a
+// copy is offered that first; another one is how they get the owner's later changes.
+// have: their copy, or null; left out, it's looked up.
+export default function CopyModuleButton({ moduleId, name, have, primary = false, onOpen }) {
+  const [found, setFound] = useState(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const lookUp = have === undefined
+  useEffect(() => {
+    if (!lookUp) return
+    let alive = true
+    api.modules().then((all) => alive && setFound(copyOf(all || [], moduleId)), () => alive && setFound(null))
+    return () => {
+      alive = false
+    }
+  }, [lookUp, moduleId])
+  const mine = lookUp ? found : have
+  if (mine === undefined) return null // or a quick press would make a second copy
+
   const copy = async () => {
     setBusy(true)
     setError(null)
     try {
-      onCopied(moduleContext(await api.copyModule(moduleId)))
+      onOpen(moduleContext(await api.copyModule(moduleId)))
     } catch (e) {
       setError(`Couldn’t make a copy: ${errorMessage(e)}`)
       setBusy(false)
     }
   }
+  const main = primary ? 'primary' : undefined
+  const says = mine ? 'Make another copy' : 'Make my own copy'
   return (
     <>
       {error && <span className="error" role="alert">{error}</span>}
-      <button type="button" className={primary ? 'primary' : undefined} data-testid="copy-module" aria-label={busy ? undefined : `Make my own copy of ${name}`} disabled={busy} onClick={copy}>
-        {busy ? 'Copying…' : 'Make my own copy'}
+      {mine && (
+        <button type="button" className={main} data-testid="open-copy" aria-label={`Open my copy of ${name}`} disabled={busy} onClick={() => onOpen(moduleContext(mine))}>
+          Open my copy
+        </button>
+      )}
+      <button type="button" className={mine ? 'link' : main} data-testid="copy-module" aria-label={busy ? undefined : `${says} of ${name}`} disabled={busy} onClick={copy}>
+        {busy ? 'Copying…' : says}
       </button>
     </>
   )

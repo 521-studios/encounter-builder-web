@@ -1270,12 +1270,15 @@ button.chapter-name:hover { color: var(--gold); }
 .shared-modules { margin-top: 1.5rem; }
 .shared-modules .module-row button.campaign { flex: none; }
 .card-grid .module-row > .muted { font-size: 0.85rem; overflow-wrap: anywhere; }
+.copy-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 .join-module { max-width: 36rem; overflow-wrap: anywhere; }
 .join-module h3 { color: var(--gold); }
 .share-dialog { width: min(34rem, calc(100vw - 2rem)); box-sizing: border-box; overflow-wrap: anywhere; }
-.share-dialog form, .share-link { display: grid; gap: 0.75rem; justify-items: start; }
+.share-dialog form, .share-link { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; justify-items: start; }
+.share-dialog .edition-dialog-bar { gap: 0.75rem; padding-block: 0.75rem; }
+.share-dialog h3 { margin: 0; font-size: 1rem; }
 .share-dialog form .field, .share-link-row { width: 100%; }
-.share-link { margin-top: 1rem; padding: 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius); }
+.share-dialog > .share-link { padding: 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius); }
 .share-link p { margin: 0; }
 .share-link-row { display: flex; gap: 0.5rem; }
 .share-link-row input { flex: 1; min-width: 0; }
