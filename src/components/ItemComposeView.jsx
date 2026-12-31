@@ -71,6 +71,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const [reranking, setReranking] = useState(false) // re-applying the spell for a newly chosen version
   const [error, setError] = useState(null) // FATAL: the base item couldn't load — nothing to show
   const [applyError, setApplyError] = useState(null) // non-fatal: a customize/apply refusal, shown inline
+  const [loadFailed, setLoadFailed] = useState(false) // Customize couldn't get its options
   const [refused, setRefused] = useState([]) // [{ name, reason }] of saved effects this item can't take (wmaa): the line stays as saved until the GM removes them (pqny4)
   // The line as it is now, for writes that follow an await (a qty typed meanwhile stays).
   const latest = useRef()
@@ -91,6 +92,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     setEligibility(null)
     setError(null)
     setApplyError(null)
+    setLoadFailed(false)
     setRefused([])
     setBusy(false)
     ;(async () => {
@@ -248,17 +250,12 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   async function startCustomize() {
     setCustomizing(true)
     setApplyError(null)
-    try {
-      const elig = await fetchEligible({ get: api.templatesGet, itemGameId: baseGameId })
-      if (!elig) throw new Error('Could not load what can be applied to this item.')
-      setEligibility(elig)
-    } catch (e) {
-      // Non-fatal: the base item still renders. Drop back out of customize mode so the
-      // Customize button reappears (the picker never opened — eligibility is null), giving
-      // the GM a retry affordance alongside the inline error.
-      setCustomizing(false)
-      setApplyError(errorMessage(e))
-    }
+    setLoadFailed(false)
+    const elig = await fetchEligible({ get: api.templatesGet, itemGameId: baseGameId }).catch(() => null)
+    if (elig) return setEligibility(elig)
+    // Non-fatal: the item still renders, with Try again in Customize's place.
+    setCustomizing(false)
+    setLoadFailed(true)
   }
 
   // spellRank is set only when applying a spell to a scroll or wand; it
@@ -356,13 +353,18 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   return (
     <div className="itemcard">
       {busy && !customizing && <p className="muted" role="status">Adding {treasure._compose?.name || 'runes'}…</p>}
-      {!disabled && !customizing && !busy && !kept && (
+      {!disabled && !customizing && !busy && !kept && (loadFailed ? (
+        <p className="error" role="alert" data-testid="customize-error">
+          Couldn’t load what can be added to this item.{' '}
+          <button type="button" className="link" onClick={startCustomize}>Try again</button>
+        </p>
+      ) : (
         <button type="button" className="link" data-testid="customize-item" onClick={startCustomize}>
           Customize
         </button>
-      )}
+      ))}
       {applyError && (
-        <p className="error" data-testid="apply-error">
+        <p className="error" role="alert" data-testid="apply-error">
           {applyError}
         </p>
       )}
