@@ -71,7 +71,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const [reranking, setReranking] = useState(false) // re-applying the spell for a newly chosen version
   const [error, setError] = useState(null) // FATAL: the base item couldn't load — nothing to show
   const [applyError, setApplyError] = useState(null) // non-fatal: a customize/apply refusal, shown inline
-  const [refused, setRefused] = useState([]) // saved effects this item can't take (wmaa); shown until the line is saved without them
+  const [refused, setRefused] = useState([]) // saved effects this item can't take (wmaa): the line stays as saved until the GM removes them (pqny4)
   // The line as it is now, for writes that follow an await (a qty typed meanwhile stays).
   const latest = useRef()
   latest.current = { treasure, onChange, name }
@@ -107,7 +107,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
           }
         })
         const refusals = []
-        const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne, (x, e) => refusals.push(`${x.effect.name} isn't applied: ${refusalReason(e)}.`))
+        const rebuilt = await reapplyStack(b, stored, treasure.variant, applyOne, (x, e) => refusals.push(`${x.effect.name} doesn’t fit this item any more: ${refusalReason(e)}.`))
         if (!alive) return
         // Shown only now: a change made before the effects are back on would save the item without them.
         setBase(b)
@@ -115,8 +115,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         setStack(rebuilt)
         // A stored custom name (in ref.json) that differs from the base seeds the field.
         const storedName = ref.json?.name
-        // With every effect refused there is no composed item left to carry it.
-        const customName = storedName && storedName !== b.name && (rebuilt.length || !refusals.length) ? storedName : ''
+        const customName = storedName && storedName !== b.name ? storedName : ''
         if (customName) setName(customName)
         // A spell saved at another rank than its version's (before rfvm, or when a re-apply
         // failed) is saved again: Party Treasure and print read ref.json as it is.
@@ -154,7 +153,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   // picked, also while the item loaded or the spell was being added). A newer pick or an
   // effect removed meanwhile cancels it.
   const version = treasure.variant || ''
-  const outdated = Boolean(base) && !disabled && !busy && stack.some((x) => x.price_mode === 'set' && x.version !== version)
+  const outdated = Boolean(base) && !disabled && !busy && !refused.length && stack.some((x) => x.price_mode === 'set' && x.version !== version)
   useEffect(() => {
     if (!outdated) return undefined
     let alive = true
@@ -177,7 +176,8 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     }
   }, [outdated, version, stack, base]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const current = customizedItem(base, stack, name)
+  const kept = refused.length > 0 // shown as it was saved; print and release read that copy too
+  const current = (kept && ref.json) || customizedItem(base, stack, name)
   const variants = (current?.stat_block && current.stat_block.variants) || []
   const vIndex = variantIndex(variants, treasure.variant)
 
@@ -315,8 +315,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     const next = priceSpells(stack, versionCp)
     setStack(next)
     setApplyError(null)
-    setRefused([])
-    onChange({ ...treasure, variant, ref: stack.length || refused.length ? ownRef(ids, next, name, versionCp) : treasure.ref })
+    onChange({ ...treasure, variant, ref: stack.length ? ownRef(ids, next, name, versionCp) : treasure.ref })
   }
 
   // The custom name belongs to the COMPOSED item (buildItemRef only persists it with
@@ -344,11 +343,11 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   if (error) return <p className="error">Could not load item: {error}</p>
   if (!current) return <p className="muted">Loading item…</p>
 
-  const needsPick = variants.length > 1 && vIndex < 0 && !disabled && !customizing && !busy
+  const needsPick = variants.length > 1 && vIndex < 0 && !disabled && !customizing && !busy && !kept
   return (
     <div className="itemcard">
       {busy && !customizing && <p className="muted" role="status">Adding {treasure._compose?.name || 'runes'}…</p>}
-      {!disabled && !customizing && !busy && (
+      {!disabled && !customizing && !busy && !kept && (
         <button type="button" className="link" data-testid="customize-item" onClick={startCustomize}>
           Customize
         </button>
@@ -358,15 +357,15 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
           {applyError}
         </p>
       )}
-      {refused.length > 0 && (
+      {kept && (
         <div data-testid="refused-effects">
           {refused.map((text, i) => (
             <p key={i} className="error">
               {text}
               {!disabled && i === refused.length - 1 && (
                 <>
-                  {' '}
-                  <button type="button" className="link" onClick={() => persist(stack, name)}>
+                  {' '}The item stays as you saved it. To change it, remove {refused.length > 1 ? 'these' : 'this'} first.{' '}
+                  <button type="button" className="link" onClick={() => (stack.length ? persist(stack, name) : onClearAll())}>
                     {refused.length > 1 ? 'Remove all' : 'Remove'}
                   </button>
                 </>
@@ -395,9 +394,9 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
       <Card
         data={current}
         heading={name.trim() || undefined}
-        patches={mergeItemPatches(stack)}
+        patches={kept ? null : mergeItemPatches(stack)}
         variant={vIndex}
-        onVariantChange={disabled ? undefined : onVersion}
+        onVariantChange={disabled || kept ? undefined : onVersion}
       />
     </div>
   )

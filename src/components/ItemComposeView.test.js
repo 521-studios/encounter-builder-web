@@ -305,7 +305,7 @@ test('a holder spell with no matching rank variant (out-of-range) leaves the lin
   assert.equal(ref.price_cp, undefined) // set mode with no price → unpriced (a floor, not a mis-value)
 })
 
-test('a saved effect the item can no longer take is named, and the item still opens (wmaa)', async () => {
+test('a saved item with an effect it can no longer take stays as saved until the effect is removed (wmaa, pqny4)', async () => {
   const saved = []
   const STAFF = {
     name: 'Staff of Fire',
@@ -327,20 +327,20 @@ test('a saved effect the item can no longer take is named, and the item still op
     applyItemEffect: async () => {
       throw Object.assign(new Error('Apply failed: 409'), { status: 409, body: '{"error":"ineligible: only a scroll or wand takes a chosen spell"}' })
     },
-    Card: ({ data, onVariantChange }) => <button data-testid="card" onClick={() => onVariantChange(1)}>{data.name}</button>,
+    Card: ({ data, heading, onVariantChange }) => <button data-testid="card" onClick={() => onVariantChange?.(1)}>{heading || data.name}</button>,
   })
   render(<ItemComposeView treasure={{ ref, variant: 'Staff of Fire' }} onChange={(t) => saved.push(t)} deps={deps} />)
-  assert.equal((await screen.findByTestId('card')).textContent, 'Staff of Fire')
-  assert.equal((await screen.findByTestId('refused-effects')).textContent, "Wish isn't applied: only a scroll or wand takes a chosen spell. Remove")
-  assert.equal(screen.getByTestId('card').textContent, 'Staff of Fire', 'the custom name went with its only effect')
-  fireEvent.click(screen.getByTestId('customize-item'))
-  await screen.findByTestId('picker')
-  assert.ok(screen.getByTestId('refused-effects'), 'Customize keeps the notice')
-  assert.equal(saved.length, 0, 'opening it saves nothing')
-  // Another version saves the item as shown, without the spell or its old price.
+  assert.equal((await screen.findByTestId('refused-effects')).textContent, 'Wish doesn’t fit this item any more: only a scroll or wand takes a chosen spell. The item stays as you saved it. To change it, remove this first. Remove')
+  assert.equal(screen.getByTestId('card').textContent, 'Grandpa Stick', 'the saved copy, not the plain item')
+  assert.equal(screen.queryByTestId('customize-item'), null)
   fireEvent.click(screen.getByTestId('card'))
-  assert.deepEqual(saved, [{ ref: { game_id: 'equipment:staff' }, variant: 'Staff of Fire (Greater)' }])
+  assert.deepEqual(saved, [], 'nothing changes it, a version pick included')
+  fireEvent.click(screen.getByText('Remove'))
+  assert.deepEqual(saved, [{ ref: { game_id: 'equipment:staff' }, variant: 'Staff of Fire' }])
   assert.equal(screen.queryByTestId('refused-effects'), null)
+  assert.equal(screen.getByTestId('card').textContent, 'Staff of Fire')
+  fireEvent.click(screen.getByTestId('card'))
+  assert.equal(saved[1].variant, 'Staff of Fire (Greater)', 'and now it can change')
 })
 
 test('an item is shown, and can be changed, only once its saved effects are back on (wmaa)', async () => {
@@ -369,14 +369,16 @@ function partlyRefusedScroll(savedRank) {
   return { deps, line }
 }
 
-test('a scroll with a refused effect is not saved on opening, even at another rank; a version pick keeps its name (wmaa)', async () => {
+test('a scroll with a refused effect is not saved on opening or for another version, and keeps its spell and name once that is removed (wmaa, pqny4)', async () => {
   const lines = []
   const { deps, line } = partlyRefusedScroll(1)
-  render(<ItemComposeView treasure={line} onChange={(t) => lines.push(t)} deps={deps} />)
-  await cardSays('rank 3')
-  assert.equal(screen.getByTestId('refused-effects').textContent, "Gone isn't applied: no. Remove")
+  const view = (treasure) => <ItemComposeView treasure={treasure} onChange={(t) => lines.push(t)} deps={deps} />
+  const { rerender } = render(view(line))
+  assert.match((await screen.findByTestId('refused-effects')).textContent, /^Gone doesn’t fit this item any more: no\. /)
+  rerender(view({ ...line, variant: line.variant.replace('3', '1') }))
+  await act(async () => {})
   assert.deepEqual(lines, [])
-  fireEvent.click(screen.getByText('version 3'))
+  fireEvent.click(screen.getByText('Remove'))
   assert.deepEqual([lines[0].ref.json.name, lines[0].ref.modifications.map((m) => m.effect_name)], ['Grandpa Scroll', ['Mending']])
 })
 
@@ -386,7 +388,7 @@ test('Remove saves the item without its refused effects, which have a line each 
   line.ref.modifications.unshift({ ...line.ref.modifications[0], effect_name: 'Older' })
   render(<ItemComposeView treasure={line} onChange={(t) => lines.push(t)} deps={deps} />)
   const notice = await screen.findByTestId('refused-effects')
-  assert.deepEqual([...notice.querySelectorAll('p')].map((p) => p.textContent), ["Older isn't applied: no.", "Gone isn't applied: no. Remove all"])
+  assert.deepEqual([...notice.querySelectorAll('p')].map((p) => p.textContent), ['Older doesn’t fit this item any more: no.', 'Gone doesn’t fit this item any more: no. The item stays as you saved it. To change it, remove these first. Remove all'])
   fireEvent.click(screen.getByText('Remove all'))
   assert.deepEqual([lines.length, lines[0].ref.json.name, lines[0].ref.modifications.map((m) => m.effect_name)], [1, 'Grandpa Scroll', ['Mending']])
   assert.equal(screen.queryByTestId('refused-effects'), null)
@@ -394,17 +396,6 @@ test('Remove saves the item without its refused effects, which have a line each 
   render(<ItemComposeView treasure={line} onChange={() => {}} disabled deps={deps} />)
   await screen.findByTestId('refused-effects')
   assert.equal(screen.queryByText('Remove all'), null, 'a read-only line can only show it')
-})
-
-test('a rename saves a partly refused item without the effect and drops the notice (wmaa)', async () => {
-  const lines = []
-  const { deps, line } = partlyRefusedScroll(3)
-  render(<ItemComposeView treasure={line} onChange={(t) => lines.push(t)} deps={deps} />)
-  await screen.findByTestId('refused-effects')
-  fireEvent.click(screen.getByTestId('customize-item'))
-  fireEvent.click(await screen.findByText('rename'))
-  assert.deepEqual([lines.at(-1).ref.json.name, lines.at(-1).ref.modifications.map((m) => m.effect_name)], ['Gift', ['Mending']])
-  assert.equal(screen.queryByTestId('refused-effects'), null)
 })
 
 test('a graded precious material, picked in the REAL ItemSlotPicker, adds to the base price by default (76bn, 7r9w)', async () => {
