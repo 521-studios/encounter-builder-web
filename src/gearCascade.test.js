@@ -243,6 +243,8 @@ test('o3wu: before seeding, a printed suit that blocks the swap says why', async
   assert.match(gone, /already has studded leather armor, which isn’t in the rules data$/)
   // A second suit in the loadout is blocked by the first, not by a load.
   assert.doesNotMatch((await notes(['chain', 'studded'])).join(), /didn’t load|rules data/)
+  // Nor is one behind a suit that's worn as printed.
+  assert.deepEqual(await notes(['studded', 'chain'], suit(503)), ['Couldn’t add Chain Mail: the creature already has studded leather armor'])
 })
 
 test('a printed item the data API cannot resolve is noted and left as printed', async () => {

@@ -102,8 +102,8 @@ export function runGear(tagged, equips, unequips, swaps, docOf) {
         doc = before
         steps.length = had
         if (taken) return plain(taken.reason)
-        // o3wu: the printed one couldn't be swapped out, as its catalog entry isn't here.
-        const stuck = tagged.stat_block.gear?.find((g) => baseLink(g) && reason.includes(` already has ${g.name};`))
+        // o3wu: this one goes on in its place, but the printed one's catalog entry isn't here.
+        const stuck = swaps.has(item) && tagged.stat_block.gear?.find((g) => baseLink(g) && reason.includes(` already has ${g.name};`))
         const known = stuck && docOf(stuck)
         return plain(reason) + (!stuck || known ? '' : known === null ? ', which isn’t in the rules data' : ', which didn’t load')
       }
