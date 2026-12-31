@@ -2,13 +2,13 @@ import { same } from './mergeLate.js'
 
 // 65f2k: two people changed one thing (521-architect docs/architecture/module-sharing.md §5).
 // `was` is what my change started from, `mine` what I'm saving, `saved` what's there now. `failed`
-// is a save of mine whose answer never came: where it's what's there now, that's no one else's.
+// lists saves of mine whose answer never came: where one is what's there now, that's no one else's.
 // All are save bodies. Answers { value, lost }: both people's changes together, and the ones of
 // mine that couldn't go in because they changed the same field: [{ path, mine, saved }].
 //
 // Rows go by id, so rows added, removed, moved or edited on either side all combine. An edited row
 // beats a removed one, so nobody's text goes without a word. A list without ids is one field.
-export function mergeSaves(was, mine, saved, failed) {
+export function mergeSaves(was, mine, saved, failed = []) {
   const lost = []
   return { value: merge(was, mine, saved, failed, [], lost), lost }
 }
@@ -18,16 +18,16 @@ const WHOLE = ['ref', 'refs', 'map_image', 'map_region', 'lab_record']
 
 function merge(was, mine, saved, failed, path, lost) {
   if (same(mine, saved)) return saved
-  const plain = failed === undefined || same(failed, was)
-  if (!plain && same(saved, failed)) return mine
-  if (plain && same(mine, was)) return saved
+  const tried = failed.filter((f) => !same(f, was))
+  if (tried.some((f) => same(f, saved))) return mine
+  if (!tried.length && same(mine, was)) return saved
   if (same(saved, was)) return mine
   if ([mine, saved].every(isRows) && isRows(was ?? [])) return mergeRows(was ?? [], mine, saved, failed, path, lost)
   // A row's type says what the rest of it means.
   if (!WHOLE.includes(path.at(-1)) && mine?.type === saved?.type && [was, mine, saved].every(isObject)) {
     const out = {}
     for (const k of new Set([...Object.keys(saved), ...Object.keys(mine)])) {
-      const v = merge(was[k], mine[k], saved[k], failed?.[k], [...path, k], lost)
+      const v = merge(was[k], mine[k], saved[k], failed.map((f) => f?.[k]), [...path, k], lost)
       if (v !== undefined) out[k] = v
     }
     return out
@@ -38,13 +38,14 @@ function merge(was, mine, saved, failed, path, lost) {
 }
 
 function mergeRows(was, mine, saved, failed, path, lost) {
-  const [w, m, s, f] = [was, mine, saved, isRows(failed) ? failed : []].map((rows) => new Map(rows.map((r) => [r.id, r])))
+  const [w, m, s, ...fs] = [was, mine, saved, ...failed.filter(isRows)].map((rows) => new Map(rows.map((r) => [r.id, r])))
   const keep = (id) => {
     const [b, c] = [m.get(id), s.get(id)]
-    const a = w.get(id) ?? (c && f.get(id)) // a row that save of mine added
-    if (b && c) return merge(a ?? {}, b, c, f.get(id), [...path, id], lost)
+    const a = w.get(id)
+    const tried = fs.map((f) => f.get(id)).filter(Boolean)
+    if (b && c) return merge(a ?? tried[0] ?? {}, b, c, tried, [...path, id], lost)
     const left = b ?? c // the other side removed it, or never had it
-    return a && same(a, left) ? null : left
+    return [a, ...(c ? tried : [])].some((r) => r && same(r, left)) ? null : left
   }
   // The order is theirs, unless only I moved rows. The other side's new rows go after the row they followed.
   const kept = (rows) => rows.map((r) => r.id).filter((id) => w.has(id) && m.has(id) && s.has(id)).join()

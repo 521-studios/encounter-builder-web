@@ -68,8 +68,8 @@ test('mergeSaves: a save of mine whose answer never came is not someone else\'s 
   const failed = { ...was, name: 'One', content: [...was.content, row('x')] } // it got there, with their note
   const saved = { ...failed, notes: 'theirs' }
   const mine = { ...was, name: 'Two', content: was.content } // since then: renamed again, x removed again
-  assert.deepEqual(mergeSaves(was, mine, saved, failed), { value: { ...was, name: 'Two', notes: 'theirs' }, lost: [] })
-  assert.equal(mergeSaves(was, { ...was }, saved, failed).value.name, 'Hall', 'back to how it was')
+  assert.deepEqual(mergeSaves(was, mine, saved, [failed]), { value: { ...was, name: 'Two', notes: 'theirs' }, lost: [] })
+  assert.equal(mergeSaves(was, { ...was }, saved, [failed]).value.name, 'Hall', 'back to how it was')
 })
 
 test('mergeSaves: a picture keeps its own size', () => {

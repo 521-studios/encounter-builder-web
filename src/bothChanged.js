@@ -36,4 +36,5 @@ export function addBothChanged(room, changes) {
 export function dropBothChanged(key, change) {
   set(rooms.map((r) => (r.key === key ? { ...r, changes: change ? r.changes.filter((c) => c !== change) : NONE } : r)).filter((r) => r.changes.length))
 }
-export const forgetBothChanged = () => rooms.length && set(NONE)
+// All of them, or one module's or run's (it's been deleted).
+export const forgetBothChanged = (cid) => rooms.length && set(cid ? rooms.filter((r) => r.cid !== cid) : NONE)

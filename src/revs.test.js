@@ -113,6 +113,25 @@ test('65f2k: a lost answer, and a run save that half lands, leave nothing undone
   }
 })
 
+test('65f2k: a lost answer, then no connection, then a save: still no one else', async () => {
+  const s = server(room)
+  const rec = await open()
+  const error = console.error
+  console.error = () => {}
+  try {
+    s.lose = true
+    assert.ok((await save('m', { ...rec, name: 'ab' })).error)
+    const online = globalThis.fetch
+    globalThis.fetch = async () => { throw new TypeError('Failed to fetch') }
+    assert.ok((await save('m', { ...rec, name: 'abc' })).error)
+    globalThis.fetch = online
+  } finally {
+    console.error = error
+  }
+  const { saved } = await save('m', { ...rec, name: 'abcd' })
+  assert.deepEqual([s.room.name, saved[MERGED]], ['abcd', undefined])
+})
+
 test("65f2k: a save of ours whose answer was lost isn't someone else's change", async () => {
   const s = server(room)
   const error = console.error

@@ -309,7 +309,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     onRetrySaved(saved, autosave)
   }
   const onRetrySaved = (saved, handlers = retry) => {
-    if (!adoptMerge(saved, handlers)) adoptAddedLines(saved, handlers)
+    if (saved[MERGED]) adoptMerge(saved, handlers)
+    else adoptAddedLines(saved, handlers)
     const sig = { name: saved.name, chapter_id: saved.chapter_id || '', status: saved.status }
     const prev = syncedRef.current
     if (prev.name !== sig.name || prev.chapter_id !== sig.chapter_id || prev.status !== sig.status) {
@@ -322,30 +323,37 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // last save, and the answer carries them. Take them into the working copy (where
   // the API put them: before the first pool header), or the next full-replace save
   // would delete them.
+  const withAddedLines = (saved) => {
+    const content = adoptAddedLines_(encRef.current?.content || [], saved?.content)
+    return content && { content, ...(saved[BASE] && { [BASE]: lineFrom(saved, buildInput(keyed(saved))) }) }
+  }
   const adoptAddedLines = (saved, handlers) => {
-    const next = adoptAddedLines_(encRef.current?.content || [], saved?.content)
-    if (next) patch({ content: next, ...(saved[BASE] && { [BASE]: lineFrom(saved, buildInput(keyed(saved))) }) }, handlers)
+    const next = withAddedLines(saved)
+    if (next) patch(next, handlers)
   }
   // 65f2k: the save took in changes made somewhere else. Put them into the working copy, under
   // anything typed since it was sent. Where both changed one field, theirs shows and mine is kept
   // in the box; but the row I'm typing in stays as I have it until I leave it (settle).
   const adoptMerge = (saved, handlers) => {
-    const { sent, lost } = saved[MERGED] || {}
-    if (!sent) return false
+    const { sent, lost } = saved[MERGED]
     const now = buildInput(encRef.current)
     const body = buildInput(keyed(saved))
     const { value, lost: since } = mergeSaves(sent, now, body)
     const clash = new Map([...held.current, ...lost, ...since].map((c) => [c.path.join('\n'), c.path]))
     const both = [...clash.values()].map((path) => ({ path, mine: valueAt(now, path), saved: valueAt(body, path) })).filter((c) => !same(c.mine, c.saved))
-    const row = typingIn()
+    const row = here.current ? typingIn() : null // closed, the focus is in some other room
     held.current = both.filter((c) => row != null && row === rowOf(c))
-    const page = held.current.reduce((v, c) => putAt(v, c.path, valueAt(now, c.path)), value)
-    encRef.current = { ...fromInput(encRef.current, page, saved), [BASE]: lineFrom(saved, page) }
+    const holding = (v) => held.current.reduce((out, c) => putAt(out, c.path, valueAt(now, c.path)), v)
+    // The line is what's saved, plus what waits: anything else typed since is still to be sent.
+    encRef.current = { ...fromInput(encRef.current, holding(value), saved), [BASE]: lineFrom(saved, holding(body)) }
     setEnc(encRef.current)
     note(both.filter((c) => !held.current.includes(c)))
-    setCombined(true)
+    // The gear lines the API adds itself are nobody's change.
+    const had = new Set(sent.content.map((c) => c.id))
+    const elsewhere = both.length > 0 || !same({ ...body, content: body.content.filter((c) => had.has(c.id) || !c.from_monster) }, sent)
+    if (elsewhere) setCombined(true)
     if (!same(value, body) || encounters.unsaved(campaignId, encounterId)) encounters.edit(campaignId, encounterId, encRef.current, handlers)
-    return true
+    return elsewhere
   }
   const note = (changes) => addBothChanged({ key: encKey(campaignId, encounterId), cid: campaignId, id: encounterId, name: encRef.current.name }, changes)
   // I've left the row (or the room): theirs goes on the page, and all I typed into the box.
@@ -372,7 +380,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   }
   const focusChange = ({ path: [field, id] }) => {
     const row = field === 'content' && id && document.getElementById(`content-item-${id}`)
-    const el = (row && row.querySelector('input, textarea, select, button')) || nameRef.current
+    // The text, or its Edit button; never Remove, which comes first in the row.
+    const el = ['textarea', '[aria-label^="edit "]', 'input, select', 'button'].map((s) => row && row.querySelector(s)).find(Boolean) || nameRef.current
     el?.focus()
   }
   // unpi: a refusal shows here and stays after the creature's editor closes, so the page's
@@ -396,6 +405,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const undoing = { onSaved: (saved) => onRetrySaved(saved, undoing), onError: onFlushError } // 94yz: a refused change was lost, so the banner stays too
   const patch = (fields, handlers = autosave) => {
     if (readOnly) return
+    // Deleting the row that waits: it's theirs that goes, or it would come back as my edit of it.
+    if (fields.content && held.current.some((c) => rowOf(c) && !fields.content.some((r) => r.id === rowOf(c)))) settle()
     const next = { ...encRef.current, ...fields }
     encRef.current = next
     setEnc(next)
@@ -486,7 +497,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // so it's retried and still counts as unsaved (byy2). The retry leaves the error up: the
   // edit may land, but nothing was released or pushed.
   // 65f2k: false when there are changes from somewhere else the GM hasn't seen yet, or has yet to
-  // choose between: what goes out has to be what they saw.
+  // choose between: what goes out has to be what they saw. Otherwise the copy that was saved, with
+  // any gear lines the API added.
   async function saveFirst(rec, doing) {
     const stop = () => {
       setError(`Not ${doing}: this was also changed somewhere else. Check it, then try again.`)
@@ -498,7 +510,14 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     }
     try {
       const saved = await encounters.update(campaignId, encounterId, buildInput(rec), { from: rec })
-      return adoptMerge(saved, autosave) ? stop() : true
+      const typed = encRef.current !== rec
+      if (saved[MERGED]) {
+        if (adoptMerge(saved, autosave)) return stop()
+      } else {
+        encRef.current = { ...encRef.current, ...withAddedLines(saved) }
+        setEnc(encRef.current)
+      }
+      return typed ? rec : encRef.current
     } catch (e) {
       patch({}, retry)
       throw e
@@ -599,8 +618,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     setPushing(true)
     setError(null)
     try {
-      const sent = encRef.current
-      if (!(await saveFirst(sent, 'sent to the fight'))) return
+      const sent = await saveFirst(encRef.current, 'sent to the fight')
+      if (!sent) return
       const result = await encounters.pushCombat(campaignId, encounterId)
       syncedRef.current = { name: result.name, chapter_id: result.chapter_id || '', status: result.status }
       if (encRef.current === sent) {

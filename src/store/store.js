@@ -17,8 +17,8 @@ import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
 import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localStore.js'
 import { buildInput, keyed } from '../model.js'
-import { saveOver, stamp } from '../revs.js'
-import { bothChangedRooms, forgetBothChanged } from '../bothChanged.js'
+import { MERGED, saveOver, stamp } from '../revs.js'
+import { addBothChanged, bothChangedRooms, dropBothChanged, forgetBothChanged } from '../bothChanged.js'
 
 const enc = encodeURIComponent
 
@@ -191,6 +191,8 @@ export const saveFailed = (state) => state === 'error' || state === 'unstored'
 // Flush keys — all prefixed by `${cid}::` so resetStore(cid) prunes a campaign's
 // whole flush set in one sweep, regardless of entity.
 export const encKey = (cid, id) => `${String(cid)}::enc::${String(id)}`
+// 65f2k: after a save made outside the room's own page (a move to another chapter), keep what lost.
+export const noteLost = (cid, saved) => addBothChanged({ key: encKey(cid, saved.id), cid, id: saved.id, name: saved.name }, saved[MERGED]?.lost || [])
 export const chKey = (cid, id) => `${String(cid)}::ch::${String(id)}`
 export const setKey = (cid) => `${String(cid)}::set`
 export const modKey = (cid) => `${String(cid)}::mod`
@@ -388,12 +390,20 @@ export const store = {
     // cached record, else fetch and cache.
     async get(cid, id, opts) {
       const dx = meta.get(encKey(cid, id))
-      if (dx?.saving) await dx.inflight // or a room opened again would show itself from before
+      // Or a room opened again would show itself from before. Not for long, on a bad connection.
+      if (dx?.saving) await Promise.race([dx.inflight, new Promise((r) => setTimeout(r, 3000))])
+      if (dx?.saving && dx.record) return dx.record
       if (dx?.dirty && dx.record) return dx.record // don't serve a stale record over unsaved edits
       const s = slice(cid)
       const k = String(id)
       if (s.encounters.has(k)) return s.encounters.get(k)
-      const rec = await backend().encounters.get(cid, id, opts)
+      let rec
+      try {
+        rec = await backend().encounters.get(cid, id, opts)
+      } catch (e) {
+        if (e?.status === 404) dropBothChanged(encKey(cid, id)) // someone deleted it: there's nothing left to choose
+        throw e
+      }
       s.encounters.set(k, rec)
       return rec
     },
@@ -420,6 +430,7 @@ export const store = {
     async remove(cid, id, opts) {
       const r = await backend().encounters.remove(cid, id, opts)
       slice(cid).encounters.delete(String(id))
+      dropBothChanged(encKey(cid, id))
       return r
     },
     async release(cid, id, opts) {

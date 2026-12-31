@@ -27,12 +27,13 @@ function serve(content, over = {}) {
   const res = (obj, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(obj) })
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url)
+    if (/\/release/.test(u) && s.gaps) return res({ error: 'x', incomplete: [] }, 422)
     if (/\/release/.test(u)) return res((s.released++, { ...s.room, status: 'released' }))
     if (init.method === 'PUT') {
       const { rev, ...rest } = JSON.parse(init.body)
       if (s.gate) await s.gate
       if (rev !== s.room.rev) return res({ error: 'stale', current: { ...s.room, ...(u.includes('/runs/') && { run_id: 'r' }) } }, 409)
-      if (!u.includes('/runs/')) s.they(rest)
+      if (!u.includes('/runs/')) s.they({ ...rest, content: [...rest.content, ...(s.gear || []).filter((g) => !rest.content.some((c) => c.id === g.id))] })
       return res(s.room)
     }
     if (u.endsWith('/api/app/me')) return res({ sub: 'gm', party_treasure: true, combat_push: true })
@@ -151,4 +152,89 @@ test("65f2k: nothing is released with changes the GM hasn't seen, or has yet to 
   assert.deepEqual([s.released, s.room.notes], [0, 'theirs'])
   await release()
   await waitFor(() => assert.equal(s.released, 1))
+})
+
+// Starts a save that waits, runs `during`, then lets it land.
+async function saving(s, during) {
+  let go
+  s.gate = new Promise((r) => (go = r))
+  let done
+  act(() => { done = store.encounters.flush('c1', 'e1') })
+  await during()
+  go()
+  s.gate = null
+  await act(() => done)
+}
+
+test('65f2k: text typed while a merging save is on its way is still saved', async () => {
+  const s = serve([text('a', 'Door', 'a door'), text('b', 'Rug', 'a rug')])
+  await open()
+  const rug = edit('b')
+  s.they({ notes: 'theirs' })
+  type(rug, 'a red rug')
+  await saving(s, () => type(rug, 'a red rug, torn'))
+  await flush()
+  assert.deepEqual([rug.value, s.bodies()[1], s.room.notes, Boolean(box())], ['a red rug, torn', 'a red rug, torn', 'theirs', false])
+})
+
+test('65f2k: a room closed during its save keeps what lost, though the GM is typing in another field', async () => {
+  const s = serve([text('a', 'Door', 'a door')])
+  const view = await open()
+  s.they({ name: 'Their hall' })
+  type(screen.getByLabelText('encounter name'), 'My hall')
+  const other = document.body.appendChild(document.createElement('div'))
+  other.className = 'editor'
+  await saving(s, () => {
+    view.unmount()
+    other.append(document.createElement('input'))
+    other.firstChild.focus()
+  })
+  other.remove()
+  assert.deepEqual([s.room.name, bothChangedRooms()[0]?.changes[0].mine], ['Their hall', 'My hall'])
+})
+
+test('65f2k: deleting the row that waits deletes it', async () => {
+  const s = serve([text('a', 'Door', 'a door'), text('b', 'Rug', 'a rug')])
+  await open()
+  window.confirm = () => true
+  const door = edit('a')
+  s.they({ content: [text('a', 'Door', 'an iron door'), text('b', 'Rug', 'a rug')] })
+  type(door, 'an oak door')
+  await flush()
+  fireEvent.click(document.getElementById('content-item-a').querySelector('button[aria-label^="Remove"], button[aria-label^="remove"]'))
+  await flush()
+  assert.deepEqual(s.bodies(), ['a rug'])
+  assert.match(box().textContent, /an oak door/)
+})
+
+test("65f2k: Use mine while a save is on its way isn't undone by it", async () => {
+  const s = serve([text('a', 'Door', 'a door'), text('b', 'Rug', 'a rug')])
+  await open()
+  const door = edit('a')
+  s.they({ content: [text('a', 'Door', 'an iron door'), text('b', 'Rug', 'a rug')] })
+  type(door, 'an oak door')
+  await flush()
+  act(() => door.blur())
+  type(edit('b'), 'a red rug')
+  s.they({ notes: 'theirs' })
+  await saving(s, () => fireEvent.click(screen.getByRole('button', { name: /^Use mine/ })))
+  await flush()
+  assert.deepEqual([s.bodies(), s.room.notes, Boolean(box())], [['an oak door', 'a red rug'], 'theirs', false])
+})
+
+test("65f2k: a gear line the API adds is not someone else's change", async () => {
+  registerContext('r', { moduleId: 'c1', runId: 'r' })
+  resetPartyTreasure()
+  window.confirm = () => true
+  const s = serve([text('a', 'Door', 'a door')], { status: 'complete' })
+  s.gaps = true
+  await open('r', { kind: 'run', runId: 'r', letsRollGameId: 'g1', partyId: 'p1' })
+  s.gear = [{ id: 'g', type: 'treasure', from_monster: 'm', treasure: { ref: { game_id: 'i1' }, name: 'Sword', qty: 1 } }]
+  const release = async () => act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Release to party' })))
+  await release()
+  await screen.findByRole('button', { name: 'Release to party' })
+  s.gaps = false
+  await release()
+  await waitFor(() => assert.equal(s.released, 1))
+  assert.equal(screen.queryByText(/changed somewhere else/), null)
 })

@@ -4,7 +4,7 @@ import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
 import { ClueRollup } from './Clues.jsx'
 import { errorMessage } from '../api/errors.js'
-import { store, flushState, subscribeFlush, setKey, modKey, saveFailed, SAVE_LABEL } from '../store/store.js'
+import { store, noteLost, flushState, subscribeFlush, setKey, modKey, saveFailed, SAVE_LABEL } from '../store/store.js'
 import { PARTY_DEFAULT, partyFields, resolveParty } from '../party.js'
 import { treasureTotalForLevel } from '../pf2eRules.js'
 import { useChapterSummary } from '../useRollup.js'
@@ -17,6 +17,7 @@ import { RunVariantAll, setAllVariants } from './Variants.jsx'
 import { api } from '../api/client.js'
 import { isReadOnly } from '../context.js'
 import { fork } from '../revs.js'
+import { forgetBothChanged } from '../bothChanged.js'
 
 // Campaign detail: the base of the expected-party inheritance chain. Set the
 // campaign-wide default party level + PC count (persisted on change, no Save
@@ -109,7 +110,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     setVariantNote({ text: `${name}: saving ${enc(n)}…`, saving: true })
     for (const [e, variant] of changes) {
       encountersApi.edit(campaign.id, e.id, { ...e, variant }, {
-        onSaved: (saved) => { ok++; settle(); onSaved && onSaved(saved) },
+        onSaved: (saved) => { ok++; noteLost(campaign.id, saved); settle(); onSaved && onSaved(saved) },
         onError: () => {
           failed++
           settle()
@@ -130,6 +131,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     setDeleteError(null)
     try {
       await api.leaveModule(campaign.moduleId)
+      forgetBothChanged(campaign.id)
       onDeleted && onDeleted()
     } catch (e) {
       setDeleteError(errorMessage(e))
@@ -155,6 +157,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         store.module.cancel(campaign.id)
         for (const id of [campaign.id, modKey(campaign.id)]) onSaved?.({ id }) // and its save-failed banner
       }
+      forgetBothChanged(campaign.id)
       onDeleted && onDeleted()
     } catch (e) {
       // A run started between the check and the delete: name it too.

@@ -3,7 +3,7 @@ import { same } from './mergeLate.js'
 
 // 65f2k: every record the API answers carries `rev`, the version it is. A page's copy of one
 // also carries, as BASE, its line: { rec, input, failed }, the newest answer its own saves
-// made, what the page had when that was sent, and a save whose answer never came. {...copy}
+// made, what the page had when that was sent, and the saves since whose answers never came. {...copy}
 // takes the line along. So a save is always "what this page changed since its last", put on
 // top of the newest version, whatever other copies and caches have read or saved since.
 export const BASE = Symbol('base')
@@ -35,10 +35,11 @@ export async function saveOver(from, input, { put, toInput, fresh = (current) =>
   const base = from?.[BASE]
   if (!base) return stamp(await put(input)) // no sign-in, or an API without revs
   const line = base.own ? base : { rec: base.rec }
-  const { failed } = line
+  const failed = line.failed || []
   const was = line.input ?? toInput(line.rec)
   let now = line.rec
-  line.failed = input
+  // ponytail: grows by one body per failed save of new text while offline; keep a few if it ever shows
+  if (!same(failed.at(-1), input)) line.failed = [...failed, input]
   for (let tries = 1; ; tries++) {
     const { value, lost } = mergeSaves(was, input, toInput(now), tries > 1 ? failed : undefined)
     try {
