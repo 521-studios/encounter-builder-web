@@ -471,3 +471,19 @@ test('pugtw: two creatures with the same gear share a block, and a table with no
   assert.equal(screen.getAllByTestId('print-table').length, 1)
   assert.equal(screen.getAllByTestId('print-monster').length, 2) // the one on the sheet, and the one with two of the item
 })
+
+test('7xeg7: a reward earned only under an outcome says which; the rest say nothing', () => {
+  const content = [
+    { id: 'r', type: 'resolution', resolution: { name: 'Talked down' } },
+    { id: 't', type: 'treasure', if_resolved: ['r'], treasure: { ref: { json: { name: 'Ring' } }, custom: true, qty: 1 } },
+    { id: 'c', type: 'coin', if_resolved: ['fought', 'r'], coin: { gp: 5 } },
+    { id: 'x', type: 'xp_award', if_resolved: ['r'], xp_award: { amount: 40, reason: 'Peace' } },
+    { id: 'w', type: 'reward', if_resolved: ['gone'], reward: { kind: 'ally', label: 'Safe passage' } },
+    { id: 'd', type: 'coin', if_resolved: [], coin: { sp: 2 } },
+  ]
+  render(<EncounterPrintSheet enc={{ ...baseEnc, content }} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
+  assert.match(screen.getByTestId('print-treasure-item').textContent, / · if Talked down$/)
+  assert.deepEqual(screen.getAllByTestId('print-coin').map((e) => e.textContent), ['Coin: 5 gp · if Fought or Talked down', 'Coin: 2 sp'])
+  assert.equal(document.querySelector('.print-xp').textContent, '40 XP — Peace · if Talked down')
+  assert.match(screen.getByTestId('print-reward').querySelector('h3').textContent, /Safe passage · if an outcome$/)
+})

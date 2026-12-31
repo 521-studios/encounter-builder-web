@@ -19,6 +19,7 @@ import {
   monsterInput,
   monsterTitle,
   objectStatLine,
+  outcomeOptions,
 } from '../model.js'
 import { bandLabel } from '../pf2eRules.js'
 import { hazardComplexity, xpText } from '../budget.js'
@@ -139,6 +140,12 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       </div>
     )
   }
+
+  // 7xeg7: a reward earned only under some outcomes says which, in the editor's words.
+  const outcomes = outcomeOptions(enc)
+  const earnedIf = (c) => c.if_resolved?.length > 0 && (
+    <span className="print-entry-own"> · if {outcomes.filter((o) => c.if_resolved.includes(o.id)).map((o) => o.name).join(' or ') || 'an outcome'}</span>
+  )
 
   // Render one content item by type, in place. Returns null for a blank in-progress
   // row (no creature/loot/text yet) so a half-filled item doesn't print as noise.
@@ -286,6 +293,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
             {(t.qty || 1) > 1 ? `${t.qty} × ` : ''}{treasureName(t, entryOf)}
             {t.masked ? ` (masked: ${t.mask_label || 'Unidentified Item'})` : ''}
             {t.state && t.state !== 'intact' ? ` — ${t.state}` : ''}
+            {earnedIf(c)}
           </div>
         )
       }
@@ -296,13 +304,14 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         return (
           <p className="print-coin" data-testid="print-coin" key={key}>
             Coin: {parts.map(([cc, n]) => `${n} ${cc}`).join(' · ')}
+            {earnedIf(c)}
           </p>
         )
       }
       case 'xp_award': {
         const a = c.xp_award || {}
         if (!(a.amount > 0)) return null
-        return <p className="print-xp" key={key}>{a.amount} XP — {a.reason || ''}</p>
+        return <p className="print-xp" key={key}>{a.amount} XP — {a.reason || ''}{earnedIf(c)}</p>
       }
       case 'image': {
         const img = c.image || {}
@@ -319,7 +328,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         if (!r.label && !r.description) return null
         return (
           <div className="print-reward" data-testid="print-reward" key={key}>
-            <h3 className="print-entry-head">{REWARD_KIND_LABELS[r.kind] || r.kind}: {r.label || ''}</h3>
+            <h3 className="print-entry-head">{REWARD_KIND_LABELS[r.kind] || r.kind}: {r.label || ''}{earnedIf(c)}</h3>
             {r.description && <WikiMarkdown text={r.description} encounters={siblings} onOpenEncounter={noop} />}
           </div>
         )
