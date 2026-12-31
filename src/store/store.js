@@ -16,7 +16,8 @@
 import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
 import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localStore.js'
-import { buildInput } from '../model.js'
+import { buildInput, keyed } from '../model.js'
+import { saveOver, stamp } from '../revs.js'
 
 const enc = encodeURIComponent
 
@@ -47,38 +48,45 @@ const playBase = (cid) => `${runBase(cid)}/encounters`
 // The API backend: the request()-based CRUD (the authed path, verbatim). Async.
 const apiBackend = {
   encounters: {
-    list: (cid, opts = {}) => request('GET', readBase(cid), opts),
-    get: (cid, id, opts = {}) => request('GET', `${readBase(cid)}/${enc(id)}`, opts),
-    create: (cid, input, opts = {}) => request('POST', encBase(cid), { body: input, ...opts }),
+    list: async (cid, opts = {}) => (await request('GET', readBase(cid), opts))?.map(stamp),
+    get: async (cid, id, opts = {}) => stamp(await request('GET', `${readBase(cid)}/${enc(id)}`, opts)),
+    create: async (cid, input, opts = {}) => stamp(await request('POST', encBase(cid), { body: input, ...opts })),
     // A run writes play state only (an authored change is a 400), so an edit made in
     // a run saves the content to the module first, then the play state to the run.
     // The module ignores play fields; the run then sees no authored change.
-    update: async (cid, id, input, opts = {}) => {
+    // `from` is the page's copy that input was made of: someone else's changes since are merged (65f2k).
+    update: (cid, id, input, { from, ...opts } = {}) => saveOver(from, input, {
+      put: (body) => apiBackend.encounters.put(cid, id, body, opts),
+      toInput: (rec) => buildInput(keyed(rec)),
+      // The module's answer has no play state, which would read as someone clearing the run's.
+      fresh: (current) => (ctxOf(cid).runId && !current.run_id ? request('GET', `${readBase(cid)}/${enc(id)}`, opts) : current),
+    }),
+    put: async (cid, id, input, opts = {}) => {
       const saved = await request('PUT', `${encBase(cid)}/${enc(id)}`, { body: input, ...opts })
       if (!ctxOf(cid).runId) return saved
       // gql1.8: the module's save may add gear lines (a new loadout item), so the run
       // gets the module's content as saved, with this edit's own rows (their play state).
       const mine = new Map((input.content || []).map((c) => [c.id, c]))
       const content = saved?.content ? saved.content.map((c) => mine.get(c.id) ?? c) : input.content
-      return request('PUT', `${playBase(cid)}/${enc(id)}`, { body: { ...input, content }, ...opts })
+      return request('PUT', `${playBase(cid)}/${enc(id)}`, { body: { ...input, content, ...(input.rev && { rev: saved.rev }) }, ...opts })
     },
     // A run deletes through /runs so its own release receipt doesn't block it; only
     // another run's release does. A module deletes on the module.
     remove: (cid, id, opts = {}) =>
       request('DELETE', `${ctxOf(cid).runId ? playBase(cid) : encBase(cid)}/${enc(id)}`, opts),
-    release: (cid, id, opts = {}) => {
+    release: async (cid, id, opts = {}) => {
       // force=true releases past the draft→done completeness gate (rvd4); the API
       // reads it off the query string, not the body.
       const { force, ...rest } = opts
-      return request('POST', `${playBase(cid)}/${enc(id)}/release${force ? '?force=true' : ''}`, rest)
+      return stamp(await request('POST', `${playBase(cid)}/${enc(id)}/release${force ? '?force=true' : ''}`, rest))
     },
     // Re-push a released encounter's loot to party-treasure (same client_ulid, so
     // a push that did land is replayed, not duplicated). API-only: anon has no
     // party-treasure, and the editor hides the control there.
-    retryRelease: (cid, id, opts = {}) => request('POST', `${playBase(cid)}/${enc(id)}/release/retry`, opts),
+    retryRelease: async (cid, id, opts = {}) => stamp(await request('POST', `${playBase(cid)}/${enc(id)}/release/retry`, opts)),
     // we5k.2.3: push the encounter's monsters into the lets-roll game (an upsert,
     // so a re-push syncs). API-only; the editor hides it when not wired up.
-    pushCombat: (cid, id, opts = {}) => request('POST', `${playBase(cid)}/${enc(id)}/push-combat`, opts),
+    pushCombat: async (cid, id, opts = {}) => stamp(await request('POST', `${playBase(cid)}/${enc(id)}/push-combat`, opts)),
     // we5k.2.4: the GM marks one creature killed or alive (server-stamped).
     markKill: (cid, id, key, killed, opts = {}) =>
       request('POST', `${playBase(cid)}/${enc(id)}/kills`, { body: { eb_monster_key: key, killed }, ...opts }),
@@ -446,7 +454,7 @@ export const store = {
     edit(cid, id, record, handlers = {}) {
       flushEdit(encKey(cid, id), record, {
         persist: async (rec) => {
-          const saved = await backend().encounters.update(cid, id, buildInput(rec))
+          const saved = await backend().encounters.update(cid, id, buildInput(rec), { from: rec })
           slice(cid).encounters.set(String(id), saved)
           return saved
         },

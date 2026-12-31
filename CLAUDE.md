@@ -30,6 +30,11 @@ the picture a report takes.
 E2E (`npm run e2e`) runs against deployed staging and needs `EB_EMAIL` /
 `EB_PASSWORD` (the staging GM login) in env; CI reads them from repo secrets.
 
+Two people saving one room (65f2k): the API's answers carry `rev`, and `revs.js` keeps on each record the answer it
+started from (`BASE`, which `{...rec}` copies along). A save sends that `rev`; on a 409 `saveOver` merges both people's
+changes (`mergeSaves.js`) and saves again, and the editor takes the result in and lists what couldn't go in
+(`BothChanged`). Rows merge by `id`, so a new list in a save body needs ids, or it's one field.
+
 Sharing (65f2k): a module with `access: 'read'` is someone else's; `isReadOnly(context)` locks
 every page of it, and a new editing control must respect it (`App.sharing.test.js` opens one full
 of hostile text and fails on any live control). A link is `/#join=<token>` (`src/invites.js`):

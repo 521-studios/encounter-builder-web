@@ -14,6 +14,7 @@ import {
   usesRoomTools,
   roomTypeLabel,
   buildInput,
+  fromInput,
   reorderById,
   emptyExit,
   EXIT_KINDS,
@@ -61,7 +62,10 @@ import { uploadEncounterImage, uploadMonsterImage, monsterImageFromLink } from '
 import { isAnon } from '../api/anon.js'
 import { isPlay, isReadOnly } from '../context.js'
 import { SubsystemKinds } from './Subsystems.jsx'
-import { mergeLate } from '../mergeLate.js'
+import { mergeLate, same } from '../mergeLate.js'
+import { mergeSaves } from '../mergeSaves.js'
+import { BASE, MERGED } from '../revs.js'
+import BothChanged, { putBack } from './BothChanged.jsx'
 
 const ENCOUNTER_TABS = [
   { id: 'config', label: 'Config' },
@@ -81,6 +85,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const [enc, setEnc] = useState(null) // null = loading
   const [error, setError] = useState(null)
   const [releasing, setReleasing] = useState(false)
+  const [bothChanged, setBothChanged] = useState([]) // 65f2k: my changes that someone else's save beat
   const [releaseGaps, setReleaseGaps] = useState(null) // rvd4: unfinished items blocking release, or null
   const [retrying, setRetrying] = useState(false)
   // oxgu.2: a module is authored content only, so play state (status, kills,
@@ -171,6 +176,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     setEnc(null)
     setError(null)
     setLost(null)
+    setBothChanged([])
     encounters
       .get(campaignId, encounterId)
       .then((e) => {
@@ -285,7 +291,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     onRetrySaved(saved, autosave)
   }
   const onRetrySaved = (saved, handlers = retry) => {
-    adoptAddedLines(saved, handlers)
+    if (!adoptMerge(saved, handlers)) adoptAddedLines(saved, handlers)
     const sig = { name: saved.name, chapter_id: saved.chapter_id || '', status: saved.status }
     const prev = syncedRef.current
     if (prev.name !== sig.name || prev.chapter_id !== sig.chapter_id || prev.status !== sig.status) {
@@ -301,6 +307,21 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const adoptAddedLines = (saved, handlers) => {
     const next = adoptAddedLines_(encRef.current?.content || [], saved?.content)
     if (next) patch({ content: next }, handlers)
+  }
+  // 65f2k: the save took in someone else's changes. Put them into the working copy, under
+  // anything typed since it was sent, and list what they beat.
+  const adoptMerge = (saved, handlers) => {
+    const { sent, lost } = saved[MERGED] || {}
+    if (!sent) return false
+    const body = buildInput(keyed(saved))
+    const { value, lost: since } = mergeSaves(sent, buildInput(encRef.current), body)
+    encRef.current = { ...fromInput(encRef.current, value, saved), [BASE]: saved[BASE] }
+    setEnc(encRef.current)
+    const at = (l) => l.path.join()
+    const now = [...lost.filter((l) => !since.some((s) => at(s) === at(l))), ...since]
+    if (now.length) setBothChanged((was) => [...was.filter((l) => !now.some((n) => at(n) === at(l))), ...now])
+    if (!same(buildInput(encRef.current), body)) encounters.edit(campaignId, encounterId, encRef.current, handlers)
+    return true
   }
   // unpi: a refusal shows here and stays after the creature's editor closes, so the page's
   // banner is only for a GM who has left.
@@ -412,9 +433,9 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // Release and push save explicitly. If that save fails, the edit goes back to autosave,
   // so it's retried and still counts as unsaved (byy2). The retry leaves the error up: the
   // edit may land, but nothing was released or pushed.
-  async function saveFirst(input) {
+  async function saveFirst(rec) {
     try {
-      await encounters.update(campaignId, encounterId, input)
+      adoptMerge(await encounters.update(campaignId, encounterId, buildInput(rec), { from: rec }), autosave)
     } catch (e) {
       patch({}, retry)
       throw e
@@ -434,7 +455,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     setError(null)
     setReleaseGaps(null)
     try {
-      await saveFirst(buildInput(enc))
+      await saveFirst(enc)
       const result = await encounters.release(campaignId, encounterId, { force })
       setEnc(keyed(result))
       onSaved && onSaved(result)
@@ -514,7 +535,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     setError(null)
     try {
       const sent = encRef.current
-      await saveFirst(buildInput(sent))
+      await saveFirst(sent)
       const result = await encounters.pushCombat(campaignId, encounterId)
       syncedRef.current = { name: result.name, chapter_id: result.chapter_id || '', status: result.status }
       if (encRef.current === sent) {
@@ -782,6 +803,15 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           </p>
         )}
         {error && <p className="error" role="alert">{error}</p>}
+        <BothChanged
+          changes={bothChanged}
+          enc={enc}
+          onPutBack={readOnly ? null : (change) => {
+            patch(fromInput(encRef.current, putBack(buildInput(encRef.current), change)))
+            setBothChanged((all) => all.filter((c) => c !== change))
+          }}
+          onDismiss={() => setBothChanged([])}
+        />
         {lost && (
           <p className="error" role="alert">
             {lost} was removed from its table before your last change to it was saved, so that change is lost.{' '}

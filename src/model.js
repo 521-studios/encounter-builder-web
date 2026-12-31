@@ -1,6 +1,7 @@
 import { partyFields } from './party.js'
 import { rowName } from './creatureHeader.js'
 import { refGameId } from './ids.js'
+import { same } from './mergeLate.js'
 
 // Enum values mirroring encounter-builder-api's model (internal/model/model.go).
 // The API validates + normalizes these, so the UI just offers the valid choices.
@@ -1353,4 +1354,21 @@ export function packagePatch(enc, rows) {
 // for the close-out package to show without counting.
 export function pendingRewards(enc) {
   return (variantEncounter(enc || {}).content || []).filter((c) => (c.type === 'treasure' || c.type === 'coin') && pendingReward(enc, c))
+}
+
+// 65f2k: the page's room `cur` with a merged save body put into it. Rows that read the same stay
+// the same objects, so a field being typed in keeps the focus. `saved` is the server's answer, if
+// there is one: it has what a save body leaves out (a picture's address).
+export function fromInput(cur, input, saved) {
+  const kept = (now, was, toInput) => (same(now, was.map(toInput)) ? was : now.map(withKey))
+  const row = (rows, want) => rows?.find((r) => r.id === want.id && same(contentInput({ content: [r] })[0], want))
+  const theirs = keyed({ content: saved?.content || [] }).content
+  const content = input.content.map((r) => row(cur.content, r) || row(theirs, r) || keyed({ content: [r] }).content[0])
+  const picture = [cur, saved].map((e) => e?.map_image).find((i) => i?.key && i.key === input.map_image?.key)
+  return {
+    ...cur, party_level: undefined, party_size: undefined, ...input, content,
+    map_image: picture ? { ...picture, ...input.map_image } : input.map_image,
+    exits: kept(input.exits, cur.exits || [], exitInput),
+    preconditions: kept(input.preconditions, cur.preconditions || [], preconditionInput),
+  }
 }
