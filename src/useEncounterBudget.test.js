@@ -142,3 +142,30 @@ test("pugtw: a table's item is fetched for its name and counts towards no treasu
     pfsrd2.entryFull = real
   }
 })
+
+test('ieyli: what a run rolls on a table counts while the roll is there, and a missing one leaves the total incomplete', async () => {
+  const real = pfsrd2.entryFull
+  pfsrd2.entryFull = async (id) => {
+    if (id === 'ieyli-gone') throw Object.assign(new Error('no'), { status: 404 })
+    return id === 'ieyli-gem' ? { stat_block: { price: { value: 10, currency: 'gp' } } } : { stat_block: { creature_type: { level: 5 } } }
+  }
+  try {
+    const row = (n, more) => ({ min: n, max: n, ...more })
+    const table = { rows: [row(1, { monster: { ref: { game_id: 'ieyli-ogre' }, count: 2 } }), row(2, { treasure: { ref: { game_id: 'ieyli-gem' }, qty: 1 } }), row(3, { monster: { ref: { game_id: 'ieyli-gone' }, count: 1 } })] }
+    const enc = (...values) => ({ content: [{ id: 't', type: 'table', table }], rolled: { t: values.map((value) => ({ id: `r${value}`, value })) } })
+    const { result, rerender } = renderHook(({ e }) => useEncounterBudget(e, 5, 4), { initialProps: { e: enc() } })
+    const totals = () => { const { xp, totalXp, cp, threat, unknownCount } = result.current; return [xp, totalXp, cp, threat, unknownCount] }
+    const none = [0, 0, 0, 'trivial', 0]
+    await waitFor(() => assert.ok(result.current.entryOf('ieyli-gem')))
+    assert.deepEqual(totals(), none) // as in a module
+    rerender({ e: enc(1, 2) })
+    await waitFor(() => assert.deepEqual(totals(), [80, 80, 1000, 'moderate', 0]))
+    rerender({ e: enc(1, 2, 3) })
+    await waitFor(() => assert.equal(result.current.failedCount, 1))
+    assert.deepEqual(totals(), [80, 80, 1000, 'moderate', 1])
+    rerender({ e: enc() })
+    await waitFor(() => assert.deepEqual(totals(), none))
+  } finally {
+    pfsrd2.entryFull = real
+  }
+})

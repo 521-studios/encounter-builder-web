@@ -6,7 +6,7 @@ import { itemPriceCp, creatureLevel, coinsToCp } from '@521studios/pfsrd2-displa
 import { creatureXp, threatOf, treasureBudget } from './pf2eRules.js'
 import { fromMonsterLab } from './creatureHeader.js'
 import { refGameId } from './ids.js'
-import { lineEntry, gameIdOf, treasureMoving, isCustomTreasure, isCombatRoom, hasThreat, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry, activeEncounter, combatXpReplaced } from './model.js'
+import { lineEntry, gameIdOf, treasureMoving, isCustomTreasure, isCombatRoom, hasThreat, contentMonsters, contentHazards, contentAfflictions, contentTreasure, contentCurrency, contentXPAwards, afflictionEntry, activeEncounter, combatXpReplaced, withRolls } from './model.js'
 
 // A derived ref (a runed weapon, a templated monster) carries a base + edits; its
 // resolved price/level isn't the base entry's, so we flag rather than mis-value.
@@ -209,7 +209,7 @@ export function rollupEncounters(encounters, entryOf, partyFor) {
   let totalUnrated = 0
   let totalNoXp = 0
   for (const full of encounters || []) {
-    const enc = activeEncounter(full) // gql1.4: one variant's rows, not every subtier's
+    const enc = activeEncounter(withRolls(full)) // gql1.4: one variant's rows, not every subtier's; ieyli: and what a run rolled
     const { level, size } = partyFor(enc)
     const { cp, unpriced } = treasureValueCp(contentTreasure(enc), contentCurrency(enc), entryOf)
     const { xp: mXp, unknown: mUnknown } = encounterXp(contentMonsters(enc), level, entryOf)
@@ -293,8 +293,9 @@ export function rollupByChapter(chapters, encounters, entryOf, partyFor) {
 
 // gameIdsInEncounter: the distinct entry ids an encounter references (monsters +
 // treasure, skipping derived refs whose base we don't price/level directly and
-// destroyed treasure). Used to batch the entry fetches.
-export function gameIdsInEncounter(enc) {
+// destroyed treasure), with what a run rolled on its tables. Used to batch the entry fetches.
+export function gameIdsInEncounter(full) {
+  const enc = withRolls(full)
   const ids = new Set()
   for (const m of contentMonsters(enc)) {
     // jvbn: a Monster Lab creature's base too, for its "based on" line. Its XP and

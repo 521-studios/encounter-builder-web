@@ -14,6 +14,7 @@ import {
   SKILL_CHECK_DEGREES,
   SKILL_CHECK_DEGREE_LABELS,
   migrateContent,
+  withRolls,
   afflictionEntry,
   lineEntry,
   monsterInput,
@@ -101,7 +102,7 @@ function afflictionLabel(a, entryOf) {
 
 export default function EncounterPrintSheet({ enc, budget, effectiveParty, siblings = [], onClose }) {
   // egmm: a Combat room with no creature/hazard/affliction gets no difficulty; other types show their name.
-  const challenges = migrateContent(enc).some((c) => c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction')
+  const challenges = migrateContent(withRolls(enc)).some((c) => c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction')
   const rated = hasThreat(budget.roomType) && challenges
   const exits = enc.exits || []
   // Walk the single ordered content list — the post-ugom source of truth — so the

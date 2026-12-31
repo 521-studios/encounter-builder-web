@@ -16,10 +16,10 @@ export function useEncounterBudget(full, partyLevel, partySize) {
   // active variant only (gql1.4).
   const ids = gameIdsInEncounter(full)
   const { entryOf, failedOf, loading, failedCount, onRetry } = useEntries(ids)
-  // h9kj: a table's creatures, for their row headers, its items, to print their names (pugtw), and what its rolls release, for the close-out package (6jz2). Fetched apart, because they count
-  // towards no total, so one still loading or failed doesn't leave the budget incomplete.
-  const tables = useEntries(gameIdsInEncounter({ content: [...tableRows(full), ...(withRolls(full)?.content || [])] }).filter((g) => !ids.includes(g)))
-  const encounter = activeEncounter(full)
+  // h9kj, pugtw: a table's creatures and items, for their headers and names. Fetched apart, because a row nobody
+  // rolled counts towards no total, so one still loading or failed doesn't leave the budget incomplete.
+  const tables = useEntries(gameIdsInEncounter({ content: tableRows(full) }).filter((g) => !ids.includes(g)))
+  const encounter = activeEncounter(withRolls(full)) // ieyli: what a run rolled counts
 
   const { cp, unpriced } = treasureValueCp(contentTreasure(encounter), contentCurrency(encounter), entryOf)
   const { xp: mXp, unknown: mUnknown } = encounterXp(contentMonsters(encounter), partyLevel, entryOf)
