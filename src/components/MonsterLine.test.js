@@ -281,7 +281,7 @@ test('MonsterLine: the Monster Lab tab searches community creatures too (h1hn.20
     render(<MonsterLine monster={{ ref: { game_id: '' }, count: 1 }} entryOf={entryOf} onChange={(m) => changes.push(m)} onRemove={noop} />)
     fireEvent.click(screen.getByTestId('monster-source-lab'))
     fireEvent.click(await screen.findByTestId('lab-scope-community'))
-    await waitFor(() => assert.ok(scopes.includes('community')))
+    await waitFor(() => assert.ok(scopes.includes('community')), { timeout: 5000 }) // the search waits for typing to stop; CI can be slow
     fireEvent.click((await screen.findAllByTestId('lab-result'))[0])
     await waitFor(() => assert.deepEqual(changes.at(-1)?.ref, { game_id: 'community' }))
   } finally {

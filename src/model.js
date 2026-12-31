@@ -263,9 +263,35 @@ function setIn(o, [k, ...rest], value) {
 export function customField(json, kind, field) {
   return field === 'name' ? json?.name : getIn(json, CUSTOM_PATHS[kind][field])
 }
+// l5qvq: a homebrew creature's own text is the section called what the creature is, which the
+// stat block draws without a heading; else one with no name.
+const sectionsOf = (json) => (Array.isArray(json?.sections) ? json.sections : []) // a pasted block has what it has
+function ownText(json) {
+  const prose = sectionsOf(json).filter((s) => s && s.subtype !== 'sidebar')
+  return prose.find((s) => (s.name || '') === (json.name || '')) || prose.find((s) => !s.name)
+}
+// own goes first, so it's still the one found when a name being typed is, for a letter, another
+// section's. An empty one is kept only while another would be taken for it.
+function withOwnText(json, name, { text, ...had } = {}) {
+  const was = ownText(json)
+  const { sections: _, ...rest } = json // eslint-disable-line no-unused-vars
+  const others = sectionsOf(json).filter((s) => s !== was)
+  const own = { type: 'section', ...had, name, ...(text ? { text } : {}) }
+  const keep = Object.keys(own).length > 2 || ownText({ name, sections: others })
+  const sections = keep ? [own, ...others] : others
+  return { ...rest, name, ...(sections.length ? { sections } : {}) }
+}
+export const creatureText = (json) => {
+  const text = ownText(json)?.text
+  return typeof text === 'string' ? text : ''
+}
+export const setCreatureText = (json, text) => withOwnText(json, json.name, { ...ownText(json), text })
 // value undefined removes the field (an emptied number is "not set", not 0).
 export function setCustomField(json, kind, field, value) {
-  if (field === 'name') return { ...json, name: value, [SECTION[kind]]: { ...json?.[SECTION[kind]], name: value } }
+  if (field === 'name') {
+    const named = kind === 'monster' ? withOwnText(json, value, ownText(json)) : { ...json, name: value }
+    return { ...named, [SECTION[kind]]: { ...json?.[SECTION[kind]], name: value } }
+  }
   const out = setIn(json, CUSTOM_PATHS[kind][field], value)
   if (kind === 'affliction' && field === 'affliction_type') out['game-obj'] = value === 'curse' ? 'Curses' : 'Diseases'
   return out

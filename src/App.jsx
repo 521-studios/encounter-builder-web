@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { bothChangedRooms, forgetBothChanged, subscribeBoth } from './bothChanged.js'
 import { clearSaveErrorOnSave } from './model.js'
 import {
@@ -114,6 +114,22 @@ export default function App() {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  // r0j20: a room, chapter or settings page opens at its top, and closing it goes back to
+  // where the list was: on a phone they share the page's one scroll.
+  const mainRef = useRef(null)
+  const listAt = useRef({}) // { of: the module or run, y }
+  const shown = useRef({ page: '' })
+  const of = campaign?.id, page = view.kind === 'empty' ? '' : `${view.kind} ${view.enc?.id || view.chapter?.id || ''}`
+  // Else, on Forward, the browser moves the list to where the room was before the room is here.
+  useEffect(() => { window.history.scrollRestoration = 'manual' }, [])
+  useLayoutEffect(() => {
+    const was = shown.current
+    shown.current = { of, page }
+    if (status !== 'authed' || (was.page === page && (was.of === of || !was.of))) return
+    if (!was.page) listAt.current = { of: was.of, y: window.scrollY }
+    window.scrollTo(0, !page && listAt.current.of === of ? listAt.current.y : 0)
+    if (mainRef.current) mainRef.current.scrollTop = 0
+  }, [of, page, status])
   const [email, setEmail] = useState(null) // mine, for the account link
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
   const [join, setJoin] = useState(null) // 65f2k: the token of a link to someone's module
@@ -494,7 +510,7 @@ export default function App() {
               openChapterId={view.kind === 'chapter' ? view.chapter.id : null}
             />
           </aside>
-          <section className="main">
+          <section className="main" ref={mainRef}>
             {view.kind === 'encounter' && (
               <EncounterEditor
                 // Remount per encounter so autosave refs (dirty/saving/enc) are

@@ -49,6 +49,8 @@ if (typeof window.matchMedia !== 'function') {
   globalThis.matchMedia = mql
 }
 
+window.scrollTo = () => {} // jsdom has only one that logs "not implemented"
+
 // React 18 wants this flag set to route state updates through act() cleanly.
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
