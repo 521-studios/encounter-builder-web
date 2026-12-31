@@ -311,7 +311,7 @@ export default function App() {
           ) : status === 'authed' ? (
             <span className="who">
               {accountURL && email ? (
-                <span className="account" data-report-hide>
+                <span className="account" data-report-hide title={imp ? `${email} (as ${impName})` : email}>
                   <a href={accountURL}>{email}</a>
                   {imp ? <span className="as"> (as {impName})</span> : null}
                 </span>
