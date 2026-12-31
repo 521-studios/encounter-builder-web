@@ -22,7 +22,9 @@ export default function CustomBlockEditor({ kind, json, disabled, busy, fields =
   const num = (f) => (e) => set(f, e.target.value === '' ? undefined : Number(e.target.value))
   const text = kind === 'monster' ? creatureText(json) : ''
   const [writing, setWriting] = useState(false) // since "Edit text" or the first letter, until Done
-  const [finished, setFinished] = useState(false)
+  const [swapped, setSwapped] = useState(false) // just now, by its button: what takes that button's place takes the focus
+  const swap = (to) => (setWriting(to), setSwapped(true))
+  const settled = () => setSwapped(false)
   const box = kind === 'monster' && fields && !disabled && (writing || !text)
   const noun = kind === 'monster' ? 'creature' : kind
   return (
@@ -65,7 +67,8 @@ export default function CustomBlockEditor({ kind, json, disabled, busy, fields =
               className="description-input"
               aria-label="custom creature text"
               value={text}
-              autoFocus={writing}
+              autoFocus={swapped}
+              onBlur={settled}
               placeholder="Abilities, attacks, description… (markdown)"
               onChange={(e) => (setWriting(true), onChange(setCreatureText(json, e.target.value)))}
             />
@@ -75,13 +78,13 @@ export default function CustomBlockEditor({ kind, json, disabled, busy, fields =
       {kind === 'monster' && fields && !disabled && !busy && text && (
         <div className="text-block-actions">
           {box ? (
-            <button key="done" type="button" className="link" onClick={() => (setWriting(false), setFinished(true))}>Done</button>
+            <button key="done" type="button" className="link" onClick={() => swap(false)}>Done</button>
           ) : (
-            <button key="edit" type="button" className="link" autoFocus={finished} onClick={() => setWriting(true)}>Edit text</button>
+            <button key="edit" type="button" className="link" autoFocus={swapped} onBlur={settled} onClick={() => swap(true)}>Edit text</button>
           )}
         </div>
       )}
-      {fields && !disabled && !busy && <PasteBlock kind={kind} noun={noun} onPaste={(pasted) => (setWriting(false), setFinished(false), onChange(pasted))} />}
+      {fields && !disabled && !busy && <PasteBlock kind={kind} noun={noun} onPaste={(pasted) => (setWriting(false), onChange(pasted))} />}
       {fields && !customBlockEmpty(json, kind) && note}
       {customBlockEmpty(json, kind) && !text ? <p className="muted">No details yet</p> : typeof children === 'function' ? children(Boolean(box && text)) : children}
     </div>

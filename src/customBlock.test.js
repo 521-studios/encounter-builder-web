@@ -331,3 +331,18 @@ test('while a stat block’s text is open in its box, the rest of the block stay
   await screen.findByText('Bite')
   assert.equal(screen.queryByLabelText('custom creature text'), null)
 })
+
+test('the text’s box and button take the focus only when they swap, not when the fields come back after the Lab', () => {
+  const json = { name: 'Bog', stat_block: {}, sections: [{ name: 'Bog', text: 'Slam' }] }
+  const row = (fields = true) => <><button type="button">other</button><CustomBlockEditor kind="monster" json={json} fields={fields} onChange={noop} /></>
+  const { rerender } = render(row())
+  const other = screen.getByRole('button', { name: 'other' })
+  for (const name of ['Edit text', 'Done']) {
+    fireEvent.click(screen.getByRole('button', { name }))
+    assert.notEqual(document.activeElement, document.body)
+    other.focus()
+    rerender(row(false))
+    rerender(row())
+    assert.equal(document.activeElement, other, `after ${name}`)
+  }
+})
