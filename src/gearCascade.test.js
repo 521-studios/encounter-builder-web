@@ -233,6 +233,18 @@ test("nxpz: a printed item whose lookup fails didn't load; one with no entry isn
   assert.deepEqual(await notes({ entryByAonid: found, entryFull: async (id) => (id === 'gauntlet' ? down() : docs[id]) }), ['spiked gauntlet: didn’t load, shown as printed'])
 })
 
+test('o3wu: before seeding, a printed suit that blocks the swap says why', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const suit = (status) => ({ entryByAonid: async () => Promise.reject(Object.assign(new Error('no'), { status })) })
+  const notes = async (loadout, extra) => (await cascadeGear(warrior(), loadout.map(li), false, api(extra))).notes
+  const [down] = await notes(['chain'], suit(503))
+  assert.match(down, /^Couldn’t add Chain Mail: .* already has studded leather armor, which didn’t load$/)
+  const [gone] = await notes(['chain'], suit(404))
+  assert.match(gone, /already has studded leather armor, which isn’t in the rules data$/)
+  // A second suit in the loadout is blocked by the first, not by a load.
+  assert.doesNotMatch((await notes(['chain', 'studded'])).join(), /didn’t load|rules data/)
+})
+
 test('a printed item the data API cannot resolve is noted and left as printed', async () => {
   const gear = [link('club', 2, 'Weapons'), link('spiked gauntlet', 999, 'Weapons')]
   const g = await cascadeGear(warrior(gear), [li('club')], true, api())
