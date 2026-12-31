@@ -89,6 +89,19 @@ test('an ended session is dropped and reported once; other failures keep it', as
   await assert.rejects(imp.session('GM'), (e) => /has ended/.test(e.message) && !e.ended)
 })
 
+test('1rq8z: another account signed in never gets the stored token; the session ends', async () => {
+  const { imp, storage, calls } = setup([[200, { access_token: jwt({ sub: '7', act: { sub: '1' }, exp: 2_000 }) }]])
+  imp.take('#impersonation_ticket=T')
+  await imp.session('GM', '1')
+  assert.equal((await imp.session('GM', '1')).sub, '7')
+  assert.equal((await imp.session(undefined, undefined)).sub, '7') // their own token has just run out: still theirs
+  await assert.rejects(imp.session('OTHER', '2'), (e) => e.ended === true)
+  await assert.rejects(imp.session('OTHER', '2')) // the rest of this page: no call goes out as either
+  assert.equal(calls.length, 1)
+  assert.equal(storage.getItem('eb.impersonation'), null)
+  assert.equal(imp.takeEnded(), true) // and the reload says so
+})
+
 test('leave reloads, and drops the session only when the page goes', async () => {
   const { imp, storage } = setup([])
   imp.take('#impersonation_ticket=T')
