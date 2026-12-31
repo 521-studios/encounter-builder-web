@@ -101,7 +101,11 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
         throw e
       }
     },
-    stop: () => storage.removeItem(KEY),
+    // Signing out: the page is about to go, and until then its calls fail.
+    stop() {
+      storage.removeItem(KEY)
+      ended = new Error('impersonation stopped')
+    },
     // Reload as the impersonator. The session is dropped only once the page really goes:
     // if the GM answers "stay" to unsaved edits, this page is still the impersonated one.
     leave(win) {

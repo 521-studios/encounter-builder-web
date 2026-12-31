@@ -139,9 +139,13 @@ test('leave reloads, and drops the session only when the page goes', async () =>
   await assert.rejects(imp.session('GM'), /stopped/) // not as the impersonator
 })
 
-test('stop clears it', () => {
-  const { imp } = setup([])
+test('stop clears it for good: an exchange in flight does not bring it back', async () => {
+  const { imp, storage } = setup([[200, { access_token: jwt({ sub: '7', act: { sub: '1' }, exp: 2_000 }) }]])
   imp.take('#impersonation_ticket=T')
+  const late = imp.session('GM', '1')
   imp.stop()
-  assert.equal(imp.active(), false)
+  await assert.rejects(late, (e) => /stopped/.test(e.message) && !e.ended) // no reload over the sign-out
+  assert.equal(storage.getItem('eb.impersonation'), null)
+  await assert.rejects(imp.session('GM', '1'), /stopped/)
+  assert.equal(imp.takeEnded(), false)
 })
