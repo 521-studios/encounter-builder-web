@@ -413,7 +413,7 @@ test('pugtw: a random table prints its rows, then each creature’s block once',
     ['8', 'Nothing.'],
   ])
   assert.match(text(two), /^Unnamed table.*01–05Owlbear$/)
-  assert.deepEqual(screen.getAllByTestId('print-monster').map((e) => text(e.querySelector('h3'))), ['Owlbear', 'Elite Owlbear', 'Goblin Warrior'])
+  assert.deepEqual(screen.getAllByTestId('print-monster').map((e) => text(e.querySelector('h3'))), ['Owlbear · from Night sounds', 'Elite Owlbear · from Night sounds', 'Goblin Warrior'])
 })
 
 // xmjp2: a type the sheet doesn't know vanishes from it, so a new one must be added here too.

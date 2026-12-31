@@ -118,7 +118,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
 
   // pugtw: a table's creature gets its block once, and none if the sheet has the same one already.
   const blocks = new Set(items.filter((c) => c.type === 'monster' && c.monster).map((c) => blockKey(c.monster)))
-  const creatureEntry = (m, key) => {
+  const creatureEntry = (m, key, from) => {
     const gid = gameIdOf(m)
     if (!gid && !m.ref?.json?.stat_block) return null // a custom creature has no id
     const hdr = creatureHeader(entryOf ? entryOf(gid) : null, m)
@@ -130,6 +130,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         <h3 className="print-entry-head">
           {name}{own !== name && own !== gid && <span className="print-entry-own"> ({own})</span>}{count > 1 ? `\u00a0(${count})` : ''}
           {hdr.level != null && <span className="print-entry-level"> — CREATURE {hdr.level}</span>}
+          {from && <span className="print-entry-own"> · from {from}</span>}
         </h3>
         {overridesSummary(overridesOf(m.ref)) && (
           <p className="print-overrides" data-testid="print-overrides">{overridesSummary(overridesOf(m.ref))}</p>
@@ -183,7 +184,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
                 </tbody>
               </table>
             </section>
-            {fresh.map((r, n) => creatureEntry({ ...r.monster, count: 1 }, `${key}/${n}`))}
+            {fresh.map((r, n) => creatureEntry({ ...r.monster, count: 1 }, `${key}/${n}`, name || 'a table'))}
           </Fragment>
         )
       }
