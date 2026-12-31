@@ -1,3 +1,5 @@
+import { refGameId } from './ids.js'
+
 // An edit that answers late (a rune or spell still being added, a Monster Lab pick) was made from
 // a row as it was (`was`), and may land after the GM changed that row (cs7c). mergeLate puts
 // what the edit changed (`was` to `next`) into the row as it is now, and nothing else. A field
@@ -26,7 +28,7 @@ export function mergeLate(was, next, now) {
 }
 
 // Where each old row is now, -1 when it's gone. Rows go by _key, but keys are new each time an
-// encounter opens and table rows have none. Then it's the row that still reads the same, else
+// encounter opens. Then it's the row that still reads the same, else
 // the one in its old place, unless that is another old row or rows were removed.
 function findRows(was, now) {
   const byKey = was.map((w) => now.findIndex((n) => w?._key && n?._key === w._key))
@@ -36,6 +38,18 @@ function findRows(was, now) {
   if (now.length < was.length) return at
   return at.map((j, i) => (j < 0 && !at.includes(i) ? i : j))
 }
+
+// i8je: where the creature of table row `was[i]` is among the rows `now`, -1 when it's gone. Its row
+// can have been given another creature since, and one opened again has new keys.
+export function findCreature(was, i, now) {
+  const at = findRows(was, now)[i]
+  const old = was[i]?.monster
+  const m = now[at]?.monster
+  if (!old || !m) return -1
+  const sameRow = was[i]._key && was[i]._key === now[at]._key
+  return (sameRow ? old._key === m._key : creatureOf(old) === creatureOf(m)) ? at : -1
+}
+const creatureOf = ({ ref }) => refGameId(ref) || ref?.json?.name
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const blank = (v) => v == null || v === ''

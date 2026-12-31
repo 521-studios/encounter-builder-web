@@ -5,7 +5,7 @@ import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-libra
 import EncounterContent from './EncounterContent.jsx'
 import { rollDie, rangeLabel, rowFor, rowProblems, TableCard, TableEditor } from './Tables.jsx'
 import { mergeLate } from '../mergeLate.js'
-import { toEncounterInput, emptyContentItem } from '../model.js'
+import { toEncounterInput, emptyContentItem, keyed, stripKey } from '../model.js'
 
 afterEach(() => cleanup())
 
@@ -76,7 +76,7 @@ test('module: + row starts after the last row', () => {
   const sets = []
   mount({ play: false, onSetItem: (id, f) => sets.push(f) })
   fireEvent.click(screen.getByRole('button', { name: '+ row' }))
-  assert.deepEqual(sets[0].table.rows.at(-1), { min: 7, max: 7, text: '' })
+  assert.deepEqual(stripKey(sets[0].table.rows.at(-1)), { min: 7, max: 7, text: '' })
 })
 
 const card = (props) => render(<TableCard table={table.table} itemId="t1" rolls={[]} onRolls={() => {}} {...props} />)
@@ -119,7 +119,7 @@ test('module: a cleared from/to stays empty while typing; + row still follows it
   cleanup()
   mount({ play: false, onSetItem: (id, f) => sets.push(f), content: [{ ...table, table: { ...table.table, rows: [{ min: 1, max: '' }] } }] })
   fireEvent.click(screen.getByRole('button', { name: '+ row' }))
-  assert.deepEqual(sets.at(-1).table.rows.at(-1), { min: 1, max: 1, text: '' })
+  assert.deepEqual(stripKey(sets.at(-1).table.rows.at(-1)), { min: 1, max: 1, text: '' })
 })
 
 test('save: rows are rounded and trimmed; an item row sends its treasure; a new table starts with a row', () => {
@@ -128,7 +128,7 @@ test('save: rows are rounded and trimmed; an item row sends its treasure; a new 
   assert.deepEqual(rows[0], { min: 0, max: 3, text: 'gusts' })
   assert.equal(rows[1].treasure.ref.game_id, 'gem')
   assert.equal(rows[1].monster, undefined)
-  assert.deepEqual(emptyContentItem('table').table.rows, [{ min: 1, max: 1, text: '' }])
+  assert.deepEqual(emptyContentItem('table').table.rows.map(stripKey), [{ min: 1, max: 1, text: '' }])
 })
 
 test('module: switching a row to an item swaps its payload; bad rows warn without blocking', () => {
@@ -169,7 +169,7 @@ async function scrollRows() {
   let rows
   let table
   const Editor = () => {
-    const [t, setT] = useState({ die: 'd6', rows: ['a', 'b', 'c'].map((text, i) => ({ min: i, max: i, text, treasure: { ref: { game_id: 'scroll' }, qty: 1 } })) })
+    const [t, setT] = useState(() => keyed({ content: [{ id: 't1', type: 'table', table: { die: 'd6', rows: ['a', 'b', 'c'].map((text, i) => ({ min: i, max: i, text, treasure: { ref: { game_id: 'scroll' }, qty: 1 } })) } }] }).content[0].table)
     rows = t.rows
     table = t
     return <TableEditor table={t} itemId="t1" onChange={(next) => setT((now) => (now === t ? next : mergeLate(t, next, now)))} />

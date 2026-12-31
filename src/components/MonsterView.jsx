@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   CreatureStatBlock,
-  TemplatePicker,
   listTemplates,
   applyTemplate,
   mergePatches,
@@ -11,8 +10,8 @@ import {
 } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { errorMessage } from '../api/errors.js'
-import { baseIds, idsOf, refGameId } from '../ids.js'
-import { buildMonsterRef, labRefWithOverrides } from '../monsterRef.js'
+import { idsOf, refGameId } from '../ids.js'
+import { labRefWithOverrides } from '../monsterRef.js'
 import { fromMonsterLab, rowName } from '../creatureHeader.js'
 import { opensInLab } from '../labBase.js'
 import { bookMarks } from '../bookMarks.js'
@@ -21,8 +20,6 @@ import {
   overridesOf,
   overridesTemplate,
   templateMods,
-  tweaksKey,
-  unmatchedTweaks,
 } from '../instanceOverrides.js'
 import InstanceOverrides from './InstanceOverrides.jsx'
 import OtherEditionDialog from './OtherEditionDialog.jsx'
@@ -40,23 +37,18 @@ async function applyOverrides(creature, ov) {
   return parseMultipartResponse(res)
 }
 
-// The monster stat block with template application. The library owns the
-// machinery (list/apply/merge + the picker); this component wires it to the web
-// (signed fetch) and persists the result as a derived ContentRef on the monster:
+// The monster stat block. A row from before Monster Lab's editor has its templates and
+// stat tweaks as a derived ContentRef:
 //   pristine  { entry_id, game_id }
 //   derived   { base:{entry_id,game_id}, modifications:[{template_entry_id,template_game_id,template_name}…,
 //               {instance_overrides}?], json:<resolved> }
 //
 // The applied-template stack is reconstructed on mount by re-applying the stored
-// modifications, so remove/clear and change-highlighting work after a reload.
-// Instance overrides (hzg8) always sit on top of the stack: their tweaks are
-// re-applied whenever the stack below them changes.
-// (Selections/SelectionsPanel are deferred per the v2 design's open decision 2.)
+// modifications, so changes are highlighted and the editor can take the row over. The
+// overrides' tweaks (hzg8) always sit on top of the stack.
 // `print`: on the print sheet, where links can't be followed.
 //
-// 94yz: a creature row in a module or a one-off (`onUpdate` given) changes in Monster Lab's
-// editor instead, which opens here, one row at a time. A creature that a table places keeps
-// the picker and overrides, because the API keeps no Lab record there.
+// 94yz: a creature changes in Monster Lab's editor, which opens here, one row at a time.
 // start: opens the editor once the creature has loaded: 'template' (6rxs.4) on its template search, 'edit' (6rxs.6) as
 // Edit creature does.
 // onEditing(open) follows the editor; onDone is for a Done after a start; onTaken: another row
@@ -100,8 +92,6 @@ export default function MonsterView({ onUpdate, onOpenGear, start, moduleNote, o
   )
 }
 
-const isAdjustment = (template) => template.name === 'Elite' || template.name === 'Weak'
-
 async function applied(creature, template) {
   const { patches, creature: after, templateData } = await applyTemplate({
     post: pfsrd2.applyTemplatePost,
@@ -116,8 +106,7 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
   const ref = monster.ref || {}
   const baseGameId = refGameId(ref)
   // h1hn.35: a Monster Lab creature is drawn from its json. Its Mods are the Lab's
-  // ({kind, …}), which EB can't re-apply, so EB offers no templates or stat tweaks:
-  // the Lab is where it changes. h1hn.36: identity overrides (pronouns, alignment,
+  // ({kind, …}), which EB can't re-apply. h1hn.36: identity overrides (pronouns, alignment,
   // initiative note) are allowed, stored after the Lab's Mods and shown over its json.
   const lab = fromMonsterLab(ref)
 
@@ -127,33 +116,15 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
   const [overrides, setOverrides] = useState(() => overridesOf(ref))
   const [made, setMade] = useState(null) // a Lab creature's { name (the book's), marks (null when the book's entry didn't load), templates }
   const [layer, setLayer] = useState(null) // { patches, creature } of the overrides' tweaks, or null
-  const [templates, setTemplates] = useState([]) // null when they didn't load
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [otherEdition, setOtherEdition] = useState(null) // "Monsters:3204", while its block is open
-  const [layerError, setLayerError] = useState(false) // an overrides apply failed: shown inline, view kept
-  const [addError, setAddError] = useState(null) // the name of a template that couldn't be added
-  // The latest monster prop, overrides and overrides-apply sequence, for writes that
-  // land after an await (a stale apply must not persist old overrides or an old stack).
-  const latest = useRef()
-  latest.current = { monster, onChange } // a pair: onChange says which row the edit was made from
-  const closed = useRef(false)
-  useEffect(() => {
-    closed.current = false
-    return () => {
-      closed.current = true
-    }
-  }, [])
-  const ovRef = useRef(overrides)
-  const seq = useRef(0)
-  const { changes, latest: latestChanges, own } = useOutsideChanges(monster.ref)
+  const { changes, own } = useOutsideChanges(monster.ref)
 
   // Load the base creature and rebuild the applied-template stack from the ref by
   // re-applying each stored modification (N sequential /templates/apply calls per
   // open), then the overrides layer. Deliberate: re-deriving gives fresh
-  // change-highlighting and lets the GM keep stacking. The persisted ref.json is the
-  // snapshot downstream/released consumers read — the editor showing a fresh derive
-  // of the latest data is the intended authoring behavior.
+  // change-highlighting. The persisted ref.json is the snapshot downstream/released
+  // consumers read.
   useEffect(() => {
     let alive = true
     setBase(null)
@@ -162,12 +133,8 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
     setMade(null)
     setLayer(null)
     setError(null)
-    setLayerError(false)
-    setAddError(null)
-    seq.current++ // drop any apply still in flight for the previous creature
     const ov = overridesOf(ref)
     setOverrides(ov)
-    ovRef.current = ov
     ;(async () => {
       try {
         // jxr8: a custom creature has no catalog id; its stat block is ref.json.
@@ -228,94 +195,9 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
 
   const { gear } = useGear(current, monster)
 
-  // Templates applicable to the current creature's edition.
-  useEffect(() => {
-    if (!current) return
-    let alive = true
-    listTemplates({ get: pfsrd2.templatesGet, edition: current.edition })
-      .then((t) => alive && setTemplates(t))
-      .catch(() => alive && setTemplates(null))
-    return () => {
-      alive = false
-    }
-  }, [current?.edition])
-
-  // Write the stack + overrides back onto the monster ref (pristine when both are empty).
-  function persist(nextStack, nextOverrides, resolved) {
-    const { monster: line, onChange: change } = latest.current
-    change({ ...line, adjustment: 'none', ref: own(buildMonsterRef(baseIds(ref), nextStack, nextOverrides, resolved)) }) // the stack has it now
-  }
-
-  // The stack below the overrides changed (or their tweaks did): persist at once with
-  // the new top as the snapshot, then re-apply the tweaks over it and persist the
-  // layered result. A later call wins; the overrides persisted are always the latest.
-  // Once the view is closed there is only one write, the result: a second would be taken
-  // for a change made since the first (mergeLate).
-  async function relayer(nextStack, nextTop) {
-    const mine = ++seq.current
-    setLayer(null) // the old layer's patches were computed against the old top
-    setLayerError(false)
-    setAddError(null)
-    const once = closed.current
-    if (!once) persist(nextStack, ovRef.current, nextTop)
-    try {
-      const l = await applyOverrides(nextTop, ovRef.current)
-      if (mine !== seq.current) return
-      setLayer(l)
-      if (l || once) persist(nextStack, ovRef.current, l?.creature || nextTop)
-    } catch (e) {
-      console.warn('tweaks not applied:', e)
-      if (mine !== seq.current) return
-      if (once) persist(nextStack, ovRef.current, nextTop)
-      setLayerError(true)
-    }
-  }
-
-  async function onApply(template) {
-    setBusy(true)
-    setAddError(null)
-    const from = latestChanges.current
-    try {
-      // 5fixa: Elite and Weak change a finished creature's numbers, so anything else goes under them.
-      const under = isAdjustment(template) ? -1 : stack.findIndex((x) => isAdjustment(x.template))
-      const next = under < 0 ? [...stack] : stack.slice(0, under)
-      for (const t of [{ ...idsOf(template), name: template.name }, ...stack.slice(next.length).map((x) => x.template)]) {
-        next.push(await applied(next.length ? next.at(-1).creature : base, t))
-      }
-      if (latestChanges.current !== from) throw new Error('the creature changed meanwhile')
-      setStack(next)
-      await relayer(next, next.at(-1).creature)
-    } catch (e) {
-      console.warn('template not added:', e)
-      setAddError(template.name)
-    }
-    setBusy(false)
-  }
-
-  // Not while a template is being added: it lands on the stack from before the removal.
-  function onRemoveLast() {
-    if (busy) return
-    const next = stack.slice(0, -1)
-    setStack(next)
-    relayer(next, next.length ? next[next.length - 1].creature : base)
-  }
-  function onClearAll() {
-    if (busy) return
-    setStack([])
-    relayer([], base)
-  }
-
   function onOverridesChange(next) {
-    if (lab) {
-      setOverrides(next)
-      onChange({ ...monster, ref: own(labRefWithOverrides(ref, next)) })
-      return
-    }
-    const tweaksChanged = tweaksKey(next) !== tweaksKey(ovRef.current)
     setOverrides(next)
-    ovRef.current = next
-    if (tweaksChanged) relayer(stack, top)
-    else persist(stack, next, current) // text-only edit: the current layer still holds
+    onChange({ ...monster, ref: own(labRefWithOverrides(ref, next)) })
   }
 
   if (error) return <p className="error">Could not load stat block: {error}</p>
@@ -340,29 +222,7 @@ function Block({ monster, onChange, disabled, print, onEdit, start, focusEdit, o
           Edit creature
         </button>
       )}
-      {/* Templates and overrides rebuild the ref from a catalog base, which a custom creature lacks. */}
-      {ready && !disabled && !onEdit && baseGameId && !lab && (
-        <>
-          <TemplatePicker
-            templates={templates || []}
-            stack={stack}
-            onApply={onApply}
-            onRemoveLast={onRemoveLast}
-            onClearAll={onClearAll}
-            loading={busy}
-          />
-          {addError && <p className="error" role="alert">Could not add the {addError} template. Try again.</p>}
-          {!templates && <p className="muted">The templates didn’t load. Close and reopen the stat block to try again.</p>}
-          <InstanceOverrides overrides={overrides} unmatched={unmatchedTweaks(overrides, top)} onChange={onOverridesChange} />
-        </>
-      )}
-      {!disabled && !onEdit && lab && (
-        <>
-          {baseGameId && <p className="muted" data-testid="lab-templates-note">Templates for this creature are added in Monster Lab</p>}
-          <InstanceOverrides overrides={overrides} tweaks={false} onChange={onOverridesChange} />
-        </>
-      )}
-      {layerError && <p className="error" role="alert">Could not apply the overrides’ tweaks. Change one to try again.</p>}
+      {!disabled && !onEdit && lab && <InstanceOverrides overrides={overrides} onChange={onOverridesChange} />}
       {made && !made.marks && <p className="muted">The book’s entry didn’t load, so changes aren’t marked.</p>}
       <GearNotes notes={gear?.notes} />
       <div className="statblock">

@@ -33,16 +33,8 @@ async function open(content) {
   const context = moduleContext({ id: 'c1', name: 'M' }) // a table's rows are edited in a module
   let saved = { id: 'e1', name: 'A1', status: 'draft', room_type: 'combat', exits: [], content }
   let finish
-  const applied = [] // unanswered template applies
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url)
-    if (/\/templates\/apply$/.test(u)) {
-      const { creature, template } = JSON.parse(init.body)
-      const name = `${creature.name} ${template ? '+tweak' : '+Elite'}`
-      const part = (k, v) => `--b\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${JSON.stringify(v)}\r\n`
-      return new Promise((done) => applied.push((ok = true) => done({ ok, status: 200, text: async () => `${part('patches', { applied_patches: [] })}${part('creature', { ...creature, name })}--b--` })))
-    }
-    if (/type=monster_templates/.test(u)) return res({ results: [{ game_id: 'elite', name: 'Elite' }], total: 1 })
     if (/\/apply\//.test(u)) return new Promise((done) => (finish = () => done(res({ item: HELD, applied: 'Mending', patches: [] }))))
     if (/\/creatures\/[^/]+\/ref/.test(u)) return new Promise((done) => (finish = () => done(res({ game_id: 'lab:lab1', version: 1 }))))
     if (/\/api\/ml\/search/.test(u)) return res({ creatures: [{ id: 'lab1', name: 'Lab Goblin', level: 1 }] })
@@ -71,15 +63,6 @@ async function open(content) {
   let shown = view()
   await screen.findByTestId('encounter-content')
   return {
-    // Answer the next template or tweak apply.
-    applyNext: async (ok) => {
-      await waitFor(() => assert.ok(applied.length))
-      await act(async () => { applied.shift()(ok); await new Promise((r) => setTimeout(r, 10)) })
-    },
-    saved: async () => {
-      await act(async () => store.encounters.flush(context.id, 'e1'))
-      return saved.content
-    },
     // Start adding Mending to the nth item on the page; it stays unanswered until finish().
     addSpell: async (n = 0) => {
       await waitFor(() => assert.ok(screen.getAllByTestId('customize-item')[n]))
@@ -209,91 +192,9 @@ test('a Monster Lab creature that loads late never replaces one picked since, or
   }
 })
 
-// A creature's stat tweaks go on again over a new template, so MonsterView saves twice.
-test("a template added to a creature with stat tweaks saves the tweaked creature, its view open or closed", async () => {
-  const ov = { instance_overrides: { pronouns: '', alignment: '', initiative: '', tweaks: [{ stat: 'AC', delta: 2 }] } }
-  const monster = { ref: { base: { game_id: 'gob' }, modifications: [ov], json: GOBLIN }, count: 1, adjustment: 'none', nickname: '', loadout: [] }
-  for (const close of [null, 'before the template', 'before the tweaks']) {
-    const e = await open([{ id: 'tb', type: 'table', table: { die: 'd6', rows: [{ min: 1, max: 1, text: 'a', monster }] } }])
-    fireEvent.click(await screen.findByRole('button', { name: /^show stat block/ }))
-    await e.applyNext()
-    await screen.findByRole('option', { name: 'Elite' })
-    fireEvent.change(screen.getByTestId('template-select'), { target: { value: 'elite' } })
-    if (close === 'before the template') await e.tabs()
-    await e.applyNext()
-    if (close === 'before the tweaks') await e.tabs()
-    await e.applyNext()
-    const { ref } = (await e.saved())[0].table.rows[0].monster
-    assert.deepEqual([ref.json.name, ref.modifications.length], ['Goblin Warrior +Elite +tweak', 2], String(close))
-    cleanup()
-    resetStore()
-  }
-})
-
 test('a spell that lands after the encounter was released changes nothing', async () => {
   const e = await open(treasure)
   await e.addSpell()
   await e.released()
   assert.equal(spells((await e.finish())[0].treasure), 0)
-})
-
-test('a template that lands on a creature without tweaks after its view was closed is saved', async () => {
-  const monster = { ref: { game_id: 'gob' }, count: 1, adjustment: 'none', nickname: '', loadout: [] }
-  const e = await open([{ id: 'tb', type: 'table', table: { die: 'd6', rows: [{ min: 1, max: 1, text: 'a', monster }] } }])
-  fireEvent.click(await screen.findByRole('button', { name: /^show stat block/ }))
-  await screen.findByRole('option', { name: 'Elite' })
-  fireEvent.change(screen.getByTestId('template-select'), { target: { value: 'elite' } })
-  await e.tabs()
-  await e.applyNext()
-  assert.equal((await e.saved())[0].table.rows[0].monster.ref.json?.name, 'Goblin Warrior +Elite')
-})
-
-const creatureTable = (monster) => [{ id: 'tb', type: 'table', table: { die: 'd6', rows: [{ min: 1, max: 1, text: 'a', monster: { count: 1, adjustment: 'none', nickname: '', loadout: [], ...monster } }] } }]
-const showBlock = async () => fireEvent.click(await screen.findByRole('button', { name: /^show stat block/ }))
-const addElite = async () => {
-  await screen.findByRole('option', { name: 'Elite' })
-  fireEvent.change(screen.getByTestId('template-select'), { target: { value: 'elite' } })
-}
-const names = (ref) => (ref.modifications || []).map((m) => m.template_name || m.instance_overrides.pronouns)
-
-test('a template is saved when its view was closed and the tweaks then fail', async () => {
-  const ov = { instance_overrides: { pronouns: 'it', alignment: '', initiative: '', tweaks: [{ stat: 'AC', delta: 2 }] } }
-  const e = await open(creatureTable({ ref: { base: { game_id: 'gob' }, modifications: [ov], json: GOBLIN } }))
-  await showBlock()
-  await e.applyNext()
-  await addElite()
-  await e.tabs()
-  await e.applyNext()
-  await e.applyNext(false)
-  const { ref } = (await e.saved())[0].table.rows[0].monster
-  assert.deepEqual([names(ref), ref.json.name], [['Elite', 'it'], 'Goblin Warrior +Elite'])
-})
-
-test('a stat block opened again before the template lands shows it, and the next edit keeps it', async () => {
-  const e = await open(creatureTable({ ref: { game_id: 'gob' } }))
-  await showBlock()
-  await addElite()
-  await e.tabs()
-  await showBlock()
-  await screen.findByRole('option', { name: 'Elite' })
-  await e.applyNext()
-  await e.applyNext() // it loads again, with the template on
-  await waitFor(() => assert.equal(screen.getAllByTestId('template-tag').length, 1))
-  fireEvent.change(await screen.findByLabelText('pronouns'), { target: { value: 'she' } })
-  assert.deepEqual(names((await e.saved())[0].table.rows[0].monster.ref), ['Elite', 'she'])
-})
-
-test('a template still being added when another one lands from outside says it was not added', async () => {
-  const e = await open(creatureTable({ ref: { game_id: 'gob' } }))
-  await showBlock()
-  await addElite()
-  await e.tabs()
-  await showBlock()
-  await addElite()
-  await e.applyNext() // the first view's
-  await e.applyNext() // the second view's, made without it
-  await e.applyNext() // the load
-  await screen.findByText(/^Could not add the Elite template/)
-  assert.equal(screen.getAllByTestId('template-tag').length, 1)
-  assert.deepEqual(names((await e.saved())[0].table.rows[0].monster.ref), ['Elite'])
 })

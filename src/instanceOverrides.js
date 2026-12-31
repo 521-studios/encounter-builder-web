@@ -78,21 +78,6 @@ export function overridesTemplate(ov) {
   }
 }
 
-// Stable key for "did the tweaks change" (text-only edits need no server apply).
-export function tweaksKey(ov) {
-  return JSON.stringify(activeTweaks(ov))
-}
-
-// Indices into ov.tweaks whose named skill the creature doesn't have: the tweak is kept
-// and applied (a no-op), and the panel says so instead of refusing it.
-export function unmatchedTweaks(ov, creature) {
-  const skills = new Set((creature?.stat_block?.statistics?.skills || []).map((s) => s?.name))
-  return (ov?.tweaks || []).flatMap((t, i) => {
-    const stat = String(t.stat || '').trim()
-    return stat && !fixedTarget(stat) && !skills.has(stat) ? [i] : []
-  })
-}
-
 // One line for read-only views (print sheet): "she/her · CE · Initiative Stealth +9".
 export function overridesSummary(ov) {
   const f = (k) => String(ov?.[k] || '').trim()

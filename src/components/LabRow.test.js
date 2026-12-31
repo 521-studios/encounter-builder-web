@@ -97,14 +97,6 @@ const plain = { ref: { game_id: 'hunter' }, count: 1, loadout: [] }
 const line = (props) => <MonsterLine monster={plain} itemId="a" entryOf={() => entry} onChange={() => {}} onRemove={() => {}} {...props} />
 const show = () => fireEvent.click(screen.getByRole('button', { name: /^show stat block/ }))
 
-test('a table row keeps the template picker', async () => {
-  render(line({}))
-  show()
-  await screen.findByLabelText('pronouns')
-  assert.equal(screen.queryByRole('button', { name: 'Edit creature' }), null)
-  assert.equal(addButton(), null)
-})
-
 const addButton = () => screen.queryByRole('button', { name: 'Add a template to Boggard Hunter' })
 const templateSearch = () => screen.findByRole('button', { name: 'Elite' })
 
@@ -385,6 +377,93 @@ test('a change that finishes after the encounter was closed and opened again goe
   assert.equal(saves.at(-1).name, 'A2')
   assert.equal(saves.at(-1).content[0].monster.lab_record.name, 'Grub')
 })
+
+// i8je: a random table's rows have no ids.
+const table = (...rows) => ({ content: [{ id: 't', type: 'table', table: { name: 'Woods', die: 'd6', rows: rows.map((r, i) => ({ min: i + 1, max: i + 1, ...r })) } }] })
+const inTable = async (rows, go) => {
+  const was = room.content
+  Object.assign(room, table(...rows))
+  try {
+    await go()
+  } finally {
+    room.content = was
+  }
+}
+const savedRows = async () => {
+  await store.encounters.flush('m1', 'e1')
+  return saves.at(-1).content[0].table.rows
+}
+
+test('a creature on a random table opens in the editor, keeps its template and opens on it again', () => inTable([{ text: 'Wind' }, { text: 'A hunter', monster: { ...plain, adjustment: 'elite' } }], async () => {
+  await openRoom()
+  await screen.findByRole('button', { name: /^Add a template to/ })
+  await edit()
+  assert.equal((await screen.findByRole('button', { name: 'Elite' })).getAttribute('aria-pressed'), 'true', 'from its old adjustment')
+  assert.equal(screen.queryByTestId('module-note'), null)
+  rename(screen.getByLabelText('Name'), 'Grub')
+  await waitFor(async () => assert.equal((await savedRows())[1].monster.lab_record?.name, 'Grub'))
+  const [wind, row] = await savedRows()
+  assert.deepEqual(wind, { min: 1, max: 1, text: 'Wind' }, 'no client keys')
+  assert.deepEqual([Object.keys(row).sort(), '_key' in row.monster], [['max', 'min', 'monster', 'text'], false])
+  assert.deepEqual([row.monster.lab_record.name, row.monster.lab_record.steps.length, row.monster.adjustment, row.monster.ref.json.name], ['Grub', 1, 'none', 'Grub'])
+  cleanup()
+  resetStore()
+  registerContext('m1', { moduleId: 'm1' })
+  await openRoom()
+  await edit()
+  assert.equal((await screen.findByLabelText('Name')).value, 'Grub')
+}))
+
+test('a change to a table’s creature that finishes late finds its row, or is dropped and the GM told', () => inTable([{ text: 'Wind' }, { text: 'A hunter', monster: plain }], async () => {
+  const gone = () => screen.queryByText(/^\S.* was removed from its table before/)
+  const confirm = window.confirm
+  window.confirm = () => true
+  const kind = (n, value) => fireEvent.change(screen.getByLabelText(`row ${n} result`), { target: { value } })
+  const reopen = async () => {
+    cleanup()
+    await openRoom()
+  }
+  try {
+    for (const [what, since, kept] of [
+      ['a row above went', () => fireEvent.click(screen.getByRole('button', { name: 'Remove row 1' })), ['Grub']],
+      ['its text changed', () => fireEvent.change(screen.getByLabelText('row 2 text'), { target: { value: 'Two hunters' } }), [undefined, 'Grub']],
+      ['the encounter was opened again', async () => {
+        await reopen()
+        fireEvent.change(screen.getByLabelText('row 2 text'), { target: { value: 'Two hunters' } })
+      }, [undefined, 'Grub']],
+      ['its row went', () => fireEvent.click(screen.getByRole('button', { name: 'Remove row 2' })), [undefined]],
+      ['its row got another creature', () => { kind(2, 'text'); kind(2, 'creature') }, [undefined, undefined]],
+      ['opened again, then its row went', async () => {
+        await reopen()
+        fireEvent.click(screen.getByRole('button', { name: 'Remove row 2' }))
+      }, [undefined]],
+    ]) {
+      let open
+      await openRoom()
+      await edit()
+      const name = await screen.findByLabelText('Name')
+      gate = new Promise((r) => (open = r))
+      rename(name, 'Grub')
+      await waitFor(() => assert.equal(anyHeld(), true))
+      await since()
+      open()
+      await waitFor(() => assert.equal(anyHeld(), false))
+      const rows = await savedRows()
+      assert.deepEqual(rows.map((r) => r.monster?.lab_record?.name), kept, what)
+      assert.equal(Boolean(gone()), !kept.includes('Grub'), what)
+      if (gone()) assert.match(gone().textContent, /^Boggard Hunter was removed/)
+      if (gone()) fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+      assert.equal(gone(), null)
+      cleanup()
+      resetStore()
+      registerContext('m1', { moduleId: 'm1' })
+      saves = []
+      gate = null
+    }
+  } finally {
+    window.confirm = confirm
+  }
+}))
 
 test('a change the server refuses to work out leaves nothing unsaved and the row as it was', async () => {
   let open

@@ -196,9 +196,11 @@ export function keyed(e) {
   // Migrate every legacy source into the single ordered content list, giving each
   // payload the React keys its inline editor needs (a monster's loadout, treasure lines);
   // the content ITEM's stable id is the list-row key.
+  const keyedMonster = (m) => ({ ...m, loadout: (m?.loadout || []).map(withKey) })
   const content = migrateContent(e).map((c) => {
-    if (c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction')
-      return { ...c, monster: { ...c.monster, loadout: (c.monster?.loadout || []).map(withKey) } }
+    if (c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction') return { ...c, monster: keyedMonster(c.monster) }
+    // i8je: a table's rows and their creatures have no ids either; a late change finds them by key.
+    if (c.type === 'table') return { ...c, table: { ...c.table, rows: (c.table?.rows || []).map((r) => withKey(r.monster ? { ...r, monster: withKey(keyedMonster(r.monster)) } : r)) } }
     if (c.type === 'treasure') return { ...c, treasure: withKey(c.treasure || {}) }
     return c
   })
@@ -594,7 +596,7 @@ export function emptyContentItem(type) {
     case 'object': // 28se
       return { id, type, object: { name: '', text: '' } }
     case 'table': // gql1.5
-      return { id, type, table: { name: '', die: 'd6', rows: [{ min: 1, max: 1, text: '' }] } }
+      return { id, type, table: { name: '', die: 'd6', rows: [withKey({ min: 1, max: 1, text: '' })] } }
     case 'subsystem': // gql1.6
       return { id, type, subsystem: { name: '', kind: '', obstacles: [], thresholds: [] } }
     default:

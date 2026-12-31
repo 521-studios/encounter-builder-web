@@ -572,6 +572,7 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .content-table .table-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
 .content-table .table-row-edit { display: grid; gap: 0.35rem; }
 .content-table .table-row-edit + .table-row-edit { border-top: 1px solid var(--border); padding-top: 0.75rem; }
+@media (max-width: 40rem) { .content-table .table-rows { margin-right: -2rem; } } /* the × is only beside the head; a creature's editor needs the room */
 .roll-line { flex-wrap: nowrap; align-items: flex-start; }
 .content-table > button.link { justify-self: start; }
 @media (max-width: 40rem), (pointer: coarse) { .content-table .table-head > button { min-height: 44px; } }
@@ -743,9 +744,8 @@ legend { padding: 0 0.4rem; opacity: 0.8; }
 .item-abilities { display: grid; gap: 0.3rem; border-top: 1px solid var(--border); padding-top: 0.4rem; font-size: 0.9em; }
 .item-abilities-head { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .instance-overrides { margin: 0.5rem 0; }
-.instance-overrides-fields, .tweak { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
+.instance-overrides-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
 .instance-overrides-fields input { flex: 1; min-width: 8rem; }
-.tweak-delta { width: 5rem; }
 .monster-kills { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; font-size: 0.9em; }
 .monster-kills label { display: inline-flex; align-items: center; gap: 0.3rem; }
 .kill-not-sent:not(:empty) { flex-basis: 100%; }
