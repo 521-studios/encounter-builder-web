@@ -34,6 +34,7 @@ function serve(content, over = {}) {
       if (s.gate) await s.gate
       if (rev !== s.room.rev) return res({ error: 'stale', current: { ...s.room, ...(u.includes('/runs/') && { run_id: 'r' }) } }, 409)
       if (!u.includes('/runs/')) s.they({ ...rest, content: [...rest.content, ...(s.gear || []).filter((g) => !rest.content.some((c) => c.id === g.id))] })
+      if (s.lose) { s.lose = false; throw new TypeError('Failed to fetch') }
       return res(s.room)
     }
     if (u.endsWith('/api/app/me')) return res({ sub: 'gm', party_treasure: true, combat_push: true })
@@ -154,6 +155,8 @@ test("65f2k: nothing is released with changes the GM hasn't seen, or has yet to 
   await waitFor(() => assert.equal(s.released, 1))
 })
 
+const gearLine = { id: 'g', type: 'treasure', treasure: { ref: { json: { name: 'Sword', value_cp: 100 } }, qty: 1, from_creature: 'm' } }
+
 // Starts a save that waits, runs `during`, then lets it land.
 async function saving(s, during) {
   let go
@@ -229,7 +232,7 @@ test("65f2k: a gear line the API adds is not someone else's change", async () =>
   const s = serve([text('a', 'Door', 'a door')], { status: 'complete' })
   s.gaps = true
   await open('r', { kind: 'run', runId: 'r', letsRollGameId: 'g1', partyId: 'p1' })
-  s.gear = [{ id: 'g', type: 'treasure', from_monster: 'm', treasure: { ref: { game_id: 'i1' }, name: 'Sword', qty: 1 } }]
+  s.gear = [gearLine]
   const release = async () => act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Release to party' })))
   await release()
   await screen.findByRole('button', { name: 'Release to party' })
@@ -237,4 +240,59 @@ test("65f2k: a gear line the API adds is not someone else's change", async () =>
   await release()
   await waitFor(() => assert.equal(s.released, 1))
   assert.equal(screen.queryByText(/changed somewhere else/), null)
+})
+
+test('65f2k: a gear line in a save whose answer was lost is not someone else either', async () => {
+  const s = serve([text('a', 'Door', 'a door')])
+  await open()
+  s.gear = [gearLine]
+  s.lose = true
+  const name = screen.getByLabelText('encounter name')
+  type(name, 'Hall 1')
+  await flush()
+  type(name, 'Hall 12')
+  await flush()
+  assert.deepEqual([s.room.name, s.room.content.length], ['Hall 12', 2])
+  assert.equal(screen.queryByText(/somewhere else/), null)
+})
+
+test('a loot line deleted while a save is on its way stays deleted', async () => {
+  const s = serve([text('a', 'Door', 'a door'), gearLine])
+  await open()
+  window.confirm = () => true
+  type(screen.getByLabelText('encounter name'), 'Hall 1')
+  await saving(s, () => fireEvent.click(document.getElementById('content-item-g').querySelector('button[aria-label^="Remove"], button[aria-label^="remove"]')))
+  await flush()
+  assert.deepEqual([s.room.content.map((c) => c.id), Boolean(document.getElementById('content-item-g'))], [['a'], false])
+})
+
+test("65f2k: a row they delete while I'm in it leaves my text in the box", async () => {
+  const s = serve([text('a', 'Door', 'a door'), text('b', 'Rug', 'a rug')])
+  await open()
+  const door = edit('a')
+  s.they({ content: [text('a', 'Door', 'an iron door'), text('b', 'Rug', 'a rug')] })
+  type(door, 'an oak door')
+  await flush()
+  s.they({ content: [text('b', 'Rug', 'a rug')] })
+  type(screen.getByLabelText('encounter name'), 'Hall 1')
+  await flush()
+  assert.match(box().textContent, /Markdown section.*an oak door.*removed since/)
+})
+
+test("65f2k: leaving the row that waits doesn't make my own lost save someone else's", async () => {
+  const s = serve([text('a', 'Door', 'a door')])
+  await open()
+  const door = edit('a')
+  s.they({ content: [text('a', 'Door', 'an iron door')] })
+  type(door, 'an oak door')
+  await flush()
+  const name = screen.getByLabelText('encounter name')
+  type(name, 'Hall 1')
+  s.lose = true
+  await flush()
+  act(() => door.blur())
+  type(name, 'Hall 12')
+  await flush()
+  assert.equal(s.room.name, 'Hall 12')
+  assert.doesNotMatch(box().textContent, /Room name/)
 })

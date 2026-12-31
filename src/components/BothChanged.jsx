@@ -18,6 +18,7 @@ const titleOf = (type, v, entryOf) => (['monster', 'hazard', 'affliction', 'trea
 function what({ path: [field, id, part, ...rest] }, enc, entryOf) {
   if (field === 'name') return 'Room name'
   const row = field === 'content' && id && (enc.content || []).find((c) => c.id === id)
+  if (field === 'content' && id && !row) return CONTENT_TYPE_LABELS[part]?.replace(/ \(.*\)$/, '') || 'A row'
   if (!row) return word(field)
   const title = titleOf(row.type, row[part || Object.keys(row).find((k) => k !== 'id' && k !== 'type')], entryOf)
   const name = `${(CONTENT_TYPE_LABELS[row.type] || word(row.type)).replace(/ \(.*\)$/, '')}${title ? ` “${title}”` : ''}`

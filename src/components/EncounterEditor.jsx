@@ -324,7 +324,9 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // the API put them: before the first pool header), or the next full-replace save
   // would delete them.
   const withAddedLines = (saved) => {
-    const content = adoptAddedLines_(encRef.current?.content || [], saved?.content)
+    // A line I sent and have deleted since isn't one the API added.
+    const sent = new Set(encRef.current?.[BASE]?.input?.content?.map((c) => c.id))
+    const content = adoptAddedLines_(encRef.current?.content || [], saved?.content?.filter((c) => !sent.has(c.id)))
     return content && { content, ...(saved[BASE] && { [BASE]: lineFrom(saved, buildInput(keyed(saved))) }) }
   }
   const adoptAddedLines = (saved, handlers) => {
@@ -342,7 +344,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     const clash = new Map([...held.current, ...lost, ...since].map((c) => [c.path.join('\n'), c.path]))
     const both = [...clash.values()].map((path) => ({ path, mine: valueAt(now, path), saved: valueAt(body, path) })).filter((c) => !same(c.mine, c.saved))
     const row = here.current ? typingIn() : null // closed, the focus is in some other room
-    held.current = both.filter((c) => row != null && row === rowOf(c))
+    // A row they deleted can't wait on the page: my text of it goes in the box now.
+    held.current = both.filter((c) => row != null && row === rowOf(c) && (!row || value.content.some((r) => r.id === row)))
     const holding = (v) => held.current.reduce((out, c) => putAt(out, c.path, valueAt(now, c.path)), v)
     // The line is what's saved, plus what waits: anything else typed since is still to be sent.
     encRef.current = { ...fromInput(encRef.current, holding(value), saved), [BASE]: lineFrom(saved, holding(body)) }
@@ -350,7 +353,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     note(both.filter((c) => !held.current.includes(c)))
     // The gear lines the API adds itself are nobody's change.
     const had = new Set(sent.content.map((c) => c.id))
-    const elsewhere = both.length > 0 || !same({ ...body, content: body.content.filter((c) => had.has(c.id) || !c.from_monster) }, sent)
+    const elsewhere = both.length > 0 || !same({ ...body, content: body.content.filter((c) => had.has(c.id) || !c.treasure?.from_creature) }, sent)
     if (elsewhere) setCombined(true)
     if (!same(value, body) || encounters.unsaved(campaignId, encounterId)) encounters.edit(campaignId, encounterId, encRef.current, handlers)
     return elsewhere
@@ -363,8 +366,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     held.current = []
     const now = buildInput(encRef.current)
     const theirs = (v) => both.reduce((out, c) => putAt(out, c.path, c.saved), v)
-    const { rec, input } = encRef.current[BASE]
-    encRef.current = { ...fromInput(encRef.current, theirs(now)), [BASE]: { own: true, rec, input: theirs(input) } }
+    const line = encRef.current[BASE]
+    encRef.current = { ...fromInput(encRef.current, theirs(now)), [BASE]: { ...line, input: theirs(line.input) } }
     setEnc(encRef.current)
     note(both.map((c) => ({ ...c, mine: valueAt(now, c.path) })).filter((c) => !same(c.mine, c.saved)))
     if (encounters.unsaved(campaignId, encounterId)) encounters.edit(campaignId, encounterId, encRef.current, autosave)
