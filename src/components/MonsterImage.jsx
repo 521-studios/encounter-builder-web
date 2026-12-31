@@ -77,7 +77,7 @@ export default function MonsterImage({ image, name, fromFile, fromLink, onChange
             <label>
               or paste a link
               <input
-                type="url"
+                type="url" data-report-hide
                 value={link}
                 disabled={busy}
                 placeholder="https://"
