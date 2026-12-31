@@ -174,6 +174,12 @@ test('suggestSpells queries suggest/unified for type=spells', async () => {
   assert.match(url, /q=fire/)
 })
 
+test('suggestSpells leaves out what no scroll or wand holds: focus spells and cantrips, by type and not trait (26ypw)', async () => {
+  const rows = [['Time Skip', 'focus'], ['Light', 'cantrip'], ['Fireball', 'spell']].map(([name, spell_type]) => ({ name, spell_type, traits: [] }))
+  const out = await pfsrd2.suggestSpells('i', { tokenProvider: tok, fetchImpl: fakeFetch(ok(rows)) })
+  assert.deepEqual(out.map((s) => s.name), ['Fireball'])
+})
+
 test('entryFull keeps the raw colon in the game_id (the API 404s on %3A)', async () => {
   const fetchImpl = fakeFetch(ok({ name: 'Goblin Dog', schema_version: 1.4 }))
   const out = await pfsrd2.entryFull('Monsters:3028', { tokenProvider: tok, fetchImpl })

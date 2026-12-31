@@ -120,9 +120,7 @@ async function heldSpellRows({ holder, rest }, filters, api) {
   const { alternate, ...main } = found
   const sides = [main, alternate].filter(Boolean)
   const item = await api.entryFull(entryKey(main)) // its variants carry the level and price per rank
-  // Neither holds a cantrip, focus spell or ritual.
-  const holdable = spells.filter((s) => !s.traits?.some((t) => ['Cantrip', 'Focus', 'Ritual'].includes(t)))
-  return Promise.all(holdable.map((row) => bothEditions(row, async (s) => {
+  return Promise.all(spells.map((row) => bothEditions(row, async (s) => {
     const rank = rankVariant(item, s.level)
     if (!rank) return null
     const base = sides.find((h) => h.edition === s.edition) || main
