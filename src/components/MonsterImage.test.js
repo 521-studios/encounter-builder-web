@@ -33,6 +33,7 @@ test('a refused link keeps what was typed, says why, and saves nothing', async (
   const { got } = show(row(), { images: { fromLink: async () => { throw new Error('That link isn’t an image') } } })
   fireEvent.click(screen.getByRole('button', { name: 'Add image' }))
   const box = screen.getByRole('textbox', { name: /paste a link/ })
+  assert.ok(box.closest('[data-report-hide]'), 'a signed link stays out of a problem report')
   fireEvent.change(box, { target: { value: 'https://x.test/page' } })
   fireEvent.click(screen.getByRole('button', { name: 'Get image' }))
   assert.match((await screen.findByRole('alert')).textContent, /isn’t an image/)
