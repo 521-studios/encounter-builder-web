@@ -114,3 +114,48 @@ test('r8kxw: the copy they asked for is made once after signing in; not for some
   await new Promise((r) => setTimeout(r, 30))
   assert.equal(copies(), 1)
 })
+
+test('r8kxw: Back gets past the quick builder’s and a private module’s addresses', async () => {
+  at('/')
+  await button('Use without signing in')
+  window.history.replaceState({}, '', '/?start')
+  window.history.pushState({}, '', '/?campaign=local&encounter=x')
+  window.history.pushState({}, '', '/?module=private')
+  window.history.pushState({}, '', '/')
+  fireEvent.click(await button('The Mill'))
+  await button('Yard')
+  const before = window.history.length
+  for (let i = 0; i < 4; i++) {
+    window.history.back()
+    await new Promise((r) => setTimeout(r, 60))
+  }
+  assert.equal(window.history.length, before)
+  window.history.forward()
+  await new Promise((r) => setTimeout(r, 60))
+  window.history.go(3)
+  await button('Yard') // the entries ahead are still there, so none was pushed on the way
+})
+
+test('r8kxw: the quick builder opened after an example lists its first encounter', async () => {
+  at('/')
+  fireEvent.click(await button('The Mill'))
+  fireEvent.click(await button('Examples'))
+  fireEvent.click(await button('Use without signing in'))
+  await waitFor(() => assert.match(window.location.search, /campaign=local&encounter=/))
+  await button('Untitled encounter')
+})
+
+test('r8kxw: a copy asked for isn’t made later, after going elsewhere', async () => {
+  const routes = { ...OPEN, 'GET /runs': [], 'GET /me': {}, 'POST /modules/m1/copy': { id: 'm2', name: 'x' } } // the list of modules fails
+  signedIn()
+  window.sessionStorage.setItem('eb.copy', 'm1')
+  at('/?module=m1', routes)
+  await button('Make my own copy of The Mill')
+  routes['GET /modules'] = []
+  fireEvent.click(await button(/switch module or run/))
+  fireEvent.click(await button('All modules and runs'))
+  fireEvent.click(await button('The Mill'))
+  await button('Make my own copy of The Mill')
+  await new Promise((r) => setTimeout(r, 30))
+  assert.deepEqual(calls.filter(([op]) => op.startsWith('POST')), [])
+})

@@ -376,7 +376,7 @@ export function saveAll() {
   for (const fn of leaving) fn()
   return Promise.all([...meta].filter(([, x]) => x.dirty || x.saving).map(([key]) => flushNow(key)))
 }
-const unsaved = () => held.size > 0 || bothChangedRooms().length > 0 || (isAnon() ? localUnsaved() : writing() || [...meta.values()].some((x) => x.dirty || x.saving))
+const unsaved = () => held.size > 0 || bothChangedRooms().length > 0 || localUnsaved() || (!isAnon() && (writing() || [...meta.values()].some((x) => x.dirty || x.saving)))
 // Save before Stop or Sign out, without hanging on a stuck save. False when something is still unsaved.
 export async function savedAll(ms = 5000) {
   let timer

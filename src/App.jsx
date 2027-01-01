@@ -145,6 +145,8 @@ export default function App() {
     return login(copyId && urlFor(`module:${copyId}`)).catch((e) => setError(e.message || String(e)))
   }
   const copyNext = useRef(null)
+  // Dropped once they leave the module. Not by status: signing in says 'authed' before the module is here.
+  useEffect(() => campaign ? () => { copyNext.current = null } : undefined, [campaign])
   const booted = useRef(false)
   const backToEmpty = () => setView({ kind: 'empty' })
   const onSaved = (saved) => {
@@ -183,6 +185,8 @@ export default function App() {
   // (only setters + module imports), so effects can depend on it.
   const restoreFromSearch = useCallback(async (search) => {
     const toCampaignList = () => {
+      copyNext.current = null
+      if (isReading()) window.history.replaceState({}, '', '/') // else Back onto an address that needs a sign-in would be sent here for ever
       setCampaign(isAnon() ? LOCAL_CAMPAIGN : null) // aruo3: the list needs a sign-in
       setView({ kind: 'empty' })
     }
@@ -238,6 +242,7 @@ export default function App() {
   // campaign's flat encounter list — or, on reload with a deep link, restore that
   // view. Reuses the 'authed' shell; isAnon() distinguishes anon-only chrome.
   const enterAnon = useCallback(async (rehydrate) => {
+    setStatus('loading') // from an example the shell is up already, and would list the rooms before the first is made
     setReading(false)
     setAnon(true)
     try { localStorage.setItem(ANON_ACTIVE_KEY, '1') } catch { /* storage unavailable — non-fatal */ }
