@@ -306,3 +306,9 @@ test("MonsterLine names the creatures Let's Roll didn't hear about in one line",
     unmount()
   }
 })
+
+test('on0km: an unloaded creature’s kill box names it without its id', () => {
+  const { container } = render(<MonsterLine monster={{ ref: { game_id: 'M:9' }, count: 1, loadout: [] }} itemId="c1" entryOf={() => null} kills={{}} onKill={noop} onChange={noop} onRemove={noop} />)
+  assert.ok(container.querySelector('[aria-label="Creature (not loaded) killed"]'), container.innerHTML)
+  assert.doesNotMatch(container.innerHTML, /M:9/)
+})

@@ -21,7 +21,7 @@ afterEach(() => {
 const res = (obj, status = 200) => ({ ok: status < 400, status, text: async () => (obj == null ? '' : JSON.stringify(obj)) })
 const enc = {
   id: 'e1', name: 'A1', status: 'executing', room_type: 'combat', exits: [],
-  content: [{ id: 'm1', type: 'monster', monster: { ref: { game_id: 'gob' }, count: 1, adjustment: 'none' } }],
+  content: [{ id: 'm1', type: 'monster', monster: { ref: { game_id: 'gob' }, nickname: 'gob', count: 1, adjustment: 'none' } }],
 }
 
 function stub(killStatus, gate) {

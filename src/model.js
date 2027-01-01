@@ -54,9 +54,9 @@ export function monsterTitle(m = {}, entryOf, noun = 'creature') {
   return m.nickname?.trim() || rowName(book, m) || (gid && nameWithout(gid, noun))
 }
 
-// A monster content item's display name: monsterTitle, else 'monster'.
+// A creature, hazard or affliction item's display name: monsterTitle, else 'monster'.
 export function creatureName(item, entryOf) {
-  return monsterTitle(item?.monster, entryOf) || 'monster'
+  return monsterTitle(item?.monster, entryOf, item?.type === 'monster' ? 'creature' : item?.type) || 'monster'
 }
 
 // Mirrors the API's Encounter.Moving (77l2): unless the GM set qty_moving, gear

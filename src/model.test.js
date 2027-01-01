@@ -993,4 +993,6 @@ test('syys: monsterTitle is the one title, typed name > Lab name / templated boo
   assert.equal(monsterTitle({ ref: { game_id: 'M:9' } }, entryOf), 'Creature (not loaded)')
   assert.equal(monsterTitle({ ref: { game_id: '' } }, entryOf), '')
   assert.equal(creatureName({ monster: elite }, entryOf), 'Elite Ogre')
+  assert.equal(creatureName({ type: 'hazard', monster: { ref: { game_id: 'H:9' } } }, entryOf), 'Hazard (not loaded)')
+  assert.equal(creatureName({ type: 'monster', monster: { ref: { game_id: 'M:9' } } }, entryOf), 'Creature (not loaded)')
 })
