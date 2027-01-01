@@ -22,7 +22,7 @@ test('r8kxw: every entry a room names is found, with what it carries itself', ()
   assert.deepEqual(own.map((o) => [o.name, Boolean(o.license), o.base]), [['+1 Pick', true, true], ['Peridot', false, false]])
 })
 
-test('r8kxw: ORC credits once each, with Pathfinder Open Reference; OGL piece by piece, its text once', () => {
+test('r8kxw: ORC credits once each, with Pathfinder Open Reference; OGL piece by piece, older books never as ORC', () => {
   const mixed = { ...orc('Monster Core'), sections: [...orc('Monster Core').sections, ogl('Bestiary'), { name: 'What is under which licence', text: '', sections: [{ name: 'Under the ORC License', text: 'Ghoul' }] }] }
   const r = gatherLicences([
     { name: 'Orc', license: orc('Monster Core') },
@@ -32,16 +32,15 @@ test('r8kxw: ORC credits once each, with Pathfinder Open Reference; OGL piece by
     { name: 'Odd', license: null },
   ])
   assert.deepEqual(r.orc, ['***Pathfinder Monster Core*** © 2024 Paizo Inc.', 'Pathfinder Open Reference © 2023 Masterwork Tools LLC.'])
-  assert.deepEqual(r.older, ['**Bestiary 2** © 2020'])
-  assert.deepEqual(r.ogl.pieces, [{ name: 'Rat', lines: ['**Bestiary** © 2019, Paizo Inc.', '**Core Rulebook** © 2019, Paizo Inc.'] }, { name: 'Mix', lines: ['**Bestiary** © 2019, Paizo Inc.', 'Under the ORC License: Ghoul'] }])
-  assert.equal(r.ogl.text, 'THE WHOLE TEXT')
+  assert.deepEqual(r.older, [{ name: 'Hag', lines: ['**Bestiary 2** © 2020'] }])
+  assert.deepEqual(r.ogl, [{ name: 'Rat', lines: ['**Bestiary** © 2019, Paizo Inc.', '**Core Rulebook** © 2019, Paizo Inc.'] }, { name: 'Mix', lines: ['**Bestiary** © 2019, Paizo Inc.', 'Under the ORC License: Ghoul'] }])
   assert.deepEqual(r.none, ['Odd'])
 })
 
 test('r8kxw: an OGL entry with the ORC parts in it: its ORC books are credited there, and no heading reads as a book', () => {
   const r = gatherLicences([{ name: 'Dezullon', license: { ...ogl('Bestiary'), sections: [...ogl('Bestiary').sections, ...orc('Monster Core').sections] } }])
   assert.deepEqual(r.orc, ['***Pathfinder Monster Core*** © 2024 Paizo Inc.', 'Pathfinder Open Reference © 2023 Masterwork Tools LLC.'])
-  assert.deepEqual(r.ogl.pieces, [{ name: 'Dezullon', lines: ['**Bestiary** © 2019, Paizo Inc.'] }])
+  assert.deepEqual(r.ogl, [{ name: 'Dezullon', lines: ['**Bestiary** © 2019, Paizo Inc.'] }])
 })
 
 test('r8kxw: the credit line, with and without a publisher', () => {

@@ -24,7 +24,7 @@ export function useLicences(campaignId) {
   const { entryOf, failedOf, loading, onRetry } = useEntries(ids)
   const ready = Boolean(rooms) && !loading
   const found = useMemo(() => {
-    if (!ready) return { orc: [], older: [], ogl: { pieces: [], text: '' }, none: [], missing: [], legacy: [], unlinked: [] }
+    if (!ready) return { orc: [], older: [], ogl: [], none: [], missing: [], legacy: [], unlinked: [] }
     const entries = ids.map((id) => ({ id, entry: entryOf(id) })).filter((x) => x.entry)
     return {
       ...gatherLicences([

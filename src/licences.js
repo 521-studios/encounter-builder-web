@@ -49,13 +49,12 @@ const isBook = (s) => !FIXED.includes(s.name) && !isOrc(s) && !isOgl(s) && !s.se
 // A Monster Lab creature under both says what of it is under which.
 const MIXED = 'What is under which licence'
 
-// pieces: [{ name, license }]. Answers { orc: [credit lines], older: [credit lines of
-// books an ORC entry credits besides], ogl: { pieces: [{ name, lines }], text },
-// none: [names of the pieces that carry no licence we know] }. A creature mixed of both is in both.
+// pieces: [{ name, license }]. Answers { orc: [credit lines], ogl: [{ name, lines }], older: [{ name, lines }]
+// for ORC entries with text from older books in them, which is under the OGL too, none: [names of the pieces that carry no licence we know] }. A creature mixed of both is in both.
 export function gatherLicences(pieces) {
-  const lines = new Set(), older = new Set(), none = new Set()
-  const ogl = new Map()
-  let text = ''
+  const lines = new Set(), none = new Set()
+  const ogl = new Map(), older = new Map()
+  const credit = (to, name, l) => (l.sections || []).filter(isBook).forEach((s) => to.set(name, (to.get(name) || new Set()).add(line(s))))
   for (const { name, license } of pieces) {
     let known = false
     const read = (l) => {
@@ -63,16 +62,11 @@ export function gatherLicences(pieces) {
       for (const s of [...part(l, 'Attribution'), ...part(l, 'Attributing us')]) lines.add(line(s))
       if (isOrc(l)) {
         known = true
-        // A book named beside the four parts (Bestiary, Core Rulebook) came out under the OGL: it's
-        // credited, but never as ORC material.
-        const books = (l.sections || []).filter((s) => isBook(s))
-        for (const s of books) older.add(line(s))
+        credit(older, name, l) // a book beside the four parts (Bestiary, Core Rulebook): never ORC material
       } else if (isOgl(l)) {
         known = true
-        text ||= l.text || ''
-        const has = ogl.get(name) || new Set()
-        for (const s of l.sections || []) if (isBook(s)) has.add(line(s))
-        ogl.set(name, has)
+        ogl.set(name, ogl.get(name) || new Set())
+        credit(ogl, name, l)
       }
       for (const s of l.sections || []) if (isOrc(s) || isOgl(s)) read(s)
     }
@@ -81,12 +75,8 @@ export function gatherLicences(pieces) {
     if (!known) none.add(name)
   }
   const list = (s) => [...s].filter(Boolean)
-  return {
-    orc: list(lines),
-    older: list(older),
-    ogl: { pieces: [...ogl].map(([name, l]) => ({ name, lines: list(l) })), text },
-    none: list(none),
-  }
+  const byName = (m) => [...m].map(([name, l]) => ({ name, lines: list(l) }))
+  return { orc: list(lines), ogl: byName(ogl), older: byName(older), none: list(none) }
 }
 
 // The author's line: "© 2027 Ann Author. Published by Some Press."

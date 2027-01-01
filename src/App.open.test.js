@@ -41,6 +41,7 @@ const orc = { name: 'ORC Notice', license: 'Open RPG Creative license', sections
   { name: 'Attribution', sections: [{ name: 'Monster Core', text: '***Pathfinder Monster Core*** © 2024 Paizo Inc.' }] },
   { name: 'Attributing us', sections: [{ name: 'Pathfinder Open Reference', text: '© 2023 Masterwork Tools LLC.' }] }, { name: 'Core Rulebook', text: '**Core Rulebook** © 2019, Paizo Inc.' }] }
 const ogl = { name: 'OPEN GAME LICENSE Version 1.0a', license: 'OPEN GAME LICENSE Version 1.0a', text: 'THE WHOLE OGL', sections: [{ name: 'Bestiary', text: '**Bestiary** © 2019, Paizo Inc.' }] }
+const OGL_TEXT = 'The following text is the property of Wizards of the Coast'
 const open = { at: '2027-01-02T00:00:00Z', holder: 'Ann Author', publisher: 'Some Press', licence: 'CC-BY-4.0', reserved: ['Old Hob', 'The Mill'], terms: '2026-12-31' }
 const mod = { id: 'm1', name: 'The Mill', access: 'owner' }
 const routes = (m, more) => ({
@@ -62,17 +63,31 @@ test('r8kxw: the licences page of an open module: its credit, the ORC notice, OG
   await at('/?module=m1&view=licences', routes({ ...mod, access: 'read', via: 'open', owner_name: 'Ann Author', open, others_work: [{ name: 'River map', licence: 'CC BY-SA 4.0', credit: '© 2020 Mo Mapper' }, { name: 'GM Core', licence: 'ORC', credit: '© 2023 Paizo Inc.' }] }))
   const page = await screen.findByTestId('licences-page')
   await within(page).findByText('ORC Notice')
+  await within(page).findByText(new RegExp(OGL_TEXT))
   const text = page.textContent.replace(/\s+/g, ' ')
   for (const words of [
     'The Mill. © 2027 Ann Author. Published by Some Press.',
     'This product is licensed under the ORC License located at the Library of Congress at TX 9-307-067 and available online at various locations. All warranties are disclaimed as set forth therein.',
-    'Pathfinder Monster Core © 2024 Paizo Inc.', 'Pathfinder Open Reference © 2023 Masterwork Tools LLC.', 'GM Core. © 2023 Paizo Inc.Entries in this module also credit these books:Core Rulebook © 2019, Paizo Inc.If you use our',
+    'Pathfinder Monster Core © 2024 Paizo Inc.', 'Pathfinder Open Reference © 2023 Masterwork Tools LLC.', 'GM Core. © 2023 Paizo Inc.If you use our',
+    'These entries also contain text from older books, under the OGL:GhoulCore Rulebook © 2019, Paizo Inc.',
     'please credit us as follows: The Mill. © 2027 Ann Author. Published by Some Press.',
     'may not be limited to: Old Hob, The Mill, and all elements designated as Reserved Material under the ORC License. The author also offers their own Reserved Material under CC BY 4.0. This doesn’t change the licence of the game rules.',
-    'River map (CC BY-SA 4.0). © 2020 Mo Mapper', 'Giant Rat', 'Bestiary © 2019, Paizo Inc.', 'THE WHOLE OGL', 'We couldn’t get the licence of: an entry (gone)',
+    'River map (CC BY-SA 4.0). © 2020 Mo Mapper', 'Giant Rat', 'Bestiary © 2019, Paizo Inc.', 'We couldn’t get the licence of: an entry (gone)',
   ]) assert.ok(text.includes(words), words)
-  assert.equal(text.split('THE WHOLE OGL').length, 2)
+  assert.equal(text.split(OGL_TEXT).length, 2)
   assert.ok(!text.includes('copied from'))
+})
+
+test('r8kxw: one remastered entry with older text in it is enough to show the OGL, and the Open box names it', async () => {
+  const only = { 'GET /modules/m1/encounters': [{ id: 'e1', name: 'Yard', content: [{ id: 'a', type: 'monster', monster: { ref: { game_id: 'ghoul' }, count: 1 } }] }] }
+  await at('/?module=m1&view=licences', routes({ ...mod, open }, only))
+  const page = await screen.findByTestId('licences-page')
+  await within(page).findByText(new RegExp(OGL_TEXT))
+  assert.ok(!within(page).getByText('This product is based on the following Licensed Material:').nextSibling.textContent.includes('Core Rulebook'))
+  cleanup()
+  await at('/?module=m1&view=settings', routes(mod, only))
+  fireEvent.click(await screen.findByRole('button', { name: 'Open to everyone…' }))
+  assert.equal((await screen.findByTestId('open-legacy')).textContent.trim(), 'Remastered, but with text from older books in it, under the OGL: Ghoul. You can still open it.')
 })
 
 test('r8kxw: a copy names who it was copied from, and claims no licence for its owner', async () => {
@@ -109,7 +124,10 @@ test('r8kxw: opening a module: empty names, the exact text to agree to, warnings
   fireEvent.click(box.getByRole('button', { name: 'Add other people’s work' }))
   fireEvent.change(box.getByLabelText('Name'), { target: { value: 'GM Core' } })
   fireEvent.change(box.getByLabelText('Licence'), { target: { value: 'other' } })
-  assert.ok(box.getByLabelText(/^Its terms/))
+  for (const value of ['OGL', 'OGL 1.0a']) {
+    fireEvent.change(box.getByLabelText(/^Its terms/), { target: { value } })
+    assert.equal(box.getByLabelText(/^Its terms/).value, value, 'the field stays while typing')
+  }
   fireEvent.change(box.getByLabelText('Licence'), { target: { value: 'ORC' } })
   fireEvent.change(box.getByLabelText('Credit line'), { target: { value: '© 2023 Paizo Inc.' } })
   assert.match(box.getByTestId('open-unread').textContent, /gone/)

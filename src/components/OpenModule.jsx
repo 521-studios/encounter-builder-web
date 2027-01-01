@@ -71,12 +71,12 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
   const [holder, setHolder] = useState(was?.holder || '')
   const [publisher, setPublisher] = useState(was?.publisher || '')
   const [reserved, setReserved] = useState((was?.reserved || []).join('\n'))
-  const [others, setOthers] = useState(module.othersWork)
+  const [others, setOthers] = useState(() => module.othersWork.map((w) => ({ ...w, other: !KNOWN.includes(w.licence) })))
   const [agreed, setAgreed] = useState(Boolean(was))
   const [busy, setBusy] = useState('')
   const [error, setError] = useState(null)
   const found = useLicences(module.id)
-  const oglPieces = found.ogl.pieces.map((p) => p.name)
+  const oglPieces = found.ogl.map((p) => p.name)
   const legacy = [...new Set([...found.legacy, ...oglPieces])]
   const unread = [...found.missing, ...found.none]
   useEffect(() => {
@@ -101,7 +101,7 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
       setBusy('')
     }
   }
-  const save = act('save', async () => onSaved(await api.openModule(module.moduleId, { ...typed, others_work: others, terms: OPEN_TERMS })))
+  const save = act('save', async () => onSaved(await api.openModule(module.moduleId, { ...typed, others_work: others.map(({ other, ...w }) => w), terms: OPEN_TERMS })))
   const copy = act('copy', async () => onOpenCopy(moduleContext(await api.copyModule(module.moduleId))))
 
   return (
@@ -141,13 +141,13 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
               <label className="field"><span>Name</span><input value={w.name} maxLength={200} required disabled={Boolean(busy)} onChange={(e) => setOther(i, { name: e.target.value })} /></label>
               <label className="field">
                 <span>Licence</span>
-                <select value={KNOWN.includes(w.licence) ? w.licence : 'other'} disabled={Boolean(busy)} onChange={(e) => setOther(i, { licence: e.target.value === 'other' ? '' : e.target.value })}>
+                <select value={w.other ? 'other' : w.licence} disabled={Boolean(busy)} onChange={(e) => setOther(i, e.target.value === 'other' ? { other: true, licence: '' } : { other: false, licence: e.target.value })}>
                   <option value="ORC">ORC License</option>
                   <option value="OGL">Open Game License (OGL)</option>
                   <option value="other">Other terms</option>
                 </select>
               </label>
-              {!KNOWN.includes(w.licence) && <label className="field"><span>Its terms, such as “CC BY 4.0”</span><input value={w.licence} maxLength={200} required disabled={Boolean(busy)} onChange={(e) => setOther(i, { licence: e.target.value })} /></label>}
+              {w.other && <label className="field"><span>Its terms, such as “CC BY 4.0”</span><input value={w.licence} maxLength={200} required disabled={Boolean(busy)} onChange={(e) => setOther(i, { licence: e.target.value })} /></label>}
               <label className="field"><span>Credit line</span><textarea rows={2} value={w.credit} maxLength={2000} required disabled={Boolean(busy)} onChange={(e) => setOther(i, { credit: e.target.value })} /></label>
               <button type="button" className="link danger" aria-label={`Remove ${w.name || 'this one'}`} disabled={Boolean(busy)} onClick={() => setOthers(others.filter((_, j) => j !== i))}>Remove</button>
             </div>
@@ -157,8 +157,15 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
 
         {found.error ? <p className="error" role="alert">We couldn’t read what’s in this module, so this box can’t check its licences: {found.error} <button type="button" className="link" onClick={found.retry}>Try again</button></p>
           : !found.ready && <p role="status" className="muted">Reading the licences of everything in this module…</p>}
-        {unread.length > 0 && <p className="notice" data-testid="open-unread">We couldn’t read the licence of: {unread.join(', ')}. The licences page will say so. <button type="button" className="link" onClick={found.retry}>Try again</button></p>}
-        {legacy.length > 0 && <p className="notice" data-testid="open-legacy">Not all of this is remastered: {legacy.join(', ')}.{oglPieces.length > 0 && ` Under the OGL, not the ORC License: ${oglPieces.join(', ')}.`} You can still open it.</p>}
+        {unread.length > 0 && <p className="notice" data-testid="open-unread">We couldn’t read the licence of: {unread.join(', ')}. The licences page will say so.{found.missing.length > 0 && <> <button type="button" className="link" onClick={found.retry}>Try again</button></>}</p>}
+        {(legacy.length > 0 || found.older.length > 0) && (
+          <p className="notice" data-testid="open-legacy">
+            {legacy.length > 0 && `Not all of this is remastered: ${legacy.join(', ')}. `}
+            {oglPieces.length > 0 && `Under the OGL, not the ORC License: ${oglPieces.join(', ')}. `}
+            {found.older.length > 0 && `Remastered, but with text from older books in it, under the OGL: ${found.older.map((p) => p.name).join(', ')}. `}
+            You can still open it.
+          </p>
+        )}
         {found.unlinked.length > 0 && <p className="notice" data-testid="open-unlinked">Made in a room, so not linked to a book: {found.unlinked.join(', ')}. If one comes from a book, add that book above.</p>}
         <details className="licences-preview">
           <summary>See the licences page</summary>

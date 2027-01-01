@@ -27,8 +27,8 @@ export function LicencesText({ module: { name, open, othersWork, credits }, foun
   const { ready, error, retry, orc, older, ogl, none, missing } = found
   const orcByHand = othersWork.filter((w) => w.licence === 'ORC')
   const others = othersWork.filter((w) => w.licence !== 'ORC')
-  const anyOgl = ogl.pieces.length > 0 || others.some((w) => w.licence === 'OGL')
-  const oglText = useOglText(anyOgl, ogl.text)
+  const anyOgl = ogl.length > 0 || older.length > 0 || others.some((w) => w.licence === 'OGL')
+  const oglText = useOglText(anyOgl)
   const credit = open && creditLine({ ...open, year: new Date(open.at).getUTCFullYear() })
   const reserved = [...new Set([...(open?.reserved || []), ...credits.flatMap((c) => c.reserved || [])])]
 
@@ -64,12 +64,6 @@ export function LicencesText({ module: { name, open, othersWork, credits }, foun
         {orcByHand.map((w, i) => <li key={`h${i}`}>{w.name}. {w.credit}</li>)}
         {credits.map((c, i) => <li key={`c${i}`}>{basedOn(c)}</li>)}
       </ul>
-      {older.length > 0 && (
-        <>
-          <p>Entries in this module also credit these books:</p>
-          <ul className="credit-lines">{older.map((l) => <li key={l}><Markdown text={l} /></li>)}</ul>
-        </>
-      )}
       <p>If you use our Licensed Material in your own published works, please credit us as follows: {open ? by(name, credit) : <><cite>{name}</cite>, by the owner of this copy.</>}</p>
       <h4>Reserved Material</h4>
       <p>
@@ -89,10 +83,8 @@ export function LicencesText({ module: { name, open, othersWork, credits }, foun
       )}
       {anyOgl && (
         <>
-          {ogl.pieces.length > 0 && <p>These are Open Game Content, under the Open Game License Version 1.0a:</p>}
-          <ul className="credit-lines">
-            {ogl.pieces.map((p) => <li key={p.name}><strong>{p.name}</strong><ul>{p.lines.map((l) => <li key={l}><Markdown text={l} /></li>)}</ul></li>)}
-          </ul>
+          <Pieces intro="These are Open Game Content, under the Open Game License Version 1.0a:" pieces={ogl} />
+          <Pieces intro="These entries also contain text from older books, under the OGL:" pieces={older} />
           <h4>OPEN GAME LICENSE Version 1.0a</h4>
           <div className="ogl-text"><Markdown block text={oglText} /></div>
         </>
@@ -112,11 +104,22 @@ export function LicencesText({ module: { name, open, othersWork, credits }, foun
   )
 }
 
-function useOglText(needed, fromEntries) {
+function Pieces({ intro, pieces }) {
+  if (!pieces.length) return null
+  return (
+    <>
+      <p>{intro}</p>
+      <ul className="credit-lines">
+        {pieces.map((p) => <li key={p.name}><strong>{p.name}</strong><ul>{p.lines.map((l) => <li key={l}><Markdown text={l} /></li>)}</ul></li>)}
+      </ul>
+    </>
+  )
+}
+
+function useOglText(needed) {
   const [text, setText] = useState('')
-  const load = needed && !fromEntries
   useEffect(() => {
-    if (load) import('../oglText.js').then((m) => setText(m.default), () => setText('The text of the licence didn’t load. Reload the page to see it.'))
-  }, [load])
-  return fromEntries || text
+    if (needed) import('../oglText.js').then((m) => setText(m.default), () => setText('The text of the licence didn’t load. Reload the page to see it.'))
+  }, [needed])
+  return text
 }
