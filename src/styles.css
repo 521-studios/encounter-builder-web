@@ -1502,7 +1502,8 @@ h2[tabindex="-1"]:focus { outline: none; }
 .credit-lines { padding-left: 1.25rem; margin: 0.4rem 0; }
 .credit-lines li { margin: 0.3rem 0; }
 .ogl-text { font-size: 0.85rem; }
-.adapted-line { overflow-wrap: anywhere; }
+.adapted-line { max-width: 70ch; overflow-wrap: anywhere; }
+@media (pointer: coarse) { .open-module button:not(.link), .open-dialog button { min-height: 44px; } }
 .adapted-line p { margin: 0.4rem 0; }
 .adapted-line a { color: var(--accent); }
 .adapted-notice { margin: 0.4rem 0; padding-left: 0.75rem; border-left: 3px solid var(--border-strong); white-space: pre-wrap; }

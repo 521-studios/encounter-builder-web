@@ -1,5 +1,7 @@
 // x7072: modules adapted from someone else's adventure (521-architect
 // docs/architecture/module-sharing.md section 12).
+import { entryKey } from '@521studios/pfsrd2-display'
+
 export const BY = 'CC-BY-4.0'
 export const BY_SA = 'CC-BY-SA-4.0'
 
@@ -25,8 +27,11 @@ export const storyLicence = ({ open, credits, adaptedFrom }) => open?.licence ||
 // A copy's own additions aren't, so there it's about the module it was copied from.
 export function noticeOf({ open, credits, adaptedFrom }) {
   const rows = open ? adaptedFrom : adaptedFrom.filter((a) => a.locked)
-  if (!rows.length || !(open || credits.length)) return null
-  return { rows, holders: [...new Set([...credits, open].filter(Boolean).map((c) => c.holder))], licence: storyLicence({ open, credits, adaptedFrom: rows }) }
+  // An adaptation of a BY-SA work can only have been published by someone whose credit is BY-SA too: an earlier
+  // author under CC BY had nothing to do with it.
+  const authors = !open && rows.some((a) => isShareAlike(a.licence)) ? credits.filter((c) => isShareAlike(c.licence)) : credits
+  if (!rows.length || !(open || authors.length)) return null
+  return { rows, holders: [...new Set([...authors, open].filter(Boolean).map((c) => c.holder))], licence: storyLicence({ open, credits, adaptedFrom: rows }) }
 }
 
 export const sentence = (s) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`)
@@ -34,18 +39,23 @@ export const moduleAddress = (id) => `${window.location.origin}/?module=${encode
 
 // Names from Paizo's setting that people know, which our licences can't give away. Not complete, and only
 // a warning. Ones that are also ordinary words, or older than Paizo (Asmodeus), aren't in it.
-const PAIZO = ['Abadar', 'Absalom', 'Andoran', 'Arazni', 'Aroden', 'Aspis Consortium', 'Brevoy', 'Calistria', 'Cayden Cailean', 'Cheliax', 'Desna', 'Erastil', 'Golarion', 'Gorum',
+const PAIZO = ['Abadar', 'Absalom', 'Andoran', 'Andoren', 'Chelish', 'Osirian', 'Taldan', 'Ustalavic', 'Arazni', 'Aroden', 'Aspis Consortium', 'Brevoy', 'Calistria', 'Cayden Cailean', 'Cheliax', 'Desna', 'Erastil', 'Golarion', 'Gorum',
   'Gozreh', 'Hellknight', 'Hellknights', 'Inner Sea', 'Iomedae', 'Irori', 'Jalmeray', 'Katapesh', 'Korvosa', 'Lamashtu', 'Lastwall', 'Magnimar', 'Mendev', 'Molthune', 'Mwangi', 'Nethys', 'Nidal',
   'Nirmathas', 'Norgorber', 'Numeria', 'Osirion', 'Pathfinder Society', 'Pharasma', 'Qadira', 'Rahadoum', 'Razmir', 'Red Mantis', 'Rovagug', 'Runelord', 'Runelords', 'Sandpoint', 'Sarenrae',
   'Shelyn', 'Starstone', 'Taldor', 'Tar-Baphon', 'Thuvia', 'Tian Xia', 'Torag', 'Urgathoa', 'Ustalav', 'Varisia', 'Whispering Tyrant', 'Worldwound', 'Zon-Kuthon']
-const PAIZO_RE = new RegExp(`\\b(${PAIZO.join('|')})(?=\\b|n\\b)`, 'g')
+const PAIZO_RE = new RegExp(`\\b(${[...PAIZO, ...PAIZO.map((n) => n.toUpperCase())].join('|')})(?=\\b|[nN]\\b)`, 'g')
 
-// Those of them in what the owner typed. A published entry (a row's `ref`) has Paizo's names by right.
+// Those of them in what the owner typed. A published entry (a row's `ref`) has Paizo's names by right, and so has
+// one changed from it; a creature or item made from nothing is the owner's own words.
 export function paizoNames(...values) {
   const found = new Set()
   const walk = (v) => {
     if (typeof v === 'string') for (const m of v.matchAll(PAIZO_RE)) found.add(m[1])
-    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'ref' && k !== 'source') walk(x)
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) {
+      if (k === 'ref') {
+        if (x?.json && !entryKey(x) && !entryKey(x.base)) walk(x.json)
+      } else if (!['source', 'sources', 'license'].includes(k)) walk(x)
+    }
   }
   walk(values)
   return [...found].sort()

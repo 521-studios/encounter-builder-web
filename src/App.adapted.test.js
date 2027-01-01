@@ -80,17 +80,57 @@ test('x7072: the short notice with OGL pieces, and with nothing of Paizo’s', a
   resetStore()
   at('/?module=m1&view=settings', m, { 'GET /modules/m1/encounters': [{ ...room, content: [] }] })
   assert.ok(!plain(await screen.findByTestId('short-notice')).includes('Paizo'))
+  fireEvent.click(screen.getByRole('button', { name: 'Licences and credits' }))
+  await screen.findByText('ORC Notice')
+  assert.equal(screen.queryByTestId('paizo-notice'), null)
 })
 
 test('x7072: a private adaptation has a page too, with the notice a list left out, and claims no licence', async () => {
   const { notice, ...listed } = row
-  at('/', { ...mod, adapted_from: [listed] }, { 'GET /modules/m1': { ...mod, adapted_from: [row] } })
+  let answer
+  const slow = new Promise((r) => { answer = r })
+  const m = { ...mod, others_work: [{ name: 'River map', licence: 'CC0', credit: 'Mo' }] }
+  at('/', { ...m, adapted_from: [listed] }, { 'GET /modules/m1': async () => (await slow, [200, { ...m, adapted_from: [row] }]) })
   fireEvent.click(await screen.findByRole('button', { name: 'The Mill' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Licences and credits' }))
   const page = await screen.findByTestId('licences-page')
+  assert.ok(within(page).getByTestId('notices-loading'), 'not shown as complete before they’re here')
+  answer()
   await within(page).findByText(/April 2016/)
-  has(page, 'The Mill is adapted from Old Mill by Bo Writer', 'This page claims no licence for the adaptation.')
+  assert.equal(within(page).queryByTestId('notices-loading'), null)
+  has(page, 'River map (CC0). Mo', 'The Mill is adapted from Old Mill by Bo Writer', 'This page claims no licence for the adaptation.')
   assert.ok(!/ORC|4\.0/.test(plain(page)))
+})
+
+test('x7072: ticking the CC BY text doesn’t agree to the BY-SA one, when a source is added over the box', async () => {
+  let saved = mod
+  at('/?module=m1&view=settings', mod, { 'GET /modules/m1': () => [200, saved], 'PUT /modules/m1/adapted-from': (b) => [200, (saved = { ...saved, adapted_from: b.adapted_from })] })
+  fireEvent.click(await screen.findByRole('button', { name: 'Open to everyone…' }))
+  const box = within(await screen.findByRole('dialog'))
+  fireEvent.click(box.getByRole('checkbox'))
+  assert.ok(box.getByRole('checkbox').checked)
+  fireEvent.click(box.getByRole('radio', { name: 'Yes' }))
+  fireEvent.click(box.getByRole('button', { name: 'Add what it’s adapted from' }))
+  const form = within(await screen.findByRole('dialog', { name: /is adapted from$/ }))
+  const type = (label, value) => fireEvent.change(form.getByLabelText(label), { target: { value } })
+  await form.findByLabelText('Its title')
+  for (const [label, value] of [['Its title', 'Old Mill'], [/^Its authors/, 'Bo'], [/^Its licence/, 'CC-BY-SA-4.0'], [/^Its own copyright/, '© Bo'], [/^What you changed/, 'All']]) type(label, value)
+  fireEvent.click(form.getByRole('button', { name: 'Add another work' })) // left empty: not sent
+  fireEvent.click(form.getByRole('button', { name: 'Save' }))
+  await box.findByTestId('open-adapted')
+  assert.equal(sent.at(-1)[1].adapted_from.length, 1)
+  assert.match(document.getElementById('open-terms').textContent, /ShareAlike/)
+  assert.ok(!box.getByRole('checkbox').checked && box.getByRole('button', { name: 'Open to everyone' }).disabled)
+})
+
+test('x7072: another licence for a work drops the old one’s address', async () => {
+  at('/?module=m1&view=settings', { ...mod, adapted_from: [row] }, { 'PUT /modules/m1/adapted-from': (b) => [200, { ...mod, adapted_from: b.adapted_from }] })
+  fireEvent.click(await screen.findByRole('button', { name: 'Change what it’s adapted from' }))
+  const form = within(await screen.findByRole('dialog'))
+  fireEvent.change(await form.findByLabelText(/^Its licence/), { target: { value: 'CC-BY-4.0' } })
+  fireEvent.click(form.getByRole('button', { name: 'Save' }))
+  await waitFor(() => assert.equal(sent.length, 1))
+  assert.equal(sent[0][1].adapted_from[0].licence_url, '')
 })
 
 test('x7072: a copy says what it was copied from, under that licence, and what its owner adds', async () => {
@@ -179,6 +219,16 @@ test('x7072: a printed room ends with the credit, from a run too, and says so if
   }
   const line = 'The Mill, adapted from Old Mill by Bo Writer (example.org/mill), CC BY-SA 3.0 (creativecommons.org/licenses/by-sa/3.0). Changed.'
   has(await print('/?run=r1&encounter=e1', { ...mod, open, adapted_from: [row] }), line, 'The Mill. © 2027 Ann Author. Published by Some Press. Story and pictures CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0).', '/?module=m1&view=licences')
+  // from the list, and from a run just started
+  for (const [name, more] of [[/Tuesday/, {}], ['Run The Mill', { 'GET /runs': [], 'POST /runs': [201, run] }]]) {
+    cleanup()
+    resetStore()
+    at('/', { ...mod, adapted_from: [row] }, { ...runs, ...more, ...(more['POST /runs'] && { 'POST /runs': () => [201, run] }) })
+    fireEvent.click((await screen.findAllByRole('button', { name }))[0])
+    fireEvent.click(await screen.findByText('Yard'))
+    fireEvent.click(await screen.findByRole('button', { name: /print/i }))
+    has(await screen.findByTestId('print-credit'), line)
+  }
   has(await print('/?module=m1&encounter=e1', { ...mod, adapted_from: [row], credits: [{ module: 'First', module_id: 'm0', holder: 'Ann', year: 2027, licence: 'CC-BY-SA-4.0' }] }), line, 'Based on First. © 2027 Ann.', '/?module=m0&view=licences')
   assert.equal(await print('/?module=m1&encounter=e1', mod), null)
   has(await print('/?run=r1&encounter=e1', mod, { 'GET /modules/m1': () => [500, {}] }), 'We couldn’t read this module’s licences and credits.')
@@ -191,5 +241,7 @@ test('x7072: which licence a story is under, and Paizo’s names', () => {
   assert.equal(storyLicence({ ...none, credits: [{ licence: 'CC-BY-SA-4.0' }] }), 'CC-BY-SA-4.0')
   assert.equal(noticeOf({ ...none, adaptedFrom: [row] }), null)
   assert.equal(noticeOf({ ...none, credits: [{ holder: 'Ann', licence: 'CC-BY-4.0' }], adaptedFrom: [row] }), null, 'a row the copy’s owner added isn’t published')
+  assert.equal(noticeOf({ open: null, credits: [{ holder: 'Ann', licence: 'CC-BY-4.0' }], adaptedFrom: [{ ...row, locked: true }] }), null, 'Ann’s was no BY-SA adaptation')
+  assert.deepEqual(paizoNames({ ref: { json: { name: 'Priest of Desna' } } }, { ref: { json: { name: 'Hellknight' }, base: { game_id: 'x' } } }, 'ABSALOM'), ['ABSALOM', 'Desna'])
   assert.deepEqual(paizoNames('Varisian wine', [{ ref: { name: 'Hellknight' }, monster: { nickname: 'Desna’s own' } }], null, 'Taldorous'), ['Desna', 'Varisia'])
 })

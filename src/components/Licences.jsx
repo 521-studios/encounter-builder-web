@@ -21,13 +21,14 @@ export default function Licences({ module, onClose }) {
         <h2>Licences and credits</h2>
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
-      <NoticesError full={full} />
+      <NoticesState full={full} />
       <LicencesText module={full.module} found={found} />
     </section>
   )
 }
 
-export const NoticesError = ({ full: { error, retry } }) => error && <p className="error" role="alert">We couldn’t read the original’s own copyright lines: {error} <button type="button" className="link" onClick={retry}>Try again</button></p>
+// Until each work's own notice is here, the page isn't complete, and says so.
+export const NoticesState = ({ full: { ready, error, retry } }) => !ready && !error ? <p role="status" data-testid="notices-loading">Reading the original’s own copyright lines…</p> : error && <p className="error" role="alert">We couldn’t read the original’s own copyright lines: {error} <button type="button" className="link" onClick={retry}>Try again</button></p>
 
 // module: { name, open, othersWork, credits, adaptedFrom }. found: useLicences' answer.
 export function LicencesText({ module, found }) {
@@ -49,6 +50,8 @@ export function LicencesText({ module, found }) {
       <h3>Adapted from</h3>
       <AdaptedLines name={name} rows={adaptedFrom} notices />
       <p>This page claims no licence for the adaptation.</p>
+      {othersWork.length > 0 && <h3>Other people’s work</h3>}
+      {othersWork.length > 0 && <OthersWork works={othersWork} />}
     </div>
   )
   if (error) return <p className="error" role="alert">Couldn’t read the module’s licences: {error} <button type="button" className="link" onClick={retry}>Try again</button></p>
@@ -104,9 +107,7 @@ export function LicencesText({ module, found }) {
       {(others.length > 0 || anyOgl) && (
         <>
           <h3>Other people’s work</h3>
-          <ul className="credit-lines">
-            {others.map((w, i) => <li key={i}><strong>{w.name}</strong> ({w.licence === 'OGL' ? 'Open Game License' : w.licence}). {w.credit}</li>)}
-          </ul>
+          <OthersWork works={others} />
         </>
       )}
       {anyOgl && (
@@ -145,6 +146,11 @@ export function LicencesText({ module, found }) {
     </div>
   )
 }
+
+const TERMS = { OGL: 'Open Game License', ORC: 'ORC License' }
+const OthersWork = ({ works }) => (
+  <ul className="credit-lines">{works.map((w, i) => <li key={i}><strong>{w.name}</strong> ({TERMS[w.licence] || w.licence}). {w.credit}</li>)}</ul>
+)
 
 function useOglText(needed) {
   const [text, setText] = useState('')

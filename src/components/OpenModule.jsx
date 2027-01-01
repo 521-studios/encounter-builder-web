@@ -9,7 +9,7 @@ import { useNotices } from '../useNotices.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { settings as settingsApi } from '../api/settings.js'
 import { BY_SA, paizoNames, storyLicence } from '../adapted.js'
-import { LicencesText, NoticesError } from './Licences.jsx'
+import { LicencesText, NoticesState } from './Licences.jsx'
 import { AdaptedBox } from './Adapted.jsx'
 
 // r8kxw: the versions of the two texts below that the owner ticks: for a story under CC BY, and for one adapted from
@@ -204,7 +204,7 @@ function OpenBox({ module: listed, onClose, onSaved, onOpenCopy, onAdapt }) {
         {found.unlinked.length > 0 && <p className="notice" data-testid="open-unlinked">Made in a room, so not linked to a book: {found.unlinked.join(', ')}. If one comes from a book, add that book above.</p>}
         {names.length > 0 && <p className="notice" data-testid="open-paizo">These look like names from Paizo’s setting: {names.join(', ')}. Our licences can’t give those away, so take them out of what you wrote or drew. You can still open it.</p>}
         {unchecked && <p className="notice">We couldn’t read the module’s own text and chapters, so they weren’t checked for names from Paizo’s setting.</p>}
-        <NoticesError full={full} />
+        <NoticesState full={full} />
         <details className="licences-preview">
           <summary>See the licences page</summary>
           <LicencesText module={{ ...module, open: { ...typed, holder: typed.holder || '…', at, licence }, othersWork: others }} found={found} />

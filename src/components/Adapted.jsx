@@ -33,7 +33,7 @@ export function ShortNotice({ lineage, anyOgl, published }) {
   const about = noticeOf(lineage)
   if (!about) return null
   return (
-    <p data-testid="short-notice">
+    <p className="adapted-line" data-testid="short-notice">
       Game mechanics are licensed under the ORC License{anyOgl ? ', except those listed below as Open Game Content, which are under the Open Game License 1.0a' : ''}. The art and setting text, adapted
       from {joined(about.rows.map((row) => <Work key={row.id} row={row} />))} with additions by {joined(about.holders)}, are Reserved Material under the ORC License and are separately licensed
       under <StoryLicence licence={about.licence} />.{published && <> Paizo material is used under the Community Use Policy and is not covered by {anyOgl ? 'any of these licenses' : 'either license'}.</>}
