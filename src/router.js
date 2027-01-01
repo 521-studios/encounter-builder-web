@@ -9,7 +9,7 @@
 const CHAPTER_URL_TABS = ['summary', 'map'] // config is the default, never in the URL
 
 // parseLocation(search) → { campaignId, view } where view is one of:
-//   { kind: 'empty' } | { kind: 'campaign' }
+//   { kind: 'empty' } | { kind: 'campaign' } | { kind: 'licences' } (r8kxw)
 //   | { kind: 'encounter', encounterId } | { kind: 'chapter', chapterId[, tab] }
 //   | { kind: 'reports'[, reportId] }, the admins' problem reports (tpp4w.3), in no campaign
 // A chapter's non-default tab (summary/map) rides along as &tab= (irmr), so reload
@@ -42,6 +42,7 @@ export function parseLocation(search) {
     return { campaignId, view: CHAPTER_URL_TABS.includes(tab) ? { kind: 'chapter', chapterId, tab } : { kind: 'chapter', chapterId } }
   }
 
+  if (p.get('view') === 'licences') return { campaignId, view: { kind: 'licences' } }
   if (p.get('view') === 'settings') return { campaignId, view: { kind: 'campaign' } }
 
   return { campaignId, view: { kind: 'empty' } }
@@ -61,6 +62,7 @@ export function locationFor(campaignId, view = { kind: 'empty' }) {
     if (CHAPTER_URL_TABS.includes(view.tab)) p.set('tab', view.tab)
   }
   else if (view.kind === 'campaign') p.set('view', 'settings')
+  else if (view.kind === 'licences') p.set('view', 'licences')
   return p.toString()
 }
 

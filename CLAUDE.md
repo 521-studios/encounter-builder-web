@@ -42,6 +42,11 @@ every page of it, and a new editing control must respect it (`App.sharing.test.j
 of hostile text and fails on any live control). A link is `/#join=<token>` (`src/invites.js`):
 never put the token in a query string, a path or a log.
 
+Example modules (r8kxw, module-sharing.md section 11): an admin opens their own module to everyone from its settings page
+(`OpenModule.jsx`). Someone reading it only because it's open has `via: 'open'`. `Licences.jsx` is the "Licences and credits"
+page of an open module and of any copy of one; its words, and the text the owner ticks (`OPEN_TERMS`, a version the API checks
+too), are section 11's: don't reword them here. It reads the `license` of every entry the rooms name (`licences.js`).
+
 ## Auth
 
 Login uses `oidc-client-ts` (`src/auth/oidc.js`) against auth-service

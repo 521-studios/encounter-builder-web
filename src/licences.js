@@ -1,0 +1,122 @@
+// r8kxw: what a module's "Licences and credits" page says of the game content in it
+// (521-architect docs/architecture/module-sharing.md §11). Every published entry carries its
+// `license`, and so does a creature made in Monster Lab.
+import { entryKey } from '@521studios/pfsrd2-display'
+
+const ORC = 'ORC Notice'
+const OGL = 'OPEN GAME LICENSE Version 1.0a'
+
+// The entries the rooms are made of, wherever a room names one: a row, a creature's gear, a table's
+// row, an item's base, a template or rune on it. { entries: Map id -> name, own: [{ name, license }] },
+// where own are the records a room keeps whole: made here, in Monster Lab, or changed from an entry.
+export function contentRefs(rooms) {
+  const entries = new Map()
+  const own = []
+  const add = (id, name) => id && !(entries.get(id)) && entries.set(id, name || '')
+  const walk = (v) => {
+    if (!v || typeof v !== 'object') return
+    if (Array.isArray(v)) return v.forEach(walk)
+    for (const [k, x] of Object.entries(v)) {
+      if (k === 'ref' && x) {
+        const name = x.json?.name || x.name || ''
+        const base = entryKey(x) || entryKey(x.base)
+        // A record that carries its licence says it all; its base's own is still looked up.
+        if (x.json) own.push({ name: name || 'Something with no name', license: x.json.license || null, entry: x.json, base: Boolean(base) })
+        add(base, name)
+        // A rune, a spell held in an item, a creature's template: effect_entry_id, template_game_id…
+        for (const m of x.modifications || []) {
+          for (const pre of new Set(Object.keys(m).map((key) => /^(.+_)(entry|game)_id$/.exec(key)?.[1]).filter(Boolean))) {
+            add(m[`${pre}entry_id`] || m[`${pre}game_id`], m[`${pre}name`])
+          }
+        }
+      } else walk(x)
+    }
+  }
+  walk(rooms)
+  return { entries, own }
+}
+
+const isOrc = (l) => l.name === ORC || l.license === 'Open RPG Creative license'
+const isOgl = (l) => l.name === OGL || l.license === OGL
+const part = (l, name) => l.sections?.find((s) => s.name === name)?.sections || []
+const line = ({ name = '', text = '' }) => {
+  const t = text.trim()
+  return name && !t.toLowerCase().includes(name.toLowerCase()) ? `${name} ${t}`.trim() : t
+}
+const FIXED = ['Attribution', 'Attributing us', 'Reserved Material', 'Expressly Designated Licensed Material']
+
+const isBook = (s) => !FIXED.includes(s.name) && !isOrc(s) && !isOgl(s) && !s.sections
+// A Monster Lab creature under both says what of it is under which.
+const MIXED = 'What is under which licence'
+
+// The older text inside an entry or record, [{ name, books }]: a remastered creature's traits and
+// abilities may have only a legacy record, whose text is the OGL's whatever the entry's licence says.
+function olderText(entry) {
+  const found = []
+  const walk = (v, key) => {
+    if (!v || typeof v !== 'object' || key === 'license') return
+    if (v !== entry && v.edition === 'legacy' && v.text && v.sources?.length) found.push({ name: v.name || 'text', books: v.sources.map((s) => s.name).filter(Boolean) })
+    for (const [k, x] of Object.entries(v)) walk(x, k)
+  }
+  walk(entry)
+  return found
+}
+
+// A book's credit line in a licence, wherever in it the book is listed; '' if it isn't.
+export const bookLine = (l, book) => (l?.sections || []).reduce((was, s) => was || (s.name === book && !s.sections ? line(s) : bookLine(s, book)), '')
+
+// The older books in these pieces that their own licence has no credit line for.
+export const unlistedBooks = (pieces) => [...new Set(pieces.flatMap(({ entry, license }) =>
+  olderText(entry).flatMap((t) => t.books).filter((b) => !bookLine(license, b))))].sort()
+
+// pieces: [{ name, license, entry }], entry the whole record. books: { name: credit line } for unlistedBooks.
+// Answers { orc: [credit lines], ogl: [{ name, lines }], older: { pieces: ['Ghoul: Medium (Core Rulebook)'],
+// names: ['Ghoul'], lines }, the ORC entries with text from older books in them (OGL too), none: [names of
+// the pieces that carry no licence we know] }. A creature mixed of both is in both.
+export function gatherLicences(pieces, books = {}) {
+  const lines = new Set(), none = new Set(), oldLines = new Set()
+  const ogl = new Map(), older = new Map()
+  const into = (map, name, values) => map.set(name, new Set([...(map.get(name) || []), ...values]))
+  for (const { name, license, entry } of pieces) {
+    let known = false
+    const listed = [] // books beside the ORC notice's four parts (Bestiary, Core Rulebook): never ORC material
+    const read = (l) => {
+      // Some OGL entries have the ORC's parts in them too, for the ORC books they credit.
+      for (const s of [...part(l, 'Attribution'), ...part(l, 'Attributing us')]) lines.add(line(s))
+      if (isOrc(l)) {
+        known = true
+        listed.push(...(l.sections || []).filter(isBook))
+      } else if (isOgl(l)) {
+        known = true
+        into(ogl, name, (l.sections || []).filter(isBook).map(line))
+      }
+      for (const s of l.sections || []) if (isOrc(s) || isOgl(s)) read(s)
+    }
+    if (license) {
+      read(license)
+      if (!known) none.add(name)
+    }
+    const text = olderText(entry)
+    const told = new Set(text.flatMap((t) => t.books))
+    const credits = [...listed.map(line), ...[...told].map((b) => bookLine(license, b) || books[b] || b)]
+    if (ogl.has(name)) into(ogl, name, part(license, MIXED).filter((s) => s.text).map((s) => `${s.name}: ${s.text}`))
+    if (license && isOgl(license)) into(ogl, name, credits)
+    else if (text.length || listed.length) {
+      into(older, name, [...text.map((t) => `${t.name} (${t.books.join(', ')})`), ...listed.filter((s) => !told.has(s.name)).map((s) => s.name)])
+      for (const l of credits) oldLines.add(l)
+    }
+  }
+  const list = (s) => [...s].filter(Boolean)
+  return {
+    orc: list(lines),
+    ogl: [...ogl].map(([name, l]) => ({ name, lines: list(l) })),
+    older: { pieces: [...older].map(([name, l]) => `${name}: ${list(l).join(', ')}`), names: [...older.keys()], lines: list(oldLines) },
+    none: list(none),
+  }
+}
+
+// The author's line: "© 2027 Ann Author. Published by Some Press."
+export const creditLine = ({ year, holder, publisher }) => `© ${year} ${holder.trim()}.${publisher?.trim() ? ` Published by ${publisher.trim()}.` : ''}`
+
+// What a copy says of each author before it (one of its `credits`).
+export const basedOn = (c) => `Based on ${c.module}. ${creditLine(c)} Story and pictures CC BY 4.0, game rules ORC (or the OGL where listed). This copy may have been changed.`

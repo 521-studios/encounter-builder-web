@@ -36,8 +36,9 @@ import JoinModule from './components/JoinModule.jsx'
 import { takeJoinLink, joinToken, forgetJoin } from './invites.js'
 import { savedAll, resetStore } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
+import Licences from './components/Licences.jsx'
 import ModuleList from './components/ModuleList.jsx'
-import { resolveContext, isPlay, isReadOnly, runContext, refreshed } from './context.js'
+import { resolveContext, hasLicences, isPlay, isReadOnly, runContext, refreshed } from './context.js'
 import CampaignSwitcher from './components/CampaignSwitcher.jsx'
 import ChapterTree from './components/ChapterTree.jsx'
 import EncounterEditor from './components/EncounterEditor.jsx'
@@ -197,8 +198,8 @@ export default function App() {
           console.error('Encounter Builder: could not load the deep-linked chapter:', e)
           nextView = { kind: 'empty' }
         }
-      } else if (target.kind === 'campaign') {
-        nextView = { kind: 'campaign' }
+      } else if (target.kind === 'campaign' || (target.kind === 'licences' && c.kind === 'module')) {
+        nextView = { kind: target.kind }
       } else {
         nextView = { kind: 'empty' }
       }
@@ -536,9 +537,13 @@ export default function App() {
                 onOpenChapter={(chapter) => setView({ kind: 'chapter', chapter, tab: 'map' })}
               />
             )}
-            {view.kind === 'campaign' && (
+            {view.kind === 'licences' && hasLicences(campaign) && <Licences key={campaign.id} module={campaign} onClose={() => setView({ kind: 'campaign' })} />}
+            {/* A licences address of a module that has been closed since shows its settings. */}
+            {(view.kind === 'campaign' || (view.kind === 'licences' && !hasLicences(campaign))) && (
               <CampaignDetail
                 campaign={campaign}
+                onLicences={() => setView({ kind: 'licences' })}
+                onOpenCopy={(c) => setCampaign(c)}
                 onCampaignChange={(c) => setCampaign(refreshed(c))}
                 fresh={view.fresh}
                 onClose={backToEmpty}
@@ -577,7 +582,8 @@ export default function App() {
             )}
             {view.kind === 'empty' && (
               <div className="empty-main" data-testid="empty-main">
-                {isReadOnly(campaign) ? 'Select an encounter to read it.' : 'Select an encounter, or create one in the sidebar.'}
+                <span className="muted">{isReadOnly(campaign) ? 'Select an encounter to read it.' : 'Select an encounter, or create one in the sidebar.'}</span>
+                {hasLicences(campaign) && <p><button type="button" className="link" onClick={() => setView({ kind: 'licences' })}>Licences and credits</button></p>}
               </div>
             )}
           </section>
