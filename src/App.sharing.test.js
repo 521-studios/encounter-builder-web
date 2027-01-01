@@ -141,7 +141,7 @@ test('a module shared to read: hostile text in every field stays text, and nothi
   cleanup()
   window.history.replaceState({}, '', '/?module=m1&chapter=c1')
   render(<App />)
-  for (const tab of ['Config', 'Summary', 'Map']) {
+  for (const tab of ['About', 'Summary', 'Map']) {
     fireEvent.click(await screen.findByRole('tab', { name: tab }))
     if (tab === 'Map') await waitFor(() => assert.ok(document.querySelector('.react-flow__node-room') && document.querySelector('.map-image-controls')))
     assertSafeAndLocked(`chapter ${tab}`)
@@ -181,7 +181,7 @@ for (const [where, at, routes] of [
     cleanup()
     window.history.replaceState({}, '', `/${at}&chapter=c1`)
     render(<App />)
-    for (const tab of ['Config', 'Summary', 'Map']) {
+    for (const tab of ['About', 'Summary', 'Map']) {
       fireEvent.click(await screen.findByRole('tab', { name: tab }))
       if (tab === 'Map') await waitFor(() => assert.ok(document.querySelector('.react-flow__node-room')))
       assertSafe(`chapter ${tab}`)

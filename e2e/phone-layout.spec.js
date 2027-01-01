@@ -47,7 +47,7 @@ test('phone width: open encounter fits 390px and hides the sidebar until Close',
   await page.locator('.item-search [data-testid="item-search-result"]', { hasText: 'Healing Potion' }).first().click()
   await expect(page.locator('.treasure-line-wrap .itemcard')).toBeVisible()
   // fppg: a wide table in a note scrolls inside the note. sj9t: a long link breaks.
-  await addContent(page, 'Markdown section')
+  await addContent(page, 'Text')
   await page.locator('.description-input').fill(`https://example.com/${'abcdefghij'.repeat(11)}\n\n` + '| Watch | Guards | Patrol route | Alarm signal | Reinforcements |\n| --- | --- | --- | --- | --- |\n| Midnight | 4 | Battlements/stairs | Two bell strokes | 2d4 rounds |')
   await page.locator('.text-block').getByRole('button', { name: 'Done' }).click()
   const table = page.locator('.description-preview .Markdown__table')

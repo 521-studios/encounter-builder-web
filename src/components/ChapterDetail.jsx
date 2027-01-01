@@ -23,12 +23,12 @@ import { isAnon } from '../api/anon.js'
 import { uploadMapImage } from '../api/mapUpload.js'
 import MapImageUpload from './MapImageUpload.jsx'
 import PageCite from './PageCite.jsx'
-import Story from './Story.jsx'
+import Story, { useStory } from './Story.jsx'
 
-// The chapter detail's three tabs: Config (party override), Summary (treasure/XP
+// The chapter detail's three tabs: About (party override, its own text), Summary (treasure/XP
 // rollup), Map (connectivity graph). The title bar + name/error stay above the tabs.
 const CHAPTER_TABS = [
-  { id: 'config', label: 'Config' },
+  { id: 'config', label: 'About' },
   { id: 'summary', label: 'Summary' },
   { id: 'map', label: 'Map' },
 ]
@@ -40,7 +40,7 @@ const newest = new Map()
 // Edits persist on change (no Save button); party fields inherit from campaign
 // settings when left empty. Every save sends the whole chapter, its map too (chapterInput),
 // so that one missing what someone else saved meanwhile can be told from a change. The body is
-// tabbed (Config / Summary / Map); the rollup hook runs unconditionally so its tab
+// tabbed (About / Summary / Map); the rollup hook runs unconditionally so its tab
 // shows fresh numbers regardless of which tab is active.
 export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, onDeleted, onSaveError, onOpenEncounter, initialTab = 'config', onTabChange, readOnly = false }) {
   // irmr: App keeps the tab in its view (and so the URL). Follow it when it changes
@@ -168,6 +168,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
     show({ ...latest.current, ...patch })
     edit(' map')
   }
+  const changeStory = useStory(chKey(campaignId, chapter.id), (fn) => commit({ ...latest.current, content: fn(latest.current.content) }))
   const saveMapRef = useRef(saveMap)
   saveMapRef.current = saveMap
   useEffect(() => void newest.set(chKey(campaignId, chapter.id), saveMapRef), [campaignId, chapter.id])
@@ -204,7 +205,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
   const story = (
     <Story of={chKey(campaignId, chapter.id)} place="chapter" content={value.content} readOnly={readOnly} rooms={rooms} onOpenEncounter={onOpenEncounter}
       upload={isAnon() ? undefined : (file) => uploadMapImage(campaignId, chapter.id, file)}
-      change={(fn) => commit({ ...latest.current, content: fn(latest.current.content) })} />
+      change={changeStory} />
   )
   return (
     <section className="detail chapter-detail" data-testid="chapter-detail" ref={merged.root} onBlur={merged.leave}>
@@ -274,7 +275,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
               {story}
             </>
           )}
-          {/* ilm8: Delete lives at the bottom of Config, away from Close. */}
+          {/* ilm8: Delete lives at the bottom of About, away from Close. */}
           {!readOnly && (
             <p className="delete-zone">
               <button type="button" className="link danger" aria-label={`Delete chapter ${value.name.trim() || 'Untitled chapter'}`} onClick={del}>Delete chapter</button>

@@ -85,7 +85,7 @@ test('65f2k: changes from somewhere else come in, and the row being typed in wai
 
   act(() => door.blur())
   assert.equal(door.value, 'an iron door')
-  assert.match(box().textContent, /Markdown section “Door”, text.*an oak door, stuck fast/)
+  assert.match(box().textContent, /Text “Door”.*an oak door, stuck fast/)
   type(edit('b'), 'a red rug')
   await flush()
   assert.deepEqual(s.bodies(), ['an iron door', 'a red rug', 'a pit'])
@@ -276,7 +276,7 @@ test("65f2k: a row they delete while I'm in it leaves my text in the box", async
   s.they({ content: [text('b', 'Rug', 'a rug')] })
   type(screen.getByLabelText('encounter name'), 'Hall 1')
   await flush()
-  assert.match(box().textContent, /Markdown section.*an oak door.*removed somewhere else/)
+  assert.match(box().textContent, /Text.*an oak door.*removed somewhere else/)
 })
 
 test("65f2k: leaving the row that waits doesn't make my own lost save someone else's", async () => {

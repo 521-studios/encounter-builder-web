@@ -396,7 +396,7 @@ for (const what of ['settings', 'chapter']) {
     s.they(what, { content: [row('a', 'other'), row('b', 'theirs'), row('c', 'C')] })
     edit('a', 'mine again')
     await flush[what]()
-    assert.match(box().textContent, /Markdown section “a”, text.*mine again/)
+    assert.match(box().textContent, /Text “a”.*mine again/)
     fireEvent.click(within(box()).getByRole('button', { name: /^Use mine/ }))
     await flush[what]()
     assert.deepEqual(bodies(s), ['mine again', 'theirs', 'C'])
@@ -415,7 +415,7 @@ for (const what of ['settings', 'chapter']) {
       await open(s)
       fireEvent.click(screen.getByTestId('add-content'))
       const dialog = document.querySelector('.challenge-dialog')
-      assert.deepEqual([...dialog.querySelectorAll('.challenge-type')].map((b) => b.textContent), ['Markdown section', 'Box text', 'Image'])
+      assert.deepEqual([...dialog.querySelectorAll('.challenge-type')].map((b) => b.textContent), ['Text', 'Box text', 'Image'])
       fireEvent.click(within(dialog).getByText('Image'))
       const story = screen.getByTestId('story')
       fireEvent.change(story.querySelector('input[type=file]'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } })
@@ -449,3 +449,27 @@ test('qkv8e: a party or a name edit sends the text as it was', async () => {
   await flush.settings()
   assert.deepEqual(s.settings.content, content)
 })
+
+for (const initialTab of ['map', 'config']) {
+  test(`qkv8e: an upload that answers after its chapter was opened again (${initialTab}) keeps what’s typed there`, async () => {
+    const s = serve()
+    s.chapter.content = [{ id: 'i', type: 'image', image: { key: '' } }]
+    const realBitmap = globalThis.createImageBitmap
+    globalThis.createImageBitmap = async () => ({ width: 4, height: 3, close() {} })
+    let done
+    s.upload = new Promise((r) => (done = r))
+    try {
+      const view = await chapter(s)
+      fireEvent.change(screen.getByTestId('story').querySelector('input[type=file]'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } })
+      await act(() => new Promise((r) => setTimeout(r, 20)))
+      view.unmount()
+      await chapter(s, { initialTab })
+      type('chapter name', 'Typed after')
+      await act(async () => { done(); await new Promise((r) => setTimeout(r, 20)) })
+      await flush.chapter()
+      assert.deepEqual([s.chapter.name, s.chapter.content[0].image.key], ['Typed after', 'maps/new.png'])
+    } finally {
+      globalThis.createImageBitmap = realBitmap
+    }
+  })
+}

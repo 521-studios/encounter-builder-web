@@ -31,7 +31,7 @@ test('chapter treasure + campaign-by-chapter summary sum the encounters loot', a
   // Chapter rollup: 30 + 20 = 50 gp total across the two encounters, one row each.
   // It's always visible now (no Show toggle).
   await page.getByRole('button', { name: `Open chapter ${chapterName}` }).click()
-  await openTab(page, 'Summary') // chapter detail opens on Config
+  await openTab(page, 'Summary') // chapter detail opens on About
   const chapterRollup = page.getByTestId('chapter-detail').getByTestId('treasure-rollup')
   await expect(chapterRollup).toBeVisible()
   await expect(chapterRollup.getByTestId('rollup-total')).toHaveText('50 gp')

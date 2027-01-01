@@ -21,7 +21,7 @@ import { fork } from '../revs.js'
 import { useMergedSaves } from '../useMergedSaves.js'
 import BothChanged from './BothChanged.jsx'
 import Facts from './Facts.jsx'
-import Story from './Story.jsx'
+import Story, { useStory } from './Story.jsx'
 import { isAnon } from '../api/anon.js'
 import { uploadModuleImage } from '../api/mapUpload.js'
 import { partyText } from './Reading.jsx'
@@ -101,6 +101,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     }
   }, [campaign.id, reloadKey])
 
+  const changeStory = useStory(setKey(campaign.id), (fn) => commit({ ...latest.current, content: fn(latest.current.content) }), value !== null)
   function commit(next) {
     show(next)
     edit(next)
@@ -213,7 +214,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   const story = (
     <Story of={setKey(campaign.id)} place="module" content={value.content} readOnly={readOnly} rooms={allEncounters} onOpenEncounter={onOpenEncounter}
       upload={isAnon() ? undefined : (file) => uploadModuleImage(campaign.id, file)}
-      change={(fn) => commit({ ...latest.current, content: fn(latest.current.content) })} />
+      change={changeStory} />
   )
   return (
     <section className="detail campaign-detail" data-testid="campaign-detail">
