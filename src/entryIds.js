@@ -66,10 +66,7 @@ async function ask(ids, post) {
     const refs = ids.slice(i, i + 500).map((game_id) => ({ game_id }))
     const res = await post('/resolve', JSON.stringify({ refs }))
     if (!res.ok) throw new Error(`resolve: ${res.status}`)
-    for (const r of await res.json()) {
-      found.set(r.game_id, r.entry_id ? [{ entry_id: r.entry_id }] : r.candidates || [])
-      unanswered.delete(r.game_id)
-    }
+    for (const r of await res.json()) found.set(r.game_id, r.entry_id ? [{ entry_id: r.entry_id }] : r.candidates || [])
   }
 }
 
@@ -89,6 +86,8 @@ export async function fillEntryIds(recs, { post = pfsrd2.applyItemPost, wait = 4
     await Promise.race([ask(missing, post), late]).catch((e) => console.warn('entry ids not filled in:', e))
     clearTimeout(timer)
   }
+  // Not when a late answer comes: the room already on the page still goes without.
+  bare.forEach((g) => found.has(g) && unanswered.delete(g))
   return withIds(recs, null, entryFor)
 }
 

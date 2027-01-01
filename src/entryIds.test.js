@@ -107,6 +107,18 @@ test('no answer in time: the room loads, and the next ones don’t wait', async 
   assert.deepEqual(await fillEntryIds(room, { post: () => assert.fail('asked again at once') }), room)
 })
 
+test('an answer that comes too late still leaves the row saying to reload, until a room is read with it', async () => {
+  console.warn = () => {}
+  const room = { content: [{ type: 'monster', monster: { ref: { game_id: 'servant' } } }] }
+  let answer
+  await fillEntryIds(room, { post: (path, body) => new Promise((r) => (answer = () => r(post(path, body)))), wait: 5 })
+  answer()
+  await new Promise((r) => setTimeout(r, 5))
+  assert.equal(idProblem('servant').pick, false)
+  assert.equal((await fillEntryIds(room, { post })).content[0].monster.ref.entry_id, 'servant-monster')
+  assert.equal(idProblem('servant'), null)
+})
+
 test('a Monster Lab change’s params are of its own kind, not the row’s', async () => {
   RULES.graveknight = [{ entry_id: 'gk-monster', type: 'monsters' }, { entry_id: 'gk-template', type: 'monster_templates' }]
   const change = (kind) => ({ kind, params: { game_id: 'graveknight' } })
