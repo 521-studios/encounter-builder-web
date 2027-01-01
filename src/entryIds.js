@@ -20,18 +20,27 @@ const TYPES = {
   template_: ['monster_templates', 'monster_families'],
 }
 
-const found = new Map() // game_id -> the entries it names, [{ entry_id, type }]; none for an id nobody knows
+const found = new Map() // game_id -> the entries it names, [{ entry_id, type, name }]; none for an id nobody knows
 const unclear = new Set() // ids the kind of row didn't settle
 const unanswered = new Set() // ids the rules API didn't answer about when a room was read
 let quietUntil = 0 // after no answer in time, rooms don't wait again for a while
 export const forgetEntryIds = () => (found.clear(), unclear.clear(), unanswered.clear(), (quietUntil = 0)) // for tests
 
-// Why a row with this game_id can't load, when it's the id: { text, pick }, pick when only picking it
-// again helps. Otherwise null.
+const capital = (s) => s[0].toUpperCase() + s.slice(1)
+// Why a row with this game_id can't load, when it's the id: { line } under a creature's title, { item }
+// in place of an item, and pick when only picking it again helps. Otherwise null.
 export function idProblem(gameId) {
-  if (unclear.has(gameId)) return { text: 'more than one entry in the rules has its id, so we can’t tell which one it is.', pick: true }
-  if (unanswered.has(gameId)) return { text: 'the rules didn’t answer when this page loaded. Reload the page to try again.', pick: false }
-  return null
+  if (unclear.has(gameId)) {
+    const names = [...new Set(found.get(gameId).map((e) => e.name).filter(Boolean))]
+    if (names.length === 1) {
+      const why = 'more than one entry in the rules, so we can’t tell which one this is.'
+      return { line: `“${names[0]}” matches ${why}`, item: `Could not load ${names[0]}: it matches ${why}`, pick: true }
+    }
+    const why = `more than one entry in the rules has its id${names.length ? ` (${names.map((n) => `“${n}”`).join(', ')})` : ''}, so we can’t tell which one it is.`
+    return { line: capital(why), item: `Could not load item: ${why}`, pick: true }
+  }
+  const why = 'the rules didn’t answer when this page loaded. Reload the page to try again.'
+  return unanswered.has(gameId) ? { line: capital(why), item: `Could not load item: ${why}`, pick: false } : null
 }
 
 // A copy of v in which each ref with only a game_id is what fill(gameId, types) says of it: an entry id, or nothing.

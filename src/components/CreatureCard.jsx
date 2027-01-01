@@ -24,7 +24,7 @@ export function EntryPending({ gameId, what, failed, onRetry, onPick }) {
   const problem = idProblem(gameId)
   if (problem) return (
     <div className="monster-header-loading" data-testid="entry-unclear">
-      {problem.text[0].toUpperCase() + problem.text.slice(1)}
+      {problem.line}
       {problem.pick && onPick && <>{' '}<button type="button" className="link" aria-label={`Pick ${what} again`} onClick={onPick}>Pick it again</button></>}
     </div>
   )

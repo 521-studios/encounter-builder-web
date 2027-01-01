@@ -14,9 +14,9 @@ import { buildInput, keyed } from './model.js'
 // What the rules API knows: Servant is a monster and a spell, Barding an item and a trait,
 // Spikes an item and a weapon, Dagger one thing.
 const RULES = {
-  servant: [{ entry_id: 'servant-monster', type: 'monsters' }, { entry_id: 'servant-spell', type: 'spells' }],
+  servant: [{ entry_id: 'servant-monster', type: 'monsters', name: 'Unseen Servant' }, { entry_id: 'servant-spell', type: 'spells', name: 'Unseen Servant' }],
   barding: [{ entry_id: 'barding-trait', type: 'traits' }, { entry_id: 'barding-item', type: 'equipment' }],
-  spikes: [{ entry_id: 'spikes-weapon', type: 'weapons' }, { entry_id: 'spikes-item', type: 'equipment' }],
+  spikes: [{ entry_id: 'spikes-weapon', type: 'weapons', name: 'Wheel Spikes' }, { entry_id: 'spikes-item', type: 'equipment', name: 'Wheel Spikes' }],
   dagger: [{ entry_id: 'dagger-item', type: 'weapons' }],
 }
 const resolved = (refs) => refs.map(({ game_id }) => {
@@ -68,7 +68,7 @@ test('two entries of the row’s own kind: not guessed, and the row says so', as
   assert.deepEqual(out.content[0].treasure.ref, { game_id: 'spikes' })
   const api = { entryFull: async () => { throw Object.assign(new Error('409'), { status: 409, body: { error: 'several entries share this id', candidates: RULES.spikes } }) } }
   render(React.createElement(ItemComposeView, { treasure: out.content[0].treasure, onChange() {}, deps: { api } }))
-  assert.match((await screen.findByText(/Could not load item/)).textContent, /more than one entry in the rules has its id/)
+  assert.equal((await screen.findByText(/Could not load/)).textContent, 'Could not load Wheel Spikes: it matches more than one entry in the rules, so we can’t tell which one this is.')
 })
 
 test('an unclear creature, hazard or affliction row offers the search again, and keeps the rest of the row', async () => {
@@ -77,11 +77,11 @@ test('an unclear creature, hazard or affliction row offers the search again, and
   const changes = []
   const props = { hazard, entryOf: () => null, entryFailed: () => true, onRetry() {}, onRemove() {}, onChange: (h) => changes.push(h) }
   const { rerender } = render(React.createElement(HazardLine, props))
-  assert.match(screen.getByTestId('entry-unclear').textContent, /^More than one entry/)
+  assert.match(screen.getByTestId('entry-unclear').textContent, /^“Unseen Servant” matches more than one entry in the rules/)
   fireEvent.click(screen.getByRole('button', { name: 'Pick Bob again' }))
   assert.deepEqual(changes, [{ ...hazard, ref: { game_id: '' } }])
   rerender(React.createElement(HazardLine, { ...props, disabled: true }))
-  assert.match(screen.getByTestId('entry-unclear').textContent, /which one it is\.$/, 'no button where nothing can change')
+  assert.match(screen.getByTestId('entry-unclear').textContent, /which one this is\.$/, 'no button where nothing can change')
 })
 
 test('a room whose refs all have entry ids asks nothing and comes back as it is', async () => {
@@ -117,6 +117,13 @@ test('an answer that comes too late still leaves the row saying to reload, until
   assert.equal(idProblem('servant').pick, false)
   assert.equal((await fillEntryIds(room, { post })).content[0].monster.ref.entry_id, 'servant-monster')
   assert.equal(idProblem('servant'), null)
+})
+
+test('entries with different names are listed, and without names the row still says why', async () => {
+  RULES.two = [{ entry_id: '1', type: 'weapons', name: 'Cane' }, { entry_id: '2', type: 'equipment', name: 'Old Cane' }]
+  await fillEntryIds({ treasure: [{ ref: { game_id: 'two' } }], monsters: [{ ref: { game_id: 'barding' } }] }, { post })
+  assert.equal(idProblem('two').item, 'Could not load item: more than one entry in the rules has its id (“Cane”, “Old Cane”), so we can’t tell which one it is.')
+  assert.equal(idProblem('barding').line, 'More than one entry in the rules has its id, so we can’t tell which one it is.')
 })
 
 test('a Monster Lab change’s params are of its own kind, not the row’s', async () => {
