@@ -51,7 +51,7 @@ const MIXED = 'What is under which licence'
 
 // The pieces inside an entry or record that say which books they're from and have words of their own:
 // [{ name, legacy, books }]. Their own licence isn't on them.
-const WORDS = ['text', 'effect', 'trigger', 'requirement']
+const WORDS = ['text', 'effect', 'trigger', 'requirement', 'description', 'disable', 'routine', 'craft_requirements']
 function sourced(entry) {
   const found = []
   const walk = (v, key) => {

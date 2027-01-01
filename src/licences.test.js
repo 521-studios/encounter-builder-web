@@ -65,7 +65,7 @@ test('r8kxw: a piece marked remastered is under the OGL when all its books are',
   const of = (...abilities) => [{ name: 'Guard', license: orc('Monster Core'), entry: { name: 'Guard', stat_block: { abilities } } }]
   const older = (...abilities) => gatherLicences(of(...abilities), books).older
   assert.deepEqual(older(piece('Reactive Strike', { text: 'You lash out.' }, 'Rage of Elements')), { pieces: ['Guard: Reactive Strike (Rage of Elements)'], names: ['Guard'], lines: ['Rage of Elements © 2023'] })
-  for (const word of ['effect', 'trigger', 'requirement']) assert.equal(older(piece('Grab', { [word]: 'Words.' }, 'Rage of Elements')).pieces.length, 1, word)
+  for (const word of ['effect', 'trigger', 'requirement', 'description', 'disable', 'routine', 'craft_requirements']) assert.equal(older(piece('Grab', { [word]: 'Words.' }, 'Rage of Elements')).pieces.length, 1, word)
   const none = [piece('Darkvision', { text: 'You see.' }, 'Monster Core'), piece('Grab', { text: 'Words.' }, 'Rage of Elements', 'Monster Core'), piece('Fire', {}, 'Rage of Elements'), piece('Odd', { text: 'Words.' }, 'Lost')]
   assert.deepEqual(older(...none).pieces, [])
   assert.deepEqual(booksToRead(of(...none)), ['Lost', 'Monster Core', 'Rage of Elements'])
