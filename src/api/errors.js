@@ -1,3 +1,5 @@
+import { UNCLEAR } from '../entryIds.js'
+
 // Prefer the API's specific error reason (ApiError carries the parsed
 // body, e.g. { error: "monster[0]: ref must reference content..." }) over the
 // generic "request failed: 400" message. Falls back for non-API errors.
@@ -6,6 +8,7 @@
 export function errorMessage(e) {
   const b = e && e.body
   if (/lab_record is over/.test(b?.error)) return 'that change makes the creature too big to save'
+  if (e?.status === 409 && b?.candidates) return UNCLEAR
   if (b && typeof b === 'object' && (b.error_description || b.error)) return b.error_description || b.error
   return (e && e.message) || String(e)
 }

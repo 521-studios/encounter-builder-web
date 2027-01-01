@@ -1,0 +1,77 @@
+// xpph4: a ref saved before entry ids (ids.js) has only a game_id, which two kinds of record can
+// share: an item and a trait, a creature and a spell. Every room we read passes through here: each
+// such ref gets its entry_id, from the rules API and the kind of row it's in, so it loads the right
+// record and the room's next save keeps the id.
+import { pfsrd2 } from './api/pfsrd2.js'
+
+const ITEM = ['equipment', 'weapons', 'armor', 'shields']
+const CREATURE = ['monsters', 'npcs']
+// The types a ref can be of, by the content item or list it's in, or by its key's prefix.
+const TYPES = {
+  monster: CREATURE,
+  monsters: CREATURE,
+  hazard: ['hazards', 'weatherhazards'],
+  hazards: ['hazards', 'weatherhazards'],
+  affliction: ['curses', 'diseases', 'equipment'], // a poison is equipment
+  afflictions: ['curses', 'diseases', 'equipment'],
+  treasure: ITEM,
+  loadout: ITEM,
+  effect_: [...ITEM, 'spells'], // a rune, a material, a scroll's spell
+  template_: ['monster_templates', 'monster_families'],
+}
+
+const found = new Map() // game_id -> the entries it names, [{ entry_id, type }]; none for an id nobody knows
+const unclear = new Set()
+// Whether the kind of row didn't settle which entry this game_id means.
+export const isUnclear = (gameId) => unclear.has(gameId)
+export const UNCLEAR = 'more than one entry in the rules has its id, so we can’t tell which one it is. Pick it again.'
+export const forgetEntryIds = () => (found.clear(), unclear.clear()) // for tests
+
+// A copy of v in which each ref with only a game_id is what fill(gameId, types) says of it: an entry id, or nothing.
+function withIds(v, types, fill) {
+  if (Array.isArray(v)) return v.map((x) => withIds(x, types, fill))
+  if (!v || typeof v !== 'object') return v
+  const out = {}
+  for (const [k, x] of Object.entries(v)) {
+    const pre = /^(|effect_|template_)game_id$/.exec(k)?.[1]
+    const of = pre ? TYPES[pre] : types
+    if (pre != null && of && x && !v[`${pre}entry_id`]) {
+      const id = fill(x, of)
+      if (id) out[`${pre}entry_id`] = id
+    }
+    // A hazard's and an affliction's row is under `monster` too. json is a whole record, and lab_record Monster Lab's.
+    out[k] = k === 'json' || k === 'lab_record' ? x : withIds(x, (k === 'monster' && TYPES[v.type]) || TYPES[k] || types, fill)
+  }
+  return out
+}
+
+function entryFor(gameId, types) {
+  const all = found.get(gameId) || []
+  const fit = all.length > 1 ? all.filter((e) => types.includes(e.type)) : all
+  if (all.length > 1 && fit.length !== 1) unclear.add(gameId)
+  return fit.length === 1 ? fit[0].entry_id : undefined
+}
+
+async function ask(ids, post) {
+  for (let i = 0; i < ids.length; i += 500) { // the API's limit
+    const refs = ids.slice(i, i + 500).map((game_id) => ({ game_id }))
+    const res = await post('/resolve', JSON.stringify({ refs }))
+    if (!res.ok) throw new Error(`resolve: ${res.status}`)
+    for (const r of await res.json()) found.set(r.game_id, r.entry_id ? [{ entry_id: r.entry_id }] : r.candidates || [])
+  }
+}
+
+// recs: one room, or a list of them. Without an answer in time they stay as they were, and load by game_id.
+export async function fillEntryIds(recs, { post = pfsrd2.applyItemPost, wait = 4000 } = {}) {
+  const bare = new Set()
+  withIds(recs, null, (g) => void bare.add(g))
+  if (!bare.size) return recs
+  const missing = [...bare].filter((g) => !found.has(g))
+  if (missing.length) {
+    let timer
+    const late = new Promise((_, no) => (timer = setTimeout(() => no(new Error('resolve: no answer')), wait)))
+    await Promise.race([ask(missing, post), late]).catch((e) => console.warn('entry ids not filled in:', e))
+    clearTimeout(timer)
+  }
+  return withIds(recs, null, entryFor)
+}

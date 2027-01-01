@@ -2,6 +2,7 @@ import { useContext, useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ReadingPanel } from '../readingPanel.jsx'
 import RemoveButton from './RemoveButton.jsx'
+import { isUnclear, UNCLEAR } from '../entryIds.js'
 
 // The picked-state card shared by monster / hazard / affliction lines. The title is
 // the creature's book name by default (just shown, not editable clutter); an "edit"
@@ -19,6 +20,7 @@ export function pendingTitle(noun, failed) {
 }
 export function EntryPending({ gameId, what, failed, onRetry }) {
   if (!failed) return null
+  if (isUnclear(gameId)) return <div className="muted monster-header-loading" data-testid="entry-unclear">{UNCLEAR[0].toUpperCase() + UNCLEAR.slice(1)}</div>
   return (
     <div className="muted monster-header-loading" data-testid="entry-failed">
       <span className="entry-failed-id">{gameId}</span>
