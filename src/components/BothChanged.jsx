@@ -46,8 +46,39 @@ function words(v, { path, siblings, entryOf }) {
   ].filter(Boolean).join(', ') || null
 }
 
+// 9ivcj: leaving a field can add a line here, and a press is what leaves it: the page moved under the
+// press, which then did nothing. So what's shown waits until the press is over. A list opened by a press,
+// and a drag, can end without a mouseup; what comes next ends those.
+const RELEASES = ['mouseup', 'click', 'dragend', 'change', 'keydown']
+function useAfterPress(value) {
+  const pressed = useRef(false)
+  const shown = useRef(value)
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    const down = () => { pressed.current = true }
+    const up = (e) => {
+      if (!pressed.current || (e.type === 'change' && e.target.tagName !== 'SELECT')) return // the field left sends one too
+      if (e.type === 'click') pressed.current = false // it has its button, and what the button does shows at once
+      // A mouseup's click follows at once.
+      setTimeout(() => {
+        pressed.current = false
+        redraw((n) => n + 1)
+      })
+    }
+    window.addEventListener('mousedown', down, true) // a tap sends one too, before the field is left
+    RELEASES.forEach((e) => window.addEventListener(e, up, true))
+    return () => {
+      window.removeEventListener('mousedown', down, true)
+      RELEASES.forEach((e) => window.removeEventListener(e, up, true))
+    }
+  }, [])
+  if (!pressed.current) shown.current = value
+  return shown.current
+}
+
 // enc: the room; a chapter, the settings and a module have no rows, and `labels` for their fields.
-export default function BothChanged({ changes, enc, labels, entryOf, chapters = [], rooms = [], onUseMine, onKeepOther }) {
+export default function BothChanged({ changes: now, enc, labels, entryOf, chapters = [], rooms = [], onUseMine, onKeepOther }) {
+  const changes = useAfterPress(now)
   const box = useRef(null)
   const [away, setAway] = useState(false) // scrolled off, on a phone
   const some = changes.length > 0
