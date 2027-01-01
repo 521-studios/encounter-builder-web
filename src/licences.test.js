@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { contentRefs, creditLine, gatherLicences, unlistedBooks } from './licences.js'
+import { contentRefs, creditLine, booksToRead, gatherLicences, unreadBooks } from './licences.js'
 
 const orc = (book, extra = []) => ({ name: 'ORC Notice', license: 'Open RPG Creative license', text: 'This product is…', sections: [
   { name: 'Attribution', text: 'This product is based on the following Licensed Material:', sections: [{ name: book, text: `***Pathfinder ${book}*** © 2024 Paizo Inc.` }] },
@@ -48,13 +48,28 @@ test('r8kxw: older text inside a remastered entry is under the OGL, whatever its
   const ghost = { name: 'Ghost Commoner', license: orc('Monster Core'), stat_block: { traits: [old('Medium', 'Core Rulebook'), { ...old('Large', 'Core Rulebook'), text: undefined }, { ...old('Undead', 'Monster Core'), edition: 'remastered' }] } }
   const noble = { name: 'Noble', license: orc('NPC Core', [{ name: 'Bestiary', text: '**Bestiary** © 2019' }]), stat_block: { traits: [old('Medium', 'Core Rulebook')], actions: [{ ability: old('Sneak Attack', 'Bestiary') }] } }
   const pieces = [ghost, noble].map((entry) => ({ name: entry.name, license: entry.license, entry }))
-  assert.deepEqual(unlistedBooks(pieces), ['Core Rulebook'])
-  assert.deepEqual(gatherLicences(pieces, { 'Core Rulebook': 'Core Rulebook © 2019' }).older, {
+  assert.deepEqual(booksToRead(pieces), ['Core Rulebook', 'Monster Core'])
+  assert.deepEqual(gatherLicences(pieces, { 'Core Rulebook': { line: 'Core Rulebook © 2019', ogl: true }, 'Monster Core': { line: 'x', ogl: false } }).older, {
     pieces: ['Ghost Commoner: Medium (Core Rulebook)', 'Noble: Medium (Core Rulebook), Sneak Attack (Bestiary)'], names: ['Ghost Commoner', 'Noble'], lines: ['Core Rulebook © 2019', '**Bestiary** © 2019'] })
-  assert.deepEqual(gatherLicences(pieces.slice(0, 1), { 'Core Rulebook': '' }).older.lines, ['Core Rulebook'], 'a book with no line is named')
+  assert.deepEqual(gatherLicences(pieces.slice(0, 1), { 'Core Rulebook': null }).older.lines, ['Core Rulebook'], 'a book with no line is named')
   assert.deepEqual(gatherLicences([{ name: 'Orc', license: orc('Monster Core'), entry: {} }]).older, { pieces: [], names: [], lines: [] })
   // A record a room keeps whole with no licence of its own.
   assert.deepEqual(gatherLicences([{ name: 'Made here', license: null, entry: { a: old('Medium', 'Core Rulebook') } }]).older.pieces, ['Made here: Medium (Core Rulebook)'])
+})
+
+test('r8kxw: a piece marked remastered is under the OGL when all its books are', () => {
+  const piece = (name, words, ...books) => ({ name, edition: 'remastered', ...words, sources: books.map((b) => ({ name: b })) })
+  const books = { 'Rage of Elements': { line: 'Rage of Elements © 2023', ogl: true }, 'Monster Core': { line: '', ogl: false }, Lost: null }
+  const of = (...abilities) => [{ name: 'Guard', license: orc('Monster Core'), entry: { name: 'Guard', stat_block: { abilities } } }]
+  const older = (...abilities) => gatherLicences(of(...abilities), books).older
+  assert.deepEqual(older(piece('Reactive Strike', { text: 'You lash out.' }, 'Rage of Elements')), { pieces: ['Guard: Reactive Strike (Rage of Elements)'], names: ['Guard'], lines: ['Rage of Elements © 2023'] })
+  for (const word of ['effect', 'trigger', 'requirement']) assert.equal(older(piece('Grab', { [word]: 'Words.' }, 'Rage of Elements')).pieces.length, 1, word)
+  const none = [piece('Darkvision', { text: 'You see.' }, 'Monster Core'), piece('Grab', { text: 'Words.' }, 'Rage of Elements', 'Monster Core'), piece('Fire', {}, 'Rage of Elements'), piece('Odd', { text: 'Words.' }, 'Lost')]
+  assert.deepEqual(older(...none).pieces, [])
+  assert.deepEqual(booksToRead(of(...none)), ['Lost', 'Monster Core', 'Rage of Elements'])
+  // A book with no record is named; an ORC book's line isn't needed, an OGL one's is.
+  assert.deepEqual(unreadBooks(of(...none), books), ['Lost'])
+  assert.deepEqual(unreadBooks(of(piece('Grab', { text: 'x' }, 'Rage of Elements')), { 'Rage of Elements': { line: '', ogl: true } }), ['Rage of Elements'])
 })
 
 test('r8kxw: an older book is never dropped: an ORC notice nested in a record, a name shared with an OGL entry', () => {
@@ -64,10 +79,10 @@ test('r8kxw: an older book is never dropped: an ORC notice nested in a record, a
     assert.deepEqual([r.older.pieces, r.older.lines, r.ogl.length], [['Inverter: Guns & Gears'], ['**Guns & Gears** © 2021'], sections.length - 1])
   }
   const old = { traits: [{ name: 'Spellheart', edition: 'legacy', text: 'x', sources: [{ name: 'Secrets of Magic' }] }] }
-  const r = gatherLicences([{ name: 'Tongue', license: ogl('Bestiary') }, { name: 'Tongue', license: orc('Monster Core'), entry: old }], { 'Secrets of Magic': 'Secrets of Magic © 2021' })
+  const r = gatherLicences([{ name: 'Tongue', license: ogl('Bestiary') }, { name: 'Tongue', license: orc('Monster Core'), entry: old }], { 'Secrets of Magic': { line: 'Secrets of Magic © 2021', ogl: true } })
   assert.deepEqual([r.ogl.length, r.older.pieces, r.older.lines], [1, ['Tongue: Spellheart (Secrets of Magic)'], ['Secrets of Magic © 2021']])
   // A book listed in the notice's own Attribution (an ORC adventure) needs no looking up.
-  assert.deepEqual(unlistedBooks([{ license: orc('Secrets of Magic'), entry: old }]), [])
+  assert.deepEqual(booksToRead([{ license: orc('Secrets of Magic'), entry: old }]), [])
 })
 
 test('r8kxw: the credit line, with and without a publisher', () => {
