@@ -609,6 +609,7 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .content-object .object-stats label { display: inline-flex; align-items: center; gap: 0.3rem; }
 .content-object .object-stats input { width: 4.5rem; }
 .print-sheet .print-object p { margin: 0 0 0.3rem; }
+.print-sheet .print-object .wiki-markdown p + p { margin-top: 0.8rem; } /* a printed rule's paragraphs stay apart (cktmm) */
 .resolution-ticks { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
 .resolution-ticks .check { min-height: 44px; display: flex; align-items: center; gap: 0.4rem; }
 .resolution-ticks .check > span, .table-head > strong, .content-clue label.check > span, .skill-check-head > .check-label { min-width: 0; }
@@ -643,6 +644,7 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .custom-block > .facts { margin: 0.5rem 0; }
 .read-section { font-size: 1rem; margin: 0.5rem 0 0; }
 .read-section + ul { margin-top: 0.5rem; }
+.wiki-markdown a:not(.print-sheet *) { color: var(--accent); } /* as the other links; the browser's own colour is dim here */
 :is(.read-section + .wiki-markdown, .read-row > .wiki-markdown, .content-table > .wiki-markdown) p:first-child { margin-top: 0; }
 :is(.read-section + .wiki-markdown, .read-row > .wiki-markdown, .content-table > .wiki-markdown) p:last-child { margin-bottom: 0; }
 .read-exits { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
