@@ -557,6 +557,8 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .challenge-dialog-title { margin: 0 0 0.75rem; font-size: 1rem; }
 .challenge-type-grid { display: grid; gap: 0.4rem; margin-bottom: 0.75rem; }
 .challenge-type { text-align: left; }
+@media (max-width: 40rem), (pointer: coarse) { .add-challenge, .challenge-type { min-height: 44px; } }
+.story { margin-bottom: 1.25rem; } /* qkv8e */
 /* + Add dialog: grouped into Text / Challenges / Rewards sections. */
 .content-add-section { display: grid; gap: 0.35rem; margin-bottom: 0.75rem; }
 .content-add-section-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }

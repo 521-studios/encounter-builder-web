@@ -603,6 +603,7 @@ export default function App() {
                 campaign={campaign}
                 onLicences={() => setView({ kind: 'licences' })}
                 onOpenCopy={(c) => setCampaign(c)}
+                onOpenEncounter={(id) => setView({ kind: 'encounter', enc: { id } })}
                 onCampaignChange={(c) => setCampaign(refreshed(c))}
                 fresh={view.fresh}
                 onClose={backToEmpty}

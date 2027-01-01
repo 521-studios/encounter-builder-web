@@ -16,7 +16,7 @@
 import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
 import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localStore.js'
-import { buildInput, keyed } from '../model.js'
+import { buildInput, contentInput, keyed } from '../model.js'
 import { BASE, MERGED, saveOver, stamp, OVER } from '../revs.js'
 import { partyFields } from '../party.js'
 import { addBothChanged, bothChangedRooms, dropBothChanged, forgetBothChanged } from '../bothChanged.js'
@@ -54,8 +54,8 @@ export function mapSaveFields(map_positions, map_image) {
   const { key, width, height, rotation, scale } = map_image // the API refuses the url it answers
   return { map_positions, map_image: { key, width, height, rotation, scale } }
 }
-export const chapterInput = (c) => ({ name: c.name, order: c.order, ...partyFields(c), source: c.source || null, ...mapSaveFields(c.map_positions ?? {}, c.map_image) })
-export const settingsInput = (s) => ({ ...partyFields(s), ...(s.edition ? { edition: s.edition } : {}) })
+export const chapterInput = (c) => ({ name: c.name, order: c.order, ...partyFields(c), source: c.source || null, content: contentInput(c), ...mapSaveFields(c.map_positions ?? {}, c.map_image) })
+export const settingsInput = (s) => ({ ...partyFields(s), ...(s.edition ? { edition: s.edition } : {}), content: contentInput(s) })
 export const moduleInput = (m) => ({ name: m.name, source: m.source?.name ? m.source : null })
 
 // The API backend: the request()-based CRUD (the authed path, verbatim). Async.

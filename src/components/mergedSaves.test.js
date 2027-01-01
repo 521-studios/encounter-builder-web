@@ -371,3 +371,81 @@ test('65f2k: with no sign-in, a name deleted letter by letter stays as it was la
     window.localStorage.clear()
   }
 })
+
+// qkv8e: a module's or a chapter's own text and pictures.
+for (const what of ['settings', 'chapter']) {
+  const row = (id, body) => ({ id, type: 'markdown', markdown: { title: id, body } })
+  const open = (s, props) => (what === 'settings' ? settings(s) : chapter(s, props))
+  const edit = (title, body) => {
+    const r = document.querySelector(`#content-item-${title}`)
+    if (!r.querySelector('textarea')) fireEvent.click(within(r).getByRole('button', { name: /^edit/i }))
+    fireEvent.change(r.querySelector('textarea'), { target: { value: body } })
+  }
+  const bodies = (s) => s[what].content?.map((c) => c.markdown?.body ?? c.image.key)
+
+  test(`qkv8e: ${what}: two people’s rows combine, and the same row is named with both texts kept`, async () => {
+    const s = serve()
+    s[what].content = [row('a', 'A'), row('b', 'B')]
+    await open(s)
+    act(() => document.activeElement.blur()) // the chapter's name has it: a clash waits while a field does
+    s.they(what, { content: [row('a', 'A'), row('b', 'theirs'), row('c', 'C')] })
+    edit('a', 'mine')
+    await flush[what]()
+    assert.deepEqual([bodies(s), box()], [['mine', 'theirs', 'C'], null])
+    assert.ok(screen.getByText('C'))
+    s.they(what, { content: [row('a', 'other'), row('b', 'theirs'), row('c', 'C')] })
+    edit('a', 'mine again')
+    await flush[what]()
+    assert.match(box().textContent, /Markdown section “a”, text.*mine again/)
+    fireEvent.click(within(box()).getByRole('button', { name: /^Use mine/ }))
+    await flush[what]()
+    assert.deepEqual(bodies(s), ['mine again', 'theirs', 'C'])
+  })
+
+  test(`qkv8e: ${what}: + Add offers text, box text and a picture; an upload keeps what’s typed meanwhile`, async () => {
+    const s = serve()
+    const realConfirm = window.confirm
+    const realBitmap = globalThis.createImageBitmap
+    globalThis.createImageBitmap = async () => ({ width: 4, height: 3, close() {} })
+    let done
+    s.upload = new Promise((r) => (done = r))
+    window.HTMLDialogElement.prototype.showModal ??= function () { this.open = true }
+    window.HTMLDialogElement.prototype.close ??= function () { this.open = false }
+    try {
+      await open(s)
+      fireEvent.click(screen.getByTestId('add-content'))
+      const dialog = document.querySelector('.challenge-dialog')
+      assert.deepEqual([...dialog.querySelectorAll('.challenge-type')].map((b) => b.textContent), ['Markdown section', 'Box text', 'Image'])
+      fireEvent.click(within(dialog).getByText('Image'))
+      const story = screen.getByTestId('story')
+      fireEvent.change(story.querySelector('input[type=file]'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } })
+      type('image caption', 'The inn')
+      await act(async () => { done(); await new Promise((r) => setTimeout(r, 20)) })
+      await flush[what]()
+      assert.deepEqual(s[what].content[0].image, { key: 'maps/new.png', caption: 'The inn', alt: '' })
+      assert.equal(story.querySelector('img').getAttribute('src'), '/maps/new.png')
+      window.confirm = () => true
+      fireEvent.click(story.querySelector('.remove-x-abs'))
+      await flush[what]()
+      assert.deepEqual(s[what].content, [])
+    } finally {
+      globalThis.createImageBitmap = realBitmap
+      window.confirm = realConfirm
+    }
+  })
+}
+
+test('qkv8e: a party or a name edit sends the text as it was', async () => {
+  const s = serve()
+  const content = [{ id: 'a', type: 'markdown', markdown: { title: 'Credits', body: 'By Ann' } }]
+  s.chapter.content = s.settings.content = content
+  await chapter(s)
+  type('chapter name', 'Two')
+  await flush.chapter()
+  assert.deepEqual(s.chapter.content, content)
+  cleanup()
+  await settings(s)
+  type('party level', '7')
+  await flush.settings()
+  assert.deepEqual(s.settings.content, content)
+})

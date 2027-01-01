@@ -23,6 +23,7 @@ import { isAnon } from '../api/anon.js'
 import { uploadMapImage } from '../api/mapUpload.js'
 import MapImageUpload from './MapImageUpload.jsx'
 import PageCite from './PageCite.jsx'
+import Story from './Story.jsx'
 
 // The chapter detail's three tabs: Config (party override), Summary (treasure/XP
 // rollup), Map (connectivity graph). The title bar + name/error stay above the tabs.
@@ -73,6 +74,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
       party_level: c.party_level ?? null,
       party_size: c.party_size ?? null,
       source: c.source || null,
+      content: c.content || [],
       map_positions: c.map_positions,
       map_image: c.map_image && { url: `/${c.map_image.key}`, ...c.map_image },
     })
@@ -80,6 +82,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
   const [campaignSettings, setCampaignSettings] = useState(null) // null while loading
   const [settingsError, setSettingsError] = useState(false) // campaign settings load failed
   const [chapterEncounters, setChapterEncounters] = useState([]) // this chapter's encounters (for the rollup)
+  const [rooms, setRooms] = useState([]) // every room of the module, for [[links]]
   const [encountersError, setEncountersError] = useState(false) // encounters list failed to load (rollup is unreliable)
   const [error, setError] = useState(null)
   const [reloadKey, setReloadKey] = useState(0) // bump to re-fetch the encounters list on retry
@@ -121,7 +124,11 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
       .list(campaignId)
       // Natural-sort (A1, A2, A3, A7, A10, A15, A23 — not lexical, not list order)
       // so the rollup + map match the sidebar's ordering, not the API's.
-      .then((all) => alive && setChapterEncounters(naturalSort(all.filter((e) => e.chapter_id === chapter.id), (e) => e.name || '')))
+      .then((all) => {
+        if (!alive) return
+        setRooms(all)
+        setChapterEncounters(naturalSort(all.filter((e) => e.chapter_id === chapter.id), (e) => e.name || ''))
+      })
       .catch(() => {
         // Don't let a load failure masquerade as an empty chapter in the rollup —
         // flag it so TreasureRollup shows an error + retry instead of "no encounters".
@@ -194,6 +201,11 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
   const inherited = resolveParty({ campaign: campaignSettings })
   const nameMissing = value.name.trim() === ''
 
+  const story = (
+    <Story of={chKey(campaignId, chapter.id)} place="chapter" content={value.content} readOnly={readOnly} rooms={rooms} onOpenEncounter={onOpenEncounter}
+      upload={isAnon() ? undefined : (file) => uploadMapImage(campaignId, chapter.id, file)}
+      change={(fn) => commit({ ...latest.current, content: fn(latest.current.content) })} />
+  )
   return (
     <section className="detail chapter-detail" data-testid="chapter-detail" ref={merged.root} onBlur={merged.leave}>
       {/* Title + tabs pin together as one sticky header; only the active panel scrolls
@@ -215,7 +227,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
         </div>
         {nameMissing && !readOnly && <p className="error" role="alert">Name is required.</p>}
         {error && <p className="error" role="alert">{error}</p>}
-        <BothChanged changes={merged.changes} labels={{ name: 'Chapter name', source: 'Page', map_image: 'Map picture' }} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
+        <BothChanged changes={merged.changes} enc={value} rooms={rooms} labels={{ name: 'Chapter name', source: 'Page', map_image: 'Map picture' }} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
 
         <div className="tabs" role="tablist" aria-label="Chapter sections">
           {CHAPTER_TABS.map((t) => (
@@ -243,6 +255,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
         <div role="tabpanel" id="chpanel-config" aria-labelledby="chtab-config">
           {readOnly ? (
             <>
+              {story}
               {settingsError && <p className="error" role="alert">Couldn’t load the module’s party, so the one shown may be wrong.</p>}
               <Facts rows={[['Expected party', partyText(resolveParty({ chapter: value, campaign: campaignSettings }))]]} />
             </>
@@ -258,6 +271,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
                 inheritedError={settingsError}
                 onChange={(next) => commit({ ...value, ...next })}
               />
+              {story}
             </>
           )}
           {/* ilm8: Delete lives at the bottom of Config, away from Close. */}
