@@ -115,11 +115,11 @@ export const pfsrd2 = {
 
   // r8kxw: each named book's own credit line and whether it's under the OGL, { name: { line, ogl } }; null for one we can't get.
   bookRecords: async (names) => {
-    const list = await request('GET', '/api/pfsrd2/sources').catch(() => [])
+    // By name: some books share an AoN id (Treasure Vault and its remaster) and some have none. About 250 books in all.
+    const list = await request('GET', '/api/pfsrd2/search?type=sources&limit=1000').then((r) => r.results, (e) => (console.warn('no list of books:', e), []))
     return Object.fromEntries(await Promise.all(names.map(async (name) => {
       try {
-        const { entry } = await pfsrd2.entryByAonid('Sources', list.find((s) => s.name === name).aonid)
-        const { license } = await pfsrd2.entryFull(entry.entry_id)
+        const { license } = await pfsrd2.entryFull(list.find((s) => s.name === name).entry_id)
         return [name, { line: bookLine(license, name).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), ogl: isOgl(license) }]
       } catch (e) {
         console.warn(`no record for ${name}:`, e)
