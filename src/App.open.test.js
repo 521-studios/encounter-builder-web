@@ -51,7 +51,7 @@ const routes = (m, more) => ({
     { id: 'a', type: 'monster', monster: { ref: { game_id: 'ghoul' }, count: 1 } }, { id: 'b', type: 'monster', monster: { ref: { game_id: 'rat' }, count: 1 } },
     { id: 'c', type: 'monster', monster: { ref: { game_id: 'gone' }, count: 1 } }, { id: 'd', type: 'treasure', treasure: { ref: { json: { name: 'Mill key', value_cp: 1 } }, qty: 1 } }] }],
   'GET /entries/ghoul/full': { name: 'Ghoul', edition: 'remastered', license: orc, traits: [{ name: 'Medium', edition: 'legacy', text: 'x', sources: [{ name: 'Player Core' }] }] },
-  'GET /sources': [{ aonid: 7, name: 'Player Core' }], 'GET /entries/by-aonid/Sources/7': { entry: { entry_id: 'pc' } }, 'GET /entries/pc/full': { license: { sections: [{ name: 'Player Core', text: '<div> <b>Player Core (old)</b> © 2019   </div>' }] } }, 'GET /entries/rat/full': { name: 'Giant Rat', edition: 'legacy', license: ogl },
+  'GET /search?type=sources&limit=1000': { results: [{ entry_id: 'tvr', name: 'Treasure Vault (Remastered)' }, { entry_id: 'tv', name: 'Treasure Vault' }, { entry_id: 'pc', name: 'Player Core' }] }, 'GET /entries/tv/full': { license: { ...ogl, sections: [{ name: 'Treasure Vault', text: '<b>Treasure Vault</b> © 2023' }] } }, 'GET /entries/tvr/full': { license: orc }, 'GET /entries/pc/full': { license: { sections: [{ name: 'Player Core', text: '<div> <b>Player Core (old)</b> © 2019   </div>' }] } }, 'GET /entries/rat/full': { name: 'Giant Rat', edition: 'legacy', license: ogl },
   ...more,
 })
 const at = async (search, r) => {
@@ -91,11 +91,23 @@ test('r8kxw: one remastered entry with older text in it is enough to show the OG
   assert.equal((await screen.findByTestId('open-legacy')).textContent.trim(), 'Remastered, but with text from older books in it, under the OGL: Ghoul. The licences page says which text. You can still open it.')
 })
 
+test("r8kxw: a remastered piece is under the OGL or not by its book's own record", async () => {
+  const piece = (name, book) => ({ name, edition: 'remastered', text: 'x', sources: [{ name: book }] })
+  await at('/?module=m1&view=licences', routes({ ...mod, open }, {
+    'GET /modules/m1/encounters': [{ id: 'e1', name: 'Yard', content: [{ id: 'a', type: 'monster', monster: { ref: { game_id: 'ghoul' }, count: 1 } }] }],
+    'GET /entries/ghoul/full': { name: 'Guard', edition: 'remastered', license: { ...orc, sections: orc.sections.slice(0, 2) }, traits: [piece('Bola Shot', 'Treasure Vault'), piece('Net', 'Treasure Vault (Remastered)')] },
+  }))
+  const page = await screen.findByTestId('licences-page')
+  await within(page).findByText(new RegExp(OGL_TEXT))
+  assert.match(page.textContent, /under the OGL:Guard: Bola Shot \(Treasure Vault\)Those books:Treasure Vault © 2023/)
+  assert.equal(within(page).queryByTestId('licences-missing'), null)
+})
+
 test('r8kxw: an older book whose credit line will not load is said to be missing, and Try again gets it', async () => {
   let up = false
   const r = routes({ ...mod, open })
-  const list = r['GET /sources']
-  await at('/?module=m1&view=licences', { ...r, 'GET /sources': () => (up ? [200, list] : [500, {}]), 'GET /entries/gone/full': { name: 'Found', license: orc } })
+  const list = r['GET /search?type=sources&limit=1000']
+  await at('/?module=m1&view=licences', { ...r, 'GET /search?type=sources&limit=1000': () => (up ? [200, list] : [500, {}]), 'GET /entries/gone/full': { name: 'Found', license: orc } })
   assert.match((await screen.findByTestId('licences-missing')).textContent, /the licence of: Player Core\./)
   up = true
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
