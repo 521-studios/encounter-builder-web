@@ -50,7 +50,8 @@ const routes = (m, more) => ({
   'GET /modules/m1/encounters': [{ id: 'e1', name: 'Yard', content: [
     { id: 'a', type: 'monster', monster: { ref: { game_id: 'ghoul' }, count: 1 } }, { id: 'b', type: 'monster', monster: { ref: { game_id: 'rat' }, count: 1 } },
     { id: 'c', type: 'monster', monster: { ref: { game_id: 'gone' }, count: 1 } }, { id: 'd', type: 'treasure', treasure: { ref: { json: { name: 'Mill key', value_cp: 1 } }, qty: 1 } }] }],
-  'GET /entries/ghoul/full': { name: 'Ghoul', edition: 'remastered', license: orc }, 'GET /entries/rat/full': { name: 'Giant Rat', edition: 'legacy', license: ogl },
+  'GET /entries/ghoul/full': { name: 'Ghoul', edition: 'remastered', license: orc, traits: [{ name: 'Medium', edition: 'legacy', text: 'x', sources: [{ name: 'Player Core' }] }] },
+  'GET /sources': [{ aonid: 7, name: 'Player Core' }], 'GET /entries/by-aonid/Sources/7': { entry: { entry_id: 'pc' } }, 'GET /entries/pc/full': { license: { sections: [{ name: 'Player Core', text: '<div> <b>Player Core (old)</b> © 2019   </div>' }] } }, 'GET /entries/rat/full': { name: 'Giant Rat', edition: 'legacy', license: ogl },
   ...more,
 })
 const at = async (search, r) => {
@@ -69,7 +70,7 @@ test('r8kxw: the licences page of an open module: its credit, the ORC notice, OG
     'The Mill. © 2027 Ann Author. Published by Some Press.',
     'This product is licensed under the ORC License located at the Library of Congress at TX 9-307-067 and available online at various locations. All warranties are disclaimed as set forth therein.',
     'Pathfinder Monster Core © 2024 Paizo Inc.', 'Pathfinder Open Reference © 2023 Masterwork Tools LLC.', 'GM Core. © 2023 Paizo Inc.If you use our',
-    'These entries also contain text from older books, under the OGL:GhoulCore Rulebook © 2019, Paizo Inc.',
+    'These entries also contain text from older books, under the OGL:Ghoul: Medium (Player Core), Core RulebookThose books:Core Rulebook © 2019, Paizo Inc.Player Core (old) © 2019',
     'please credit us as follows: The Mill. © 2027 Ann Author. Published by Some Press.',
     'may not be limited to: Old Hob, The Mill, and all elements designated as Reserved Material under the ORC License. The author also offers their own Reserved Material under CC BY 4.0. This doesn’t change the licence of the game rules.',
     'River map (CC BY-SA 4.0). © 2020 Mo Mapper', 'Giant Rat', 'Bestiary © 2019, Paizo Inc.', 'We couldn’t get the licence of: an entry (gone)',
@@ -87,7 +88,7 @@ test('r8kxw: one remastered entry with older text in it is enough to show the OG
   cleanup()
   await at('/?module=m1&view=settings', routes(mod, only))
   fireEvent.click(await screen.findByRole('button', { name: 'Open to everyone…' }))
-  assert.equal((await screen.findByTestId('open-legacy')).textContent.trim(), 'Remastered, but with text from older books in it, under the OGL: Ghoul. You can still open it.')
+  assert.equal((await screen.findByTestId('open-legacy')).textContent.trim(), 'Remastered, but with text from older books in it, under the OGL: Ghoul. The licences page says which text. You can still open it.')
 })
 
 test('r8kxw: a copy names who it was copied from, and claims no licence for its owner', async () => {

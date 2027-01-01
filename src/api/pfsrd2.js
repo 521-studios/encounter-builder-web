@@ -112,6 +112,21 @@ export const pfsrd2 = {
   entryByAonid: (gameObj, aonid, opts = {}) =>
     request('GET', `/api/pfsrd2/entries/by-aonid/${encodeURIComponent(gameObj)}/${encodeURIComponent(aonid)}`, opts),
 
+  // r8kxw: each named book's own credit line, { name: line }; '' for one we can't get.
+  bookCredits: async (names) => {
+    const list = await request('GET', '/api/pfsrd2/sources').catch(() => [])
+    return Object.fromEntries(await Promise.all(names.map(async (name) => {
+      try {
+        const { entry } = await pfsrd2.entryByAonid('Sources', list.find((s) => s.name === name).aonid)
+        const { license } = await pfsrd2.entryFull(entry.entry_id)
+        return [name, license.sections.find((s) => s.name === name).text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()]
+      } catch (e) {
+        console.warn(`no credit line for ${name}:`, e)
+        return [name, '']
+      }
+    })))
+  },
+
   // Spell autocomplete for the item composer's spell-holder typeahead (a scroll or
   // wand of X). Returns [{ game_id, name, level, ... }]; the apply endpoint enforces
   // the holder's rank/type boundary. Neither holds a cantrip or focus spell (26ypw).

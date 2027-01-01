@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { encounters } from './api/encounters.js'
+import { pfsrd2 } from './api/pfsrd2.js'
 import { errorMessage } from './api/errors.js'
 import { useEntries } from './useEntries.js'
-import { contentRefs, gatherLicences } from './licences.js'
+import { contentRefs, gatherLicences, unlistedBooks } from './licences.js'
 
-// r8kxw: the licences of everything in a module as it stands now. { ready, error, retry, orc, older, ogl, none,
+// r8kxw: the licences of everything in a module as it stands now. { ready, error, retry, orc, ogl, older, none,
 // missing: [names of entries that couldn't be fetched], legacy: [names], unlinked: [names of things made
 // in a room, which carry no licence] }.
 export function useLicences(campaignId) {
@@ -22,20 +23,32 @@ export function useLicences(campaignId) {
   const refs = useMemo(() => contentRefs(rooms || []), [rooms])
   const ids = useMemo(() => [...refs.entries.keys()], [refs])
   const { entryOf, failedOf, loading, onRetry } = useEntries(ids)
-  const ready = Boolean(rooms) && !loading
+  const loaded = Boolean(rooms) && !loading
+  // Everything to read a licence from, and the older books in it whose credit line isn't there.
+  const pieces = useMemo(() => {
+    const entries = loaded ? ids.map(entryOf).filter(Boolean) : []
+    return [...entries.map((entry) => ({ name: entry.name, license: entry.license, entry })), ...refs.own]
+  }, [loaded, ids, refs]) // eslint-disable-line react-hooks/exhaustive-deps
+  const wanted = useMemo(() => (loaded ? unlistedBooks(pieces) : []), [loaded, pieces])
+  const [books, setBooks] = useState({})
+  useEffect(() => {
+    let alive = true
+    const need = wanted.filter((b) => !(b in books))
+    if (need.length) pfsrd2.bookCredits(need).then((got) => alive && setBooks((b) => ({ ...b, ...got })))
+    return () => {
+      alive = false
+    }
+  }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = loaded && wanted.every((b) => b in books)
   const found = useMemo(() => {
-    if (!ready) return { orc: [], older: [], ogl: [], none: [], missing: [], legacy: [], unlinked: [] }
-    const entries = ids.map((id) => ({ id, entry: entryOf(id) })).filter((x) => x.entry)
+    if (!ready) return { orc: [], ogl: [], older: { pieces: [], names: [], lines: [] }, none: [], missing: [], legacy: [], unlinked: [] }
     return {
-      ...gatherLicences([
-        ...entries.map(({ entry }) => ({ name: entry.name, license: entry.license })),
-        ...refs.own.filter((o) => o.license),
-      ]),
+      ...gatherLicences(pieces, books),
       missing: ids.filter(failedOf).map((id) => refs.entries.get(id) || `an entry (${id})`),
-      legacy: [...new Set(entries.filter(({ entry }) => entry.edition === 'legacy').map(({ entry }) => entry.name))],
+      legacy: [...new Set(pieces.filter(({ entry }) => entry.edition === 'legacy').map((p) => p.name))],
       unlinked: [...new Set(refs.own.filter((o) => !o.license && !o.base).map((o) => o.name))],
     }
-  }, [ready, ids, refs]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, pieces, books, ids, refs]) // eslint-disable-line react-hooks/exhaustive-deps
   const retry = () => (rooms ? onRetry() : setAgain((n) => n + 1))
   return { ready, error, retry, ...found }
 }

@@ -21,7 +21,7 @@ export function contentRefs(rooms) {
         const name = x.json?.name || x.name || ''
         const base = entryKey(x) || entryKey(x.base)
         // A record that carries its licence says it all; its base's own is still looked up.
-        if (x.json) own.push({ name: name || 'Something with no name', license: x.json.license || null, base: Boolean(base) })
+        if (x.json) own.push({ name: name || 'Something with no name', license: x.json.license || null, entry: x.json, base: Boolean(base) })
         add(base, name)
         // A rune, a spell held in an item, a creature's template: effect_entry_id, template_game_id…
         for (const m of x.modifications || []) {
@@ -49,34 +49,66 @@ const isBook = (s) => !FIXED.includes(s.name) && !isOrc(s) && !isOgl(s) && !s.se
 // A Monster Lab creature under both says what of it is under which.
 const MIXED = 'What is under which licence'
 
-// pieces: [{ name, license }]. Answers { orc: [credit lines], ogl: [{ name, lines }], older: [{ name, lines }]
-// for ORC entries with text from older books in them, which is under the OGL too, none: [names of the pieces that carry no licence we know] }. A creature mixed of both is in both.
-export function gatherLicences(pieces) {
-  const lines = new Set(), none = new Set()
+// The older text inside an entry or record, [{ name, books }]: a remastered creature's traits and
+// abilities may have only a legacy record, whose text is the OGL's whatever the entry's licence says.
+function olderText(entry) {
+  const found = []
+  const walk = (v, key) => {
+    if (!v || typeof v !== 'object' || key === 'license') return
+    if (v !== entry && v.edition === 'legacy' && v.text && v.sources?.length) found.push({ name: v.name || 'text', books: v.sources.map((s) => s.name).filter(Boolean) })
+    for (const [k, x] of Object.entries(v)) walk(x, k)
+  }
+  walk(entry)
+  return found
+}
+
+// The older books in these pieces that their own licence has no credit line for.
+export const unlistedBooks = (pieces) => [...new Set(pieces.flatMap(({ entry, license }) =>
+  olderText(entry).flatMap((t) => t.books).filter((b) => !license?.sections?.some((s) => s.name === b))))].sort()
+
+// pieces: [{ name, license, entry }], entry the whole record. books: { name: credit line } for unlistedBooks.
+// Answers { orc: [credit lines], ogl: [{ name, lines }], older: { pieces: ['Ghoul: Medium (Core Rulebook)'],
+// names: ['Ghoul'], lines }, the ORC entries with text from older books in them (OGL too), none: [names of
+// the pieces that carry no licence we know] }. A creature mixed of both is in both.
+export function gatherLicences(pieces, books = {}) {
+  const lines = new Set(), none = new Set(), oldLines = new Set()
   const ogl = new Map(), older = new Map()
-  const credit = (to, name, l) => (l.sections || []).filter(isBook).forEach((s) => to.set(name, (to.get(name) || new Set()).add(line(s))))
-  for (const { name, license } of pieces) {
+  const into = (map, name, values) => map.set(name, new Set([...(map.get(name) || []), ...values]))
+  for (const { name, license, entry } of pieces) {
     let known = false
     const read = (l) => {
       // Some OGL entries have the ORC's parts in them too, for the ORC books they credit.
       for (const s of [...part(l, 'Attribution'), ...part(l, 'Attributing us')]) lines.add(line(s))
-      if (isOrc(l)) {
+      if (isOrc(l)) known = true
+      else if (isOgl(l)) {
         known = true
-        credit(older, name, l) // a book beside the four parts (Bestiary, Core Rulebook): never ORC material
-      } else if (isOgl(l)) {
-        known = true
-        ogl.set(name, ogl.get(name) || new Set())
-        credit(ogl, name, l)
+        into(ogl, name, (l.sections || []).filter(isBook).map(line))
       }
       for (const s of l.sections || []) if (isOrc(s) || isOgl(s)) read(s)
     }
-    if (license) read(license)
-    for (const s of ogl.has(name) ? part(license, MIXED) : []) if (s.text) ogl.get(name).add(`${s.name}: ${s.text}`)
-    if (!known) none.add(name)
+    if (license) {
+      read(license)
+      if (!known) none.add(name)
+    }
+    const text = olderText(entry)
+    // A book beside the ORC notice's four parts (Bestiary, Core Rulebook) is never ORC material.
+    const listed = license && isOrc(license) ? license.sections?.filter(isBook) || [] : []
+    const unlisted = unlistedBooks([{ entry, license }]).map((b) => books[b] || b)
+    if (ogl.has(name)) {
+      into(ogl, name, [...part(license, MIXED).filter((s) => s.text).map((s) => `${s.name}: ${s.text}`), ...listed.map(line), ...unlisted])
+    } else if (text.length || listed.length) {
+      const told = new Set(text.flatMap((t) => t.books))
+      into(older, name, [...text.map((t) => `${t.name} (${t.books.join(', ')})`), ...listed.filter((s) => !told.has(s.name)).map((s) => s.name)])
+      for (const l of [...listed.map(line), ...unlisted]) oldLines.add(l)
+    }
   }
   const list = (s) => [...s].filter(Boolean)
-  const byName = (m) => [...m].map(([name, l]) => ({ name, lines: list(l) }))
-  return { orc: list(lines), ogl: byName(ogl), older: byName(older), none: list(none) }
+  return {
+    orc: list(lines),
+    ogl: [...ogl].map(([name, l]) => ({ name, lines: list(l) })),
+    older: { pieces: [...older].map(([name, l]) => `${name}: ${list(l).join(', ')}`), names: [...older.keys()], lines: list(oldLines) },
+    none: list(none),
+  }
 }
 
 // The author's line: "© 2027 Ann Author. Published by Some Press."

@@ -27,7 +27,7 @@ export function LicencesText({ module: { name, open, othersWork, credits }, foun
   const { ready, error, retry, orc, older, ogl, none, missing } = found
   const orcByHand = othersWork.filter((w) => w.licence === 'ORC')
   const others = othersWork.filter((w) => w.licence !== 'ORC')
-  const anyOgl = ogl.length > 0 || older.length > 0 || others.some((w) => w.licence === 'OGL')
+  const anyOgl = ogl.length > 0 || older.pieces.length > 0 || others.some((w) => w.licence === 'OGL')
   const oglText = useOglText(anyOgl)
   const credit = open && creditLine({ ...open, year: new Date(open.at).getUTCFullYear() })
   const reserved = [...new Set([...(open?.reserved || []), ...credits.flatMap((c) => c.reserved || [])])]
@@ -83,8 +83,22 @@ export function LicencesText({ module: { name, open, othersWork, credits }, foun
       )}
       {anyOgl && (
         <>
-          <Pieces intro="These are Open Game Content, under the Open Game License Version 1.0a:" pieces={ogl} />
-          <Pieces intro="These entries also contain text from older books, under the OGL:" pieces={older} />
+          {ogl.length > 0 && (
+            <>
+              <p>These are Open Game Content, under the Open Game License Version 1.0a:</p>
+              <ul className="credit-lines">
+                {ogl.map((p) => <li key={p.name}><strong>{p.name}</strong><ul>{p.lines.map((l) => <li key={l}><Markdown text={l} /></li>)}</ul></li>)}
+              </ul>
+            </>
+          )}
+          {older.pieces.length > 0 && (
+            <>
+              <p>These entries also contain text from older books, under the OGL:</p>
+              <ul className="credit-lines">{older.pieces.map((p) => <li key={p}>{p}</li>)}</ul>
+              <p>Those books:</p>
+              <ul className="credit-lines">{older.lines.map((l) => <li key={l}><Markdown text={l} /></li>)}</ul>
+            </>
+          )}
           <h4>OPEN GAME LICENSE Version 1.0a</h4>
           <div className="ogl-text"><Markdown block text={oglText} /></div>
         </>
@@ -101,18 +115,6 @@ export function LicencesText({ module: { name, open, othersWork, credits }, foun
         </>
       )}
     </div>
-  )
-}
-
-function Pieces({ intro, pieces }) {
-  if (!pieces.length) return null
-  return (
-    <>
-      <p>{intro}</p>
-      <ul className="credit-lines">
-        {pieces.map((p) => <li key={p.name}><strong>{p.name}</strong><ul>{p.lines.map((l) => <li key={l}><Markdown text={l} /></li>)}</ul></li>)}
-      </ul>
-    </>
   )
 }
 

@@ -158,11 +158,11 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
         {found.error ? <p className="error" role="alert">We couldn’t read what’s in this module, so this box can’t check its licences: {found.error} <button type="button" className="link" onClick={found.retry}>Try again</button></p>
           : !found.ready && <p role="status" className="muted">Reading the licences of everything in this module…</p>}
         {unread.length > 0 && <p className="notice" data-testid="open-unread">We couldn’t read the licence of: {unread.join(', ')}. The licences page will say so.{found.missing.length > 0 && <> <button type="button" className="link" onClick={found.retry}>Try again</button></>}</p>}
-        {(legacy.length > 0 || found.older.length > 0) && (
+        {(legacy.length > 0 || found.older.names.length > 0) && (
           <p className="notice" data-testid="open-legacy">
             {legacy.length > 0 && `Not all of this is remastered: ${legacy.join(', ')}. `}
             {oglPieces.length > 0 && `Under the OGL, not the ORC License: ${oglPieces.join(', ')}. `}
-            {found.older.length > 0 && `Remastered, but with text from older books in it, under the OGL: ${found.older.map((p) => p.name).join(', ')}. `}
+            {found.older.names.length > 0 && `Remastered, but with text from older books in it, under the OGL: ${found.older.names.join(', ')}. The licences page says which text. `}
             You can still open it.
           </p>
         )}
