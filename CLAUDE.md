@@ -81,6 +81,16 @@ npm run build   # dist/ (needs VITE_OIDC_AUTHORITY)
 tofu fmt -check -recursive terraform  # on ares the IaC CLI is tofu; terraform isn't installed
 ```
 
+Running it on your own computer:
+- Node 20.19+, 22.13+ or 24+ (the tests' jsdom needs it; CI uses 20).
+- No setup file is needed: `.env.development` is committed and points at staging. Open exactly
+  `http://localhost:5173`, the address registered for sign-in.
+- "Use without signing in" opens the builder with no account; that work stays in the browser. Modules, runs and
+  sharing need a staging account, and what you change there is real staging data.
+- If sign-in doesn't answer, staging may be stopped: ask for staging to be started.
+- `npm test` needs a Unix shell (on Windows, use WSL); `.reviewers/bin/mutant.sh` also needs systemd, so Linux.
+- `npm run e2e` tests deployed staging, not your local code, unless `EB_BASE_URL` points at it.
+
 ## Edge
 
 The bucket is fronted by infra-frontend's `encounter-builder-cf` module (owns the
