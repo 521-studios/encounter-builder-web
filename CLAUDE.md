@@ -46,6 +46,8 @@ Example modules (r8kxw, module-sharing.md section 11): an admin opens their own 
 (`OpenModule.jsx`). Someone reading it only because it's open has `via: 'open'`. `Licences.jsx` is the "Licences and credits"
 page of an open module and of any copy of one; its words, and the text the owner ticks (`OPEN_TERMS`, a version the API checks
 too), are section 11's: don't reword them here. It reads the `license` of every entry the rooms name (`licences.js`).
+Signed out, an example's address opens to read (`api/anon.js` `setReading`): the signed-in shell, reading the API with no token.
+Anything new there that calls a route needing an account must be skipped while `isReading()`; `App.signedout.test.js` fails if one is called.
 
 ## Auth
 

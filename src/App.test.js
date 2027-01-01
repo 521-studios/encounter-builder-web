@@ -77,7 +77,7 @@ test('the no-sign-in builder never shows the signed-in list, and leaves Back no 
       assert.equal(screen.queryByText('Your modules and runs'), null)
     }
     assert.equal(window.history.length, before)
-    assert.deepEqual(asked.filter((u) => u.includes('/api/app')), [])
+    assert.deepEqual(asked.filter((u) => u.includes('/api/app')), ['/api/app/examples']) // the first screen's (r8kxw); the builder asks for nothing
   } finally {
     globalThis.fetch = realFetch
   }

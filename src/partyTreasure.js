@@ -3,14 +3,14 @@
 // Anonymous mode has no API, so no party-treasure.
 import { useEffect, useState } from 'react'
 import { api } from './api/client.js'
-import { isAnon } from './api/anon.js'
+import { isAnon, isReading } from './api/anon.js'
 
 // The same /me also says whether the lets-roll combat push is wired up
 // (combat_push, we5k.2.3); "Run in lets-roll" hides when it isn't.
 let cached = null // Promise<me|null>, shared by every editor in the session
 
 function me() {
-  if (isAnon()) return Promise.resolve(null)
+  if (isAnon() || isReading()) return Promise.resolve(null)
   cached ??= api.me().catch((e) => {
     console.warn('/api/app/me failed; hiding Release and Run in lets-roll until it succeeds', e)
     cached = null // a failed /me retries next time instead of hiding them for good
