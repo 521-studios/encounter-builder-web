@@ -130,3 +130,20 @@ test('a homebrew creature with no changes left is the GM’s own again, with a n
   told('Hag', [bonus(2)])
   assert.deepEqual(s.row().lab_record.base, { json: own })
 })
+
+test('j9bbm: the authors’ credits stay in the record through each change', () => {
+  const credits = [{ title: 'Grub', author: 'Ann', year: 2026 }]
+  const s = setup({ value: { ...value, credits } })
+  s.session.onChange(report([bonus(1)], { credits }))
+  assert.deepEqual(s.row().lab_record, { ...value, steps: [bonus(1)], credits })
+})
+
+test('tnuen: a switch to the other edition is a change, and switching back undoes it', () => {
+  const s = setup()
+  const before = s.row()
+  const other = { game_id: 'gob-remastered', version: '1.4' }
+  s.session.onChange(report([], { base: other, ref: other }))
+  assert.deepEqual(s.row().ref, other)
+  s.session.onChange(report([]))
+  assert.deepEqual(s.row(), before)
+})
