@@ -30,7 +30,7 @@ function serve(routes) {
   globalThis.fetch = async (url, init = {}) => {
     const op = `${init.method || 'GET'} ${String(url).replace(/^.*\/api\/(app|pfsrd2)/, '')}`
     const body = init.body ? JSON.parse(init.body) : undefined
-    if (init.method && init.method !== 'GET') sent.push([op, body])
+    if (init.method && init.method !== 'GET' && op !== 'POST /resolve') sent.push([op, body]) // /resolve only looks ids up
     const r = routes[op]
     const [status, answer] = r === undefined ? [404, { error: 'nope' }] : typeof r === 'function' ? await r(body) : [200, r]
     return new Response(JSON.stringify(answer), { status, headers: { 'Content-Type': 'application/json' } })

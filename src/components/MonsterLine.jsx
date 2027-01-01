@@ -173,7 +173,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
             </div>
           )}
           {disabled && picture}
-          {pending && <EntryPending gameId={gameId} what={monster.nickname?.trim() || 'creature'} failed={failed} onRetry={onRetry} />}
+          {pending && <EntryPending gameId={gameId} what={monster.nickname?.trim() || 'creature'} failed={failed} onRetry={onRetry} onPick={disabled ? undefined : () => set({ ref: { game_id: '' } })} />}
           <Equipment loadout={monster.loadout || []} disabled={disabled} state={equipment} setState={setEquipment} onChange={(loadout) => onChange({ ...monster, loadout })} />
           {onKill && <KillToggles name={monster.nickname?.trim() || bookName || gameId} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
         </>

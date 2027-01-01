@@ -67,7 +67,7 @@ export default function AfflictionLine({ affliction, entryOf, entryFailed, onRet
       }
       lines={
         entry == null ? (
-          <EntryPending gameId={gameId} what={affliction.nickname?.trim() || 'affliction'} failed={failed} onRetry={onRetry} />
+          <EntryPending gameId={gameId} what={affliction.nickname?.trim() || 'affliction'} failed={failed} onRetry={onRetry} onPick={disabled ? undefined : () => set({ ref: { game_id: '' } })} />
         ) : (
           citation(entry.sources) && <div className="monster-header-source">{citation(entry.sources)}</div>
         )
