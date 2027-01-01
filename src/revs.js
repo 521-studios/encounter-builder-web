@@ -42,23 +42,27 @@ export function carry(was, now, filled) {
 
 // saveOver saves `input`, an edit of `from`, through put(body), with whatever others have saved
 // since. toInput makes a save body of an answer; fresh turns a refusal's `current` into the
-// answer the page would read now.
-export async function saveOver(from, input, { put, toInput, fresh = (current) => current }) {
+// answer the page would read now. withIds fills in the entry ids that have come since a body was made
+// (entryIds.js): on every side, or they'd read as someone's change.
+export async function saveOver(from, input, { put, toInput, fresh = (current) => current, withIds = (body) => body }) {
   const base = from?.[BASE]
   if (!base) return stamp(await put(input)) // no sign-in, or an API without revs
   const line = base.own ? base : { rec: base.rec }
   const failed = line.failed || []
-  const answer = toInput(line.rec)
-  const before = line.input ?? answer
-  const was = mergeSaves(line.sent ?? answer, line.filled ?? before, answer).value
-  const mine = carry(before, input, was)
+  const sides = () => {
+    const answer = withIds(toInput(line.rec))
+    const before = line.input ? withIds(line.input) : answer
+    const was = mergeSaves(line.sent ? withIds(line.sent) : answer, line.filled ? withIds(line.filled) : before, answer).value
+    return [was, carry(before, withIds(input), was)]
+  }
   let now = line.rec
   // ponytail: grows by one body per failed save of new text while offline; keep a few if it ever shows
   if (!same(failed.at(-1), input)) line.failed = [...failed, input]
   const over = []
   for (let tries = 1; ; tries++) {
     over.push(now.rev)
-    const { value, lost } = mergeSaves(was, mine, toInput(now), tries > 1 ? failed : undefined)
+    const [was, mine] = sides()
+    const { value, lost } = mergeSaves(was, mine, withIds(toInput(now)), tries > 1 ? withIds(failed) : undefined)
     try {
       const saved = stamp(await put({ ...value, rev: now.rev }))
       Object.assign(line, { rec: saved, sent: value, input, filled: mine, failed: undefined })

@@ -2,7 +2,7 @@ import { useContext, useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ReadingPanel } from '../readingPanel.jsx'
 import RemoveButton from './RemoveButton.jsx'
-import { isUnclear, UNCLEAR } from '../entryIds.js'
+import { idProblem } from '../entryIds.js'
 
 // The picked-state card shared by monster / hazard / affliction lines. The title is
 // the creature's book name by default (just shown, not editable clutter); an "edit"
@@ -14,13 +14,20 @@ import { isUnclear, UNCLEAR } from '../entryIds.js'
 // The caller supplies the type-specific `levelNode`, `lines` (source/init/loading),
 // `controls` (beside the count; may be a function of the card's { open, setOpen }) and `statView` (the expanded stat block); `footer` shows under it, expanded or not.
 // A picked line whose catalog entry hasn't arrived: the title says so in words (never
-// the raw game_id), and a failed fetch says which id failed, muted, with a retry.
+// the raw game_id), and a failed fetch says which id failed, muted, with a retry. onPick: back to
+// the search, for an id that could mean two entries (entryIds.js); none when the row can't change.
 export function pendingTitle(noun, failed) {
   return failed ? `Couldn't load this ${noun}` : `Loading ${noun}…`
 }
-export function EntryPending({ gameId, what, failed, onRetry }) {
+export function EntryPending({ gameId, what, failed, onRetry, onPick }) {
   if (!failed) return null
-  if (isUnclear(gameId)) return <div className="muted monster-header-loading" data-testid="entry-unclear">{UNCLEAR[0].toUpperCase() + UNCLEAR.slice(1)}</div>
+  const problem = idProblem(gameId)
+  if (problem) return (
+    <div className="muted monster-header-loading" data-testid="entry-unclear">
+      {problem.text[0].toUpperCase() + problem.text.slice(1)}
+      {problem.pick && onPick && <>{' '}<button type="button" className="link" aria-label={`Pick ${what} again`} onClick={onPick}>Pick it again</button></>}
+    </div>
+  )
   return (
     <div className="muted monster-header-loading" data-testid="entry-failed">
       <span className="entry-failed-id">{gameId}</span>

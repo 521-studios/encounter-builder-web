@@ -10,6 +10,7 @@ import {
   itemPriceCp,
 } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
+import { idProblem } from '../entryIds.js'
 import { errorMessage } from '../api/errors.js'
 import { baseIds, idsOf, refGameId } from '../ids.js'
 import { buildItemRef, materialPriceCp } from '../itemRef.js'
@@ -139,7 +140,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
         if (treasure._compose && !disabled) await composeNamed(b, treasure._compose, () => alive)
       } catch (e) {
         if (!alive) return
-        setError(`${treasure._compose ? `${treasure._compose.name}: ` : ''}${errorMessage(e)}`)
+        setError(`${treasure._compose ? `${treasure._compose.name}: ` : ''}${(e?.status === 409 && idProblem(baseGameId)?.text) || errorMessage(e)}`)
         // Still a picked item: stop waiting to compose, so the line saves.
         if (treasure._compose) latest.current.onChange({ ...latest.current.treasure, _compose: undefined })
       }

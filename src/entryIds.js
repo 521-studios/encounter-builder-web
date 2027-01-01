@@ -21,11 +21,18 @@ const TYPES = {
 }
 
 const found = new Map() // game_id -> the entries it names, [{ entry_id, type }]; none for an id nobody knows
-const unclear = new Set()
-// Whether the kind of row didn't settle which entry this game_id means.
-export const isUnclear = (gameId) => unclear.has(gameId)
-export const UNCLEAR = 'more than one entry in the rules has its id, so we can’t tell which one it is. Pick it again.'
-export const forgetEntryIds = () => (found.clear(), unclear.clear()) // for tests
+const unclear = new Set() // ids the kind of row didn't settle
+const unanswered = new Set() // ids the rules API didn't answer about when a room was read
+let quietUntil = 0 // after no answer in time, rooms don't wait again for a while
+export const forgetEntryIds = () => (found.clear(), unclear.clear(), unanswered.clear(), (quietUntil = 0)) // for tests
+
+// Why a row with this game_id can't load, when it's the id: { text, pick }, pick when only picking it
+// again helps. Otherwise null.
+export function idProblem(gameId) {
+  if (unclear.has(gameId)) return { text: 'more than one entry in the rules has its id, so we can’t tell which one it is.', pick: true }
+  if (unanswered.has(gameId)) return { text: 'the rules didn’t answer when this page loaded. Reload the page to try again.', pick: false }
+  return null
+}
 
 // A copy of v in which each ref with only a game_id is what fill(gameId, types) says of it: an entry id, or nothing.
 function withIds(v, types, fill) {
@@ -40,7 +47,9 @@ function withIds(v, types, fill) {
       if (id) out[`${pre}entry_id`] = id
     }
     // A hazard's and an affliction's row is under `monster` too. json is a whole record, and lab_record Monster Lab's.
-    out[k] = k === 'json' || k === 'lab_record' ? x : withIds(x, (k === 'monster' && TYPES[v.type]) || TYPES[k] || types, fill)
+    // params: a Monster Lab change's, whose kind says what it's of.
+    const inside = k === 'params' ? (v.kind === 'template' ? TYPES.template_ : null) : (k === 'monster' && TYPES[v.type]) || TYPES[k] || types
+    out[k] = k === 'json' || k === 'lab_record' ? x : withIds(x, inside, fill)
   }
   return out
 }
@@ -57,7 +66,10 @@ async function ask(ids, post) {
     const refs = ids.slice(i, i + 500).map((game_id) => ({ game_id }))
     const res = await post('/resolve', JSON.stringify({ refs }))
     if (!res.ok) throw new Error(`resolve: ${res.status}`)
-    for (const r of await res.json()) found.set(r.game_id, r.entry_id ? [{ entry_id: r.entry_id }] : r.candidates || [])
+    for (const r of await res.json()) {
+      found.set(r.game_id, r.entry_id ? [{ entry_id: r.entry_id }] : r.candidates || [])
+      unanswered.delete(r.game_id)
+    }
   }
 }
 
@@ -67,11 +79,18 @@ export async function fillEntryIds(recs, { post = pfsrd2.applyItemPost, wait = 4
   withIds(recs, null, (g) => void bare.add(g))
   if (!bare.size) return recs
   const missing = [...bare].filter((g) => !found.has(g))
-  if (missing.length) {
+  missing.forEach((g) => unanswered.add(g))
+  if (missing.length && Date.now() >= quietUntil) {
     let timer
-    const late = new Promise((_, no) => (timer = setTimeout(() => no(new Error('resolve: no answer')), wait)))
+    const late = new Promise((_, no) => (timer = setTimeout(() => {
+      quietUntil = Date.now() + 30_000
+      no(new Error('resolve: no answer'))
+    }, wait)))
     await Promise.race([ask(missing, post), late]).catch((e) => console.warn('entry ids not filled in:', e))
     clearTimeout(timer)
   }
   return withIds(recs, null, entryFor)
 }
+
+// The same without asking: only the ids already known.
+export const knownIds = (recs) => (found.size ? withIds(recs, null, entryFor) : recs)

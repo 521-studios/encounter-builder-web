@@ -19,7 +19,7 @@ import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localSt
 import { buildInput, keyed } from '../model.js'
 import { BASE, MERGED, saveOver, stamp, OVER } from '../revs.js'
 import { partyFields } from '../party.js'
-import { fillEntryIds } from '../entryIds.js'
+import { fillEntryIds, knownIds } from '../entryIds.js'
 import { addBothChanged, bothChangedRooms, dropBothChanged, forgetBothChanged } from '../bothChanged.js'
 
 const enc = encodeURIComponent
@@ -75,6 +75,7 @@ const apiBackend = {
     update: (cid, id, input, { from, ...opts } = {}) => saveOver(from, input, {
       put: async (body) => fillEntryIds(await apiBackend.encounters.put(cid, id, body, opts)),
       toInput: (rec) => buildInput(keyed(rec)),
+      withIds: knownIds,
       // The module's answer has no play state, which would read as someone clearing the run's.
       fresh: async (current) => fillEntryIds(await (ctxOf(cid).runId && !current.run_id ? request('GET', `${readBase(cid)}/${enc(id)}`, opts) : current)),
     }),
@@ -136,7 +137,7 @@ const localBackend = {
     create: (_cid, input) => localStore.encounters.create(input),
     update: (_cid, id, input) => localStore.encounters.update(id, input),
     remove: (_cid, id) => localStore.encounters.remove(id),
-    release: (_cid, id) => localStore.encounters.release(id),
+    release: (_cid, id) => fillEntryIds(localStore.encounters.release(id)),
     markKill: (_cid, id, key, killed) => localStore.encounters.markKill(id, key, killed),
   },
   chapters: {
