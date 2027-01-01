@@ -38,7 +38,7 @@ import { savedAll, resetStore } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import Licences from './components/Licences.jsx'
 import ModuleList from './components/ModuleList.jsx'
-import { resolveContext, isPlay, isReadOnly, runContext, refreshed } from './context.js'
+import { resolveContext, hasLicences, isPlay, isReadOnly, runContext, refreshed } from './context.js'
 import CampaignSwitcher from './components/CampaignSwitcher.jsx'
 import ChapterTree from './components/ChapterTree.jsx'
 import EncounterEditor from './components/EncounterEditor.jsx'
@@ -537,8 +537,9 @@ export default function App() {
                 onOpenChapter={(chapter) => setView({ kind: 'chapter', chapter, tab: 'map' })}
               />
             )}
-            {view.kind === 'licences' && <Licences key={campaign.id} module={campaign} onClose={() => setView({ kind: 'campaign' })} />}
-            {view.kind === 'campaign' && (
+            {view.kind === 'licences' && hasLicences(campaign) && <Licences key={campaign.id} module={campaign} onClose={() => setView({ kind: 'campaign' })} />}
+            {/* A licences address of a module that has been closed since shows its settings. */}
+            {(view.kind === 'campaign' || (view.kind === 'licences' && !hasLicences(campaign))) && (
               <CampaignDetail
                 campaign={campaign}
                 onLicences={() => setView({ kind: 'licences' })}

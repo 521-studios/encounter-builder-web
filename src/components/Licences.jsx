@@ -24,7 +24,7 @@ export default function Licences({ module, onClose }) {
 
 // module: { name, open, othersWork, credits }. found: useLicences' answer.
 export function LicencesText({ module: { name, open, othersWork, credits }, found }) {
-  const { ready, error, retry, orc, ogl, none, missing } = found
+  const { ready, error, retry, orc, older, ogl, none, missing } = found
   const orcByHand = othersWork.filter((w) => w.licence === 'ORC')
   const others = othersWork.filter((w) => w.licence !== 'ORC')
   const anyOgl = ogl.pieces.length > 0 || others.some((w) => w.licence === 'OGL')
@@ -50,7 +50,7 @@ export function LicencesText({ module: { name, open, othersWork, credits }, foun
           <p>{by(name, credit)}</p>
         </>
       ) : (
-        <p>This module is a copy. What it was copied from is listed below, with its licences. The story and pictures the owner of this copy has added are theirs, and this page claims no licence for them. Game rules they add are under the {ORC} when they share this copy, because they’re built on ORC rules. They’re credited as “the owner of this copy”.</p>
+        <p>This module is a copy. What it was copied from is listed below, with its licences. The story and pictures the owner of this copy has added are theirs, and this page claims no licence for them. Game rules they add are under the {ORC} when they share this copy, because they’re built on ORC rules. The credit for those is “the owner of this copy”.</p>
       )}
 
       <h3>Game rules</h3>
@@ -64,7 +64,13 @@ export function LicencesText({ module: { name, open, othersWork, credits }, foun
         {orcByHand.map((w, i) => <li key={`h${i}`}>{w.name}. {w.credit}</li>)}
         {credits.map((c, i) => <li key={`c${i}`}>{basedOn(c)}</li>)}
       </ul>
-      <p>If you use our Licensed Material in your own published works, please credit us as follows: {by(name, open ? credit : 'The owner of this copy.')}</p>
+      {older.length > 0 && (
+        <>
+          <p>Entries in this module also credit these books:</p>
+          <ul className="credit-lines">{older.map((l) => <li key={l}><Markdown text={l} /></li>)}</ul>
+        </>
+      )}
+      <p>If you use our Licensed Material in your own published works, please credit us as follows: {open ? by(name, credit) : <><cite>{name}</cite>, by the owner of this copy.</>}</p>
       <h4>Reserved Material</h4>
       <p>
         Reserved Material elements in this product include, but may not be limited to: {reserved.length > 0 && `${reserved.join(', ')}, and `}all elements designated as Reserved Material under the ORC License.{' '}

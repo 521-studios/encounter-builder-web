@@ -4,7 +4,7 @@ import { errorMessage } from './api/errors.js'
 import { useEntries } from './useEntries.js'
 import { contentRefs, gatherLicences } from './licences.js'
 
-// r8kxw: the licences of everything in a module as it stands now. { ready, error, retry, orc, ogl, none,
+// r8kxw: the licences of everything in a module as it stands now. { ready, error, retry, orc, older, ogl, none,
 // missing: [names of entries that couldn't be fetched], legacy: [names], unlinked: [names of things made
 // in a room, which carry no licence] }.
 export function useLicences(campaignId) {
@@ -24,7 +24,7 @@ export function useLicences(campaignId) {
   const { entryOf, failedOf, loading, onRetry } = useEntries(ids)
   const ready = Boolean(rooms) && !loading
   const found = useMemo(() => {
-    if (!ready) return { orc: [], ogl: { pieces: [], text: '' }, none: [], missing: [], legacy: [], unlinked: [] }
+    if (!ready) return { orc: [], older: [], ogl: { pieces: [], text: '' }, none: [], missing: [], legacy: [], unlinked: [] }
     const entries = ids.map((id) => ({ id, entry: entryOf(id) })).filter((x) => x.entry)
     return {
       ...gatherLicences([

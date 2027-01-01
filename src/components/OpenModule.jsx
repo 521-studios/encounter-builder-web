@@ -11,6 +11,7 @@ import { LicencesText } from './Licences.jsx'
 // change both, and the text, together. Devon accepted these words as they are.
 export const OPEN_TERMS = '2026-12-31'
 
+const KNOWN = ['ORC', 'OGL']
 const lines = (text) => text.split('\n').map((l) => l.trim()).filter(Boolean)
 
 // The owner's part of a module's settings: open it to everyone as an example (admins only), change
@@ -77,6 +78,7 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
   const found = useLicences(module.id)
   const oglPieces = found.ogl.pieces.map((p) => p.name)
   const legacy = [...new Set([...found.legacy, ...oglPieces])]
+  const unread = [...found.missing, ...found.none]
   useEffect(() => {
     box.current.showModal()
     first.current.focus() // not Close, which comes first
@@ -85,6 +87,8 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
   const typed = { holder: holder.trim(), publisher: publisher.trim(), reserved: lines(reserved) }
   const at = was?.at || new Date().toISOString()
   const setOther = (i, fields) => setOthers(others.map((w, j) => (j === i ? { ...w, ...fields } : w)))
+  const start = useRef(JSON.stringify([holder, publisher, reserved, others]))
+  const leave = () => JSON.stringify([holder, publisher, reserved, others]) === start.current || window.confirm('Close this box? What you’ve typed in it goes.')
   const act = (what, fn) => async (e) => {
     e?.preventDefault()
     setBusy(what)
@@ -101,16 +105,16 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
   const copy = act('copy', async () => onOpenCopy(moduleContext(await api.copyModule(module.moduleId))))
 
   return (
-    <dialog ref={box} className="challenge-dialog edition-dialog share-dialog open-dialog" aria-labelledby="open-title" onCancel={(e) => busy && e.preventDefault()} onClose={onClose}>
+    <dialog ref={box} className="challenge-dialog edition-dialog share-dialog open-dialog" aria-labelledby="open-title" onCancel={(e) => (busy || !leave()) && e.preventDefault()} onClose={onClose}>
       <div className="edition-dialog-bar">
         <h3 id="open-title">{was ? 'Credits of' : 'Open'} “{module.name}”{was ? '' : ' to everyone'}</h3>
-        <button type="button" className="link" disabled={Boolean(busy)} onClick={() => box.current.close()}>Close</button>
+        <button type="button" className="link" disabled={Boolean(busy)} onClick={() => leave() && box.current.close()}>Close</button>
       </div>
       {!was && (
         <>
           <p>Everyone can read all of it: your GM notes, the secrets, what’s behind each door. <strong>Your own players can find it too.</strong> Changes you make later show at once.</p>
           <p>Better to open a copy, and tidy that first. A copy has its own pictures, at new addresses.</p>
-          <p><button type="button" disabled={Boolean(busy)} onClick={copy}>{busy === 'copy' ? 'Copying…' : 'Make a copy to open'}</button></p>
+          <p><button type="button" disabled={Boolean(busy)} onClick={(e) => leave() && copy(e)}>{busy === 'copy' ? 'Copying…' : 'Make a copy to open'}</button></p>
           <p>Leave out text, maps and art from a published adventure, and anything whose terms don’t let us publish it. Check maps and pictures made with bought art or a map-making tool: their terms often let you use the finished map, but not let others reuse and sell it.</p>
         </>
       )}
@@ -133,16 +137,27 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
           <legend>Other people’s work</legend>
           <p>The licences page finds the books and the Monster Lab creatures by itself. Add what it can’t find: books behind rules you typed into a room or creatures you made here, and maps, pictures or text by someone else.</p>
           {others.map((w, i) => (
-            <div key={i} className="others-row">
+            <div key={i} className="others-row" role="group" aria-label={w.name || `Other people’s work, number ${i + 1}`}>
               <label className="field"><span>Name</span><input value={w.name} maxLength={200} required disabled={Boolean(busy)} onChange={(e) => setOther(i, { name: e.target.value })} /></label>
-              <label className="field"><span>Licence: ORC, OGL or other terms</span><input value={w.licence} maxLength={200} required disabled={Boolean(busy)} onChange={(e) => setOther(i, { licence: e.target.value.replace(/^(orc|ogl)$/i, (x) => x.toUpperCase()) })} /></label>
+              <label className="field">
+                <span>Licence</span>
+                <select value={KNOWN.includes(w.licence) ? w.licence : 'other'} disabled={Boolean(busy)} onChange={(e) => setOther(i, { licence: e.target.value === 'other' ? '' : e.target.value })}>
+                  <option value="ORC">ORC License</option>
+                  <option value="OGL">Open Game License (OGL)</option>
+                  <option value="other">Other terms</option>
+                </select>
+              </label>
+              {!KNOWN.includes(w.licence) && <label className="field"><span>Its terms, such as “CC BY 4.0”</span><input value={w.licence} maxLength={200} required disabled={Boolean(busy)} onChange={(e) => setOther(i, { licence: e.target.value })} /></label>}
               <label className="field"><span>Credit line</span><textarea rows={2} value={w.credit} maxLength={2000} required disabled={Boolean(busy)} onChange={(e) => setOther(i, { credit: e.target.value })} /></label>
               <button type="button" className="link danger" aria-label={`Remove ${w.name || 'this one'}`} disabled={Boolean(busy)} onClick={() => setOthers(others.filter((_, j) => j !== i))}>Remove</button>
             </div>
           ))}
-          <button type="button" disabled={Boolean(busy)} onClick={() => setOthers([...others, { name: '', licence: '', credit: '' }])}>Add other people’s work</button>
+          <button type="button" disabled={Boolean(busy)} onClick={() => setOthers([...others, { name: '', licence: 'ORC', credit: '' }])}>Add other people’s work</button>
         </fieldset>
 
+        {found.error ? <p className="error" role="alert">We couldn’t read what’s in this module, so this box can’t check its licences: {found.error} <button type="button" className="link" onClick={found.retry}>Try again</button></p>
+          : !found.ready && <p role="status" className="muted">Reading the licences of everything in this module…</p>}
+        {unread.length > 0 && <p className="notice" data-testid="open-unread">We couldn’t read the licence of: {unread.join(', ')}. The licences page will say so. <button type="button" className="link" onClick={found.retry}>Try again</button></p>}
         {legacy.length > 0 && <p className="notice" data-testid="open-legacy">Not all of this is remastered: {legacy.join(', ')}.{oglPieces.length > 0 && ` Under the OGL, not the ORC License: ${oglPieces.join(', ')}.`} You can still open it.</p>}
         {found.unlinked.length > 0 && <p className="notice" data-testid="open-unlinked">Made in a room, so not linked to a book: {found.unlinked.join(', ')}. If one comes from a book, add that book above.</p>}
         <details className="licences-preview">
@@ -164,7 +179,7 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
           </label>
         )}
         {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" className="primary" disabled={Boolean(busy) || !agreed || !typed.holder || !typed.reserved.length}>{busy === 'save' ? 'Saving…' : was ? 'Save' : 'Open to everyone'}</button>
+        <button type="submit" className="primary" disabled={Boolean(busy) || (!was && !found.ready) || !agreed || !typed.holder || !typed.reserved.length}>{busy === 'save' ? 'Saving…' : was ? 'Save' : 'Open to everyone'}</button>
       </form>
     </dialog>
   )

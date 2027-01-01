@@ -39,7 +39,7 @@ function serve(routes) {
 
 const orc = { name: 'ORC Notice', license: 'Open RPG Creative license', sections: [
   { name: 'Attribution', sections: [{ name: 'Monster Core', text: '***Pathfinder Monster Core*** © 2024 Paizo Inc.' }] },
-  { name: 'Attributing us', sections: [{ name: 'Pathfinder Open Reference', text: '© 2023 Masterwork Tools LLC.' }] }] }
+  { name: 'Attributing us', sections: [{ name: 'Pathfinder Open Reference', text: '© 2023 Masterwork Tools LLC.' }] }, { name: 'Core Rulebook', text: '**Core Rulebook** © 2019, Paizo Inc.' }] }
 const ogl = { name: 'OPEN GAME LICENSE Version 1.0a', license: 'OPEN GAME LICENSE Version 1.0a', text: 'THE WHOLE OGL', sections: [{ name: 'Bestiary', text: '**Bestiary** © 2019, Paizo Inc.' }] }
 const open = { at: '2027-01-02T00:00:00Z', holder: 'Ann Author', publisher: 'Some Press', licence: 'CC-BY-4.0', reserved: ['Old Hob', 'The Mill'], terms: '2026-12-31' }
 const mod = { id: 'm1', name: 'The Mill', access: 'owner' }
@@ -66,7 +66,7 @@ test('r8kxw: the licences page of an open module: its credit, the ORC notice, OG
   for (const words of [
     'The Mill. © 2027 Ann Author. Published by Some Press.',
     'This product is licensed under the ORC License located at the Library of Congress at TX 9-307-067 and available online at various locations. All warranties are disclaimed as set forth therein.',
-    'Pathfinder Monster Core © 2024 Paizo Inc.', 'Pathfinder Open Reference © 2023 Masterwork Tools LLC.', 'GM Core. © 2023 Paizo Inc.',
+    'Pathfinder Monster Core © 2024 Paizo Inc.', 'Pathfinder Open Reference © 2023 Masterwork Tools LLC.', 'GM Core. © 2023 Paizo Inc.Entries in this module also credit these books:Core Rulebook © 2019, Paizo Inc.If you use our',
     'please credit us as follows: The Mill. © 2027 Ann Author. Published by Some Press.',
     'may not be limited to: Old Hob, The Mill, and all elements designated as Reserved Material under the ORC License. The author also offers their own Reserved Material under CC BY 4.0. This doesn’t change the licence of the game rules.',
     'River map (CC BY-SA 4.0). © 2020 Mo Mapper', 'Giant Rat', 'Bestiary © 2019, Paizo Inc.', 'THE WHOLE OGL', 'We couldn’t get the licence of: an entry (gone)',
@@ -84,7 +84,7 @@ test('r8kxw: a copy names who it was copied from, and claims no licence for its 
   assert.match(window.location.search, /view=licences/)
   const text = page.textContent.replace(/\s+/g, ' ')
   assert.equal(text.split('Based on The Mill. © 2027 Ann Author. Story and pictures CC BY 4.0, game rules ORC. This copy may have been changed.').length, 3, 'in the notice and in its own part')
-  assert.ok(text.includes('this page claims no licence for them') && text.includes('My Mill. The owner of this copy.') && text.includes('Old Hob'))
+  assert.ok(text.includes('this page claims no licence for them') && text.includes('My Mill, by the owner of this copy.') && text.includes('Old Hob'))
 })
 
 test('r8kxw: opening a module: empty names, the exact text to agree to, warnings that do not block', async () => {
@@ -108,8 +108,14 @@ test('r8kxw: opening a module: empty names, the exact text to agree to, warnings
   fireEvent.click(box.getByRole('checkbox'))
   fireEvent.click(box.getByRole('button', { name: 'Add other people’s work' }))
   fireEvent.change(box.getByLabelText('Name'), { target: { value: 'GM Core' } })
-  fireEvent.change(box.getByLabelText(/^Licence:/), { target: { value: 'orc' } })
+  fireEvent.change(box.getByLabelText('Licence'), { target: { value: 'other' } })
+  assert.ok(box.getByLabelText(/^Its terms/))
+  fireEvent.change(box.getByLabelText('Licence'), { target: { value: 'ORC' } })
   fireEvent.change(box.getByLabelText('Credit line'), { target: { value: '© 2023 Paizo Inc.' } })
+  assert.match(box.getByTestId('open-unread').textContent, /gone/)
+  window.confirm = () => false
+  fireEvent.click(box.getByRole('button', { name: 'Close' }))
+  assert.ok(screen.getByRole('dialog'), 'what was typed stays')
   assert.ok(!go.disabled)
   fireEvent.click(go)
   await screen.findByText(/^This module has been open to everyone since/)
@@ -129,6 +135,12 @@ test('r8kxw: changing the credits keeps the list made by hand; closing asks firs
   window.confirm = () => true
   fireEvent.click(screen.getByRole('button', { name: 'Close it to everyone' }))
   await screen.findByRole('button', { name: 'Open to everyone…' })
+})
+
+test('r8kxw: the licences address of a module that is neither open nor a copy shows its settings', async () => {
+  await at('/?module=m1&view=licences', routes(mod))
+  await screen.findByTestId('campaign-detail')
+  assert.equal(screen.queryByTestId('licences-page'), null)
 })
 
 test('r8kxw: an owner who is no admin sees nothing of it', async () => {
