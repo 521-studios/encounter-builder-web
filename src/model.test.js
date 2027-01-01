@@ -990,6 +990,7 @@ test('syys: monsterTitle is the one title, typed name > Lab name / templated boo
   const elite = { ref: { game_id: 'M:1' }, adjustment: 'elite', count: 1 }
   assert.equal(monsterTitle(elite, entryOf), 'Elite Ogre')
   assert.equal(monsterTitle({ ...elite, nickname: 'Big Grug' }, entryOf), 'Big Grug')
-  assert.equal(monsterTitle({ ref: { game_id: 'M:9' } }, entryOf), 'M:9')
+  assert.equal(monsterTitle({ ref: { game_id: 'M:9' } }, entryOf), 'Creature (not loaded)')
+  assert.equal(monsterTitle({ ref: { game_id: '' } }, entryOf), '')
   assert.equal(creatureName({ monster: elite }, entryOf), 'Elite Ogre')
 })

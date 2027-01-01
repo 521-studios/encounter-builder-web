@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CONTENT_TYPE_LABELS, OBJECT_STATS, monsterTitle, gameIdOf } from '../model.js'
+import { CONTENT_TYPE_LABELS, OBJECT_STATS, monsterTitle } from '../model.js'
 
 // 65f2k: a change of yours lost to one made somewhere else to the same field. That one is on the
 // page; this keeps yours, so nothing you typed goes without a word (module-sharing.md §5).
@@ -12,7 +12,7 @@ const FIELDS = {
   ...Object.fromEntries(OBJECT_STATS.map(([k, label]) => [k, label])),
 }
 const word = (key) => FIELDS[key] || key.replace(/_/g, ' ')
-const titleOf = (type, v, entryOf) => (['monster', 'hazard', 'affliction', 'treasure'].includes(type) ? v?.name || monsterTitle(v, entryOf) : v?.title || v?.name || v?.skill) || ''
+const titleOf = (type, v, entryOf) => (['monster', 'hazard', 'affliction', 'treasure'].includes(type) ? v?.name || monsterTitle(v, entryOf, type === 'monster' ? 'creature' : type === 'treasure' ? 'item' : type) : v?.title || v?.name || v?.skill) || ''
 
 // "Room name", "Skill check “Athletics”, DC": the row's kind and title, then the field.
 function what({ path: [field, id, part, ...rest] }, enc, entryOf, labels) {
@@ -37,11 +37,11 @@ function words(v, { path, siblings, entryOf }) {
   if (typeof v === 'boolean') return v ? 'yes' : 'no'
   if (typeof v !== 'object') return String(v)
   if (Array.isArray(v)) return v.map((x) => words(x, { path: [], siblings, entryOf })).filter(Boolean).join('\n') || null
-  if (key === 'ref') return monsterTitle({ ref: v }, entryOf)
+  if (key === 'ref') return monsterTitle({ ref: v }, entryOf, 'entry')
   const room = siblings.rooms.find((r) => r.id === (v.to_encounter_id || v.after_encounter_id))?.name
   const inner = v.monster || v.treasure
   return [
-    v.ref ? v.name || monsterTitle(v, entryOf) || gameIdOf(v) : v.title || v.name || v.label, room && `to ${room}`, v.skill, v.dc ? `DC ${v.dc}` : '', v.page ? `p. ${v.page}` : '',
+    v.ref ? v.name || monsterTitle(v, entryOf, 'entry') : v.title || v.name || v.label, room && `to ${room}`, v.skill, v.dc ? `DC ${v.dc}` : '', v.page ? `p. ${v.page}` : '',
     inner && words(inner, { path: [], siblings, entryOf }), v.text || v.body || v.note,
   ].filter(Boolean).join(', ') || null
 }

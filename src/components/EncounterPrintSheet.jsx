@@ -75,16 +75,10 @@ export function treasureName(t, entryOf) {
   return (entryOf && entryOf(gid)?.name) || (gid ? nameWithout(gid, 'item') : 'Item')
 }
 
-// A creature's title, as its row has it.
-const creatureName = (m, entryOf) => {
-  const name = monsterTitle(m, entryOf)
-  return name && name === gameIdOf(m) ? nameWithout(name, 'creature') : name
-}
-
 // What a table's row places or gives, as the row's own card names it.
 function rowGives(r, entryOf) {
   if (r.monster) {
-    const name = creatureName(r.monster, entryOf) || (r.monster.ref?.json ? 'Custom creature' : '')
+    const name = monsterTitle(r.monster, entryOf) || (r.monster.ref?.json ? 'Custom creature' : '')
     return name && (r.monster.count > 1 ? `${name}\u00a0(${r.monster.count})` : name)
   }
   if (!hasTreasureContent(r.treasure || {})) return ''
@@ -133,12 +127,12 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
     if (!gid && !m.ref?.json?.stat_block) return null // a custom creature has no id
     const hdr = creatureHeader(entryOf ? entryOf(gid) : null, m)
     const count = m.count || 1
-    const name = creatureName(m, entryOf) || 'Custom creature' // syys: the same title as the row
+    const name = monsterTitle(m, entryOf) || 'Custom creature' // syys: the same title as the row
     const own = monsterTitle({ ...m, nickname: '' }, entryOf) // pugmq: under a nickname, what it is in the book
     return (
       <div className="print-entry" data-testid="print-monster" key={key}>
         <h3 className="print-entry-head">
-          {name}{own !== name && own !== gid && <span className="print-entry-own"> ({own})</span>}{count > 1 ? `\u00a0(${count})` : ''}
+          {name}{own && own !== name && (entryOf?.(gid) || m.ref?.json) && <span className="print-entry-own"> ({own})</span>}{count > 1 ? `\u00a0(${count})` : ''}
           {hdr.level != null && <span className="print-entry-level"> — CREATURE {hdr.level}</span>}
           {from && <span className="print-entry-own"> · from {from}</span>}
         </h3>
@@ -309,13 +303,15 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       case 'treasure': {
         const t = c.treasure || {}
         if (!hasTreasureContent(t)) return null
+        const gid = isDerivedRef(t) ? '' : gameIdOf(t)
+        const why = !entryOf?.(gid) && (idProblem(gid)?.pick || budget.failedOf?.(gid)) ? idProblem(gid) : null // not while it's only loading
         return (
           <div className="print-treasure-line" data-testid="print-treasure-item" key={key}>
             {(t.qty || 1) > 1 ? `${t.qty} × ` : ''}{treasureName(t, entryOf)}
             {t.masked ? ` (masked: ${t.mask_label || 'Unidentified Item'})` : ''}
             {t.state && t.state !== 'intact' ? ` — ${t.state}` : ''}
             {earnedIf(c)}
-            {!isDerivedRef(t) && gameIdOf(t) && !entryOf?.(gameIdOf(t)) && idProblem(gameIdOf(t)) && <p className="error">{idProblem(gameIdOf(t)).whole}</p>}
+            {why && <p className="error">{why.whole}</p>}
           </div>
         )
       }

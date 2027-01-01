@@ -1,6 +1,7 @@
 import { partyFields } from './party.js'
 import { rowName } from './creatureHeader.js'
 import { refGameId } from './ids.js'
+import { nameWithout } from './entryIds.js'
 import { same } from './mergeLate.js'
 import { fork } from './revs.js'
 
@@ -46,10 +47,11 @@ export function creatures(content, nameOf = () => 'monster') {
 }
 
 // A monster line's title, the one place it's composed (syys): the GM's typed name,
-// else the Lab's name or the templated book name (ELITE ZOMBIE OGRE), else its id.
-export function monsterTitle(m = {}, entryOf) {
-  const book = entryOf?.(gameIdOf(m))?.name || m.ref?.json?.name || m.ref?.json?.stat_block?.name || ''
-  return m.nickname?.trim() || rowName(book, m) || gameIdOf(m)
+// else the Lab's name or the templated book name (ELITE ZOMBIE OGRE), else that its entry isn't here (on0km: never its id). noun: what the line holds.
+export function monsterTitle(m = {}, entryOf, noun = 'creature') {
+  const gid = gameIdOf(m)
+  const book = entryOf?.(gid)?.name || m.ref?.json?.name || m.ref?.json?.stat_block?.name || ''
+  return m.nickname?.trim() || rowName(book, m) || (gid && nameWithout(gid, noun))
 }
 
 // A monster content item's display name: monsterTitle, else 'monster'.

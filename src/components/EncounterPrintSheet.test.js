@@ -547,3 +547,24 @@ test('on0km: a row whose entry isn’t there prints its name and why, never an i
     forgetEntryIds()
   }
 })
+
+test('on0km: a row that is only loading says nothing went wrong; a nickname stands alone', async () => {
+  const warn = console.warn
+  console.warn = () => {}
+  await fillEntryIds({ treasure: [{ ref: { game_id: 'slow' } }] }, { post: async () => ({ ok: false, status: 503 }) })
+  const realFetch = globalThis.fetch
+  globalThis.fetch = () => new Promise(() => {})
+  const content = [{ id: 't', type: 'treasure', treasure: { ref: { game_id: 'slow' }, qty: 1 } }, { id: 'm', type: 'monster', monster: { ref: { game_id: 'slow' }, count: 1, nickname: 'Bob', loadout: [] } }]
+  const sheet = (failed) => <EncounterPrintSheet enc={{ ...baseEnc, content }} budget={{ ...budget, entryOf: () => null, failedOf: () => failed }} effectiveParty={effectiveParty} onClose={noop} />
+  try {
+    const { rerender } = render(sheet(false))
+    assert.equal(screen.getByTestId('print-treasure-item').textContent, 'Item (not loaded)')
+    assert.equal(screen.getByTestId('print-monster').querySelector('h3').textContent, 'Bob')
+    rerender(sheet(true))
+    assert.match(screen.getByTestId('print-treasure-item').textContent, /the rules didn’t answer/)
+  } finally {
+    globalThis.fetch = realFetch
+    console.warn = warn
+    forgetEntryIds()
+  }
+})
