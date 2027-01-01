@@ -225,6 +225,35 @@ test('65f2k: a merge into a row keeps the item whose runes are still being added
   assert.deepEqual([other.ref.game_id, other._compose], ['axe', undefined], 'someone else picked another item')
 })
 
+// hsna2: a row whose item is still being added isn't in the save body, so a list on the page is longer than in it.
+test('hsna2: a merge into a creature or table keeps the item still being added to it', () => {
+  const sword = { ref: { game_id: 'sword' }, qty: 1 }
+  const adding = { ref: { game_id: 'axe' }, qty: 1, _compose: [{ name: 'Striking' }] }
+  const creature = (loadout) => ({ id: 'm', type: 'monster', monster: { ref: { game_id: 'orc' }, count: 1, nickname: 'Ann', loadout } })
+  const merge = (row, change) => {
+    const cur = keyed({ id: 'e1', content: [row] })
+    const body = buildInput(cur)
+    const theirs = change(structuredClone(body.content[0]))
+    return [cur.content[0], fromInput(cur, { ...body, content: [theirs] }, { content: [theirs] }).content[0]]
+  }
+  const names = (r) => r.monster.loadout.map((l) => [l.ref.game_id, l.qty, Boolean(l._compose)])
+  let [was, now] = merge(creature([adding]), (r) => ({ ...r, monster: { ...r.monster, nickname: 'Bea' } }))
+  assert.deepEqual([now.monster.nickname, names(now)], ['Bea', [['axe', 1, true]]])
+  assert.equal(now.monster.loadout[0]._key, was.monster.loadout[0]._key, 'what answers late finds its row by key')
+  ;[, now] = merge(creature([adding, sword]), (r) => ({ ...r, monster: { ...r.monster, loadout: [{ ...r.monster.loadout[0], qty: 3 }] } }))
+  assert.deepEqual(names(now), [['axe', 1, true], ['sword', 3, false]])
+  ;[, now] = merge(creature([sword, adding]), (r) => ({ ...r, monster: { ...r.monster, loadout: undefined } }))
+  assert.deepEqual(names(now), [['axe', 1, true]], 'they removed the sword')
+
+  const table = { id: 't', type: 'table', table: { die: 'd6', rows: [{ min: 1, max: 2, text: 'x', treasure: adding }, { min: 3, max: 4, text: 'rat' }] } }
+  const row = { min: 5, max: 6, text: 'theirs' }
+  ;[was, now] = merge(table, (r) => ({ ...r, table: { ...r.table, rows: [...r.table.rows, row] } }))
+  assert.deepEqual(now.table.rows.map((r) => [r.text, Boolean(r.treasure?._compose)]), [['x', true], ['rat', false], ['theirs', false]])
+  assert.equal(now.table.rows[0]._key, was.table.rows[0]._key)
+  ;[, now] = merge(table, (r) => ({ ...r, table: { ...r.table, rows: r.table.rows.slice(1) } }))
+  assert.deepEqual(now.table.rows.map((r) => r.text), ['rat'], 'they removed the row')
+})
+
 test('65f2k: what I choose for a field the API had filled in is what gets saved', async () => {
   registerContext('r', { moduleId: 'm', runId: 'r' })
   const line = (state) => ({ id: 't', type: 'treasure', treasure: { ref: { json: { name: 'Cup' } }, qty: 1, ...(state && { state }) } })

@@ -276,7 +276,7 @@ test("65f2k: a row they delete while I'm in it leaves my text in the box", async
   s.they({ content: [text('b', 'Rug', 'a rug')] })
   type(screen.getByLabelText('encounter name'), 'Hall 1')
   await flush()
-  assert.match(box().textContent, /Markdown section.*an oak door.*removed since/)
+  assert.match(box().textContent, /Markdown section.*an oak door.*removed somewhere else/)
 })
 
 test("65f2k: leaving the row that waits doesn't make my own lost save someone else's", async () => {

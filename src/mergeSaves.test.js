@@ -77,3 +77,21 @@ test('mergeSaves: a picture keeps its own size', () => {
   const { value, lost } = mergeSaves(pic('a', 1), pic('b', 2), pic('c', 1))
   assert.deepEqual([value, lost.length], [pic('c', 1), 1])
 })
+
+test('mergeSaves: rooms moved on the chapter map combine, and one place is never half of each', () => {
+  const at = (x, y) => ({ x, y })
+  const was = { map_positions: { a: at(1, 1), b: at(2, 2) } }
+  const both = mergeSaves(was, { map_positions: { a: at(5, 1), b: at(2, 2) } }, { map_positions: { a: at(1, 1), b: at(9, 9) } })
+  assert.deepEqual(both, { value: { map_positions: { a: at(5, 1), b: at(9, 9) } }, lost: [] })
+  const clash = mergeSaves(was, { map_positions: { a: at(5, 1), b: at(2, 2) } }, { map_positions: { a: at(1, 7), b: at(2, 2) } })
+  assert.deepEqual(clash.value.map_positions.a, at(1, 7))
+  assert.deepEqual(clash.lost.map((c) => c.path), [['map_positions', 'a']])
+})
+
+test('tyqfx: a new row of mine, saved with its answer lost and then deleted, stays deleted', () => {
+  const mine = { id: 't', type: 'treasure', treasure: { qty: 1, note: '' } }
+  const stored = { ...mine, treasure: { qty: 1, state: 'intact', sale_class: 'normal' } }
+  const run = (saved) => mergeSaves({ content: [] }, { content: [] }, { content: [saved] }, [{ content: [mine] }]).value.content
+  assert.deepEqual(run(stored), [])
+  assert.equal(run({ ...stored, treasure: { ...stored.treasure, qty: 3 } }).length, 1, 'someone else changed it since')
+})

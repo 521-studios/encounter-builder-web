@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { moduleContext } from '../context.js'
-import { store, modKey } from '../store/store.js'
+import { store, modKey, moduleInput } from '../store/store.js'
+import { useMergedSaves } from '../useMergedSaves.js'
+import BothChanged from './BothChanged.jsx'
 
 // gql1.1: the page an element is printed on. The book is the module's (its
 // settings page), so a row carries only the page. Read-only once released.
@@ -25,10 +27,18 @@ export default function PageCite({ source, onChange, disabled, label }) {
 // The PUT replaces both, so every edit sends both; while the name is blank the
 // saved one goes instead, so a book edit isn't lost.
 export function ModuleFields({ module, onChange, onSaved, onSaveError, fresh, disabled }) {
-  const [value, setValue] = useState(() => {
-    const { name, source } = store.module.pending(module.id) || module // reopened before its save landed
-    return { name, book: source?.name || '' }
+  const latest = useRef(null)
+  const merged = useMergedSaves({ key: modKey(module.id), cid: module.id, id: module.id, name: module.name, view: 'campaign' }, {
+    toInput: moduleInput,
+    read: () => body(latest.current),
+    write: (p) => show({ ...latest.current, ...('name' in p && { name: p.name }), ...('source' in p && { book: p.source?.name || '' }) }),
+    save: () => edit(latest.current),
   })
+  const [value, setValue] = useState(() => {
+    const { name, source } = merged.begin(module) || module // reopened before its save landed
+    return (latest.current = { name, book: source?.name || '' })
+  })
+  const show = (next) => setValue((latest.current = next))
   const nameRef = useRef(null)
   useEffect(() => {
     if (!fresh) return
@@ -37,21 +47,29 @@ export function ModuleFields({ module, onChange, onSaved, onSaveError, fresh, di
   }, [fresh])
   useEffect(() => () => store.module.flush(module.id), [module.id])
 
+  const body = ({ name, book }) => ({
+    name: name.trim() || merged.last('name') || module.name,
+    source: book.trim() ? { ...module.source, name: book.trim() } : null,
+  })
   const commit = (fields) => {
-    const next = { ...value, ...fields }
-    setValue(next)
-    const name = next.name.trim() || module.name
-    const book = next.book.trim()
-    store.module.edit(module.id, { name, source: book ? { ...module.source, name: book } : null }, {
+    show({ ...latest.current, ...fields })
+    edit(latest.current)
+  }
+  const edit = (next) => {
+    const input = body(next)
+    store.module.edit(module.id, input, {
+      from: merged.from(),
       onSaved: (m) => {
+        merged.adopt(m)
         onChange(moduleContext(m))
         onSaved?.({ id: modKey(module.id) })
       },
-      onError: () => onSaveError?.(`module “${name}”`, modKey(module.id)),
+      onError: () => onSaveError?.(`module “${input.name}”`, modKey(module.id)),
     })
   }
   return (
-    <div className="module-fields">
+    <div className="module-fields" ref={merged.root} onBlur={merged.leave}>
+      <BothChanged changes={merged.changes} labels={{ name: 'Name', source: 'Book' }} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
       <label className="field">
         <span>Name</span>
         <input aria-label="module name" ref={nameRef} value={value.name} maxLength={200} disabled={disabled} onChange={(e) => commit({ name: e.target.value })} />

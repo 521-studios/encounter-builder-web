@@ -7,7 +7,7 @@ import { CONTENT_TYPE_LABELS, OBJECT_STATS, monsterTitle, gameIdOf } from '../mo
 // The page's words for the fields whose names aren't them.
 const FIELDS = {
   name: 'name', body: 'text', dc: 'DC', notes: 'Notes', chapter_id: 'Chapter', room_type: 'Room type', printed_threat: 'Printed threat',
-  content: 'The order of the rows', exits: 'Exits', preconditions: 'Preconditions', repeats: 'Repeats', map_image: 'Room picture', map_region: 'Place on the chapter map',
+  edition: 'Edition', map_positions: 'Map layout', content: 'The order of the rows', exits: 'Exits', preconditions: 'Preconditions', repeats: 'Repeats', map_image: 'Room picture', map_region: 'Place on the chapter map',
   party_level: 'Party level', party_size: 'Number of PCs', treasure_bundles: 'Treasure bundles', source: 'page', qty: 'quantity', gate: 'check to find it', only_in: 'variants', min_successes: 'required successes',
   ...Object.fromEntries(OBJECT_STATS.map(([k, label]) => [k, label])),
 }
@@ -15,7 +15,8 @@ const word = (key) => FIELDS[key] || key.replace(/_/g, ' ')
 const titleOf = (type, v, entryOf) => (['monster', 'hazard', 'affliction', 'treasure'].includes(type) ? v?.name || monsterTitle(v, entryOf) : v?.title || v?.name || v?.skill) || ''
 
 // "Room name", "Skill check “Athletics”, DC": the row's kind and title, then the field.
-function what({ path: [field, id, part, ...rest] }, enc, entryOf) {
+function what({ path: [field, id, part, ...rest] }, enc, entryOf, labels) {
+  if (labels?.[field]) return labels[field]
   if (field === 'name') return 'Room name'
   const row = field === 'content' && id && (enc.content || []).find((c) => c.id === id)
   if (field === 'content' && id && !row) return CONTENT_TYPE_LABELS[part]?.replace(/ \(.*\)$/, '') || 'A row'
@@ -29,8 +30,9 @@ function what({ path: [field, id, part, ...rest] }, enc, entryOf) {
 // What yours was, in words.
 function words(v, { path, siblings, entryOf }) {
   const key = path.at(-1)
+  if (key === 'edition') return v === 'legacy' ? 'Legacy' : 'Remastered'
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null
-  if (key === 'map_image' || key === 'map_region') return null
+  if (['map_image', 'map_region', 'map_positions'].includes(key)) return null
   if (key === 'chapter_id') return siblings.chapters.find((c) => c.id === v)?.name || null
   if (typeof v === 'boolean') return v ? 'yes' : 'no'
   if (typeof v !== 'object') return String(v)
@@ -44,7 +46,8 @@ function words(v, { path, siblings, entryOf }) {
   ].filter(Boolean).join(', ') || null
 }
 
-export default function BothChanged({ changes, enc, entryOf, chapters = [], rooms = [], onUseMine, onKeepOther }) {
+// enc: the room; a chapter, the settings and a module have no rows, and `labels` for their fields.
+export default function BothChanged({ changes, enc, labels, entryOf, chapters = [], rooms = [], onUseMine, onKeepOther }) {
   const box = useRef(null)
   const [away, setAway] = useState(false) // scrolled off, on a phone
   const some = changes.length > 0
@@ -69,16 +72,16 @@ export default function BothChanged({ changes, enc, entryOf, chapters = [], room
           <p className="release-gaps-head">This was also changed somewhere else. That version is on the page now; yours is below.</p>
           <ul className="release-gaps-list">
             {changes.map((c, i) => {
-              const name = what(c, enc, entryOf)
+              const name = what(c, enc, entryOf, labels)
               const mine = words(c.mine, { path: c.path, siblings: { chapters, rooms }, entryOf })
-              const cleared = c.mine == null || c.mine === '' || c.mine?.length === 0
+              const cleared = c.path[0] !== 'edition' && (c.mine == null || c.mine === '' || c.mine?.length === 0)
               const there = c.path[0] !== 'content' || !c.path[1] || enc.content.some((r) => r.id === c.path[1])
               return (
                 <li key={c.path.join()}>
                   <strong>{name}</strong>
                   {mine && <blockquote className="both-changed-mine">{mine}</blockquote>}
                   {cleared && ' (you cleared it)'}{' '}
-                  {!there && <span className="muted">(removed since)</span>}
+                  {!there && <span className="muted">This was removed somewhere else. Copy your text if you still need it.</span>}
                   {onUseMine && there && (
                     <button type="button" className="link both-changed-use" aria-label={`Use mine: ${name}`} onClick={() => useMine(c, i)}>Use mine</button>
                   )}

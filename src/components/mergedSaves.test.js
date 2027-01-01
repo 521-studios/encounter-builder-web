@@ -1,0 +1,215 @@
+import { test, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { render, screen, cleanup, fireEvent, act, within } from '@testing-library/react'
+import ChapterDetail from './ChapterDetail.jsx'
+import CampaignDetail from './CampaignDetail.jsx'
+import { moduleContext } from '../context.js'
+import { bothChangedRooms } from '../bothChanged.js'
+import { resetStore, store } from '../store/store.js'
+
+// 65f2k: two people saving one chapter, one module's settings, or its name and book.
+const realFetch = globalThis.fetch
+const realError = console.error
+afterEach(() => {
+  cleanup()
+  resetStore()
+  globalThis.fetch = realFetch
+  console.error = realError
+})
+
+// A pretend API that checks revs; they(kind, fields) is someone else saving.
+function serve() {
+  const s = {
+    chapter: { id: 'ch1', name: 'One', order: 0, party_level: 3, map_positions: { a: { x: 1, y: 1 }, b: { x: 2, y: 2 } }, rev: 'c0' },
+    settings: { party_level: 2, rev: 'none' },
+    module: { id: 'm1', name: 'Mill', access: 'owner', source: { name: 'Book' }, rev: 'm0' },
+    puts: [], gate: null, lose: false,
+  }
+  let n = 0
+  s.they = (kind, fields) => { s[kind] = { ...s[kind], ...fields, rev: `r${++n}` } }
+  const res = (obj, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(obj) })
+  globalThis.fetch = async (url, init = {}) => {
+    const path = new URL(url, 'http://x').pathname.replace('/api/app/modules/m1', '')
+    const kind = path === '' ? 'module' : path === '/settings' ? 'settings' : path === '/chapters/ch1' ? 'chapter' : null
+    if (init.method === 'PUT') {
+      const { rev, ...rest } = JSON.parse(init.body)
+      s.puts.push([kind, rev, rest])
+      if (s.gate) await s.gate
+      if (rev !== s[kind].rev) return res({ error: 'stale', current: s[kind] }, 409)
+      const { party_level, party_size, edition, ...kept } = s[kind] // eslint-disable-line no-unused-vars
+      s[kind] = kept
+      s.they(kind, rest)
+      if (s.lose) { s.lose = false; throw new TypeError('Failed to fetch') }
+      return res(s[kind])
+    }
+    if (kind) return res(s[kind])
+    return res(path === '/chapters' ? [s.chapter] : [])
+  }
+  return s
+}
+const ctx = (s) => moduleContext(s.module)
+const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const box = () => screen.queryByTestId('both-changed')
+const chapter = async (s, props) => {
+  const view = render(<ChapterDetail campaignId={ctx(s).id} chapter={{ ...(await store.chapters.list(ctx(s).id))[0] }} onClose={() => {}} {...props} />)
+  await screen.findByRole('tablist')
+  return view
+}
+const settings = async (s) => {
+  const view = render(<CampaignDetail campaign={ctx(s)} onCampaignChange={() => {}} onClose={() => {}} />)
+  await screen.findByLabelText('edition')
+  return view
+}
+const flush = { chapter: () => act(() => store.chapters.flush('module:m1', 'ch1')), settings: () => act(() => store.settings.flush('module:m1')), module: () => act(() => store.module.flush('module:m1')) }
+
+test('65f2k: a chapter: different fields combine and go on the page, and my next saves are no clash', async () => {
+  const s = serve()
+  await chapter(s)
+  s.they('chapter', { party_level: 9, order: 4, source: { page: 12 } })
+  type('chapter name', 'Mine')
+  await flush.chapter()
+  assert.deepEqual([s.chapter.name, s.chapter.party_level, s.chapter.order, s.chapter.source.page], ['Mine', 9, 4, 12])
+  assert.deepEqual([screen.getByLabelText('party level').value, screen.getByLabelText('chapter page').value], ['9', '12'])
+  assert.match(screen.getByTestId('chapter-saved').textContent, /somewhere else/)
+  type('chapter name', 'Mine 2')
+  await flush.chapter()
+  type('party level', '5')
+  await flush.chapter()
+  assert.deepEqual([s.chapter.name, s.chapter.party_level, s.chapter.order, s.puts.length, box()], ['Mine 2', 5, 4, 4, null])
+})
+
+test('65f2k: a chapter: the same field keeps theirs and shows mine; Use mine saves it', async () => {
+  const s = serve()
+  await chapter(s)
+  s.they('chapter', { name: 'Theirs' })
+  type('chapter name', 'Mine')
+  await flush.chapter()
+  assert.equal(s.chapter.name, 'Theirs')
+  act(() => screen.getByLabelText('chapter name').blur()) // the page opens with it in use
+  assert.equal(screen.getByLabelText('chapter name').value, 'Theirs')
+  assert.match(box().textContent, /Chapter name.*Mine/)
+  fireEvent.click(within(box()).getByRole('button', { name: 'Use mine: Chapter name' }))
+  await flush.chapter()
+  assert.deepEqual([s.chapter.name, box()], ['Mine', null])
+})
+
+test('65f2k: theirs waits while I type in a field of the page, until I leave it', async () => {
+  const s = serve()
+  await chapter(s)
+  const name = screen.getByLabelText('chapter name')
+  act(() => name.focus())
+  s.they('chapter', { name: 'Theirs', party_level: 7 })
+  type('chapter name', 'Mi')
+  await flush.chapter()
+  assert.deepEqual([name.value, box(), screen.getByLabelText('party level').value], ['Mi', null, '7'])
+  type('chapter name', 'Mine')
+  await flush.chapter()
+  assert.deepEqual([name.value, s.chapter.name], ['Mine', 'Theirs'])
+  act(() => name.blur())
+  assert.deepEqual([name.value, s.chapter.name], ['Theirs', 'Theirs'])
+  assert.match(box().textContent, /Chapter name.*Mine/)
+})
+
+test('65f2k: closing a chapter while theirs waits, or during its save, keeps mine for the banner', async () => {
+  const s = serve()
+  const view = await chapter(s)
+  act(() => screen.getByLabelText('chapter name').focus())
+  s.they('chapter', { name: 'Theirs' })
+  type('chapter name', 'Mine')
+  await flush.chapter()
+  view.unmount()
+  assert.deepEqual(bothChangedRooms().map((r) => [r.view, r.id, r.changes[0].mine]), [['chapter', 'ch1', 'Mine']])
+  resetStore()
+  const again = await chapter(s)
+  s.they('chapter', { name: 'Theirs 2' })
+  type('chapter name', 'Mine 2')
+  again.unmount()
+  await flush.chapter()
+  assert.deepEqual([s.chapter.name, bothChangedRooms()[0].changes[0].mine], ['Theirs 2', 'Mine 2'])
+})
+
+test('65f2k: a chapter opened again before its save landed goes on from it', async () => {
+  const s = serve()
+  const view = await chapter(s)
+  let go
+  s.gate = new Promise((r) => (go = r))
+  type('chapter name', 'Mine')
+  view.unmount()
+  await chapter(s) // the list still has the old name
+  assert.equal(screen.getByLabelText('chapter name').value, 'Mine')
+  type('chapter name', 'Mine 2')
+  go()
+  await flush.chapter()
+  assert.deepEqual([s.chapter.name, box()], ['Mine 2', null])
+})
+
+test('65f2k: a name cleared to type another is never saved as an older one', async () => {
+  const s = serve()
+  await chapter(s)
+  type('chapter name', 'Mine')
+  await flush.chapter()
+  s.they('chapter', { party_level: 8 })
+  let go
+  s.gate = new Promise((r) => (go = r))
+  type('party level', '4')
+  const saving = flush.chapter()
+  type('chapter name', '')
+  go()
+  await saving
+  await flush.chapter()
+  assert.equal(s.chapter.name, 'Mine')
+  assert.equal(screen.getByLabelText('chapter name').value, '')
+})
+
+test('65f2k: settings: different fields combine; one edition over another is named', async () => {
+  const s = serve()
+  await settings(s)
+  s.they('settings', { party_size: 6 })
+  type('party level', '4')
+  await flush.settings()
+  assert.deepEqual([s.settings.party_level, s.settings.party_size, screen.getByLabelText('party size').value, box()], [4, 6, '6', null])
+  type('edition', 'legacy')
+  await flush.settings()
+  assert.equal(s.settings.edition, 'legacy')
+  s.they('settings', { party_level: 1 })
+  type('party level', '')
+  await flush.settings()
+  assert.deepEqual([s.settings.party_level, screen.getByLabelText('party level').value], [1, '1'])
+  assert.match(box().textContent, /Party level.*you cleared it/)
+})
+
+test('65f2k: the first settings two people save: both are kept', async () => {
+  const s = serve()
+  s.settings = { rev: 'none' }
+  await settings(s)
+  s.they('settings', { edition: 'legacy' })
+  type('party level', '4')
+  await flush.settings()
+  assert.deepEqual([s.settings.party_level, s.settings.edition, screen.getByLabelText('edition').value], [4, 'legacy', 'legacy'])
+})
+
+test('65f2k: a module: a rename and a book combine; the same field keeps theirs and shows mine', async () => {
+  const s = serve()
+  await settings(s)
+  s.they('module', { source: { name: 'Their Book' } })
+  type('module name', 'Mine')
+  await flush.module()
+  assert.deepEqual([s.module.name, s.module.source.name, screen.getByLabelText('book').value], ['Mine', 'Their Book', 'Their Book'])
+  s.they('module', { name: 'Theirs' })
+  type('module name', 'Mine 2')
+  await flush.module()
+  assert.deepEqual([s.module.name, screen.getByLabelText('module name').value], ['Theirs', 'Theirs'])
+  assert.match(box().textContent, /Name.*Mine 2/)
+})
+
+test('65f2k: a save of mine whose answer was lost is no one else', async () => {
+  console.error = () => {}
+  const s = serve()
+  await chapter(s)
+  s.lose = true
+  type('chapter name', 'Mine')
+  await flush.chapter()
+  type('chapter name', 'Mine 2')
+  await flush.chapter()
+  assert.deepEqual([s.chapter.name, box()], ['Mine 2', null])
+})

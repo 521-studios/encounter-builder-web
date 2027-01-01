@@ -1399,12 +1399,27 @@ export function pendingRewards(enc) {
 // the page has it, with what only the page knows (an item whose runes are still being added).
 function overlay(cur, was, next) {
   if (same(was, next)) return cur
-  if ([cur, was, next].every(Array.isArray)) return cur.length === next.length && was.length === next.length ? next.map((x, i) => overlay(cur[i], was[i], x)) : next
+  if ([cur, next].every(Array.isArray) && (was == null || Array.isArray(was))) return overlayRows(cur, was || [], next)
   if (![cur, was, next].every((v) => v && typeof v === 'object' && !Array.isArray(v))) return next
   const sameRef = same(was.ref, next.ref)
   const out = {}
   for (const k of Object.keys(next)) out[k] = k === 'ref' ? (sameRef ? cur.ref : next.ref) : overlay(cur[k], was[k], next[k])
   for (const k of Object.keys(cur)) if (k === '_key' || (k[0] === '_' && sameRef)) out[k] = cur[k]
+  return out
+}
+
+// hsna2: a list on the page, whose rows have no ids. An item still being added to it is in no save
+// body, so it's in neither `was` nor `next`: it stays where it is, whatever they did to the rest.
+function overlayRows(cur, was, next) {
+  const sent = cur.length === was.length ? cur : cur.filter((x) => hasRef(x) && !x._compose)
+  if (sent.length !== was.length) return next
+  const used = new Set()
+  const out = next.map((x, i) => {
+    const j = next.length === was.length ? i : was.findIndex((w, k) => !used.has(k) && same(w, x))
+    used.add(j)
+    return j < 0 ? x : overlay(sent[j], was[j], x)
+  })
+  cur.forEach((x, i) => sent.includes(x) || out.splice(i, 0, x))
   return out
 }
 

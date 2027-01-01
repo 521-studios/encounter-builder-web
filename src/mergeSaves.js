@@ -13,7 +13,8 @@ export function mergeSaves(was, mine, saved, failed = []) {
   return { value: merge(was, mine, saved, failed, [], lost), lost }
 }
 
-// One thing each, taken whole: an item with its runes, a picture with its size, a creature's record.
+// One thing each, taken whole: an item with its runes, a picture with its size, a creature's record,
+// and (below) where a room is on the chapter map.
 const WHOLE = ['ref', 'refs', 'map_image', 'map_region', 'lab_record']
 
 function merge(was, mine, saved, failed, path, lost) {
@@ -24,7 +25,7 @@ function merge(was, mine, saved, failed, path, lost) {
   if (same(saved, was)) return mine
   if ([mine, saved].every(isRows) && isRows(was ?? [])) return mergeRows(was ?? [], mine, saved, failed, path, lost)
   // A row's type says what the rest of it means.
-  if (!WHOLE.includes(path.at(-1)) && mine?.type === saved?.type && [was, mine, saved].every(isObject)) {
+  if (!WHOLE.includes(path.at(-1)) && path.at(-2) !== 'map_positions' && mine?.type === saved?.type && [was, mine, saved].every(isObject)) {
     const out = {}
     for (const k of new Set([...Object.keys(saved), ...Object.keys(mine)])) {
       const v = merge(was[k], mine[k], saved[k], failed.map((f) => f?.[k]), [...path, k], lost)
@@ -45,7 +46,8 @@ function mergeRows(was, mine, saved, failed, path, lost) {
     const tried = fs.map((f) => f.get(id)).filter(Boolean)
     if (b && c) return merge(a ?? tried[0] ?? {}, b, c, tried, [...path, id], lost)
     const left = b ?? c // the other side removed it, or never had it
-    return [a, ...(c ? tried : [])].some((r) => r && same(r, left)) ? null : left
+    // tyqfx: a new row of mine, saved though its answer was lost, has what the API filled in too.
+    return (a && same(a, left)) || (c && tried.some((r) => within(r, c))) ? null : left
   }
   // The order is theirs, unless only I moved rows. The other side's new rows go after the row they followed.
   const kept = (rows) => rows.map((r) => r.id).filter((id) => w.has(id) && m.has(id) && s.has(id)).join()
@@ -56,6 +58,9 @@ function mergeRows(was, mine, saved, failed, path, lost) {
   })
   return order.map(keep).filter(Boolean)
 }
+
+// Everything `a` says is in `b`; `b` may say more.
+const within = (a, b) => same(a, null) || same(a, b) || (isObject(a) && isObject(b) ? Object.keys(a).every((k) => within(a[k], b[k])) : isRows(a) && isRows(b) && a.length === b.length && a.every((r, i) => within(r, b[i])))
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const isRows = (v) => Array.isArray(v) && v.every((r) => isObject(r) && r.id) && new Set(v.map((r) => r.id)).size === v.length

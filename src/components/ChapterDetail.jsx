@@ -3,8 +3,13 @@ import { settings as settingsApi } from '../api/settings.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
 import { errorMessage } from '../api/errors.js'
-import { flushState, subscribeFlush, chKey, saveFailed, SAVE_LABEL } from '../store/store.js'
-import { resolveParty, partyFields } from '../party.js'
+import { flushState, subscribeFlush, chKey, chapterInput, saveFailed, MERGED_LABEL, SAVE_LABEL } from '../store/store.js'
+import { resolveParty } from '../party.js'
+import { carry } from '../revs.js'
+import { same } from '../mergeLate.js'
+import { useMergedSaves } from '../useMergedSaves.js'
+import { dropBothChanged } from '../bothChanged.js'
+import BothChanged from './BothChanged.jsx'
 import ThreatShort from './ThreatShort.jsx'
 import { isCombatRoom, hasThreat, roomTypeLabel } from '../model.js'
 import { naturalSort } from '../sort.js'
@@ -17,26 +22,6 @@ import { uploadMapImage } from '../api/mapUpload.js'
 import MapImageUpload from './MapImageUpload.jsx'
 import PageCite from './PageCite.jsx'
 
-// The map fields of a chapter PUT. Both are touch-only-when-supplied on the API, and
-// every map save sends BOTH current values: the store keeps only the latest pending
-// record, so a positions save must not drop a pending image edit (or removal).
-// map_image goes out in its write shape only (the strict decoder rejects the
-// GET-only `url`), and as null when there's no image (the API's remove).
-// A map save patches one field; the other keeps its current (possibly pending) value.
-// `in`, not ??, so an explicit map_image: null (remove) isn't mistaken for "unpatched".
-export function mergeMapPatch(patch, map_positions, map_image) {
-  return {
-    map_positions: 'map_positions' in patch ? patch.map_positions : map_positions,
-    map_image: 'map_image' in patch ? patch.map_image : map_image,
-  }
-}
-
-export function mapSaveFields(map_positions, map_image) {
-  if (!map_image) return { map_positions, map_image: null }
-  const { key, width, height, rotation, scale } = map_image
-  return { map_positions, map_image: { key, width, height, rotation, scale } }
-}
-
 // The chapter detail's three tabs: Config (party override), Summary (treasure/XP
 // rollup), Map (connectivity graph). The title bar + name/error stay above the tabs.
 const CHAPTER_TABS = [
@@ -47,8 +32,8 @@ const CHAPTER_TABS = [
 
 // Chapter detail: the chapter's name + expected-party override, and rename/delete.
 // Edits persist on change (no Save button); party fields inherit from campaign
-// settings when left empty. Chapter update full-replaces name + order + party
-// fields, so every save round-trips them via the shared clear-encoding. The body is
+// settings when left empty. Every save sends the whole chapter, its map too (chapterInput),
+// so that one missing what someone else saved meanwhile can be told from a change. The body is
 // tabbed (Config / Summary / Map); the rollup hook runs unconditionally so its tab
 // shows fresh numbers regardless of which tab is active.
 export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, onDeleted, onSaveError, onOpenEncounter, initialTab = 'config', onTabChange, readOnly = false }) {
@@ -56,11 +41,36 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
   // (back/forward between tabs of the same chapter) and report clicks up.
   const [tab, setTab] = useState(initialTab)
   useEffect(() => setTab(initialTab), [initialTab])
-  const [value, setValue] = useState({
-    name: chapter.name || '',
-    party_level: chapter.party_level ?? null,
-    party_size: chapter.party_size ?? null,
-    source: chapter.source || null,
+  // The chapter as the page has it. `latest` is the same for what answers later: an upload
+  // takes seconds, and the map saves as it closes, so their render's value may be old by then.
+  // The `chapter` prop isn't refreshed after a save.
+  const latest = useRef(null)
+  const show = (next) => setValue((latest.current = next))
+  const body = () => chapterInput({ ...latest.current, name: latest.current.name.trim() || merged.last('name') || chapter.name })
+  const merged = useMergedSaves({ key: chKey(campaignId, chapter.id), cid: campaignId, id: chapter.id, name: chapter.name, view: 'chapter' }, {
+    toInput: chapterInput,
+    read: body,
+    write: (p) => show({
+      ...latest.current, ...p,
+      ...('party_level' in p && { party_level: p.party_level ?? null }),
+      ...('party_size' in p && { party_size: p.party_size ?? null }),
+      ...(p.map_image && { map_image: { ...p.map_image, url: `/${p.map_image.key}` } }), // as uploadMapImage answers
+    }),
+    save: () => edit(),
+    settles: ({ path: [field, id], mine, saved }) => (field !== 'map_positions' ? null : same(mine, given.current[id]) ? 'theirs' : same(saved, given.current[id]) ? 'mine' : null),
+  })
+  const [value, setValue] = useState(() => {
+    const was = merged.begin(chapter) // opened again before its save landed
+    const c = { ...chapter, ...(was && { party_level: null, party_size: null, ...was }) }
+    return (latest.current = {
+      name: c.name || '',
+      order: c.order,
+      party_level: c.party_level ?? null,
+      party_size: c.party_size ?? null,
+      source: c.source || null,
+      map_positions: c.map_positions,
+      map_image: c.map_image && { url: `/${c.map_image.key}`, ...c.map_image },
+    })
   })
   const [campaignSettings, setCampaignSettings] = useState(null) // null while loading
   const [settingsError, setSettingsError] = useState(false) // campaign settings load failed
@@ -68,15 +78,6 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
   const [encountersError, setEncountersError] = useState(false) // encounters list failed to load (rollup is unreliable)
   const [error, setError] = useState(null)
   const [reloadKey, setReloadKey] = useState(0) // bump to re-fetch the encounters list on retry
-  // The saved map layout, held locally so an in-session drag-save is reflected when the
-  // map remounts (e.g. switching away from the Map tab and back) — the `chapter` prop
-  // isn't refreshed after a save, so seeding off it would revert to the last page-load.
-  const [mapPositions, setMapPositions] = useState(chapter.map_positions)
-  const [mapImage, setMapImage] = useState(chapter.map_image)
-  useEffect(() => { // re-init when a different chapter opens
-    setMapPositions(chapter.map_positions)
-    setMapImage(chapter.map_image)
-  }, [chapter.id])
 
   // Autosave now runs through the store's flush layer (rtd8b-2): the indicator
   // reads flush state; commit() mirrors the built input into the store, which
@@ -124,46 +125,36 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
   // Persist on change — but never PUT an empty name (the API requires one); the
   // field then shows a "name is required" hint until it's filled back in.
   function commit(next) {
-    setValue(next)
-    if (next.name.trim()) {
-      chaptersApi.edit(
-        campaignId,
-        chapter.id,
-        { name: next.name.trim(), order: chapter.order, ...partyFields(next), source: next.source },
-        {
-          onSaved: (updated) => onSaved && onSaved(updated),
-          onError: () => onSaveError && onSaveError(`chapter “${next.name.trim() || 'Untitled chapter'}”`, chapter.id),
-        },
-      )
-    }
+    show(next)
+    if (next.name.trim()) edit()
+  }
+  function edit(what = '') {
+    const input = body()
+    if (!input.name) return
+    chaptersApi.edit(campaignId, chapter.id, input, {
+      from: merged.from(),
+      onSaved: (updated) => {
+        merged.adopt(updated)
+        onSaved && onSaved(updated)
+      },
+      onError: () => onSaveError && onSaveError(`chapter “${input.name}”${what}`, chapter.id),
+    })
   }
 
   // Persist the map: the GM's hand-arranged layout and/or the image's rotate/scale.
-  // Round-trips name + party (party is full-replace, so omitting it would clear the
-  // override).
-  // saveMap reads the LATEST state, not its render's closure: its callers can be
-  // stale by the time they fire (a map upload resolves seconds later, the drag
-  // flush runs on unmount), and a full-replace PUT built from a stale closure would
-  // revert name/party edits made in between.
-  const latest = useRef(null)
-  latest.current = { value, mapPositions, mapImage }
   function saveMap(patch) {
-    const cur = latest.current
-    const name = cur.value.name.trim() || chapter.name
-    if (!name) return
-    const { map_positions, map_image } = mergeMapPatch(patch, cur.mapPositions, cur.mapImage)
-    latest.current = { ...cur, mapPositions: map_positions, mapImage: map_image } // a second save this tick builds on this one
-    setMapPositions(map_positions) // reflect locally so a map remount seeds off the fresh layout
-    setMapImage(map_image)
-    chaptersApi.edit(
-      campaignId,
-      chapter.id,
-      { name, order: chapter.order, ...partyFields(cur.value), ...mapSaveFields(map_positions, map_image) },
-      {
-        onSaved: (updated) => onSaved && onSaved(updated),
-        onError: () => onSaveError && onSaveError(`chapter “${name}” map`, chapter.id),
-      },
-    )
+    show({ ...latest.current, ...patch })
+    edit(' map')
+  }
+  // The map saves every room's place. Only what was moved since it was drawn is a change; a room
+  // with no place saved yet keeps the one it was given, unless either of us has moved it.
+  const given = useRef({})
+  function saveLayout(now, drawn) {
+    const saved = latest.current.map_positions ?? {}
+    const moved = carry({ map_positions: drawn }, { map_positions: now }, { map_positions: saved }).map_positions
+    const unmoved = Object.fromEntries(Object.entries(now).filter(([id, at]) => !(id in moved) && !Array.isArray(at))) // an array is a passage's bends
+    for (const id of Object.keys(drawn)) if (!(id in saved)) given.current[id] = drawn[id] // the same on everyone's page
+    saveMap({ map_positions: { ...unmoved, ...moved } })
   }
 
   async function del() {
@@ -172,6 +163,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
       await chaptersApi.flush(campaignId, chapter.id) // kept if the delete is refused
       await chaptersApi.remove(campaignId, chapter.id)
       chaptersApi.cancel(campaignId, chapter.id) // drop one that failed, or every tab hide retries it
+      dropBothChanged(chKey(campaignId, chapter.id))
       onDeleted && onDeleted()
     } catch (e) {
       setError(errorMessage(e))
@@ -185,7 +177,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
   const nameMissing = value.name.trim() === ''
 
   return (
-    <section className="detail chapter-detail" data-testid="chapter-detail">
+    <section className="detail chapter-detail" data-testid="chapter-detail" ref={merged.root} onBlur={merged.leave}>
       {/* Title + tabs pin together as one sticky header; only the active panel scrolls
           under them, and its width is isolated so a wide map can't push the header. */}
       <div className="detail-header">
@@ -199,11 +191,12 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
             onChange={(e) => commit({ ...value, name: e.target.value })}
           />
           <PageCite source={value.source} label="chapter" disabled={readOnly} onChange={(source) => commit({ ...value, source })} />
-          {!readOnly && <span className={`save-state${saveFailed(saveState) ? ' save-state--error' : ' muted'}`} data-testid="chapter-saved">{SAVE_LABEL[saveState]}</span>}
+          {!readOnly && <span className={`save-state${saveFailed(saveState) ? ' save-state--error' : ' muted'}`} data-testid="chapter-saved">{saveState === 'saved' && merged.combined ? MERGED_LABEL : SAVE_LABEL[saveState]}</span>}
           <button type="button" className="link" onClick={onClose}>Close</button>
         </div>
         {nameMissing && <p className="error" role="alert">Name is required.</p>}
         {error && <p className="error" role="alert">{error}</p>}
+        <BothChanged changes={merged.changes} labels={{ name: 'Chapter name', source: 'Page', map_image: 'Map picture' }} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
 
         <div className="tabs" role="tablist" aria-label="Chapter sections">
           {CHAPTER_TABS.map((t) => (
@@ -273,14 +266,14 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
         <div role="tabpanel" id="chpanel-map" aria-labelledby="chtab-map">
           {/* Uploads need the API; the no-account (anon) builder has no bucket. */}
           {!isAnon() && !readOnly && (
-            <MapImageUpload upload={(file) => uploadMapImage(campaignId, chapter.id, file)} mapImage={mapImage} onChange={(map_image) => saveMap({ map_image })} />
+            <MapImageUpload upload={(file) => uploadMapImage(campaignId, chapter.id, file)} mapImage={value.map_image} onChange={(map_image) => saveMap({ map_image })} />
           )}
           <ChapterMap
             encounters={chapterEncounters}
             onOpenEncounter={onOpenEncounter}
-            positions={mapPositions}
-            onPositionsChange={readOnly ? undefined : (map_positions) => saveMap({ map_positions })}
-            mapImage={mapImage}
+            positions={value.map_positions}
+            onPositionsChange={readOnly ? undefined : saveLayout}
+            mapImage={value.map_image}
             onMapImageChange={readOnly ? undefined : (map_image) => saveMap({ map_image })}
           />
         </div>
