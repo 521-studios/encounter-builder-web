@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { errorMessage } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
 import { flushState, subscribeFlush, onLeave, anyHeld, anyStalled, encKey, refused, saveFailed, MERGED_LABEL, SAVE_LABEL } from '../store/store.js'
@@ -67,6 +67,7 @@ import { mergeSaves, putAt, valueAt } from '../mergeSaves.js'
 import { BASE, MERGED, carry, lineFrom } from '../revs.js'
 import { addBothChanged, bothChanged, dropBothChanged, subscribeBoth } from '../bothChanged.js'
 import BothChanged from './BothChanged.jsx'
+import { ReadConfig, ReadEnding, ReadExits, ReadVariant } from './Reading.jsx'
 
 const ENCOUNTER_TABS = [
   { id: 'config', label: 'Config' },
@@ -91,7 +92,11 @@ const newest = new Map()
 
 export default function EncounterEditor({ campaignId, context, encounterId, focusName = false, onClose, onSaved, onDeleted, onSaveError, onSaveOk, onOpenEncounter, onOpenChapter }) {
   const [tab, setTab] = useState('config')
-  const [enc, setEnc] = useState(null) // null = loading
+  const [loadedEnc, setEnc] = useState(null) // null = loading
+  const readOnly = isReadOnly(context) // 65f2k: a module shared to read locks as a released encounter does
+  // fdh8c: a reader may preview a variant. It's theirs to look at, here only: nothing is saved.
+  const [preview, setPreview] = useState(null)
+  const enc = useMemo(() => (readOnly && preview && loadedEnc ? { ...loadedEnc, variant: preview } : loadedEnc), [readOnly, preview, loadedEnc])
   const [error, setError] = useState(null)
   const [releasing, setReleasing] = useState(false)
   const bothChanges = useSyncExternalStore(subscribeBoth, () => bothChanged(encKey(campaignId, encounterId))) // 65f2k
@@ -211,7 +216,6 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   }, [campaignId, encounterId])
 
   const isReleased = enc?.status === 'released'
-  const readOnly = isReadOnly(context) // 65f2k: a module shared to read locks as a released encounter does
   const released = isReleased || readOnly
 
   // Flush any pending (debounced) edit when leaving this encounter, so the last
@@ -261,7 +265,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   const loaded = Boolean(enc)
   useEffect(() => {
     const el = nameRef.current
-    if (!focusName || !loaded || !el || el.disabled) return
+    if (!focusName || !loaded || !el) return
     el.focus()
     el.select()
   }, [encounterId, loaded, focusName])
@@ -688,9 +692,15 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
         campaign: campaignSettings || null,
       })}
       inheritedError={partyContextError}
-      disabled={released}
       onChange={(next) => patch({ party_level: next.party_level, party_size: next.party_size })}
     />
+  )
+
+  // ilm8: Delete lives at the bottom of Config, away from Close.
+  const deleteZone = (
+    <p className="delete-zone">
+      <button type="button" className="link danger" aria-label={`Delete ${enc.name || 'Untitled encounter'}`} onClick={del}>Delete encounter</button>
+    </p>
   )
 
   return (
@@ -736,14 +746,15 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
       {/* Title + tabs pin together as one sticky header; only the active panel scrolls. */}
       <div className="editor-header" ref={headerRef}>
         <div className="editor-head">
-          <input
-            ref={nameRef}
-            className="title-input"
-            aria-label="encounter name"
-            value={enc.name}
-            disabled={released}
-            onChange={(e) => patch({ name: e.target.value })}
-          />
+          {released ? <h2 className="title-input read-title" tabIndex={-1}>{enc.name || 'Untitled encounter'}</h2> : (
+            <input
+              ref={nameRef}
+              className="title-input"
+              aria-label="encounter name"
+              value={enc.name}
+              onChange={(e) => patch({ name: e.target.value })}
+            />
+          )}
           <PageCite source={enc.source} label="encounter" disabled={released} onChange={(source) => patch({ source })} />
           {gates.length > 0 && (
             <span className="gated-badge" data-testid="gated-badge">
@@ -854,15 +865,16 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           </ul>
         )}
         {isReleased && <p className="muted">Released — read-only.</p>}
-        {play && status !== 'prepared' && <ResolutionTicks enc={enc} xp={budget.xp} totalXp={budget.totalXp} disabled={released} onChange={(resolutions) => patch({ resolutions })} />}
-        {(status === 'complete' || status === 'skipped' || (released && enc.closeout_notes)) && (
+        {play && released && <ReadEnding enc={enc} xp={budget.xp} totalXp={budget.totalXp} />}
+        {play && !released && status !== 'prepared' && <ResolutionTicks enc={enc} xp={budget.xp} totalXp={budget.totalXp} onChange={(resolutions) => patch({ resolutions })} />}
+        {released && enc.closeout_notes && <p className="pre-line" data-testid="closeout-notes"><span className="muted">Close-out notes:</span> {enc.closeout_notes}</p>}
+        {!released && (status === 'complete' || status === 'skipped') && (
           <label className="field closeout-notes">
             <span>Close-out notes</span>
             <textarea
               aria-label="close-out notes"
               placeholder="Optional: how it went, what the party skipped or took…"
               value={enc.closeout_notes || ''}
-              disabled={released}
               onChange={(e) => patch({ closeout_notes: e.target.value })}
             />
           </label>
@@ -989,7 +1001,14 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
       </div>
 
       <div className="tab-panel">
-        {tab === 'config' && (
+        {tab === 'config' && released && (
+          <div role="tabpanel" id="encpanel-config" aria-labelledby="enctab-config">
+            <ReadConfig enc={enc} chapter={chapters.find((c) => c.id === enc.chapter_id)} roomTools={roomTools} party={effectiveParty} partyError={partyContextError} rooms={siblingsLoaded ? siblingEncounters : undefined} onOpen={onOpenEncounter} />
+            {!readOnly && deleteZone}
+          </div>
+        )}
+
+        {tab === 'config' && !released && (
           <div role="tabpanel" id="encpanel-config" aria-labelledby="enctab-config">
             {roomTools && (
               <>
@@ -999,7 +1018,6 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
                   aria-label="chapter"
                   ref={(el) => { if (el && focusChapter.current) { focusChapter.current = false; el.focus() } }}
                   value={chapters.some((c) => c.id === enc.chapter_id) ? enc.chapter_id : ''}
-                  disabled={released}
                   onChange={(e) => patch({ chapter_id: e.target.value })}
                 >
                   <option value="">Unsorted</option>
@@ -1014,7 +1032,6 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
                 <select
                   aria-label="room type"
                   value={enc.room_type || 'combat'}
-                  disabled={released}
                   onChange={(e) => patch({ room_type: e.target.value })}
                 >
                   {ROOM_TYPES.map((t) => (
@@ -1034,7 +1051,6 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
                     <select
                       aria-label="precondition encounter"
                       value={p.after_encounter_id || ''}
-                      disabled={released}
                       onChange={(e) => setPrecondition(i, { after_encounter_id: e.target.value })}
                     >
                       <option value="">— Pick an encounter —</option>
@@ -1050,17 +1066,14 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
                       aria-label="precondition note"
                       placeholder="Note (e.g. after A11 is destroyed)"
                       value={p.note || ''}
-                      disabled={released}
                       onChange={(e) => setPrecondition(i, { note: e.target.value })}
                     />
-                    {!released && <RemoveButton label="precondition" onRemove={() => removePrecondition(i)} />}
+                    <RemoveButton label="precondition" onRemove={() => removePrecondition(i)} />
                   </div>
                 ))}
-                {!released && (
-                  <button type="button" className="add-precondition" onClick={addPrecondition}>
-                    + precondition
-                  </button>
-                )}
+                <button type="button" className="add-precondition" onClick={addPrecondition}>
+                  + precondition
+                </button>
               </fieldset>
 
               <label className="field">
@@ -1069,7 +1082,6 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
                   aria-label="repeats"
                   placeholder="e.g. once per night"
                   value={enc.repeats || ''}
-                  disabled={released}
                   onChange={(e) => patch({ repeats: e.target.value })}
                 />
               </label>
@@ -1078,7 +1090,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
 
             <label className="field">
               <span>Printed threat</span>
-              <select aria-label="printed threat" value={enc.printed_threat || ''} disabled={released} onChange={(e) => patch({ printed_threat: e.target.value })}>
+              <select aria-label="printed threat" value={enc.printed_threat || ''} onChange={(e) => patch({ printed_threat: e.target.value })}>
                 <option value="">—</option>
                 {Object.entries(BAND_LABELS).map(([k, label]) => (
                   <option key={k} value={k}>{label}</option>
@@ -1086,33 +1098,28 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               </select>
             </label>
 
-            <VariantsEditor enc={enc} disabled={released} patch={patch} />
+            <VariantsEditor enc={enc} patch={patch} />
 
             {!isAnon() && partyFields}
             <label className="field">
               <span>Notes</span>
-              <textarea value={enc.notes || ''} disabled={released} onChange={(e) => patch({ notes: e.target.value })} />
+              <textarea value={enc.notes || ''} onChange={(e) => patch({ notes: e.target.value })} />
             </label>
-            {!roomTools && !released && (
+            {!roomTools && (
               <p>
                 <button type="button" className="link" data-testid="show-room-tools" onClick={() => { focusChapter.current = true; setShowRoomTools(true) }}>
                   Room tools: chapter, room type, exits, map, preconditions
                 </button>
               </p>
             )}
-            {/* ilm8: Delete lives at the bottom of Config, away from Close. */}
-            {!readOnly && (
-              <p className="delete-zone">
-                <button type="button" className="link danger" aria-label={`Delete ${enc.name || 'Untitled encounter'}`} onClick={del}>Delete encounter</button>
-              </p>
-            )}
+            {deleteZone}
           </div>
         )}
 
         {tab === 'encounter' && (
           <div role="tabpanel" id="encpanel-encounter" aria-labelledby="enctab-encounter">
             {isAnon() && partyFields}
-            <VariantPicker enc={enc} play={play} disabled={released} onPick={(variant) => patch({ variant })} />
+            {released && play ? <ReadVariant enc={enc} /> : <VariantPicker enc={enc} play={play} onPick={released ? setPreview : (variant) => patch({ variant })} />}
             {showBudget && (
               <TreasureBudget budget={budget} partyLevel={effectiveParty.level} partySize={effectiveParty.size} hasChallenges={hasChallenges} />
             )}
@@ -1155,113 +1162,103 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
 
         {tab === 'exits' && (
           <div role="tabpanel" id="encpanel-exits" aria-labelledby="enctab-exits">
-            <fieldset>
-              <legend>Exits</legend>
-              <p className="muted">
-                Where this room connects — the dungeon map graph. Link to another encounter,
-                or name an external exit (Exterior, stairs up).
-              </p>
-              {exits.map((ex, i) => (
-                <div className="exit" data-testid="exit" key={ex._key}>
-                  <select
-                    className="exit-target"
-                    aria-label="exit target"
-                    value={ex.to_encounter_id || ''}
-                    disabled={released}
-                    onChange={(e) => setExit(i, { to_encounter_id: e.target.value })}
-                  >
-                    <option value="">— External —</option>
-                    {exitTargets.map((t) => (
-                      <option key={t.id} value={t.id}>{t.name || 'Untitled'}</option>
-                    ))}
-                    {/* An id not in the picker is either a since-deleted encounter (shown
-                        honestly as broken so the GM can re-point it) OR the picker just hasn't
-                        loaded yet — in which case show a neutral placeholder, never a false
-                        "(deleted encounter)" that makes a valid saved link look lost. */}
-                    {ex.to_encounter_id && !exitTargets.some((t) => String(t.id) === String(ex.to_encounter_id)) && (
-                      <option value={ex.to_encounter_id}>{siblingsLoaded ? '(deleted encounter)' : 'Linked encounter…'}</option>
-                    )}
-                  </select>
-                  <input
-                    className="exit-label"
-                    aria-label="exit label"
-                    placeholder={ex.to_encounter_id ? 'Passage (optional)' : 'Destination (e.g. Exterior)'}
-                    value={ex.label || ''}
-                    disabled={released}
-                    onChange={(e) => setExit(i, { label: e.target.value })}
-                  />
-                  <select
-                    className="exit-kind"
-                    aria-label="exit kind"
-                    value={ex.kind || ''}
-                    disabled={released}
-                    onChange={(e) => setExit(i, { kind: e.target.value })}
-                  >
-                    {EXIT_KINDS.map(([k, name]) => (
-                      <option key={k} value={k}>{name}</option>
-                    ))}
-                  </select>
-                  <label className="exit-secret">
+            {released ? <ReadExits exits={exits} incoming={incoming} rooms={siblingsLoaded ? siblingEncounters : undefined} onOpen={onOpenEncounter} /> : (
+              <fieldset>
+                <legend>Exits</legend>
+                <p className="muted">
+                  Where this room connects — the dungeon map graph. Link to another encounter,
+                  or name an external exit (Exterior, stairs up).
+                </p>
+                {exits.map((ex, i) => (
+                  <div className="exit" data-testid="exit" key={ex._key}>
+                    <select
+                      className="exit-target"
+                      aria-label="exit target"
+                      value={ex.to_encounter_id || ''}
+                      onChange={(e) => setExit(i, { to_encounter_id: e.target.value })}
+                    >
+                      <option value="">— External —</option>
+                      {exitTargets.map((t) => (
+                        <option key={t.id} value={t.id}>{t.name || 'Untitled'}</option>
+                      ))}
+                      {/* An id not in the picker is either a since-deleted encounter (shown
+                          honestly as broken so the GM can re-point it) OR the picker just hasn't
+                          loaded yet — in which case show a neutral placeholder, never a false
+                          "(deleted encounter)" that makes a valid saved link look lost. */}
+                      {ex.to_encounter_id && !exitTargets.some((t) => String(t.id) === String(ex.to_encounter_id)) && (
+                        <option value={ex.to_encounter_id}>{siblingsLoaded ? '(deleted encounter)' : 'Linked encounter…'}</option>
+                      )}
+                    </select>
                     <input
-                      type="checkbox"
-                      aria-label="secret door"
-                      checked={!!ex.secret}
-                      disabled={released}
-                      onChange={(e) => setExit(i, { secret: e.target.checked })}
-                    />{' '}
-                    Secret
-                  </label>
-                  <SkillInput
-                    className="exit-skill"
-                    aria-label="exit skill check"
-                    placeholder="Skill (optional)"
-                    value={ex.skill}
-                    disabled={released}
-                    onChange={(v) => setExit(i, { skill: v })}
-                  />
-                  <input
-                    className="exit-dc"
-                    type="number"
-                    min="0"
-                    aria-label="exit DC"
-                    placeholder="DC"
-                    value={ex.dc || ''}
-                    disabled={released}
-                    onChange={(e) => setExit(i, { dc: Number(e.target.value) })}
-                  />
-                  {!released && (
+                      className="exit-label"
+                      aria-label="exit label"
+                      placeholder={ex.to_encounter_id ? 'Passage (optional)' : 'Destination (e.g. Exterior)'}
+                      value={ex.label || ''}
+                      onChange={(e) => setExit(i, { label: e.target.value })}
+                    />
+                    <select
+                      className="exit-kind"
+                      aria-label="exit kind"
+                      value={ex.kind || ''}
+                      onChange={(e) => setExit(i, { kind: e.target.value })}
+                    >
+                      {EXIT_KINDS.map(([k, name]) => (
+                        <option key={k} value={k}>{name}</option>
+                      ))}
+                    </select>
+                    <label className="exit-secret">
+                      <input
+                        type="checkbox"
+                        aria-label="secret door"
+                        checked={!!ex.secret}
+                        onChange={(e) => setExit(i, { secret: e.target.checked })}
+                      />{' '}
+                      Secret
+                    </label>
+                    <SkillInput
+                      className="exit-skill"
+                      aria-label="exit skill check"
+                      placeholder="Skill (optional)"
+                      value={ex.skill}
+                      onChange={(v) => setExit(i, { skill: v })}
+                    />
+                    <input
+                      className="exit-dc"
+                      type="number"
+                      min="0"
+                      aria-label="exit DC"
+                      placeholder="DC"
+                      value={ex.dc || ''}
+                      onChange={(e) => setExit(i, { dc: Number(e.target.value) })}
+                    />
                     <RemoveButton label="exit" onRemove={() => removeExit(i)} />
-                  )}
-                </div>
-              ))}
-              {!released && (
+                  </div>
+                ))}
                 <button type="button" className="add-exit" onClick={addExit}>
                   + exit
                 </button>
-              )}
 
-              {incoming.length > 0 && (
-                <div className="exits-incoming" data-testid="exits-incoming">
-                  <span className="field-label">Incoming</span>
-                  {incoming.map((inc) => (
-                    <div className="exit-incoming" key={inc.id}>
-                      <span className="grow">
-                        {inc.name} → here{inc.label ? ` (${inc.label})` : ''}
-                      </span>
-                      {inc.connected ? (
-                        <span className="muted">two-way ✓</span>
-                      ) : (
-                        !released && (
+                {incoming.length > 0 && (
+                  <div className="exits-incoming" data-testid="exits-incoming">
+                    <span className="field-label">Incoming</span>
+                    {incoming.map((inc) => (
+                      <div className="exit-incoming" key={inc.id}>
+                        <span className="grow">
+                          {inc.name} → here{inc.label ? ` (${inc.label})` : ''}
+                        </span>
+                        {inc.connected ? (
+                          <span className="muted">two-way ✓</span>
+                        ) : (
                           <button type="button" className="link" onClick={() => connectIncoming(inc.id)}>
                             connect
                           </button>
-                        )
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </fieldset>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
+            )}
           </div>
         )}
         {tab === 'room' && (

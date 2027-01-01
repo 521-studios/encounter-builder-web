@@ -4,16 +4,16 @@ import RemoveButton from './RemoveButton.jsx'
 
 // n4ol alternative resolutions: an outcome row (fight, talk, flee, surrender).
 // Its XP is an XP award row tagged "Earned if" this outcome.
-export function ResolutionEditor({ resolution = {}, disabled, onChange, onRemove }) {
+export function ResolutionEditor({ resolution = {}, onChange, onRemove }) {
   const set = (fields) => onChange({ ...resolution, ...fields })
   return (
     <div className="content-resolution" data-testid="resolution">
-      {!disabled && <RemoveButton className="remove-x-abs" label="resolution" onRemove={onRemove} />}
+      <RemoveButton className="remove-x-abs" label="resolution" onRemove={onRemove} />
       <span className="content-item-label">Resolution</span>
-      <input aria-label="resolution name" placeholder="e.g. Talked down, Fled (the fight is built in)" value={resolution.name || ''} disabled={disabled} onChange={(e) => set({ name: e.target.value })} />
-      <input aria-label="resolution note" placeholder="How it comes about (checks, DCs, when they yield)" value={resolution.note || ''} disabled={disabled} onChange={(e) => set({ note: e.target.value })} />
+      <input aria-label="resolution name" placeholder="e.g. Talked down, Fled (the fight is built in)" value={resolution.name || ''} onChange={(e) => set({ name: e.target.value })} />
+      <input aria-label="resolution note" placeholder="How it comes about (checks, DCs, when they yield)" value={resolution.note || ''} onChange={(e) => set({ note: e.target.value })} />
       <label className="check">
-        <input type="checkbox" checked={!!resolution.replaces_combat_xp} disabled={disabled} onChange={(e) => set({ replaces_combat_xp: e.target.checked })} />
+        <input type="checkbox" checked={!!resolution.replaces_combat_xp} onChange={(e) => set({ replaces_combat_xp: e.target.checked })} />
         Its awards replace the combat XP
       </label>
     </div>
@@ -23,7 +23,7 @@ export function ResolutionEditor({ resolution = {}, disabled, onChange, onRemove
 // ResolutionTicks is how the GM records how a run's encounter ended. Fought is
 // built in and ticked by default; each outcome shows its note beside the tick, and
 // the line below says what the ticks earn. Shown only when the encounter has rows.
-export function ResolutionTicks({ enc, xp = 0, totalXp = 0, disabled, onChange }) {
+export function ResolutionTicks({ enc, xp = 0, totalXp = 0, onChange }) {
   const id = useId()
   const options = outcomeOptions(enc)
   if (!options.length) return null
@@ -35,7 +35,7 @@ export function ResolutionTicks({ enc, xp = 0, totalXp = 0, disabled, onChange }
       <legend>How it ended</legend>
       {options.map((o) => (
         <label key={o.id} className="check">
-          <input type="checkbox" checked={on.includes(o.id)} disabled={disabled} onChange={(e) => onChange(tickOutcome(enc, o.id, e.target.checked))} />
+          <input type="checkbox" checked={on.includes(o.id)} onChange={(e) => onChange(tickOutcome(enc, o.id, e.target.checked))} />
           <span>
             {o.name}
             {o.note && <span className="muted">: {o.note}</span>}

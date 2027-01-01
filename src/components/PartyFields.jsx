@@ -14,7 +14,7 @@ import { isAnon } from '../api/anon.js'
 // The app default needs no "inherited from" (there may be no campaign at all, fgzf).
 const inheritHint = (source) => (source === 'default' ? 'default' : `inherited from ${sourceLabel(source, { anon: isAnon() })}`)
 
-export default function PartyFields({ value, inherited, onChange, disabled, inheritedError }) {
+export default function PartyFields({ value, inherited, onChange, inheritedError }) {
   const set = (field, raw) => {
     const n = raw === '' ? null : Number(raw)
     onChange({ ...value, [field]: n })
@@ -38,7 +38,6 @@ export default function PartyFields({ value, inherited, onChange, disabled, inhe
             aria-label="party level"
             value={value?.party_level ?? ''}
             placeholder={String(inherited.level)}
-            disabled={disabled}
             onChange={(e) => set('party_level', e.target.value)}
           />
           <span className="party-inherit-hint muted">
@@ -56,7 +55,6 @@ export default function PartyFields({ value, inherited, onChange, disabled, inhe
             aria-label="party size"
             value={value?.party_size ?? ''}
             placeholder={String(inherited.size)}
-            disabled={disabled}
             onChange={(e) => set('party_size', e.target.value)}
           />
           <span className="party-inherit-hint muted">

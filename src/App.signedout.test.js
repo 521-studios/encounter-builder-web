@@ -54,7 +54,7 @@ test('r8kxw: an example’s address opens to read while signed out, and asks for
   await button('Sign in')
   await button('Make my own copy of The Mill')
   fireEvent.click(await button('About this module'))
-  await screen.findByLabelText('edition')
+  await screen.findByText('Edition')
   fireEvent.click(await button('The Mill'))
   await new Promise((r) => setTimeout(r, 50))
   assert.deepEqual(calls.filter(([op, token]) => token || !OPEN[op]), [])

@@ -628,6 +628,35 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .content-item-label { font-weight: 600; }
 .content-reward { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
 
+.variant-picker { margin-bottom: 0.5rem; }
+/* fdh8c: what someone who can only read sees: text, where a writer has fields. */
+.read-title { margin: 0; font-size: 1.3rem; overflow-wrap: anywhere; }
+.read-title:focus { outline: none; }
+:is(.editor-head, .detail-head) .title-input.read-title { flex-basis: 12rem; }
+.facts { display: grid; grid-template-columns: minmax(8.5rem, max-content) minmax(0, 1fr); gap: 0.45rem 1.25rem; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 40rem) {
+  .facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .facts dd { margin-bottom: 0.6rem; }
+}
+.custom-block > .facts { margin: 0.5rem 0; }
+.read-section { font-size: 1rem; margin: 0.5rem 0 0; }
+.read-section + ul { margin-top: 0.5rem; }
+:is(.read-section + .wiki-markdown, .read-row > .wiki-markdown) p:first-child { margin-top: 0; }
+:is(.read-section + .wiki-markdown, .read-row > .wiki-markdown) p:last-child { margin-bottom: 0; }
+.read-exits { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.read-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; overflow-wrap: anywhere; }
+:is(.read-row, .read-treasure, .read-ending, .read-row .rolltable td, .read-row .content-table) > p { margin: 0; }
+.challenge-row--off .read-row { padding: 0.5rem 0.7rem; }
+.read-row .check-label { font-weight: 600; }
+.read-ending { display: grid; gap: 0.3rem; margin: 0.5rem 0; }
+.read-head { margin: 0; font-size: 1rem; }
+.read-kind { color: var(--gold); font-weight: 600; font-size: 0.85em; }
+.read-pool { border-bottom: 1px solid var(--border-strong); padding-bottom: 0.4rem; }
+.read-row .content-table { padding-right: 0; }
+.read-kills { margin: 0; }
+
 /* Box text — the module read-aloud/highlighted callout. */
 .text-block--box { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
 

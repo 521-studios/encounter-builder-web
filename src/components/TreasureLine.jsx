@@ -23,6 +23,7 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
   // "Filters (n)", as on the display site (fm8k); desktop CSS hides the toggle.
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [filterCount, setFilterCount] = useState(0)
+  if (disabled) return <TreasureText treasure={treasure} creatures={creatures} play={play} releasedNote={releasedNote} />
   const set = (fields) => onChange({ ...treasure, ...fields })
   const gameId = gameIdOf(treasure)
   const custom = isCustomTreasure(treasure) // freeform item (name + gp), not in the catalog
@@ -36,13 +37,12 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
     <div className="line treasure-controls">
       <label className="check">
         Qty
-        <input type="number" min="1" value={treasure.qty} disabled={disabled} onChange={(e) => set({ qty: Number(e.target.value), _packQty: undefined })} />
+        <input type="number" min="1" value={treasure.qty} onChange={(e) => set({ qty: Number(e.target.value), _packQty: undefined })} />
       </label>
       <label className="check">
         <input
           type="checkbox"
           checked={treasure.masked}
-          disabled={disabled}
           onChange={(e) => set({ masked: e.target.checked })}
         />
         masked
@@ -52,7 +52,6 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
           <input
             placeholder="mask label (what players see)"
             value={treasure.mask_label || ''}
-            disabled={disabled}
             onChange={(e) => set({ mask_label: e.target.value })}
           />
           <input
@@ -61,14 +60,13 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
             aria-label="identify DC"
             placeholder="DC"
             value={treasure.identify_dc || 0}
-            disabled={disabled}
             onChange={(e) => set({ identify_dc: Number(e.target.value) })}
           />
         </>
       )}
       <label className="check">
         Sells at
-        <select value={treasure.sale_class} disabled={disabled} onChange={(e) => set({ sale_class: e.target.value })}>
+        <select value={treasure.sale_class} onChange={(e) => set({ sale_class: e.target.value })}>
           {SALE_CLASSES.map((s) => (
             <option key={s} value={s}>{SALE_LABEL[s] || s}</option>
           ))}
@@ -78,7 +76,6 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
         <select
           aria-label="state"
           value={treasure.state}
-          disabled={disabled}
           onChange={(e) => set({ state: e.target.value })}
         >
           {TREASURE_STATES.map((s) => (
@@ -90,7 +87,6 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
         <input
           type="checkbox"
           checked={Boolean(treasure.value_tiers)}
-          disabled={disabled}
           onChange={(e) => set({ value_tiers: e.target.checked ? {} : undefined })}
         />
         variable value
@@ -111,7 +107,6 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
                 step="0.1"
                 aria-label={`${label} (gp)`}
                 value={cpToGp(treasure.value_tiers[k])}
-                disabled={disabled}
                 onChange={(e) => set({ value_tiers: { ...treasure.value_tiers, [k]: gpToCp(e.target.value) } })}
               />
             </label>
@@ -128,7 +123,6 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
         <select
           aria-label="from"
           value={treasure.from_creature || ''}
-          disabled={disabled}
           onChange={(e) => set({ from_creature: e.target.value || undefined })}
         >
           <option value="">from: —</option>
@@ -141,9 +135,7 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
       {dangling && (
         <span className="error" data-testid="from-dangling">source creature removed: moves as ordinary treasure</span>
       )}
-      {!disabled && (
-        <RemoveButton label="treasure" onRemove={onRemove} />
-      )}
+      <RemoveButton label="treasure" onRemove={onRemove} />
     </div>
   )
 
@@ -159,7 +151,6 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
             aria-label="custom item name"
             placeholder="custom item name (e.g. peridot bead)"
             value={treasure.ref.json.name || ''}
-            disabled={disabled}
             onChange={(e) => setCustom({ name: e.target.value })}
           />
           <label className="custom-value">
@@ -170,16 +161,13 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
               aria-label="value (gp)"
               placeholder="gp"
               value={cpToGp(treasure.ref.json.value_cp)}
-              disabled={disabled}
               onChange={(e) => setCustom({ value_cp: gpToCp(e.target.value) })}
             />{' '}
             gp
           </label>
-          {!disabled && (
-            <button type="button" className="link" onClick={() => set({ ref: { game_id: '' }, variant: '' })}>
-              choose a catalog item instead
-            </button>
-          )}
+          <button type="button" className="link" onClick={() => set({ ref: { game_id: '' }, variant: '' })}>
+            choose a catalog item instead
+          </button>
         </div>
         {treasure.masked && (
           <p className="muted mask-note">Players see: {treasure.mask_label || 'Unidentified Item'}</p>
@@ -192,47 +180,67 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
   if (!gameId) {
     return (
       <div className="line treasure-line">
-        {disabled ? (
-          <span className="picked grow muted">— no item</span>
-        ) : (
-          <>
-            <div className={`item-search grow${filtersOpen ? ' filters-open' : ''}`}>
-              <button
-                type="button"
-                className={`filters-toggle${filterCount ? ' is-set' : ''}`}
-                aria-expanded={filtersOpen}
-                onClick={() => setFiltersOpen((o) => !o)}
-              >
-                Filters{filterCount ? ` (${filterCount})` : ''} {filtersOpen ? '▴' : '▾'}
-              </button>
-              <BookItemSearch line={treasure} onPick={set} onFilterCount={setFilterCount} placeholder="search an item…" />
-            </div>
-            <button
-              type="button"
-              className="link add-custom-treasure"
-              onClick={() => set({ ref: customTreasureRef(), variant: '' })}
-            >
-              + custom item
-            </button>
-          </>
-        )}
-        {!disabled && (
-          <RemoveButton label="treasure" onRemove={onRemove} />
-        )}
+        <div className={`item-search grow${filtersOpen ? ' filters-open' : ''}`}>
+          <button
+            type="button"
+            className={`filters-toggle${filterCount ? ' is-set' : ''}`}
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((o) => !o)}
+          >
+            Filters{filterCount ? ` (${filterCount})` : ''} {filtersOpen ? '▴' : '▾'}
+          </button>
+          <BookItemSearch line={treasure} onPick={set} onFilterCount={setFilterCount} placeholder="search an item…" />
+        </div>
+        <button
+          type="button"
+          className="link add-custom-treasure"
+          onClick={() => set({ ref: customTreasureRef(), variant: '' })}
+        >
+          + custom item
+        </button>
+        <RemoveButton label="treasure" onRemove={onRemove} />
       </div>
     )
   }
 
   return (
     <div className="treasure-line-wrap">
-      <ItemComposeView treasure={treasure} onChange={onChange} disabled={disabled} />
+      <ItemComposeView treasure={treasure} onChange={onChange} />
       {treasure.masked && (
         <p className="muted mask-note">Players see: {treasure.mask_label || 'Unidentified Item'}</p>
       )}
-      {!disabled && (
-        <button type="button" className="link" onClick={() => set(noItem(treasure))}>change item</button>
-      )}
+      <button type="button" className="link" onClick={() => set(noItem(treasure))}>change item</button>
       {controls}
+    </div>
+  )
+}
+
+// fdh8c: the line for someone who can only read. play: a run's line also has the state it was left in.
+function TreasureText({ treasure: t, creatures, play, releasedNote }) {
+  const custom = isCustomTreasure(t)
+  if (!custom && !gameIdOf(t)) return <p className="muted">— no item</p>
+  const many = Number(t.qty) > 1
+  const from = t.from_creature && (creatures?.find((c) => c.key === t.from_creature)?.label || 'a creature that was removed')
+  const tiers = DEGREES.filter(([k]) => typeof t.value_tiers?.[k] === 'number')
+  const picked = tiers.find(([k]) => k === t.value_degree)
+  return (
+    <div className="treasure-line-wrap read-treasure">
+      {custom ? (
+        <h3 className="read-head">
+          {many && `${t.qty} × `}{t.ref.json.name || 'Custom item'}
+          {t.ref.json.value_cp != null && <span className="read-kind"> — {formatGp(t.ref.json.value_cp)}{many && ' each'}</span>}
+        </h3>
+      ) : (
+        <>
+          <ItemComposeView treasure={t} disabled />
+          {many && <p>Quantity: {t.qty}</p>}
+        </>
+      )}
+      {t.masked && <p>Players see: {t.mask_label || 'Unidentified Item'}{Number(t.identify_dc) > 0 && ` (identify DC ${t.identify_dc})`}</p>}
+      <p className="muted">{[SALE_LABEL[t.sale_class] && `Sells at ${SALE_LABEL[t.sale_class]}`, from && `from ${from}`, play && t.state && t.state !== 'intact' && t.state.replace('_', ' ')].filter(Boolean).join(' · ')}</p>
+      {tiers.length > 0 && <p className="muted" data-testid="value-tiers">Worth by result: {tiers.map(([k, name]) => `${name} ${formatGp(t.value_tiers[k])}`).join(', ')}</p>}
+      {picked && <p data-testid="picked-result">Check result: {picked[1]}, {formatGp(t.value_tiers[picked[0]])}{many && ' each'}</p>}
+      {releasedNote && <p data-testid="released-note">{releasedNote}</p>}
     </div>
   )
 }

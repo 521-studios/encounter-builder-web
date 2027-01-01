@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant, REWARD_TYPES, FOUGHT } from '../model.js'
+import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant, monsterTitle, hasTreasureContent, REWARD_TYPES, FOUGHT } from '../model.js'
 import { refGameId, sameRef } from '../ids.js'
 import { RowVariants, TagChips } from './Variants.jsx'
 import { ResolutionEditor } from './Resolutions.jsx'
@@ -14,7 +14,12 @@ import SkillCheckEditor from './SkillCheckEditor.jsx'
 import MarkdownBlock from './MarkdownBlock.jsx'
 import TreasureLine from './TreasureLine.jsx'
 import PageCite from './PageCite.jsx'
+import { treasureName } from './EncounterPrintSheet.jsx'
+import { ReadRow, ReadTags } from './Reading.jsx'
 import { PoolHeaderEditor, CoinEditor, XPAwardEditor, RewardEditor, ImageEditor } from './ContentEditors.jsx'
+
+// fdh8c: the rows a reader gets as text (Reading.jsx); the others draw themselves so when disabled.
+const READ_ROWS = new Set(['pool', 'coin', 'xp_award', 'reward', 'resolution', 'object', 'clue', 'table', 'subsystem'])
 
 // The unified "Encounter" content list: one ordered, drag-reorderable sequence of
 // every item type (text / box-text / monster / hazard / affliction / skill-check /
@@ -27,7 +32,7 @@ export default function EncounterContent({
   entryOf,
   entryFailed,
   onRetryEntries,
-  released,
+  released, // it can only be read: shared to read, or released
   releasedNotes = {}, // w0hv: what each released line kept back, by line id
   siblings,
   onOpenEncounter,
@@ -125,6 +130,12 @@ export default function EncounterContent({
     c.treasure?.from_creature ? content.find((x) => x.type === 'treasure' && x.treasure && !x.treasure.from_creature && sameItem(x.treasure, c.treasure)) : null
 
   const setItem = (c, fields) => onSetItem(c.id, fields, c) // c: the row the edit was made from (cs7c)
+  // fdh8c: what a table's row places or gives, by name.
+  const gives = (r) => (r.monster ? monsterTitle(r.monster, entryOf) : hasTreasureContent(r.treasure || {}) ? treasureName(r.treasure, entryOf) : '')
+  const readerFor = (c) => {
+    if (!READ_ROWS.has(c.type) || (play && c.type === 'table')) return editorFor(c)
+    return <ReadRow row={c} siblings={siblings} selfId={selfId} onOpen={onOpenEncounter} found={play ? found.includes(c.id) : undefined} points={play ? points[c.id] || 0 : undefined} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} />
+  }
   const editorFor = (c) => {
     switch (c.type) {
       case 'monster':
@@ -153,7 +164,7 @@ export default function EncounterContent({
           />
         )
       case 'pool':
-        return <PoolHeaderEditor pool={c.pool} disabled={released} onChange={(p) => setItem(c, { pool: p })} onRemove={() => onRemove(c.id)} />
+        return <PoolHeaderEditor pool={c.pool} onChange={(p) => setItem(c, { pool: p })} onRemove={() => onRemove(c.id)} />
       case 'treasure': {
         const printed = !released && printedTwin(c)
         return (
@@ -178,30 +189,30 @@ export default function EncounterContent({
         )
       }
       case 'coin':
-        return <CoinEditor coin={c.coin} disabled={released} onChange={(coin) => setItem(c, { coin })} onRemove={() => onRemove(c.id)} />
+        return <CoinEditor coin={c.coin} onChange={(coin) => setItem(c, { coin })} onRemove={() => onRemove(c.id)} />
       case 'xp_award':
-        return <XPAwardEditor award={c.xp_award} disabled={released} onChange={(a) => setItem(c, { xp_award: a })} onRemove={() => onRemove(c.id)} />
+        return <XPAwardEditor award={c.xp_award} onChange={(a) => setItem(c, { xp_award: a })} onRemove={() => onRemove(c.id)} />
       case 'reward':
-        return <RewardEditor reward={c.reward} disabled={released} siblings={siblings} onOpenEncounter={onOpenEncounter} onChange={(r) => setItem(c, { reward: r })} onRemove={() => onRemove(c.id)} />
+        return <RewardEditor reward={c.reward} onChange={(r) => setItem(c, { reward: r })} onRemove={() => onRemove(c.id)} />
       case 'resolution':
-        return <ResolutionEditor resolution={c.resolution} disabled={released} onChange={(resolution) => setItem(c, { resolution })} onRemove={() => onRemove(c.id)} />
+        return <ResolutionEditor resolution={c.resolution} onChange={(resolution) => setItem(c, { resolution })} onRemove={() => onRemove(c.id)} />
       case 'object':
-        return <ObjectEditor object={c.object} disabled={released} onChange={(object) => setItem(c, { object })} onRemove={() => onRemove(c.id)} />
+        return <ObjectEditor object={c.object} onChange={(object) => setItem(c, { object })} onRemove={() => onRemove(c.id)} />
       case 'clue':
-        if (play) return <ClueCard clue={c.clue} siblings={siblings} selfId={selfId} found={found.includes(c.id)} disabled={released} onFound={(on) => onFound(on ? [...found, c.id] : found.filter((x) => x !== c.id))} />
-        return <ClueEditor clue={c.clue} siblings={siblings} chapters={chapters} chapterId={chapterId} selfId={selfId} disabled={released} onChange={(clue) => setItem(c, { clue })} onRemove={() => onRemove(c.id)} />
+        if (play) return <ClueCard clue={c.clue} siblings={siblings} selfId={selfId} found={found.includes(c.id)} onFound={(on) => onFound(on ? [...found, c.id] : found.filter((x) => x !== c.id))} />
+        return <ClueEditor clue={c.clue} siblings={siblings} chapters={chapters} chapterId={chapterId} selfId={selfId} onChange={(clue) => setItem(c, { clue })} onRemove={() => onRemove(c.id)} />
       case 'table':
         if (play)
           return (
-            <TableCard table={c.table} itemId={c.id} rolls={rolled[c.id] || []} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} kills={kills} onKill={onKill} disabled={released} releasedNotes={releasedNotes}
+            <TableCard table={c.table} gives={gives} itemId={c.id} rolls={rolled[c.id] || []} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} kills={kills} onKill={onKill} disabled={released} releasedNotes={releasedNotes}
               onRolls={(rolls) => { const next = { ...rolled }; if (rolls.length) next[c.id] = rolls; else delete next[c.id]; onRolled(next) }} />
           )
-        return <TableEditor table={c.table} itemId={c.id} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} disabled={released} onChange={(table) => setItem(c, { table })}
+        return <TableEditor table={c.table} itemId={c.id} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} onChange={(table) => setItem(c, { table })}
           onUpdate={onUpdateItem && ((fn, undo) => onUpdateItem(c.id, (x) => fn(x.table || {}), undo))} onRemove={() => onRemove(c.id)} />
       case 'subsystem':
         if (play)
-          return <SubsystemCard subsystem={c.subsystem} points={points[c.id] || 0} disabled={released} onPoints={(n) => onPoints({ ...points, [c.id]: n })} />
-        return <SubsystemEditor subsystem={c.subsystem} disabled={released} onChange={(subsystem) => setItem(c, { subsystem })} onRemove={() => onRemove(c.id)} />
+          return <SubsystemCard subsystem={c.subsystem} points={points[c.id] || 0} onPoints={(n) => onPoints({ ...points, [c.id]: n })} />
+        return <SubsystemEditor subsystem={c.subsystem} onChange={(subsystem) => setItem(c, { subsystem })} onRemove={() => onRemove(c.id)} />
       case 'image':
         return <ImageEditor image={c.image} disabled={released} upload={uploadImage} onChange={(image) => setItem(c, { image })} onRemove={() => onRemove(c.id)} />
       default:
@@ -258,21 +269,33 @@ export default function EncounterContent({
               ⠿
             </span>
           )}
-          <div className="challenge-body">
-            {editorFor(c)}
-            {play && !inVariant(content, c, active) && (
-              <p className="muted off-variant-cue" data-testid="off-variant-cue">Only in {onlyInNames(c)}</p>
-            )}
-            {!play && !c.treasure?.from_creature && <RowVariants variants={variants} onlyIn={c.only_in} disabled={released} onChange={(only_in) => setItem(c, { only_in })} />}
-            {!play && REWARD_TYPES.has(c.type) && (
-              <TagChips label="earned if" prefix="Earned if:" none="always" options={outcomes} selected={c.if_resolved} disabled={released} onChange={(if_resolved) => setItem(c, { if_resolved })} />
-            )}
-            {play && REWARD_TYPES.has(c.type) && pending(c) && (
-              <p className="pending-reward" data-testid="pending-reward">
-                Pending: earned if {outcomeNames(c.if_resolved) || 'an outcome'}
-              </p>
-            )}
-          </div>
+          {released ? (
+            <div className="challenge-body">
+              {/* One box, so a row that's out of this variant has one outline round all of it. */}
+              <div className="read-row">
+                {readerFor(c)}
+                {(!play || !inVariant(content, c, active)) && !c.treasure?.from_creature && <ReadTags variants={variants} onlyIn={c.only_in} />}
+                {play && c.treasure?.from_creature && !inVariant(content, c, active) && <p className="muted">Only in {onlyInNames(c)}</p>}
+                {REWARD_TYPES.has(c.type) && (!play || pending(c)) && <ReadTags outcomes={outcomes} ifResolved={c.if_resolved} label={play ? 'Not earned: needed' : 'Earned if:'} />}
+              </div>
+            </div>
+          ) : (
+            <div className="challenge-body">
+              {editorFor(c)}
+              {play && !inVariant(content, c, active) && (
+                <p className="muted off-variant-cue" data-testid="off-variant-cue">Only in {onlyInNames(c)}</p>
+              )}
+              {!play && !c.treasure?.from_creature && <RowVariants variants={variants} onlyIn={c.only_in} onChange={(only_in) => setItem(c, { only_in })} />}
+              {!play && REWARD_TYPES.has(c.type) && (
+                <TagChips label="earned if" prefix="Earned if:" none="always" options={outcomes} selected={c.if_resolved} onChange={(if_resolved) => setItem(c, { if_resolved })} />
+              )}
+              {play && REWARD_TYPES.has(c.type) && pending(c) && (
+                <p className="pending-reward" data-testid="pending-reward">
+                  Pending: earned if {outcomeNames(c.if_resolved) || 'an outcome'}
+                </p>
+              )}
+            </div>
+          )}
           <PageCite source={c.source} label={pageLabel(c)} disabled={released} onChange={(source) => setItem(c, { source })} />
         </div>
       ))}

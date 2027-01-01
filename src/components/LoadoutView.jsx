@@ -21,14 +21,15 @@ export default function LoadoutView({ loadout, disabled, onChange, onSendToTreas
             <>
               <ItemComposeView treasure={item} onChange={(it) => setItem(i, it)} disabled={disabled} />
               <div className="loadout-controls">
-                <input
-                  type="number"
-                  min="1"
-                  aria-label="loadout qty"
-                  value={item.qty || 1}
-                  disabled={disabled}
-                  onChange={(e) => setItem(i, { ...item, qty: Number(e.target.value), _packQty: undefined })}
-                />
+                {disabled ? item.qty > 1 && <span>Quantity: {item.qty}</span> : (
+                  <input
+                    type="number"
+                    min="1"
+                    aria-label="loadout qty"
+                    value={item.qty || 1}
+                    onChange={(e) => setItem(i, { ...item, qty: Number(e.target.value), _packQty: undefined })}
+                  />
+                )}
                 {!disabled && (
                   <>
                     {onSendToTreasure && <button type="button" className="link" onClick={() => onSendToTreasure([item])}>→ treasure</button>}

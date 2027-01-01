@@ -41,6 +41,8 @@ Sharing (65f2k): a module with `access: 'read'` is someone else's; `isReadOnly(c
 every page of it, and a new editing control must respect it (`App.sharing.test.js` opens one full
 of hostile text and fails on any live control). A link is `/#join=<token>` (`src/invites.js`):
 never put the token in a query string, a path or a log.
+What a reader sees, there and in a released room, is text (fdh8c): `Reading.jsx` and `Facts.jsx`, never a disabled field. A new field
+needs its words there too, or a reader loses it.
 
 Example modules (r8kxw, module-sharing.md section 11): an admin opens their own module to everyone from its settings page
 (`OpenModule.jsx`). Someone reading it only because it's open has `via: 'open'`. `Licences.jsx` is the "Licences and credits"

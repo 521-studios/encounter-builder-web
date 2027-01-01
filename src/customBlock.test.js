@@ -82,7 +82,8 @@ test('HazardLine: a released custom hazard shows its fields read-only', () => {
   const json = setCustomField(setCustomField(customBlock('hazard'), 'hazard', 'name', 'Slick Floor'), 'hazard', 'level', 1)
   render(<HazardLine hazard={{ ref: { json }, count: 1 }} entryOf={() => null} disabled onChange={noop} onRemove={noop} />)
   fireEvent.click(screen.getByRole('button', { name: /show stat block/ }))
-  assert.ok(screen.getByLabelText('custom hazard name').matches(':disabled')) // via the fieldset
+  assert.equal(screen.queryByLabelText('custom hazard name'), null)
+  assert.equal(document.querySelector('.facts').textContent, 'NameSlick FloorLevel1')
   assert.equal(screen.getByTestId('hazard-header-level').textContent, 'HAZARD 1')
 })
 

@@ -20,6 +20,8 @@ import OpenModule from './OpenModule.jsx'
 import { fork } from '../revs.js'
 import { useMergedSaves } from '../useMergedSaves.js'
 import BothChanged from './BothChanged.jsx'
+import Facts from './Facts.jsx'
+import { partyText } from './Reading.jsx'
 import { forgetBothChanged } from '../bothChanged.js'
 
 // Campaign detail: the base of the expected-party inheritance chain. Set the
@@ -212,35 +214,39 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         {!readOnly && <span className={`save-state${saveFailed(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{headState === 'saved' && merged.combined ? MERGED_LABEL : SAVE_LABEL[headState]}</span>}
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
-      {campaign.kind === 'module' && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} disabled={guest} />}
+      {campaign.kind === 'module' && !guest && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} />}
+      {guest && !readOnly && <Facts rows={[['Book', campaign.source?.name]]} />}
       {guest && !readOnly && <p className="muted">Only {campaign.ownerName || 'its owner'} can change its name and book.</p>}
       {hasLicences(campaign) && <p><button type="button" className="link" onClick={onLicences}>Licences and credits</button></p>}
-      <p className="muted">
-        {campaign.kind === 'run' && (
-          <span data-testid="run-of">A run of {campaign.moduleName || 'a module'}. Content edits here change the module. </span>
-        )}
-        Defaults for the expected party level and number of PCs. Chapters and
-        encounters inherit these unless they set their own.
-      </p>
+      {readOnly ? <Facts rows={[['Book', campaign.source?.name], ['Expected party', partyText(base)], ['Edition', value.edition === 'legacy' ? 'Legacy' : 'Remastered']]} /> : (
+        <p className="muted">
+          {campaign.kind === 'run' && (
+            <span data-testid="run-of">A run of {campaign.moduleName || 'a module'}. Content edits here change the module. </span>
+          )}
+          Defaults for the expected party level and number of PCs. Chapters and
+          encounters inherit these unless they set their own.
+        </p>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
-      <div ref={merged.root} onBlur={merged.leave}>
-      <BothChanged changes={merged.changes} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
-      <PartyFields
-        value={value}
-        inherited={inherited}
-        disabled={readOnly}
-        onChange={commit}
-      />
-      {/* fe1z: a legacy book's creatures cite Bestiary pages, not Monster Core's. */}
-      <label className="field edition-field">
-        <span>Edition</span>
-        <select aria-label="edition" value={value.edition || ''} disabled={readOnly} onChange={(e) => commit({ ...value, edition: e.target.value || null })}>
-          <option value="">Remastered</option>
-          <option value="legacy">Legacy</option>
-        </select>
-        {!readOnly && <span className="muted">Search lists this edition’s creatures, hazards, afflictions and items first, and picks them.</span>}
-      </label>
-      </div>
+      {!readOnly && (
+        <div ref={merged.root} onBlur={merged.leave}>
+        <BothChanged changes={merged.changes} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
+        <PartyFields
+          value={value}
+          inherited={inherited}
+          onChange={commit}
+        />
+        {/* fe1z: a legacy book's creatures cite Bestiary pages, not Monster Core's. */}
+        <label className="field edition-field">
+          <span>Edition</span>
+          <select aria-label="edition" value={value.edition || ''} onChange={(e) => commit({ ...value, edition: e.target.value || null })}>
+            <option value="">Remastered</option>
+            <option value="legacy">Legacy</option>
+          </select>
+          <span className="muted">Search lists this edition’s creatures, hazards, afflictions and items first, and picks them.</span>
+        </label>
+        </div>
+      )}
 
       {campaign.kind === 'run' && <RunLink run={campaign} onChange={onCampaignChange} />}
 
