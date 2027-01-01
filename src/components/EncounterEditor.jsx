@@ -64,7 +64,7 @@ import { isPlay, isReadOnly } from '../context.js'
 import { SubsystemKinds } from './Subsystems.jsx'
 import { mergeLate, same } from '../mergeLate.js'
 import { mergeSaves, putAt, valueAt } from '../mergeSaves.js'
-import { BASE, MERGED, lineFrom } from '../revs.js'
+import { BASE, MERGED, carry, lineFrom } from '../revs.js'
 import { addBothChanged, bothChanged, dropBothChanged, subscribeBoth } from '../bothChanged.js'
 import BothChanged from './BothChanged.jsx'
 
@@ -337,10 +337,10 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // anything typed since it was sent. Where both changed one field, theirs shows and mine is kept
   // in the box; but the row I'm typing in stays as I have it until I leave it (settle).
   const adoptMerge = (saved, handlers) => {
-    const { sent, lost } = saved[MERGED]
+    const { sent, filled, lost } = saved[MERGED]
     const now = buildInput(encRef.current)
     const body = buildInput(keyed(saved))
-    const { value, lost: since } = mergeSaves(sent, now, body)
+    const { value, lost: since } = mergeSaves(filled, carry(sent, now, filled), body)
     const clash = new Map([...held.current, ...lost, ...since].map((c) => [c.path.join('\n'), c.path]))
     const both = [...clash.values()].map((path) => ({ path, mine: valueAt(now, path), saved: valueAt(body, path) })).filter((c) => !same(c.mine, c.saved))
     const row = here.current ? typingIn() : null // closed, the focus is in some other room
@@ -352,8 +352,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     setEnc(encRef.current)
     note(both.filter((c) => !held.current.includes(c)))
     // The gear lines the API adds itself are nobody's change.
-    const had = new Set(sent.content.map((c) => c.id))
-    const elsewhere = both.length > 0 || !same({ ...body, content: body.content.filter((c) => had.has(c.id) || !c.treasure?.from_creature) }, sent)
+    const had = new Set(filled.content.map((c) => c.id))
+    const elsewhere = both.length > 0 || !same({ ...body, content: body.content.filter((c) => had.has(c.id) || !c.treasure?.from_creature) }, filled)
     if (elsewhere) setCombined(true)
     if (!same(value, body) || encounters.unsaved(campaignId, encounterId)) encounters.edit(campaignId, encounterId, encRef.current, handlers)
     return elsewhere
@@ -367,7 +367,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     const now = buildInput(encRef.current)
     const theirs = (v) => both.reduce((out, c) => putAt(out, c.path, c.saved), v)
     const line = encRef.current[BASE]
-    encRef.current = { ...fromInput(encRef.current, theirs(now)), [BASE]: { ...line, input: theirs(line.input) } }
+    encRef.current = { ...fromInput(encRef.current, theirs(now)), [BASE]: { ...line, input: theirs(line.input), ...(line.filled && { filled: theirs(line.filled) }) } }
     setEnc(encRef.current)
     note(both.map((c) => ({ ...c, mine: valueAt(now, c.path) })).filter((c) => !same(c.mine, c.saved)))
     if (encounters.unsaved(campaignId, encounterId)) encounters.edit(campaignId, encounterId, encRef.current, autosave)

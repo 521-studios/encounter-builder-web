@@ -1,14 +1,15 @@
-import { mergeSaves } from './mergeSaves.js'
+import { mergeSaves, putAt } from './mergeSaves.js'
 import { same } from './mergeLate.js'
 
 // 65f2k: every record the API answers carries `rev`, the version it is. A page's copy of one
-// also carries, as BASE, its line: { rec, input, failed }, the newest answer its own saves
-// made, what the page had when that was sent, and the saves since whose answers never came. {...copy}
+// also carries, as BASE, its line: { rec, sent, input, filled, failed }, the newest answer its own
+// saves made, the body it answered, what the page had then, that with what the API had filled in,
+// and the saves since whose answers never came. {...copy}
 // takes the line along. So a save is always "what this page changed since its last", put on
 // top of the newest version, whatever other copies and caches have read or saved since.
 export const BASE = Symbol('base')
-// On an answer that has more in it than the page sent: { sent, lost }, what the page sent and
-// the changes of it that couldn't go in (see mergeSaves).
+// On an answer with someone else's changes in it: { sent, filled, lost }, what the page sent, that
+// with what the API had filled in, and the changes of it that couldn't go in (see mergeSaves).
 export const MERGED = Symbol('merged')
 
 export function stamp(rec) {
@@ -26,26 +27,37 @@ export function fork(rec) {
 // The line of a page that has just taken in `rec` and now reads as `input`.
 export const lineFrom = (rec, input) => ({ own: true, rec: rec[BASE].rec, input })
 
+// The API fills in what a row leaves out (a treasure row's state), which the page doesn't take in.
+// That's no one's change: carry puts the page's changes, `was` to `now`, on `filled`, which is `was`
+// with those in it. The page's change to a filled-in field wins, and a row it removed stays removed.
+export function carry(was, now, filled) {
+  const [had, has] = [was, now].map((b) => new Set((b.content || []).map((c) => c.id)))
+  const content = filled.content?.filter((c) => has.has(c.id) || !had.has(c.id))
+  const { value, lost } = mergeSaves(was, now, content ? { ...filled, content } : filled)
+  return lost.reduce((out, c) => putAt(out, c.path, c.mine), value)
+}
+
 // saveOver saves `input`, an edit of `from`, through put(body), with whatever others have saved
 // since. toInput makes a save body of an answer; fresh turns a refusal's `current` into the
 // answer the page would read now.
-// ponytail: a room from before `content` gets new row ids each time it's read, so if two people
-// change one at once its rows can double. Its first save ends that.
 export async function saveOver(from, input, { put, toInput, fresh = (current) => current }) {
   const base = from?.[BASE]
   if (!base) return stamp(await put(input)) // no sign-in, or an API without revs
   const line = base.own ? base : { rec: base.rec }
   const failed = line.failed || []
-  const was = line.input ?? toInput(line.rec)
+  const answer = toInput(line.rec)
+  const before = line.input ?? answer
+  const was = mergeSaves(line.sent ?? answer, line.filled ?? before, answer).value
+  const mine = carry(before, input, was)
   let now = line.rec
   // ponytail: grows by one body per failed save of new text while offline; keep a few if it ever shows
   if (!same(failed.at(-1), input)) line.failed = [...failed, input]
   for (let tries = 1; ; tries++) {
-    const { value, lost } = mergeSaves(was, input, toInput(now), tries > 1 ? failed : undefined)
+    const { value, lost } = mergeSaves(was, mine, toInput(now), tries > 1 ? failed : undefined)
     try {
       const saved = stamp(await put({ ...value, rev: now.rev }))
-      Object.assign(line, { rec: saved, input, failed: undefined })
-      if (!same(value, input)) saved[MERGED] = { sent: input, lost }
+      Object.assign(line, { rec: saved, sent: value, input, filled: mine, failed: undefined })
+      if (!same(value, mine)) saved[MERGED] = { sent: input, filled: mine, lost }
       return saved
     } catch (e) {
       if (e?.status !== 409 || !e.body?.current || tries === 4) throw e
