@@ -413,7 +413,6 @@ export default function App() {
           ) : reading ? (
             campaign && (
               <span className="who">
-                <button className="link" onClick={() => (setCampaign(null), backToEmpty())}>Examples</button>
                 <button className="link" onClick={() => signIn()}>Sign in</button>
               </span>
             )
@@ -457,7 +456,8 @@ export default function App() {
             }}
             onSettings={() => setView({ kind: 'campaign' })}
             actions={
-              campaign.kind === 'module' && (isGuest(campaign) ? (
+              campaign.kind === 'module' && (isGuest(campaign) ? (<>
+                {reading && <button onClick={() => (setCampaign(null), backToEmpty())}>Examples</button>}
                 <CopyModuleButton
                   key={campaign.id}
                   primary
@@ -474,7 +474,7 @@ export default function App() {
                     backToEmpty()
                   }}
                 />
-              ) : (
+              </>) : (
                 <>
                   <ShareModule key={campaign.id} module={campaign} />
                   <RunModuleButton
@@ -510,6 +510,7 @@ export default function App() {
       {(status === 'anon' || (reading && !campaign)) && (
         <SignedOut
           joining={Boolean(join)}
+          back={reading}
           note={signedOutNote}
           onSignIn={() => signIn()}
           onQuick={() => (leaveJoin(), enterAnon(false))}

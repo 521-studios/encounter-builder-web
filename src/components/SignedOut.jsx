@@ -4,7 +4,8 @@ import { SIGNED_OUT_NOTE } from '../auth/sso.js'
 import Examples from './Examples.jsx'
 
 // The first screen for someone who isn't signed in. Example modules can be read from here (r8kxw).
-export default function SignedOut({ joining, note, onSignIn, onQuick, onOpen, onCopy }) {
+// back: they came from one, so the keyboard starts at the list.
+export default function SignedOut({ joining, back, note, onSignIn, onQuick, onOpen, onCopy }) {
   const [examples, setExamples] = useState([])
   useEffect(() => {
     let alive = true
@@ -25,7 +26,7 @@ export default function SignedOut({ joining, note, onSignIn, onQuick, onOpen, on
           Your work is saved in this browser.
         </p>
       </div>
-      {!joining && <Examples examples={examples} onOpen={onOpen} onCopy={onCopy} />}
+      {!joining && <Examples examples={examples} focus={back} onOpen={onOpen} onCopy={onCopy} />}
     </>
   )
 }

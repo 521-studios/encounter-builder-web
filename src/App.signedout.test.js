@@ -62,13 +62,18 @@ test('r8kxw: an example’s address opens to read while signed out, and asks for
 
 test('r8kxw: the first screen lists the examples; one opens, and Examples goes back', async () => {
   at('/')
+  await button('The Mill')
+  assert.equal(document.activeElement, document.body) // arriving moves no focus
   fireEvent.click(await button('The Mill'))
   await button('Yard')
   assert.equal(window.location.search, '?module=m1')
   assert.equal(screen.queryByText('Use without signing in'), null)
-  fireEvent.click(await button('Examples'))
+  const examples = await button('Examples')
+  assert.ok(examples.closest('.titlebar'))
+  fireEvent.click(examples)
   await button('Use without signing in')
   await waitFor(() => assert.equal(window.location.search, ''))
+  await waitFor(() => assert.equal(document.activeElement.textContent, 'Example adventures'))
   assert.equal(screen.queryByText('Your modules and runs'), null)
 })
 
