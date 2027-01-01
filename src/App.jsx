@@ -36,6 +36,7 @@ import JoinModule from './components/JoinModule.jsx'
 import { takeJoinLink, joinToken, forgetJoin } from './invites.js'
 import { savedAll, resetStore } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
+import Licences from './components/Licences.jsx'
 import ModuleList from './components/ModuleList.jsx'
 import { resolveContext, isPlay, isReadOnly, runContext, refreshed } from './context.js'
 import CampaignSwitcher from './components/CampaignSwitcher.jsx'
@@ -197,8 +198,8 @@ export default function App() {
           console.error('Encounter Builder: could not load the deep-linked chapter:', e)
           nextView = { kind: 'empty' }
         }
-      } else if (target.kind === 'campaign') {
-        nextView = { kind: 'campaign' }
+      } else if (target.kind === 'campaign' || (target.kind === 'licences' && c.kind === 'module')) {
+        nextView = { kind: target.kind }
       } else {
         nextView = { kind: 'empty' }
       }
@@ -536,9 +537,12 @@ export default function App() {
                 onOpenChapter={(chapter) => setView({ kind: 'chapter', chapter, tab: 'map' })}
               />
             )}
+            {view.kind === 'licences' && <Licences key={campaign.id} module={campaign} onClose={() => setView({ kind: 'campaign' })} />}
             {view.kind === 'campaign' && (
               <CampaignDetail
                 campaign={campaign}
+                onLicences={() => setView({ kind: 'licences' })}
+                onOpenCopy={(c) => setCampaign(c)}
                 onCampaignChange={(c) => setCampaign(refreshed(c))}
                 fresh={view.fresh}
                 onClose={backToEmpty}

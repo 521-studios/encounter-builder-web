@@ -27,6 +27,11 @@ export function combatPushEnabled() {
   return me().then((m) => m?.combat_push === true)
 }
 
+// r8kxw: may open their own modules to everyone.
+export function isAdmin() {
+  return me().then((m) => m?.admin === true)
+}
+
 export function resetPartyTreasure() {
   cached = null
 }

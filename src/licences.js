@@ -39,12 +39,11 @@ const line = ({ name = '', text = '' }) => {
   return name && !t.toLowerCase().includes(name.toLowerCase()) ? `${name} ${t}`.trim() : t
 }
 const FIXED = ['Attribution', 'Attributing us', 'Reserved Material', 'Expressly Designated Licensed Material']
-const names = (text = '') => text.slice(text.indexOf(':') + 1).trim().replace(/^\[?none\]?\.?$/i, '')
 
-// pieces: [{ name, license }]. Answers { orc: { lines, reserved, designated }, ogl: { pieces: [{ name, lines }], text },
+// pieces: [{ name, license }]. Answers { orc: [credit lines], ogl: { pieces: [{ name, lines }], text },
 // none: [names of the pieces that carry no licence we know] }. A creature mixed of both is in both.
 export function gatherLicences(pieces) {
-  const lines = new Set(), reserved = new Set(), designated = new Set(), none = new Set()
+  const lines = new Set(), none = new Set()
   const ogl = new Map()
   let text = ''
   for (const { name, license } of pieces) {
@@ -55,10 +54,6 @@ export function gatherLicences(pieces) {
         // A book named after the four parts is one more it's based on.
         const books = (l.sections || []).filter((s) => !FIXED.includes(s.name) && !isOgl(s) && !isOrc(s) && !s.sections)
         for (const s of [...part(l, 'Attribution'), ...part(l, 'Attributing us'), ...books]) lines.add(line(s))
-        for (const s of l.sections || []) {
-          if (s.name === 'Reserved Material' && names(s.text)) reserved.add(names(s.text))
-          if (s.name === 'Expressly Designated Licensed Material' && names(s.text)) designated.add(names(s.text))
-        }
       } else if (isOgl(l)) {
         known = true
         text ||= l.text || ''
@@ -73,7 +68,7 @@ export function gatherLicences(pieces) {
   }
   const list = (s) => [...s].filter(Boolean)
   return {
-    orc: { lines: list(lines), reserved: list(reserved), designated: list(designated) },
+    orc: list(lines),
     ogl: { pieces: [...ogl].map(([name, l]) => ({ name, lines: list(l) })), text },
     none: list(none),
   }
@@ -81,3 +76,6 @@ export function gatherLicences(pieces) {
 
 // The author's line: "© 2027 Ann Author. Published by Some Press."
 export const creditLine = ({ year, holder, publisher }) => `© ${year} ${holder.trim()}.${publisher?.trim() ? ` Published by ${publisher.trim()}.` : ''}`
+
+// What a copy says of each author before it (one of its `credits`).
+export const basedOn = (c) => `Based on ${c.module}. ${creditLine(c)} Story and pictures CC BY 4.0, game rules ORC. This copy may have been changed.`

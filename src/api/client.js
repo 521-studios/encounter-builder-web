@@ -91,6 +91,10 @@ export const api = {
   removeMember: (id, memberId, opts) => request('DELETE', `/api/app/modules/${enc(id)}/members/${enc(memberId)}`, opts),
   lookAtInvite: (token, opts) => request('POST', '/api/app/invites/look', { body: { token }, ...opts }),
   acceptInvite: (token, name, opts) => request('POST', '/api/app/invites/accept', { body: { token, name }, ...opts }),
+  // r8kxw: example modules, open to everyone. terms: the version of the text the owner ticked.
+  examples: (opts) => request('GET', '/api/app/examples', opts),
+  openModule: (id, body, opts) => request('PUT', `/api/app/modules/${enc(id)}/open`, { body, ...opts }),
+  closeModule: (id, opts) => request('DELETE', `/api/app/modules/${enc(id)}/open`, opts),
   runs: (opts) => request('GET', '/api/app/runs', opts),
   run: (id, opts) => request('GET', `/api/app/runs/${enc(id)}`, opts),
   createRun: (moduleId, name, opts) => request('POST', '/api/app/runs', { body: { module_id: moduleId, name }, ...opts }),

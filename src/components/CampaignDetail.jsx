@@ -15,7 +15,8 @@ import RunLink from './RunLink.jsx'
 import { ModuleFields } from './PageCite.jsx'
 import { RunVariantAll, setAllVariants } from './Variants.jsx'
 import { api } from '../api/client.js'
-import { isReadOnly } from '../context.js'
+import { hasLicences, isReadOnly } from '../context.js'
+import OpenModule from './OpenModule.jsx'
 import { fork } from '../revs.js'
 import { forgetBothChanged } from '../bothChanged.js'
 
@@ -31,7 +32,7 @@ const DELETE_CONFIRM = {
   module: (c) => `Delete the module "${c.name}" with all its chapters and encounters? If you’ve shared it, the people you invited lose it too, but copies they’ve made stay. This can't be undone.`,
 }
 
-export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted, onOpenRun, fresh = false }) {
+export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted, onOpenRun, onLicences, onOpenCopy, fresh = false }) {
   const [value, setValue] = useState(null) // { party_level, party_size, edition } | null while loading
   const readOnly = isReadOnly(campaign)
   const [allChapters, setAllChapters] = useState([]) // for per-encounter inheritance in the rollup
@@ -187,6 +188,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
       {campaign.kind === 'module' && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} disabled={readOnly} />}
+      {hasLicences(campaign) && <p><button type="button" className="link" onClick={onLicences}>Licences and credits</button></p>}
       <p className="muted">
         {campaign.kind === 'run' && (
           <span data-testid="run-of">A run of {campaign.moduleName || 'a module'}. Content edits here change the module. </span>
@@ -229,7 +231,8 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         loadError={rollupError}
         onReload={() => setReloadKey((k) => k + 1)}
       />
-      {readOnly && (
+      {campaign.kind === 'module' && !readOnly && <OpenModule module={campaign} onChange={onCampaignChange} onOpenCopy={onOpenCopy} />}
+      {readOnly && campaign.via !== 'open' && (
         <p className="delete-zone">
           <button type="button" className="link danger" onClick={leave}>Leave this module</button>
         </p>

@@ -31,7 +31,7 @@ test('r8kxw: ORC credits once each, with Pathfinder Open Reference; OGL piece by
     { name: 'Mix', license: mixed },
     { name: 'Odd', license: null },
   ])
-  assert.deepEqual(r.orc, { lines: ['***Pathfinder Monster Core*** © 2024 Paizo Inc.', 'Pathfinder Open Reference © 2023 Masterwork Tools LLC.', '**Bestiary 2** © 2020'], reserved: [], designated: [] })
+  assert.deepEqual(r.orc, ['***Pathfinder Monster Core*** © 2024 Paizo Inc.', 'Pathfinder Open Reference © 2023 Masterwork Tools LLC.', '**Bestiary 2** © 2020'])
   assert.deepEqual(r.ogl.pieces, [{ name: 'Rat', lines: ['**Bestiary** © 2019, Paizo Inc.', '**Core Rulebook** © 2019, Paizo Inc.'] }, { name: 'Mix', lines: ['**Bestiary** © 2019, Paizo Inc.'] }])
   assert.equal(r.ogl.text, 'THE WHOLE TEXT')
   assert.deepEqual(r.none, ['Odd'])

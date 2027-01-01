@@ -8,7 +8,8 @@ import { registerContext } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 
 export function moduleContext(m) {
-  const ctx = { id: `module:${m.id}`, kind: 'module', name: m.name, moduleId: m.id, source: m.source || null, access: m.access || 'owner', ownerName: m.owner_name || '' }
+  const ctx = { id: `module:${m.id}`, kind: 'module', name: m.name, moduleId: m.id, source: m.source || null, access: m.access || 'owner', ownerName: m.owner_name || '',
+    via: m.via || '', open: m.open || null, othersWork: m.others_work || [], credits: m.credits || [] }
   registerContext(ctx.id, ctx)
   return ctx
 }
@@ -40,6 +41,9 @@ export const isPlay = (ctx) => !ctx || ctx.kind !== 'module'
 
 // 65f2k: someone else's module, shared with the caller to read. They copy it to change or run it.
 export const isReadOnly = (ctx) => ctx?.access === 'read'
+
+// r8kxw: a module with a "Licences and credits" page: open to everyone, or a copy of one that was.
+export const hasLicences = (ctx) => ctx?.kind === 'module' && Boolean(ctx.open || ctx.credits?.length)
 
 // Resolve a URL key back to a context, or null when it names nothing the caller can
 // open. 'game:<id>' is lets-roll's deep link: the caller's run linked to that game.
