@@ -59,11 +59,12 @@ function mergeRows(was, mine, saved, failed, path, lost) {
   return order.map(keep).filter(Boolean)
 }
 
-// `b` is `a` as the API answers it: with these filled in, and no zero or "no" in it. Anything else
+// `b` is `a` as the API answers it: with these filled in, and no zero or "no" in it (but none
+// moving isn't the same as not saying how many). Anything else
 // it says more is someone's, who has edited it since.
 const FILLED = { id: /./, line_id: /./, state: /^intact$/, sale_class: /./, adjustment: /^none$/ }
 const within = (a, b) => same(a, b) || (!a && !b)
-  || (isObject(a) && isObject(b) && Object.keys({ ...a, ...b }).every((k) => (a[k] == null && FILLED[k]?.test(b[k])) || within(a[k], b[k])))
+  || (isObject(a) && isObject(b) && Object.keys({ ...a, ...b }).every((k) => (a[k] == null && FILLED[k]?.test(b[k])) || (k === 'qty_moving' ? same(a[k], b[k]) : within(a[k], b[k]))))
   || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => within(x, b[i])))
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)

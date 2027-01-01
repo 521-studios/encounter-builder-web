@@ -3,7 +3,7 @@ import { settings as settingsApi } from '../api/settings.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
 import { errorMessage } from '../api/errors.js'
-import { flushState, subscribeFlush, chKey, chapterInput, saveFailed, MERGED_LABEL, SAVE_LABEL } from '../store/store.js'
+import { flushState, subscribeFlush, chKey, chapterInput, saveFailed, MERGED_LABEL, SAVE_LABEL, dirtyEdit } from '../store/store.js'
 import { resolveParty } from '../party.js'
 import { carry } from '../revs.js'
 import { same } from '../mergeLate.js'
@@ -130,7 +130,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
   function commit(next) {
     const was = latest.current.name
     show(next)
-    if (next.name.trim() || next.name === was) edit()
+    if (next.name.trim() || next.name === was || dirtyEdit(chKey(campaignId, chapter.id))) edit() // or the last letter left would be saved
   }
   function edit(what = '') {
     const input = body()

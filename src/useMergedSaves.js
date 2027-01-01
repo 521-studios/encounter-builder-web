@@ -39,7 +39,7 @@ export function useMergedSaves(of, { toInput, read, write, save, settles = () =>
     const now = read()
     const theirs = (v) => both.reduce((out, c) => putAt(out, c.path, c.saved), v)
     const was = line.current
-    line.current = { ...was, input: theirs(was.input), ...(was.filled && { filled: theirs(was.filled) }) }
+    line.current = { ...was, input: theirs(was.input), ...(was.filled && { filled: theirs(was.filled) }), ...(was.failed && { failed: [...was.failed, theirs(was.failed.at(-1))] }) }
     addBothChanged(of, both.map((c) => ({ ...c, mine: valueAt(now, c.path) })).filter((c) => !same(c.mine, c.saved)))
     put(now, theirs(now))
     if (dirtyEdit(of.key)) save()
@@ -64,7 +64,7 @@ export function useMergedSaves(of, { toInput, read, write, save, settles = () =>
     // What a save starts from.
     from: () => ({ [BASE]: line.current }),
     // A field as last sent or saved, for one the page can't save as it is (a name cleared, to type another).
-    last: (k) => (pendingEdit(of.key)?.record ?? line.current?.input ?? (line.current && toInput(line.current.rec)))?.[k],
+    last: (k) => (line.current?.failed?.at(-1) ?? line.current?.input ?? (line.current && toInput(line.current.rec)))?.[k],
     adopt(saved) {
       if (!saved[MERGED]) return
       const { sent, filled, lost } = saved[MERGED]

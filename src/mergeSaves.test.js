@@ -106,6 +106,8 @@ test('tyqfx: what the API fills in or leaves out of a new row is no one writing 
   const row = (type, v) => ({ content: [{ id: 'n', type, [type]: v }] })
   const gone = (type, sent, saved) => assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, row(type, saved), [row(type, sent)]).value, { content: [] })
   gone('treasure', { ref: { game_id: 'g' }, qty: 1, identify_dc: 0, masked: false }, { ref: { game_id: 'g' }, qty: 1, state: 'intact', sale_class: 'normal' })
+  const none = row('treasure', { ref: { game_id: 'g' }, qty: 2, qty_moving: 0 })
+  assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, none, [row('treasure', { ref: { game_id: 'g' }, qty: 2 })]).value, none, 'someone said none of it moves')
   const rows = (monster, treasure) => ({ name: 'Woods', rows: [{ min: 1, max: 3, monster }, { min: 4, max: 6, treasure }] })
   gone('table', rows({ ref: { game_id: 'm' } }, { ref: { game_id: 'g' } }), rows({ ref: { game_id: 'm' }, adjustment: 'none' }, { ref: { game_id: 'g' }, line_id: 'L1', masked: false, state: 'intact', sale_class: 'normal' }))
   const elite = row('table', rows({ ref: { game_id: 'm' }, adjustment: 'elite' }, {}))

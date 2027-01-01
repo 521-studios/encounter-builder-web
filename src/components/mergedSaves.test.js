@@ -320,3 +320,36 @@ test('65f2k: a module opened from a list read before my rename shows that rename
   await flush.module()
   assert.deepEqual([s.module.name, box()], ['Mine 2', null])
 })
+
+test('65f2k: a name deleted letter by letter stays as it was saved', async () => {
+  const s = serve()
+  const view = await settings(s)
+  for (const v of ['Mil', 'M', '']) type('module name', v)
+  await flush.module()
+  assert.equal(s.module.name, 'Mill')
+  view.unmount()
+  await chapter(s)
+  for (const v of ['On', 'O', '']) type('chapter name', v)
+  await flush.chapter()
+  assert.equal(s.chapter.name, 'One')
+})
+
+test('65f2k: my name that failed to save, and lost to theirs, is not sent again once the field is cleared', async () => {
+  console.error = () => {}
+  const s = serve()
+  await settings(s)
+  act(() => screen.getByLabelText('module name').focus())
+  s.they('module', { name: 'Theirs' })
+  type('module name', 'Mine')
+  await flush.module()
+  const real = globalThis.fetch
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch') }
+  type('module name', 'Mine 2')
+  await flush.module()
+  globalThis.fetch = real
+  act(() => screen.getByLabelText('module name').blur())
+  type('module name', '')
+  type('book', 'New Book')
+  await flush.module()
+  assert.deepEqual([s.module.name, s.module.source.name], ['Theirs', 'New Book'])
+})
