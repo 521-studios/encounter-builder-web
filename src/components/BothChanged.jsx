@@ -49,7 +49,7 @@ function words(v, { path, siblings, entryOf }) {
 // 9ivcj: leaving a field can add a line here, and a press is what leaves it: the page moved under the
 // press, which then did nothing. So what's shown waits until the press is over. A list opened by a press,
 // and a drag, can end without a mouseup; what comes next ends those.
-const RELEASES = ['mouseup', 'click', 'dragend', 'change', 'keydown']
+const RELEASES = ['mouseup', 'click', 'contextmenu', 'dragend', 'change', 'keydown']
 function useAfterPress(value) {
   const pressed = useRef(false)
   const shown = useRef(value)
@@ -76,6 +76,7 @@ function useAfterPress(value) {
   return shown.current
 }
 
+// onKeepOther gets the lines on show: one that came during the press hasn't been seen, so it stays.
 // enc: the room; a chapter, the settings and a module have no rows, and `labels` for their fields.
 export default function BothChanged({ changes: now, enc, labels, entryOf, chapters = [], rooms = [], onUseMine, onKeepOther }) {
   const changes = useAfterPress(now)
@@ -92,7 +93,7 @@ export default function BothChanged({ changes: now, enc, labels, entryOf, chapte
   }, [some])
   // The button pressed goes; keyboard focus lands on the next one.
   const useMine = (change, i) => {
-    onUseMine(change)
+    onUseMine(now.find((c) => c.path.join('\n') === change.path.join('\n')) || change) // mine as it is now, if this press left that field
     requestAnimationFrame(() => {
       const left = box.current?.querySelectorAll('.both-changed-use') || []
       left[Math.min(i, left.length - 1)]?.focus()
@@ -123,7 +124,7 @@ export default function BothChanged({ changes: now, enc, labels, entryOf, chapte
             })}
           </ul>
           <div className="release-gaps-actions">
-            <button type="button" onClick={onKeepOther}>{lines.length > 1 ? 'Keep the others' : 'Keep the other'}</button>
+            <button type="button" onClick={() => onKeepOther(changes)}>{lines.length > 1 ? 'Keep the others' : 'Keep the other'}</button>
           </div>
         </div>
       )}

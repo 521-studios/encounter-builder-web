@@ -96,6 +96,6 @@ export function useMergedSaves(of, { toInput, read, write, save, settles = () =>
       all.forEach((c) => dropBothChanged(of.key, c))
       save()
     },
-    keepOther: () => dropBothChanged(of.key),
+    keepOther: (shown) => shown.forEach((c) => dropBothChanged(of.key, c)),
   }
 }
