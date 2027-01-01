@@ -644,6 +644,8 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .custom-block > .facts { margin: 0.5rem 0; }
 .read-section { font-size: 1rem; margin: 0.5rem 0 0; }
 .read-section + ul { margin-top: 0.5rem; }
+.print-sheet .wiki-markdown :is(h1, h2) { color: #5e0000; } /* the page's gold is lost on white */
+.print-sheet .wiki-markdown pre { white-space: pre-wrap; }
 .print-sheet .wiki-markdown a { color: #0000ee; } /* as it prints; the dark page's pale one is lost on white */
 .wiki-markdown a:not(.print-sheet *) { color: var(--accent); } /* as the other links; the browser's own colour is dim here */
 :is(.read-section + .wiki-markdown, .read-row > .wiki-markdown, .content-table > .wiki-markdown) p:first-child { margin-top: 0; }
