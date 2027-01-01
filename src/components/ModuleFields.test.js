@@ -82,7 +82,7 @@ test('module fields: a failed save shows in the header and reaches the app banne
   const { unmount } = await mount({ onSaveError: (...a) => failed.push(a), onSaved: (s) => saved.push(s) })
   type('module name', 'Vault')
   await waitFor(() => assert.equal(screen.getByTestId('settings-saved').textContent, 'Save failed'), { timeout: 3000 })
-  assert.deepEqual(failed, [['module “Vault”', modKey('module:m1')]])
+  assert.deepEqual(failed.map(([what, id, e]) => [what, id, e.status]), [['module “Vault”', modKey('module:m1'), 500]])
   type('module name', 'Vault 2')
   unmount()
   await waitFor(() => assert.equal(failed.length, 2), { timeout: 500 })

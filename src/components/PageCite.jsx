@@ -64,7 +64,7 @@ export function ModuleFields({ module, onChange, onSaved, onSaveError, fresh, di
         onChange(moduleContext(m))
         onSaved?.({ id: modKey(module.id) })
       },
-      onError: () => onSaveError?.(`module “${input.name}”`, modKey(module.id)),
+      onError: (e) => onSaveError?.(`module “${input.name}”`, modKey(module.id), e),
     })
   }
   return (

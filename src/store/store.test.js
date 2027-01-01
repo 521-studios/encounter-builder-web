@@ -226,3 +226,29 @@ test('run context: the run save carries the gear lines the module save added', a
   assert.deepEqual(runBody.content.map((c) => c.id), ['m', 'g1', 'p', 't'], 'the gear line, where the module put it')
   assert.equal(runBody.content[3].treasure.state, 'looted', "this edit's own rows keep their play state")
 })
+
+test('65f2k: a fresh get shows what someone else saved, and falls back to the cached room', async () => {
+  let answer = () => res({ id: 'e1', name: 'Mine' })
+  stubFetch(() => answer())
+  await store.encounters.get('c1', 'e1')
+  const fresh = () => store.encounters.get('c1', 'e1', { fresh: true }).then((e) => e.name)
+  answer = () => res({ id: 'e1', name: 'Theirs' })
+  assert.equal(await fresh(), 'Theirs')
+  assert.equal((await store.encounters.get('c1', 'e1')).name, 'Theirs', 'and it is cached')
+  answer = () => { throw new TypeError('Failed to fetch') }
+  assert.equal(await fresh(), 'Theirs', 'offline')
+  answer = () => res({ error: 'down' }, 503)
+  assert.equal(await fresh(), 'Theirs', 'the API is down')
+  answer = () => new Promise(() => {})
+  assert.equal(await fresh(), 'Theirs', 'a slow answer')
+  let older
+  answer = () => new Promise((r) => { older = r })
+  const opening = fresh()
+  while (!older) await new Promise((r) => setTimeout(r)) // asked before the save
+  answer = () => res({ id: 'e1', name: 'Saved since' })
+  await store.encounters.update('c1', 'e1', { name: 'Saved since' })
+  older(res({ id: 'e1', name: 'Theirs' }))
+  assert.equal(await opening, 'Saved since', 'an answer from before a save')
+  answer = () => res({ error: 'encounter not found' }, 404)
+  await assert.rejects(fresh(), { status: 404 })
+})

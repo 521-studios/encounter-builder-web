@@ -86,8 +86,10 @@ export const api = {
   copyModule: (id, opts) => request('POST', `/api/app/modules/${enc(id)}/copy`, opts),
   leaveModule: (id, opts) => request('DELETE', `/api/app/modules/${enc(id)}/members/me`, opts),
   sharing: (id, opts) => request('GET', `/api/app/modules/${enc(id)}/sharing`, opts),
-  invite: (id, name, ownerName, opts) => request('POST', `/api/app/modules/${enc(id)}/invites`, { body: { name, access: 'read', owner_name: ownerName }, ...opts }),
+  // access: 'read' or 'write'.
+  invite: (id, name, ownerName, access, opts) => request('POST', `/api/app/modules/${enc(id)}/invites`, { body: { name, access, owner_name: ownerName }, ...opts }),
   cancelInvite: (id, inviteId, opts) => request('DELETE', `/api/app/modules/${enc(id)}/invites/${enc(inviteId)}`, opts),
+  setMemberAccess: (id, memberId, access, opts) => request('PUT', `/api/app/modules/${enc(id)}/members/${enc(memberId)}`, { body: { access }, ...opts }),
   removeMember: (id, memberId, opts) => request('DELETE', `/api/app/modules/${enc(id)}/members/${enc(memberId)}`, opts),
   lookAtInvite: (token, opts) => request('POST', '/api/app/invites/look', { body: { token }, ...opts }),
   acceptInvite: (token, name, opts) => request('POST', '/api/app/invites/accept', { body: { token, name }, ...opts }),

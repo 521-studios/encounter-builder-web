@@ -381,7 +381,7 @@ export function saveAll() {
   for (const fn of leaving) fn()
   return Promise.all([...meta].filter(([, x]) => x.dirty || x.saving).map(([key]) => flushNow(key)))
 }
-const unsaved = () => held.size > 0 || bothChangedRooms().length > 0 || (isAnon() ? localUnsaved() : writing() || [...meta.values()].some((x) => x.dirty || x.saving))
+const unsaved = () => held.size > 0 || bothChangedRooms().length > 0 || localUnsaved() || (!isAnon() && (writing() || [...meta.values()].some((x) => x.dirty || x.saving)))
 // Save before Stop or Sign out, without hanging on a stuck save. False when something is still unsaved.
 export async function savedAll(ms = 5000) {
   let timer
@@ -422,8 +422,9 @@ export const store = {
       return arr
     },
     // Read-through: the unsaved working copy if this record is mid-edit, else the
-    // cached record, else fetch and cache.
-    async get(cid, id, opts) {
+    // cached record, else fetch and cache. fresh: fetch it even so (someone else may have
+    // changed it, 65f2k), and use the cached one only if that fails or takes too long.
+    async get(cid, id, { fresh = false, ...opts } = {}) {
       const dx = meta.get(encKey(cid, id))
       // Or a room opened again would show itself from before. Not for long, on a bad connection.
       if (dx?.saving) await Promise.race([dx.inflight, new Promise((r) => setTimeout(r, 3000))])
@@ -431,16 +432,30 @@ export const store = {
       if (dx?.dirty && dx.record) return dx.record // don't serve a stale record over unsaved edits
       const s = slice(cid)
       const k = String(id)
-      if (s.encounters.has(k)) return s.encounters.get(k)
-      let rec
+      const was = s.encounters // a list replaces it; a save only the room in it
+      const had = was.get(k)
+      if (had && !fresh) return had
+      // An edit made meanwhile is newer than this answer, and so is a save.
+      const edited = () => { const x = meta.get(encKey(cid, id)); return x?.dirty ? x.record : null }
+      const kept = () => edited() ?? s.encounters.get(k) ?? had
+      let timer
+      let late = false
+      const read = async () => {
+        const r = await backend().encounters.get(cid, id, opts)
+        if (late || edited() || (s.encounters === was && was.get(k) !== had)) return kept()
+        s.encounters.set(k, r)
+        return r
+      }
       try {
-        rec = await backend().encounters.get(cid, id, opts)
+        if (!had) return await read()
+        return await Promise.race([read(), new Promise((r) => { timer = setTimeout(() => { late = true; r(kept()) }, 1500) })])
       } catch (e) {
         if (e?.status === 404) dropBothChanged(encKey(cid, id)) // someone deleted it: there's nothing left to choose
+        if (had && !(e?.status < 500)) return kept() // no connection, or the API is down
         throw e
+      } finally {
+        clearTimeout(timer)
       }
-      s.encounters.set(k, rec)
-      return rec
     },
     // Write-through: persist, then reflect the returned record in the cache.
     async create(cid, input, opts) {

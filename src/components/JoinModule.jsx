@@ -61,7 +61,7 @@ export default function JoinModule({ token, onOpen, onCancel }) {
       {offer && !offer.already && (
         <form onSubmit={open(() => api.acceptInvite(token, name))}>
           <h3>{owner} invited you to “{offer.module_name}”</h3>
-          <p>You’ll be able to read everything in it, and make your own copy to change or run.</p>
+          <p>{offer.access === 'write' ? 'You’ll be able to read everything in it, and change its chapters, encounters and settings. To run it, make your own copy.' : 'You’ll be able to read everything in it, and make your own copy to change or run.'}</p>
           <label className="field">
             <span>Your name, as {owner} will see it</span>
             <input value={name} maxLength={80} required disabled={busy} onChange={(e) => setName(e.target.value)} />
