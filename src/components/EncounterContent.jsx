@@ -211,7 +211,7 @@ export default function EncounterContent({
       case 'table':
         if (play)
           return (
-            <TableCard table={c.table} gives={gives} itemId={c.id} rolls={rolled[c.id] || []} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} kills={kills} onKill={onKill} disabled={released} releasedNotes={releasedNotes}
+            <TableCard table={c.table} siblings={siblings} onOpenEncounter={onOpenEncounter} gives={gives} itemId={c.id} rolls={rolled[c.id] || []} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} kills={kills} onKill={onKill} disabled={released} releasedNotes={releasedNotes}
               onRolls={(rolls) => { const next = { ...rolled }; if (rolls.length) next[c.id] = rolls; else delete next[c.id]; onRolled(next) }} />
           )
         return <TableEditor table={c.table} itemId={c.id} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} onChange={(table) => setItem(c, { table })}

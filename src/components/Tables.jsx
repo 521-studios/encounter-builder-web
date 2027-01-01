@@ -1,4 +1,5 @@
 import RemoveButton from './RemoveButton.jsx'
+import WikiMarkdown from './WikiMarkdown.jsx'
 import MonsterLine, { KillToggles } from './MonsterLine.jsx'
 import TreasureLine from './TreasureLine.jsx'
 import { emptyMonster, emptyTreasure, monsterTitle, rolledTreasure, rowFor, withKey } from '../model.js'
@@ -119,7 +120,7 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
 }
 
 // gives(row): the name of what a row places or gives.
-export function TableCard({ table = {}, gives = () => '', itemId, rolls = [], entryOf, entryFailed, onRetry, kills, onKill, disabled, releasedNotes = {}, onRolls, random }) {
+export function TableCard({ table = {}, gives = () => '', itemId, rolls = [], entryOf, entryFailed, onRetry, kills, onKill, disabled, releasedNotes = {}, onRolls, random, siblings, onOpenEncounter }) {
   const rows = table.rows || []
   const die = table.die || ''
   const add = (value) => onRolls([...rolls, { id: crypto.randomUUID().slice(0, 8), value }])
@@ -151,7 +152,7 @@ export function TableCard({ table = {}, gives = () => '', itemId, rolls = [], en
             return (
               <tr key={i} className={hits ? 'rolled' : undefined}>
                 <td className="nowrap">{rangeLabel(r, die)}</td>
-                <td>{r.text || gives(r) || (r.monster ? 'A creature' : r.treasure ? 'An item' : '')}{hits > 1 ? ` (×${hits})` : ''}</td>
+                <td>{r.text ? <WikiMarkdown block={false} text={r.text} encounters={siblings} onOpenEncounter={onOpenEncounter} /> : gives(r) || (r.monster ? 'A creature' : r.treasure ? 'An item' : '')}{hits > 1 ? ` (×${hits})` : ''}</td>
                 {!disabled && <td><button type="button" className="link" aria-label={`mark row ${rangeLabel(r, die)} rolled`} onClick={() => add(Number(r.min) || 0)}>Mark</button></td>}
               </tr>
             )
@@ -174,7 +175,7 @@ export function TableCard({ table = {}, gives = () => '', itemId, rolls = [], en
             return (
               <li key={x.id}>
                 <div className="line roll-line">
-                  <span>Rolled {rangeLabel(r, die)}{r.text ? `: ${r.text}` : ''}</span>
+                  <span>Rolled {rangeLabel(r, die)}{r.text && <>: <WikiMarkdown block={false} text={r.text} encounters={siblings} onOpenEncounter={onOpenEncounter} /></>}</span>
                   {!disabled && <RemoveButton label={`roll ${rangeLabel(r, die)}`} onRemove={() => onRolls(rolls.filter((y) => y.id !== x.id))} />}
                 </div>
                 {r.monster && (

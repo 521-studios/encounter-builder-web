@@ -644,6 +644,7 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .custom-block > .facts { margin: 0.5rem 0; }
 .read-section { font-size: 1rem; margin: 0.5rem 0 0; }
 .read-section + ul { margin-top: 0.5rem; }
+.print-sheet .wiki-markdown a { color: #0000ee; } /* as it prints; the dark page's pale one is lost on white */
 .wiki-markdown a:not(.print-sheet *) { color: var(--accent); } /* as the other links; the browser's own colour is dim here */
 :is(.read-section + .wiki-markdown, .read-row > .wiki-markdown, .content-table > .wiki-markdown) p:first-child { margin-top: 0; }
 :is(.read-section + .wiki-markdown, .read-row > .wiki-markdown, .content-table > .wiki-markdown) p:last-child { margin-bottom: 0; }
@@ -1147,7 +1148,6 @@ button.chapter-name:hover { color: var(--gold); }
   letter-spacing: 0.03em;
 }
 .print-sheet .print-entry-own { color: #555; font-size: 0.9rem; font-weight: 400; }
-.print-sheet .print-notes { white-space: pre-wrap; }
 .print-sheet .print-treasure { margin: 0; padding-left: 1.25rem; }
 .print-sheet .print-treasure li { margin: 0.15rem 0; }
 
