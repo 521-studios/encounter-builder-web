@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorMessage } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
-import { flushState, subscribeFlush, onLeave, anyHeld, anyStalled, encKey, refused, saveFailed, SAVE_LABEL } from '../store/store.js'
+import { flushState, subscribeFlush, onLeave, anyHeld, anyStalled, encKey, refused, saveFailed, MERGED_LABEL, SAVE_LABEL } from '../store/store.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { settings as settingsApi } from '../api/settings.js'
 import { EditionContext } from '../edition.js'
@@ -660,7 +660,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     )
   }
 
-  const saveLabel = saveState === 'saved' && combined ? 'Saved, with changes from somewhere else' : { ...SAVE_LABEL, unsaved: stalled ? 'Unsaved: Monster Lab isn’t answering' : 'Unsaved changes…' }[saveState]
+  const saveLabel = saveState === 'saved' && combined ? MERGED_LABEL : { ...SAVE_LABEL, unsaved: stalled ? 'Unsaved: Monster Lab isn’t answering' : 'Unsaved changes…' }[saveState]
 
   async function del() {
     if (!window.confirm(`Delete encounter "${enc.name || 'Untitled encounter'}"? This can't be undone.`)) return

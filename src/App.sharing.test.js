@@ -1,9 +1,11 @@
 import { test, afterEach, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { UserManager } from 'oidc-client-ts'
 import { config } from './config.js'
-import { resetStore } from './store/store.js'
+import { chKey, modKey, resetStore } from './store/store.js'
+import { setAnon } from './api/anon.js'
+import { addBothChanged } from './bothChanged.js'
 
 config.authority = 'https://auth.test'
 const { default: App } = await import('./App.jsx')
@@ -206,6 +208,7 @@ test('a link that no longer works says so, and opened in a tab already here it s
   window.history.replaceState({}, '', '/#join=OLD')
   fireEvent(window, new window.Event('hashchange'))
   assert.match((await screen.findByRole('alert')).textContent, /doesn’t work any more.*Shared with you/)
+  assert.equal(sessionStorage.getItem('eb.join'), null, 'a reload doesn’t bring this page back')
   fireEvent.click(screen.getByRole('button', { name: 'Your modules and runs' }))
   assert.ok(await screen.findByTestId('shared-modules'))
   assert.equal(sessionStorage.getItem('eb.join'), null)
@@ -282,4 +285,29 @@ test('a link not accepted is dropped by using the builder without signing in', a
   cleanup()
   render(<App />)
   assert.ok(await screen.findByRole('button', { name: 'Exit' }), 'a reload stays in the builder')
+})
+
+test('65f2k: a chapter, or the settings, with a choice left to make says so on other pages, and opens from there', async () => {
+  setAnon(false) // the test before this leaves it on
+  localStorage.setItem(userKey, SIGNED_IN)
+  const mine = { ...shared, name: 'AV', access: 'owner' }
+  serve({ ...module1, 'GET /modules': [mine], 'GET /modules/m1': mine, 'GET /modules/m1/chapters': [{ ...chapter, name: 'Level 1' }] })
+  window.history.replaceState({}, '', '/?module=m1')
+  render(<App />)
+  await screen.findByTestId('empty-main')
+  const change = { path: ['name'], mine: 'Mine', saved: 'Theirs' }
+  act(() => {
+    addBothChanged({ key: chKey('module:m1', chapter.id), cid: 'module:m1', id: chapter.id, name: 'Level 1', view: 'chapter' }, [change])
+    addBothChanged({ key: modKey('module:m1'), cid: 'module:m1', id: 'module:m1', name: 'AV', view: 'campaign' }, [change])
+  })
+  const banner = (name) => [...document.querySelectorAll('.both-changed-banner')].find((el) => el.textContent.includes(`“${name}”`))
+  fireEvent.click(within(banner('Level 1')).getByRole('button', { name: 'Open it' }))
+  assert.match((await screen.findByTestId('both-changed')).textContent, /Chapter name.*Mine/)
+  assert.ok(!banner('Level 1') && banner('AV'))
+  fireEvent.click(within(banner('AV')).getByRole('button', { name: 'Open it' }))
+  await screen.findByTestId('campaign-detail')
+  assert.match((await screen.findByTestId('both-changed')).textContent, /Name.*Mine/)
+  assert.ok(banner('Level 1') && !banner('AV'))
+  fireEvent.click(screen.getByRole('button', { name: 'Keep the other' }))
+  assert.equal(screen.queryByTestId('both-changed'), null)
 })

@@ -77,3 +77,39 @@ test('mergeSaves: a picture keeps its own size', () => {
   const { value, lost } = mergeSaves(pic('a', 1), pic('b', 2), pic('c', 1))
   assert.deepEqual([value, lost.length], [pic('c', 1), 1])
 })
+
+test('mergeSaves: rooms moved on the chapter map combine, and one place is never half of each', () => {
+  const at = (x, y) => ({ x, y })
+  const was = { map_positions: { a: at(1, 1), b: at(2, 2) } }
+  const both = mergeSaves(was, { map_positions: { a: at(5, 1), b: at(2, 2) } }, { map_positions: { a: at(1, 1), b: at(9, 9) } })
+  assert.deepEqual(both, { value: { map_positions: { a: at(5, 1), b: at(9, 9) } }, lost: [] })
+  const clash = mergeSaves(was, { map_positions: { a: at(5, 1), b: at(2, 2) } }, { map_positions: { a: at(1, 7), b: at(2, 2) } })
+  assert.deepEqual(clash.value.map_positions.a, at(1, 7))
+  assert.deepEqual(clash.lost.map((c) => c.path), [['map_positions', 'a']])
+})
+
+test('tyqfx: a new row of mine, saved with its answer lost and then deleted, stays deleted', () => {
+  const mine = { id: 't', type: 'treasure', treasure: { qty: 1, note: '' } }
+  const stored = { ...mine, treasure: { qty: 1, state: 'intact', sale_class: 'normal' } }
+  const run = (saved) => mergeSaves({ content: [] }, { content: [] }, { content: [saved] }, [{ content: [mine] }]).value.content
+  assert.deepEqual(run(stored), [])
+  assert.equal(run({ ...stored, treasure: { ...stored.treasure, qty: 3 } }).length, 1, 'someone else changed it since')
+})
+
+test('tyqfx: a new row of mine that someone has written in since stays, though I deleted it', () => {
+  const note = (body) => ({ content: [{ id: 'n', type: 'markdown', markdown: { title: 'Door', ...(body && { body }) } }] })
+  assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, note('Theirs'), [note()]).value, note('Theirs'))
+  assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, note(), [note()]).value, { content: [] })
+})
+
+test('tyqfx: what the API fills in or leaves out of a new row is no one writing in it', () => {
+  const row = (type, v) => ({ content: [{ id: 'n', type, [type]: v }] })
+  const gone = (type, sent, saved) => assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, row(type, saved), [row(type, sent)]).value, { content: [] })
+  gone('treasure', { ref: { game_id: 'g' }, qty: 1, identify_dc: 0, masked: false }, { ref: { game_id: 'g' }, qty: 1, state: 'intact', sale_class: 'normal' })
+  const none = row('treasure', { ref: { game_id: 'g' }, qty: 2, qty_moving: 0 })
+  assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, none, [row('treasure', { ref: { game_id: 'g' }, qty: 2 })]).value, none, 'someone said none of it moves')
+  const rows = (monster, treasure) => ({ name: 'Woods', rows: [{ min: 1, max: 3, monster }, { min: 4, max: 6, treasure }] })
+  gone('table', rows({ ref: { game_id: 'm' } }, { ref: { game_id: 'g' } }), rows({ ref: { game_id: 'm' }, adjustment: 'none' }, { ref: { game_id: 'g' }, line_id: 'L1', masked: false, state: 'intact', sale_class: 'normal' }))
+  const elite = row('table', rows({ ref: { game_id: 'm' }, adjustment: 'elite' }, {}))
+  assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, elite, [row('table', rows({ ref: { game_id: 'm' } }, {}))]).value, elite)
+})

@@ -17,7 +17,8 @@ import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
 import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localStore.js'
 import { buildInput, keyed } from '../model.js'
-import { MERGED, saveOver, stamp } from '../revs.js'
+import { BASE, MERGED, saveOver, stamp, OVER } from '../revs.js'
+import { partyFields } from '../party.js'
 import { addBothChanged, bothChangedRooms, dropBothChanged, forgetBothChanged } from '../bothChanged.js'
 
 const enc = encodeURIComponent
@@ -45,6 +46,17 @@ const encBase = (cid) => `${modBase(cid)}/encounters`
 const chBase = (cid) => `${modBase(cid)}/chapters`
 const setBase = (cid) => `${modBase(cid)}/settings`
 const playBase = (cid) => `${runBase(cid)}/encounters`
+
+// 65f2k: what a save sends of a chapter, the settings and a module, as read. A page sends all of
+// it each time, so that what it leaves alone is known not to be its change.
+export function mapSaveFields(map_positions, map_image) {
+  if (!map_image) return { map_positions, map_image: null }
+  const { key, width, height, rotation, scale } = map_image // the API refuses the url it answers
+  return { map_positions, map_image: { key, width, height, rotation, scale } }
+}
+export const chapterInput = (c) => ({ name: c.name, order: c.order, ...partyFields(c), source: c.source || null, ...mapSaveFields(c.map_positions ?? {}, c.map_image) })
+export const settingsInput = (s) => ({ ...partyFields(s), ...(s.edition ? { edition: s.edition } : {}) })
+export const moduleInput = (m) => ({ name: m.name, source: m.source?.name ? m.source : null })
 
 // The API backend: the request()-based CRUD (the authed path, verbatim). Async.
 const apiBackend = {
@@ -93,17 +105,20 @@ const apiBackend = {
       request('POST', `${playBase(cid)}/${enc(id)}/kills`, { body: { eb_monster_key: key, killed }, ...opts }),
   },
   chapters: {
-    list: (cid, opts = {}) => request('GET', chBase(cid), opts),
-    create: (cid, input, opts = {}) => request('POST', chBase(cid), { body: input, ...opts }),
-    update: (cid, id, input, opts = {}) => request('PUT', `${chBase(cid)}/${enc(id)}`, { body: input, ...opts }),
+    list: async (cid, opts = {}) => (await request('GET', chBase(cid), opts))?.map(stamp),
+    create: async (cid, input, opts = {}) => stamp(await request('POST', chBase(cid), { body: input, ...opts })),
+    update: (cid, id, input, { from, ...opts } = {}) => saveOver(from, input, {
+      put: (body) => request('PUT', `${chBase(cid)}/${enc(id)}`, { body, ...opts }),
+      toInput: chapterInput,
+    }),
     remove: (cid, id, opts = {}) => request('DELETE', `${chBase(cid)}/${enc(id)}`, opts),
   },
   settings: {
-    get: (cid, opts = {}) => request('GET', setBase(cid), opts),
-    put: (cid, input, opts = {}) => request('PUT', setBase(cid), { body: input, ...opts }),
+    get: async (cid, opts = {}) => stamp(await request('GET', setBase(cid), opts)),
+    put: (cid, input, { from, ...opts } = {}) => saveOver(from, input, { put: (body) => request('PUT', setBase(cid), { body, ...opts }), toInput: settingsInput }),
   },
   module: {
-    put: (cid, input, opts = {}) => request('PUT', modBase(cid), { body: input, ...opts }),
+    put: (cid, input, { from, ...opts } = {}) => saveOver(from, input, { put: (body) => request('PUT', modBase(cid), { body, ...opts }), toInput: moduleInput }),
   },
 }
 
@@ -186,6 +201,7 @@ export function resetStore(cid) {
 // leave) live here and are shared by encounters, chapters, and settings.
 // Save-indicator labels, shared by every persist-on-change surface.
 export const SAVE_LABEL = { saving: 'Saving…', unsaved: 'Unsaved…', error: 'Save failed', unstored: 'Not saved: this browser’s storage is full or blocked', saved: 'Saved' }
+export const MERGED_LABEL = 'Saved, with changes from somewhere else'
 export const saveFailed = (state) => state === 'error' || state === 'unstored'
 
 // Flush keys — all prefixed by `${cid}::` so resetStore(cid) prunes a campaign's
@@ -265,6 +281,7 @@ async function flushLoop(x) {
       waiting = x.waiters
       x.waiters = []
       const saved = await x.persist(rec)
+      if (saved?.[OVER]) Object.assign(x, { last: saved, over: new Set([...(x.over || []), ...saved[OVER]]) })
       waiting.forEach((w) => w.resolve())
       waiting = []
       x.onSaved && x.onSaved(saved)
@@ -288,9 +305,10 @@ async function flushLoop(x) {
 // Generic optimistic edit: store the working copy + the entity's persist fn +
 // handlers, mark dirty, debounce the write. flushNow forces it; flushCancel drops
 // it. Entity wrappers (encounters/chapters/settings .edit) provide persist.
-function flushEdit(key, record, { persist, onSaved, onError }) {
+function flushEdit(key, record, { persist, from, onSaved, onError }) {
   const x = metaOf(key)
   x.record = record
+  x.from = from
   x.persist = persist
   x.onSaved = onSaved
   x.onError = onError
@@ -298,6 +316,17 @@ function flushEdit(key, record, { persist, onSaved, onError }) {
   if (x.state !== 'saving') setFlushState(x, 'unsaved')
   if (x.timer) clearTimeout(x.timer)
   x.timer = setTimeout(() => runFlush(key), AUTOSAVE_MS)
+}
+// An edit that hasn't been saved yet: waiting, or failed; and with one on its way out, { record, from }.
+export const dirtyEdit = (key) => Boolean(meta.get(key)?.dirty)
+export function pendingEdit(key) {
+  const x = meta.get(key)
+  return x && (x.dirty || x.saving) ? x : null
+}
+// `rec`, or what this browser has saved over it since: a list read before a save may answer after it.
+export function newestOf(key, rec) {
+  const x = meta.get(key)
+  return x?.over?.has(rec?.rev ?? rec?.[BASE]?.rec.rev) ? x.last : rec // a module's context has no rev of its own
 }
 function flushNow(key) {
   const x = metaOf(key)
@@ -353,6 +382,7 @@ export async function savedAll(ms = 5000) {
   let timer
   await Promise.race([saveAll(), new Promise((r) => (timer = setTimeout(r, ms)))])
   clearTimeout(timer)
+  for (const fn of leaving) fn() // what those saves' answers held back
   return !unsaved()
 }
 export function guardUnload(win = window) {
@@ -478,7 +508,7 @@ export const store = {
     },
     // Flush a pending edit now (leaving the editor); safe when nothing is pending.
     flush: (cid, id) => flushNow(encKey(cid, id)),
-    unsaved: (cid, id) => Boolean(meta.get(encKey(cid, id))?.dirty),
+    unsaved: (cid, id) => dirtyEdit(encKey(cid, id)),
     whenSaved: (cid, id) => whenSaved(encKey(cid, id)),
     // Drop a pending debounced flush without persisting — for callers that take
     // over the write (release) or make it moot (delete). Resolves once a save
@@ -499,7 +529,8 @@ export const store = {
       const x = meta.get(chKey(cid, id))
       const pending = x?.dirty || x?.saving ? x.record : null // or a text edit would replace an unsaved map one
       flushEdit(chKey(cid, id), keepOmitted(pending, input), {
-        persist: (rec) => backend().chapters.update(cid, id, rec),
+        persist: (rec) => backend().chapters.update(cid, id, rec, { from: handlers.from }),
+        from: handlers.from,
         onSaved: handlers.onSaved,
         onError: handlers.onError,
       })
@@ -525,10 +556,11 @@ export const store = {
     edit: (cid, input, handlers = {}) =>
       flushEdit(setKey(cid), input, {
         persist: async (rec) => {
-          const v = await backend().settings.put(cid, rec)
+          const v = await backend().settings.put(cid, rec, { from: handlers.from })
           slice(cid).settings = v
           return v
         },
+        from: handlers.from,
         onSaved: handlers.onSaved,
         onError: handlers.onError,
       }),
@@ -539,16 +571,13 @@ export const store = {
   module: {
     edit: (cid, input, handlers = {}) =>
       flushEdit(modKey(cid), input, {
-        persist: (rec) => apiBackend.module.put(cid, rec),
+        persist: (rec) => apiBackend.module.put(cid, rec, { from: handlers.from }),
+        from: handlers.from,
         onSaved: handlers.onSaved,
         onError: handlers.onError,
       }),
     flush: (cid) => flushNow(modKey(cid)),
     cancel: (cid) => flushCancel(modKey(cid)),
-    // The edit that hasn't been saved yet (waiting, in flight or failed), or null.
-    pending: (cid) => {
-      const x = meta.get(modKey(cid))
-      return x && (x.dirty || x.saving) ? x.record : null
-    },
+    pending: (cid) => pendingEdit(modKey(cid))?.record ?? null,
   },
 }

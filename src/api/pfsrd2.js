@@ -5,6 +5,7 @@
 // Note: a ref stores the game_id the API returned when it was picked: an md5, or,
 // for creatures picked before pfsrd2's content-addressed ids, the old
 // "Monsters:3028" / "NPCs:3025" form, which the API still resolves via aliases.
+import { bookLine, isOgl } from '../licences.js'
 import { request, buildHeaders, bodyHash } from './client.js'
 import { getToken } from './token.js'
 import { config } from '../config.js'
@@ -111,6 +112,21 @@ export const pfsrd2 = {
   // when several entries share the AoN id.
   entryByAonid: (gameObj, aonid, opts = {}) =>
     request('GET', `/api/pfsrd2/entries/by-aonid/${encodeURIComponent(gameObj)}/${encodeURIComponent(aonid)}`, opts),
+
+  // r8kxw: each named book's own credit line and whether it's under the OGL, { name: { line, ogl } }; null for one we can't get.
+  bookRecords: async (names) => {
+    // By name: some books share an AoN id (Treasure Vault and its remaster) and some have none. About 250 books in all.
+    const list = await request('GET', '/api/pfsrd2/search?type=sources&limit=1000').then((r) => r.results, (e) => (console.warn('no list of books:', e), []))
+    return Object.fromEntries(await Promise.all(names.map(async (name) => {
+      try {
+        const { license } = await pfsrd2.entryFull(list.find((s) => s.name === name).entry_id)
+        return [name, { line: bookLine(license, name).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), ogl: isOgl(license) }]
+      } catch (e) {
+        console.warn(`no record for ${name}:`, e)
+        return [name, null]
+      }
+    })))
+  },
 
   // Spell autocomplete for the item composer's spell-holder typeahead (a scroll or
   // wand of X). Returns [{ game_id, name, level, ... }]; the apply endpoint enforces

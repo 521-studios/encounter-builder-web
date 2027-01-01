@@ -10,18 +10,25 @@ import CopyModuleButton, { copyOf } from './CopyModuleButton.jsx'
 // gameId: lets-roll linked here with ?campaign=<game> and several runs share that
 // game; list those first and let the GM pick.
 export default function ModuleList({ onOpen, gameId = '' }) {
-  const [data, setData] = useState(null) // { modules, runs } | null while loading
+  const [data, setData] = useState(null) // { modules, runs, inTime } | null while loading
+  const [examples, setExamples] = useState([]) // r8kxw: open to everyone
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const askRef = useRef(null) // "Which run?" takes focus, so a screen reader hears why the GM is here
 
   useEffect(() => {
     let alive = true
-    Promise.all([api.modules(), api.runs()])
-      .then(([modules, runs]) => alive && setData({ modules: modules || [], runs: runs || [] }))
+    // The page waits for the examples, which may go above everything else, but not for long. Ones that
+    // come later go at the end, so nothing moves under a finger.
+    let timer
+    const shown = api.examples().then((ms) => alive && setExamples(ms || []), (e) => console.warn('example modules:', e)).then(() => true)
+    const limit = new Promise((done) => { timer = setTimeout(done, 3000, false) })
+    Promise.all([api.modules(), api.runs(), Promise.race([shown, limit])])
+      .then(([modules, runs, inTime]) => alive && setData({ modules: modules || [], runs: runs || [], inTime }))
       .catch((e) => alive && setError(errorMessage(e)))
     return () => {
       alive = false
+      clearTimeout(timer)
     }
   }, [])
 
@@ -66,6 +73,23 @@ export default function ModuleList({ onOpen, gameId = '' }) {
     </li>
   )
 
+  const examplesFirst = data?.inTime && modules.length === 0
+  const exampleList = examples.length > 0 && (
+    <div className="shared-modules" data-testid="example-modules">
+      <h3>Example adventures</h3>
+      <p className="muted">Anyone can read these. Make your own copy to change it or run it.</p>
+      <ul className="campaign-list card-grid">
+        {examples.map((m) => (
+          <li key={m.id} className="module-row">
+            <button className="campaign module" onClick={() => onOpen(moduleContext(m))}>{m.name}</button>
+            <span className="muted">By {m.open.holder}.{m.access === 'owner' ? ' This one is yours.' : copyOf(modules, m.id) ? ' You have a copy.' : ''}</span>
+            {m.access !== 'owner' && <div className="copy-actions"><CopyModuleButton moduleId={m.id} name={m.name} have={copyOf(modules, m.id)} onOpen={onOpen} /></div>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+
   return (
     <section className="campaigns modules">
       {asking && (
@@ -79,6 +103,7 @@ export default function ModuleList({ onOpen, gameId = '' }) {
       )}
 
       <div className="modules-col">
+      {examplesFirst && exampleList}
       <h3>Your modules</h3>
       <p>
         <button type="button" className="primary" disabled={busy} onClick={create}>Create module</button>
@@ -110,6 +135,7 @@ export default function ModuleList({ onOpen, gameId = '' }) {
           </ul>
         </div>
       )}
+      {data && !examplesFirst && exampleList}
       </div>
 
       {runs.length > 0 && (

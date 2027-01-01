@@ -1,8 +1,8 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react'
-import ChapterDetail, { mapSaveFields, mergeMapPatch } from './ChapterDetail.jsx'
-import { resetStore, store, saveAll, flushState, chKey } from '../store/store.js'
+import ChapterDetail from './ChapterDetail.jsx'
+import { mapSaveFields, resetStore, store, saveAll, flushState, chKey } from '../store/store.js'
 import { setAnon } from '../api/anon.js'
 
 // ChapterDetail routes settings/encounters through the store's api backend → client.js
@@ -118,16 +118,8 @@ test('ChapterDetail: rotating twice saves 180, not 90 again', async () => {
   assert.equal(puts.at(-1).map_image.rotation, 180)
 })
 
-// A positions-only save (the drag flush) keeps the pending image edit, and vice versa.
-test('mergeMapPatch: the unpatched field keeps its current value', () => {
-  const img = { key: 'k', rotation: 90 }
-  assert.deepEqual(mergeMapPatch({ map_positions: { a: 1 } }, { a: 0 }, img), { map_positions: { a: 1 }, map_image: img })
-  assert.deepEqual(mergeMapPatch({ map_image: { key: 'k2' } }, { a: 0 }, img), { map_positions: { a: 0 }, map_image: { key: 'k2' } })
-  // An explicit null is a removal, not "unpatched".
-  assert.deepEqual(mergeMapPatch({ map_image: null }, { a: 0 }, img), { map_positions: { a: 0 }, map_image: null })
-})
-
-test('ChapterDetail: a chapter without a map image never sends map_image', async () => {
+// 65f2k: every save sends the whole chapter, so a field it lacks can't be taken for one cleared.
+test('ChapterDetail: a chapter without a map image says so', async () => {
   setAnon(false)
   const puts = []
   globalThis.fetch = async (url, init = {}) => {
@@ -139,7 +131,7 @@ test('ChapterDetail: a chapter without a map image never sends map_image', async
   fireEvent.change(screen.getByLabelText('party level'), { target: { value: '6' } })
   await store.chapters.flush('c1', 'ch1')
   assert.ok(puts.length >= 1)
-  assert.equal('map_image' in puts.at(-1), false)
+  assert.equal(puts.at(-1).map_image, null)
 })
 
 test('mapSaveFields: a positions-only save still carries the current image, in its write shape', () => {
@@ -156,11 +148,12 @@ test('ChapterDetail: opening a different chapter re-seeds the map image', async 
   globalThis.fetch = async (url) => (String(url).endsWith('/settings') ? res({ party_level: 3, party_size: 4 }) : res([]))
   const img = (u) => ({ key: u, url: `https://e.test/${u}`, width: 10, height: 10 })
   const props = { campaignId: 'c1', onClose: () => {}, onOpenEncounter: () => {} }
-  const { rerender } = render(<ChapterDetail {...props} chapter={{ ...chapter, map_image: img('a.png') }} />)
+  const { rerender } = render(<ChapterDetail key="ch1" {...props} chapter={{ ...chapter, map_image: img('a.png') }} />)
   await screen.findByRole('tablist')
   fireEvent.click(screen.getByRole('tab', { name: 'Map' }))
   assert.equal(screen.getByAltText('Chapter map').getAttribute('src'), 'https://e.test/a.png')
-  rerender(<ChapterDetail {...props} chapter={{ ...chapter, id: 'ch2', map_image: img('b.png') }} />)
+  rerender(<ChapterDetail key="ch2" {...props} chapter={{ ...chapter, id: 'ch2', map_image: img('b.png') }} />)
+  fireEvent.click(await screen.findByRole('tab', { name: 'Map' }))
   assert.equal((await screen.findByAltText('Chapter map')).getAttribute('src'), 'https://e.test/b.png')
 })
 
@@ -243,12 +236,12 @@ test('ChapterDetail: the upload control is disabled and announces progress while
     fireEvent.click(screen.getByRole('tab', { name: 'Map' }))
     const input = screen.getByLabelText(/Upload map image/)
     fireEvent.change(input, { target: { files: [new File(['x'], 'm.png', { type: 'image/png' })] } })
-    assert.match((await screen.findByRole('status')).textContent, /Uploading/)
+    await screen.findByText(/Uploading/)
     assert.equal(input.disabled, true)
     release()
     const replace = await screen.findByLabelText(/Replace map image/)
     assert.equal(replace.disabled, false)
-    assert.equal(screen.queryByRole('status'), null)
+    assert.equal(screen.queryByText(/Uploading/), null)
   } finally {
     delete globalThis.createImageBitmap
   }
@@ -268,7 +261,7 @@ test('ChapterDetail: a party edit during an upload is not reverted by the image 
     await screen.findByRole('tablist')
     fireEvent.click(screen.getByRole('tab', { name: 'Map' }))
     fireEvent.change(screen.getByLabelText(/Upload map image/), { target: { files: [new File(['x'], 'm.png', { type: 'image/png' })] } })
-    await screen.findByRole('status')
+    await screen.findByText(/Uploading/)
     fireEvent.click(screen.getByRole('tab', { name: 'Config' }))
     fireEvent.change(screen.getByLabelText('party level'), { target: { value: '7' } })
     release()

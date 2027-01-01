@@ -97,7 +97,7 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
       {campaign.kind === 'run' && campaign.moduleName && campaign.moduleName !== campaign.name && (
         <span className="muted titlebar-of">of {campaign.moduleName}</span>
       )}
-      {isReadOnly(campaign) && <span className="muted titlebar-of" data-testid="shared-by">Shared by {campaign.ownerName || 'its owner'} · read only</span>}
+      {isReadOnly(campaign) && <span className="muted titlebar-of" data-testid="shared-by">{campaign.via === 'open' ? 'Example by' : 'Shared by'} {campaign.ownerName || 'its owner'} · read only</span>}
       {campaign.kind === 'run' && campaign.moduleSource && <span className="muted titlebar-of">Book: {campaign.moduleSource.name}</span>}
       {actions && <div className="titlebar-actions">{actions}</div>}
     </div>
