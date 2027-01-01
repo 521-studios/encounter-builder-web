@@ -19,6 +19,7 @@ import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localSt
 import { buildInput, keyed } from '../model.js'
 import { BASE, MERGED, saveOver, stamp, OVER } from '../revs.js'
 import { partyFields } from '../party.js'
+import { fillEntryIds, knownIds } from '../entryIds.js'
 import { addBothChanged, bothChangedRooms, dropBothChanged, forgetBothChanged } from '../bothChanged.js'
 
 const enc = encodeURIComponent
@@ -58,21 +59,25 @@ export const chapterInput = (c) => ({ name: c.name, order: c.order, ...partyFiel
 export const settingsInput = (s) => ({ ...partyFields(s), ...(s.edition ? { edition: s.edition } : {}) })
 export const moduleInput = (m) => ({ name: m.name, source: m.source?.name ? m.source : null })
 
+// A room as the API answers it, with the entry ids its older refs lack.
+const readRoom = async (answer) => stamp(await fillEntryIds(await answer))
+
 // The API backend: the request()-based CRUD (the authed path, verbatim). Async.
 const apiBackend = {
   encounters: {
-    list: async (cid, opts = {}) => (await request('GET', readBase(cid), opts))?.map(stamp),
-    get: async (cid, id, opts = {}) => stamp(await request('GET', `${readBase(cid)}/${enc(id)}`, opts)),
-    create: async (cid, input, opts = {}) => stamp(await request('POST', encBase(cid), { body: input, ...opts })),
+    list: async (cid, opts = {}) => (await fillEntryIds(await request('GET', readBase(cid), opts)))?.map(stamp),
+    get: async (cid, id, opts = {}) => readRoom(request('GET', `${readBase(cid)}/${enc(id)}`, opts)),
+    create: async (cid, input, opts = {}) => readRoom(request('POST', encBase(cid), { body: input, ...opts })),
     // A run writes play state only (an authored change is a 400), so an edit made in
     // a run saves the content to the module first, then the play state to the run.
     // The module ignores play fields; the run then sees no authored change.
     // `from` is the page's copy that input was made of: someone else's changes since are merged (65f2k).
     update: (cid, id, input, { from, ...opts } = {}) => saveOver(from, input, {
-      put: (body) => apiBackend.encounters.put(cid, id, body, opts),
+      put: async (body) => fillEntryIds(await apiBackend.encounters.put(cid, id, body, opts)),
       toInput: (rec) => buildInput(keyed(rec)),
+      withIds: knownIds,
       // The module's answer has no play state, which would read as someone clearing the run's.
-      fresh: (current) => (ctxOf(cid).runId && !current.run_id ? request('GET', `${readBase(cid)}/${enc(id)}`, opts) : current),
+      fresh: async (current) => fillEntryIds(await (ctxOf(cid).runId && !current.run_id ? request('GET', `${readBase(cid)}/${enc(id)}`, opts) : current)),
     }),
     put: async (cid, id, input, opts = {}) => {
       const saved = await request('PUT', `${encBase(cid)}/${enc(id)}`, { body: input, ...opts })
@@ -91,15 +96,15 @@ const apiBackend = {
       // force=true releases past the draft→done completeness gate (rvd4); the API
       // reads it off the query string, not the body.
       const { force, ...rest } = opts
-      return stamp(await request('POST', `${playBase(cid)}/${enc(id)}/release${force ? '?force=true' : ''}`, rest))
+      return readRoom(request('POST', `${playBase(cid)}/${enc(id)}/release${force ? '?force=true' : ''}`, rest))
     },
     // Re-push a released encounter's loot to party-treasure (same client_ulid, so
     // a push that did land is replayed, not duplicated). API-only: anon has no
     // party-treasure, and the editor hides the control there.
-    retryRelease: async (cid, id, opts = {}) => stamp(await request('POST', `${playBase(cid)}/${enc(id)}/release/retry`, opts)),
+    retryRelease: async (cid, id, opts = {}) => readRoom(request('POST', `${playBase(cid)}/${enc(id)}/release/retry`, opts)),
     // we5k.2.3: push the encounter's monsters into the lets-roll game (an upsert,
     // so a re-push syncs). API-only; the editor hides it when not wired up.
-    pushCombat: async (cid, id, opts = {}) => stamp(await request('POST', `${playBase(cid)}/${enc(id)}/push-combat`, opts)),
+    pushCombat: async (cid, id, opts = {}) => readRoom(request('POST', `${playBase(cid)}/${enc(id)}/push-combat`, opts)),
     // we5k.2.4: the GM marks one creature killed or alive (server-stamped).
     markKill: (cid, id, key, killed, opts = {}) =>
       request('POST', `${playBase(cid)}/${enc(id)}/kills`, { body: { eb_monster_key: key, killed }, ...opts }),
@@ -127,12 +132,12 @@ const apiBackend = {
 // Synchronous — the store awaits both backends uniformly (await of a value is fine).
 const localBackend = {
   encounters: {
-    list: () => localStore.encounters.list(),
-    get: (_cid, id) => localStore.encounters.get(id),
+    list: () => fillEntryIds(localStore.encounters.list()),
+    get: (_cid, id) => fillEntryIds(localStore.encounters.get(id)),
     create: (_cid, input) => localStore.encounters.create(input),
     update: (_cid, id, input) => localStore.encounters.update(id, input),
     remove: (_cid, id) => localStore.encounters.remove(id),
-    release: (_cid, id) => localStore.encounters.release(id),
+    release: (_cid, id) => fillEntryIds(localStore.encounters.release(id)),
     markKill: (_cid, id, key, killed) => localStore.encounters.markKill(id, key, killed),
   },
   chapters: {

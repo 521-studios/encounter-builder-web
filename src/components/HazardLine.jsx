@@ -69,7 +69,7 @@ export default function HazardLine({ hazard, entryOf, entryFailed, onRetry, disa
       }
       lines={
         entry == null ? (
-          <EntryPending gameId={gameId} what={hazard.nickname?.trim() || 'hazard'} failed={failed} onRetry={onRetry} />
+          <EntryPending gameId={gameId} what={hazard.nickname?.trim() || 'hazard'} failed={failed} onRetry={onRetry} onPick={disabled ? undefined : () => set({ ref: { game_id: '' } })} />
         ) : (
           citation(entry.sources) && <div className="monster-header-source">{citation(entry.sources)}</div>
         )
