@@ -51,7 +51,7 @@ const CHAPTER_TABS = [
 // fields, so every save round-trips them via the shared clear-encoding. The body is
 // tabbed (Config / Summary / Map); the rollup hook runs unconditionally so its tab
 // shows fresh numbers regardless of which tab is active.
-export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, onDeleted, onSaveError, onOpenEncounter, initialTab = 'config', onTabChange }) {
+export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, onDeleted, onSaveError, onOpenEncounter, initialTab = 'config', onTabChange, readOnly = false }) {
   // irmr: App keeps the tab in its view (and so the URL). Follow it when it changes
   // (back/forward between tabs of the same chapter) and report clicks up.
   const [tab, setTab] = useState(initialTab)
@@ -194,11 +194,12 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
             className="title-input"
             aria-label="chapter name"
             value={value.name}
-            autoFocus
+            autoFocus={!readOnly}
+            disabled={readOnly}
             onChange={(e) => commit({ ...value, name: e.target.value })}
           />
-          <PageCite source={value.source} label="chapter" onChange={(source) => commit({ ...value, source })} />
-          <span className={`save-state${saveFailed(saveState) ? ' save-state--error' : ' muted'}`} data-testid="chapter-saved">{SAVE_LABEL[saveState]}</span>
+          <PageCite source={value.source} label="chapter" disabled={readOnly} onChange={(source) => commit({ ...value, source })} />
+          {!readOnly && <span className={`save-state${saveFailed(saveState) ? ' save-state--error' : ' muted'}`} data-testid="chapter-saved">{SAVE_LABEL[saveState]}</span>}
           <button type="button" className="link" onClick={onClose}>Close</button>
         </div>
         {nameMissing && <p className="error" role="alert">Name is required.</p>}
@@ -230,18 +231,21 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
         <div role="tabpanel" id="chpanel-config" aria-labelledby="chtab-config">
           <p className="muted">
             Expected party for this chapter. Its encounters inherit these unless they set their
-            own; leave a field empty to inherit from the module.
+            own{readOnly ? '.' : '; leave a field empty to inherit from the module.'}
           </p>
           <PartyFields
             value={value}
             inherited={inherited}
             inheritedError={settingsError}
+            disabled={readOnly}
             onChange={(next) => commit({ ...value, ...next })}
           />
           {/* ilm8: Delete lives at the bottom of Config, away from Close. */}
-          <p className="delete-zone">
-            <button type="button" className="link danger" aria-label={`Delete chapter ${value.name.trim() || 'Untitled chapter'}`} onClick={del}>Delete chapter</button>
-          </p>
+          {!readOnly && (
+            <p className="delete-zone">
+              <button type="button" className="link danger" aria-label={`Delete chapter ${value.name.trim() || 'Untitled chapter'}`} onClick={del}>Delete chapter</button>
+            </p>
+          )}
         </div>
       )}
 
@@ -268,16 +272,16 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
       {tab === 'map' && (
         <div role="tabpanel" id="chpanel-map" aria-labelledby="chtab-map">
           {/* Uploads need the API; the no-account (anon) builder has no bucket. */}
-          {!isAnon() && (
+          {!isAnon() && !readOnly && (
             <MapImageUpload upload={(file) => uploadMapImage(campaignId, chapter.id, file)} mapImage={mapImage} onChange={(map_image) => saveMap({ map_image })} />
           )}
           <ChapterMap
             encounters={chapterEncounters}
             onOpenEncounter={onOpenEncounter}
             positions={mapPositions}
-            onPositionsChange={(map_positions) => saveMap({ map_positions })}
+            onPositionsChange={readOnly ? undefined : (map_positions) => saveMap({ map_positions })}
             mapImage={mapImage}
-            onMapImageChange={(map_image) => saveMap({ map_image })}
+            onMapImageChange={readOnly ? undefined : (map_image) => saveMap({ map_image })}
           />
         </div>
       )}

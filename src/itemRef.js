@@ -1,3 +1,4 @@
+import { priceToCp } from '@521studios/pfsrd2-display'
 import { idsOf } from './ids.js'
 
 // Build a treasure item's ContentRef from its applied-effect stack — the item
@@ -42,7 +43,7 @@ export function buildItemRef(base, stack, name, basePriceCp = null) {
     price_cp: typeof s.price_cp === 'number' ? s.price_cp : null,
     price_mode: s.price_mode || 'add',
   }))
-  const priceCp = composedPriceCp(modifications, basePriceCp)
+  const priceCp = composedPriceCp(modifications, basePriceCp, last?.stat_block?.runes)
   return {
     base: idsOf(base),
     modifications,
@@ -56,16 +57,20 @@ export function buildItemRef(base, stack, name, basePriceCp = null) {
 // (a single unpriced part leaves the whole line unpriced rather than undercounting —
 // budget.js then floors it). A 'set' component (a scroll/wand's spell) defines the
 // total outright; otherwise it's the base price plus every additive component.
-function composedPriceCp(modifications, basePriceCp) {
+// Runes are priced from `runes`, the ones the API says are still on the item: a rune put on
+// in place of another (Striking, then Striking (Greater)) costs only its own price, but both
+// stay in the modifications (wp1s2). A material isn't in that list; its grade is a word
+// ('low'), a rune's a level.
+function composedPriceCp(modifications, basePriceCp, runes) {
   const setMod = modifications.find((m) => m.price_mode === 'set')
   if (setMod) return typeof setMod.price_cp === 'number' ? Math.round(setMod.price_cp) : null
   const replaceMods = modifications.filter((m) => m.price_mode === 'replace-base')
   if (replaceMods.length > 1) return null // two materials: no honest single price
   const replaceMod = replaceMods[0]
   const start = replaceMod ? replaceMod.price_cp : basePriceCp
-  const adds = modifications.filter((m) => m !== replaceMod)
-  const allPriced = typeof start === 'number' && adds.every((m) => typeof m.price_cp === 'number')
-  return allPriced ? Math.round(adds.reduce((sum, m) => sum + m.price_cp, start)) : null
+  const adds = modifications.filter((m) => m !== replaceMod && !(runes && typeof m.grade !== 'string')).map((m) => m.price_cp)
+  const parts = [start, ...adds, ...(runes || []).map((x) => priceToCp(x.price))]
+  return parts.every((cp) => typeof cp === 'number') ? Math.round(parts.reduce((sum, cp) => sum + cp, 0)) : null
 }
 
 // THE precious-material price rule (76bn; pfsrd2's ruling, Devon confirmed "count from

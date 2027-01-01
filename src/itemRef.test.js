@@ -151,3 +151,21 @@ test("replace-base combinations: alone, under 'set', with an unpriced rune, two 
   assert.equal(buildItemRef({ game_id: 'w' }, [mat(4400), rune(null)], '', 100).price_cp, undefined) // unpriced rune → unpriced
   assert.equal(buildItemRef({ game_id: 'w' }, [mat(4400), mat(9680)], '', 100).price_cp, undefined) // two materials → unpriced, not summed
 })
+
+test('a rune that replaced another is priced once, from the runes still on the item (wp1s2)', () => {
+  const gp = (value) => ({ price: { currency: 'gp', value } })
+  const on = (...runes) => ({ name: 'Longsword', stat_block: { runes } })
+  const rune = (grade, price_cp, item) => ({ effect: { game_id: 'r:strk', name: 'Striking' }, grade, price_cp, price_mode: 'add', item })
+  const cost = (stack) => buildItemRef({ game_id: 'w:ls' }, stack, '', 100).price_cp
+  const first = rune(4, 6500, on(gp(65)))
+  assert.equal(cost([first]), 6600)
+  assert.equal(cost([first, rune(12, 106500, on(gp(1065)))]), 106600) // 1,066 gp, not 1,131
+  assert.equal(cost([rune(12, 106500, on(gp(1065))), rune(4, 6500, on(gp(65)))]), 6600) // lowered again
+  assert.equal(cost([first, rune(2, 3500, on(gp(65), gp(35)))]), 10100) // two different runes: both
+
+  // A material's price comes from its own part, added or in place of the base's.
+  const material = (price_mode) => ({ effect: { game_id: 'm:cold', name: 'Cold Iron Weapon' }, grade: 'low', price_cp: 4400, price_mode, item: on(gp(65)) })
+  assert.equal(cost([first, material('add')]), 11000)
+  assert.equal(cost([first, material('replace-base')]), 10900)
+  assert.equal(cost([rune(4, 6500, on({ name: 'Homemade' }))]), undefined) // a rune without a price
+})

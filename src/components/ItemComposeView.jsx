@@ -71,10 +71,12 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   const [reranking, setReranking] = useState(false) // re-applying the spell for a newly chosen version
   const [error, setError] = useState(null) // FATAL: the base item couldn't load — nothing to show
   const [applyError, setApplyError] = useState(null) // non-fatal: a customize/apply refusal, shown inline
+  const [loadFailed, setLoadFailed] = useState(false) // Customize couldn't get its options
   const [refused, setRefused] = useState([]) // [{ name, reason }] of saved effects this item can't take (wmaa): the line stays as saved until the GM removes them (pqny4)
   // The line as it is now, for writes that follow an await (a qty typed meanwhile stays).
   const latest = useRef()
-  latest.current = { treasure, onChange, name }
+  latest.current = { treasure, onChange, name, baseGameId }
+  const panel = useRef(null) // holds the focus while Customize's options load, as the button pressed is gone
 
   const { changes, latest: latestChanges, own } = useOutsideChanges(treasure.ref)
   const ownRef = (...args) => own(buildItemRef(...args))
@@ -91,6 +93,7 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
     setEligibility(null)
     setError(null)
     setApplyError(null)
+    setLoadFailed(false)
     setRefused([])
     setBusy(false)
     ;(async () => {
@@ -246,20 +249,23 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   }
 
   async function startCustomize() {
+    const from = latestChanges.current
+    panel.current.focus()
     setCustomizing(true)
     setApplyError(null)
-    try {
-      const elig = await fetchEligible({ get: api.templatesGet, itemGameId: baseGameId })
-      if (!elig) throw new Error('Could not load what can be applied to this item.')
-      setEligibility(elig)
-    } catch (e) {
-      // Non-fatal: the base item still renders. Drop back out of customize mode so the
-      // Customize button reappears (the picker never opened — eligibility is null), giving
-      // the GM a retry affordance alongside the inline error.
-      setCustomizing(false)
-      setApplyError(errorMessage(e))
-    }
+    setLoadFailed(false)
+    const elig = await fetchEligible({ get: api.templatesGet, itemGameId: baseGameId }).catch(() => null)
+    if (latestChanges.current !== from || latest.current.baseGameId !== baseGameId) return // another item, or changed elsewhere, since
+    if (elig) return setEligibility(elig)
+    // Non-fatal: the item still renders, with Try again in Customize's place.
+    setCustomizing(false)
+    setLoadFailed(true)
   }
+
+  // A failed load hands the focus to Try again, unless the GM has moved on meanwhile.
+  useEffect(() => {
+    if (loadFailed && document.activeElement === panel.current) panel.current.querySelector('button')?.focus()
+  }, [loadFailed])
 
   // spellRank is set only when applying a spell to a scroll or wand; it
   // switches pricing from additive rune grades to the holder's per-rank variant price.
@@ -356,45 +362,53 @@ export default function ItemComposeView({ treasure, onChange, disabled, deps = d
   return (
     <div className="itemcard">
       {busy && !customizing && <p className="muted" role="status">Adding {treasure._compose?.name || 'runes'}…</p>}
-      {!disabled && !customizing && !busy && !kept && (
-        <button type="button" className="link" data-testid="customize-item" onClick={startCustomize}>
-          Customize
-        </button>
-      )}
-      {applyError && (
-        <p className="error" data-testid="apply-error">
-          {applyError}
-        </p>
-      )}
-      {kept && (
-        <div data-testid="refused-effects">
-          {refused.map((x, i) => (
-            <p key={i} className="error">{x.name} doesn’t fit this item any more: {x.reason}.</p>
-          ))}
-          {!disabled && (
-            <p>
-              The item stays as you saved it. To change it, take {them} off first.{!stack.length && name.trim() ? ' That also clears its name.' : ''}{' '}
-              <button type="button" className="link" onClick={takeOffRefused}>Take off {them}</button>
-            </p>
-          )}
-        </div>
-      )}
-      {customizing && eligibility && !disabled && (
-        <SlotPicker
-          eligibility={eligibility}
-          name={name}
-          onNameChange={onNameChange}
-          stack={stack}
-          loading={busy || reranking}
-          onApply={(candidate, { grade, gradePrice, price }) => applyEffect(candidate, grade, null, gradePrice, price)}
-          // The spell search row carries `level` = the spell's rank, which prices the
-          // scroll/wand by its matching rank variant (qeai).
-          onApplySpell={(spell) => applyEffect(spell, undefined, spell.level ?? null)}
-          onRemoveLast={onRemoveLast}
-          onClearAll={onClearAll}
-          searchSpells={api.suggestSpells}
-        />
-      )}
+      <div ref={panel} className="customize-panel" tabIndex={-1} role="group" aria-label="Customize">
+        {!disabled && !customizing && !busy && !kept && (loadFailed ? (
+          <p className="error" role="alert" data-testid="customize-error">
+            Couldn’t load what can be added to this item.{' '}
+            <button type="button" className="link" onClick={startCustomize}>Try again</button>
+          </p>
+        ) : (
+          <button type="button" className="link" data-testid="customize-item" onClick={startCustomize}>
+            Customize
+          </button>
+        ))}
+        {customizing && !eligibility && !disabled && <p className="muted" role="status">Loading what can be added…</p>}
+        {applyError && (
+          <p className="error" role="alert" data-testid="apply-error">
+            {applyError}
+          </p>
+        )}
+        {kept && (
+          <div data-testid="refused-effects">
+            {refused.map((x, i) => (
+              <p key={i} className="error">{x.name} doesn’t fit this item any more: {x.reason}.</p>
+            ))}
+            {!disabled && (
+              <p>
+                The item stays as you saved it. To change it, take {them} off first.{!stack.length && name.trim() ? ' That also clears its name.' : ''}{' '}
+                <button type="button" className="link" onClick={takeOffRefused}>Take off {them}</button>
+              </p>
+            )}
+          </div>
+        )}
+        {customizing && eligibility && !disabled && (
+          <SlotPicker
+            eligibility={eligibility}
+            name={name}
+            onNameChange={onNameChange}
+            stack={stack}
+            loading={busy || reranking}
+            onApply={(candidate, { grade, gradePrice, price }) => applyEffect(candidate, grade, null, gradePrice, price)}
+            // The spell search row carries `level` = the spell's rank, which prices the
+            // scroll/wand by its matching rank variant (qeai).
+            onApplySpell={(spell) => applyEffect(spell, undefined, spell.level ?? null)}
+            onRemoveLast={onRemoveLast}
+            onClearAll={onClearAll}
+            searchSpells={api.suggestSpells}
+          />
+        )}
+      </div>
       {needsPick ? <p className="variant-hint">Choose a version below to lock this item in.</p> : null}
       <Card
         data={current}

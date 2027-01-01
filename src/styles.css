@@ -647,6 +647,10 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .release-gaps:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .release-gaps-head { margin: 0 0 0.4rem; font-weight: 600; }
 .release-gaps-list { margin: 0 0 0.5rem; padding-left: 1.1rem; display: grid; gap: 0.2rem; }
+.both-changed { max-height: min(40vh, 22rem); overflow-y: auto; }
+.both-changed-mine { margin: 0.2rem 0; padding-left: 0.6rem; border-left: 2px solid var(--border-strong); white-space: pre-wrap; overflow-wrap: anywhere; }
+.both-changed-away { position: fixed; bottom: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 15; width: max-content; max-width: calc(100vw - 2rem); min-height: 44px; background: var(--card); border: 1px solid var(--accent); }
+.both-changed-banner { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border-color: var(--accent); }
 .release-gaps-actions { display: flex; align-items: center; gap: 0.75rem; }
 @keyframes content-flash { from { background: color-mix(in srgb, var(--accent) 40%, transparent); } to { background: transparent; } }
 .content-flash { animation: content-flash 1.6s ease-out; border-radius: var(--radius); }
@@ -925,6 +929,8 @@ button.chapter-name:hover { color: var(--gold); }
 .treasure-controls .check { white-space: nowrap; max-width: 100%; } /* 57t3: so its select can shrink to the card */
 .treasure-controls .check select { min-width: 0; }
 .itemcard { min-width: 0; max-width: 100%; }
+.customize-panel:focus { outline: none; }
+.customize-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .Monster__traits { flex-wrap: wrap; } /* pzsb: the library's trait row doesn't wrap */
 .Monster__collapsible { border-radius: 0; } /* hvag7: the app's button radius curves the fold underline */
 /* Prompt shown until a versioned item has a version locked in. */
@@ -1266,6 +1272,27 @@ button.chapter-name:hover { color: var(--gold); }
 @media (max-width: 480px) {
   .module-row .wide-only { display: none; }
 }
+/* 65f2k: sharing a module */
+.shared-modules { margin-top: 1.5rem; }
+.shared-modules .module-row button.campaign { flex: none; }
+.card-grid .module-row > .muted { font-size: 0.85rem; overflow-wrap: anywhere; }
+.copy-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.join-module { max-width: 36rem; overflow-wrap: anywhere; }
+.join-module h3 { color: var(--gold); }
+.share-dialog { width: min(34rem, calc(100vw - 2rem)); box-sizing: border-box; overflow-wrap: anywhere; }
+.share-dialog form, .share-link { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; justify-items: start; }
+.share-dialog .edition-dialog-bar { gap: 0.75rem; padding-block: 0.75rem; }
+.share-dialog h3 { margin: 0; font-size: 1rem; }
+.share-dialog form .field, .share-link-row { width: 100%; }
+.share-dialog > .share-link { padding: 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius); }
+.share-link p { margin: 0; }
+.share-link-row { display: flex; gap: 0.5rem; }
+.share-link-row input { flex: 1; min-width: 0; }
+.share-link-row button { flex: none; }
+.share-list { list-style: none; padding: 0; margin: 0; }
+.share-list li { display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; padding: 0.35rem 0; border-top: 1px solid var(--border); }
+.share-list li button { flex: none; }
+@media (pointer: coarse) { .share-dialog button, .join-module button { min-height: 44px; } }
 
 .run-meta { font-size: 0.85rem; }
 .campaign-kind { font-size: 0.8rem; }
@@ -1353,6 +1380,7 @@ h2[tabindex="-1"]:focus { outline: none; }
 .custom-block-fields { display: flex; flex-wrap: wrap; gap: .5rem 1rem; border: 0; padding: 0; margin: .5rem 0; min-width: 0; }
 .custom-block-fields label { display: flex; align-items: center; gap: .35rem; max-width: 100%; }
 .custom-block-fields input { min-width: 0; }
+.custom-block-fields .custom-block-text { flex: 1 0 100%; flex-direction: column; align-items: stretch; }
 .custom-block-fields input[type='number'] { width: 5rem; }
 /* nwki: its own full-width line that wraps, so a phone never scrolls sideways */
 @media (pointer: coarse) { .editor-release > button { min-height: 44px; } }
