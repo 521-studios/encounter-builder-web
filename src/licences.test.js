@@ -87,6 +87,15 @@ test('r8kxw: an older book is never dropped: an ORC notice nested in a record, a
   assert.deepEqual(booksToRead([{ license: orc('Secrets of Magic'), entry: old }]), [])
 })
 
+test('4qayb: our own placeholder trait names us as its source: no book to look up, and nothing to list', () => {
+  const ours = { type: 'source', name: 'Masterwork Tools', link: { type: 'link', name: 'Masterwork Tools', alt: 'Masterwork Tools' } }
+  for (const edition of ['legacy', 'remastered']) {
+    const of = (sources) => [{ name: 'Naga', license: orc('Monster Core'), entry: { traits: [{ name: '[Magical Tradition]', edition, text: 'x', sources }] } }]
+    assert.deepEqual([booksToRead(of([ours])), unreadBooks(of([ours]), {}), gatherLicences(of([ours])).older.pieces], [[], [], []])
+    assert.deepEqual(unreadBooks(of([ours, { name: 'Lost' }]), {}), ['Lost']) // any other unknown name still shows
+  }
+})
+
 test('r8kxw: the credit line, with and without a publisher', () => {
   assert.equal(creditLine({ year: 2027, holder: 'Ann Author ', publisher: 'Some Press' }), '© 2027 Ann Author. Published by Some Press.')
   assert.equal(creditLine({ year: 2027, holder: 'Ann Author', publisher: ' ' }), '© 2027 Ann Author.')

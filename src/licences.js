@@ -52,11 +52,13 @@ const MIXED = 'What is under which licence'
 // The pieces inside an entry or record that say which books they're from and have words of their own:
 // [{ name, legacy, books }]. Their own licence isn't on them.
 const WORDS = ['text', 'effect', 'trigger', 'requirement', 'description', 'disable', 'routine', 'craft_requirements']
+// Our own placeholder text names us as its source. We aren't a book, and our credit is in every licence already.
+const OURS = 'Masterwork Tools'
 function sourced(entry) {
   const found = []
   const walk = (v, key) => {
     if (!v || typeof v !== 'object' || key === 'license') return
-    if (v !== entry && v.sources?.length && WORDS.some((w) => v[w])) found.push({ name: v.name || 'text', legacy: v.edition === 'legacy', books: v.sources.map((s) => s.name).filter(Boolean) })
+    if (v !== entry && v.sources?.some((s) => s.name !== OURS) && WORDS.some((w) => v[w])) found.push({ name: v.name || 'text', legacy: v.edition === 'legacy', books: v.sources.map((s) => s.name).filter((b) => b && b !== OURS) })
     for (const [k, x] of Object.entries(v)) walk(x, k)
   }
   walk(entry)
