@@ -88,7 +88,7 @@ export function LicencesText({ module: { name, open, othersWork, credits }, foun
             <>
               <p>These are Open Game Content, under the Open Game License Version 1.0a:</p>
               <ul className="credit-lines">
-                {ogl.map((p) => <li key={p.name}><strong>{p.name}</strong>{p.except.length > 0 && `, except, under the ORC License: ${p.except.join(', ')}`}<ul>{p.lines.map((l) => <li key={l}><Markdown text={l} /></li>)}</ul></li>)}
+                {ogl.map((p) => <li key={p.name}><strong>{p.name}</strong>{p.except.length > 0 && `, except what is under the ORC License: ${p.except.join(', ')}`}<ul>{p.lines.map((l) => <li key={l}><Markdown text={l} /></li>)}</ul></li>)}
               </ul>
             </>
           )}

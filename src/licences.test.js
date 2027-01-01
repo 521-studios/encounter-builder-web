@@ -149,7 +149,7 @@ test('4qayb: ORC text in an entry under the OGL is named as the exception, on th
   assert.deepEqual(except({ name: 'Licences', sections: [ogl('Bestiary'), orc('Monster Core')] }, undefined, [undead]), [[]])
   const found = { ready: true, missing: [], ...of(ogl('Bestiary'), [orc('Monster Core')], [undead]) }
   const html = renderToStaticMarkup(createElement(LicencesText, { found, module: { name: 'M', open: null, othersWork: [], credits: [] } }))
-  assert.match(html, /<strong>Guard<\/strong>, except, under the ORC License: Undead \(Monster Core\)<ul>/)
+  assert.match(html, /<strong>Guard<\/strong>, except what is under the ORC License: Undead \(Monster Core\)<ul>/)
 })
 
 test('r8kxw: the credit line, with and without a publisher', () => {
