@@ -18,6 +18,7 @@ import { dirtyEdit, newestOf, onLeave, pendingEdit } from './store/store.js'
 export function useMergedSaves(of, { toInput, read, write, save, settles = () => null }) {
   const line = useRef(undefined)
   const held = useRef([])
+  const answer = useRef(null) // the last save's, as a save body: with no sign-in there's no line
   const root = useRef(null) // the element the page's fields are in
   const [combined, setCombined] = useState(false)
   const changes = useSyncExternalStore(subscribeBoth, () => bothChanged(of.key))
@@ -64,8 +65,9 @@ export function useMergedSaves(of, { toInput, read, write, save, settles = () =>
     // What a save starts from.
     from: () => ({ [BASE]: line.current }),
     // A field as last sent or saved, for one the page can't save as it is (a name cleared, to type another).
-    last: (k) => (line.current?.failed?.at(-1) ?? line.current?.input ?? (line.current && toInput(line.current.rec)))?.[k],
+    last: (k) => (line.current?.failed?.at(-1) ?? line.current?.input ?? (line.current ? toInput(line.current.rec) : answer.current))?.[k],
     adopt(saved) {
+      answer.current = toInput(saved)
       if (!saved[MERGED]) return
       const { sent, filled, lost } = saved[MERGED]
       const now = read()

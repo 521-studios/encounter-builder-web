@@ -5,6 +5,7 @@ import ChapterDetail from './ChapterDetail.jsx'
 import CampaignDetail from './CampaignDetail.jsx'
 import { moduleContext } from '../context.js'
 import { stamp } from '../revs.js'
+import { setAnon } from '../api/anon.js'
 import { bothChangedRooms } from '../bothChanged.js'
 import { resetStore, savedAll, store } from '../store/store.js'
 
@@ -352,4 +353,21 @@ test('65f2k: my name that failed to save, and lost to theirs, is not sent again 
   type('book', 'New Book')
   await flush.module()
   assert.deepEqual([s.module.name, s.module.source.name], ['Theirs', 'New Book'])
+})
+
+test('65f2k: with no sign-in, a name deleted letter by letter stays as it was last saved', async () => {
+  setAnon(true)
+  try {
+    const ch = await store.chapters.create('local', { name: 'One', order: 0 })
+    render(<ChapterDetail campaignId="local" chapter={ch} onClose={() => {}} />)
+    await screen.findByRole('tablist')
+    type('chapter name', 'Two')
+    await act(() => store.chapters.flush('local', ch.id))
+    for (const v of ['Tw', 'T', '']) type('chapter name', v)
+    await act(() => store.chapters.flush('local', ch.id))
+    assert.equal((await store.chapters.list('local'))[0].name, 'Two')
+  } finally {
+    setAnon(false)
+    window.localStorage.clear()
+  }
 })
