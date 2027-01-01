@@ -110,6 +110,15 @@ test('a Monster Lab row keeps its steps, version and name', () => {
   })
 })
 
+test('j9bbm: a Monster Lab row’s record has its authors’ credits; another row’s has none', () => {
+  const lab_credits = [{ title: 'Grub', author: 'Ann', year: 2026 }]
+  const s = { kind: 'level', id: 'L', v: 1, params: { by: 1, mode: 'keep' } }
+  const record = (json, modifications = [s]) => oldRowRecord({ monster: { ref: { base: { game_id: 'md5' }, modifications, json } }, base: base() }).record
+  assert.deepEqual(record({ ...base(), lab_credits }).credits, lab_credits)
+  assert.equal('credits' in record({ ...base(), lab_credits: [] }), false)
+  assert.equal('credits' in record(base()), false)
+})
+
 test('a creature with no catalog entry has no record; one that hasn’t loaded is an error', () => {
   assert.throws(() => oldRowRecord({ monster: { ref: { game_id: 'g' } }, base: null }), /hasn’t loaded/)
   assert.equal(oldRowRecord({ monster: { ref: { json: { name: 'Custom' } } }, base: null }), null)

@@ -189,6 +189,24 @@ test('a Monster Lab creature’s changes stay in the encounter, except in a run'
   }
 })
 
+test('j9bbm: changing a placed Monster Lab creature sends and keeps its authors’ credits, now and when it’s opened again', async () => {
+  const lab_credits = [{ title: 'Grub', author: 'Ann', year: 2026 }]
+  let row = { ...plain, ref: { base: { game_id: 'hunter' }, modifications: [{ kind: 'set', params: { target: '/name', value: 'Grub' } }], json: { ...entry, name: 'Grub', lab_credits } } }
+  const props = () => line({ monster: row, onUpdate: async (fn) => { row = fn(row); view.rerender(props()) } })
+  const view = render(props())
+  show()
+  for (const name of ['Grubb', 'Grubbb']) {
+    await edit()
+    const field = await screen.findByLabelText('Name')
+    fireEvent.change(field, { target: { value: name } })
+    fireEvent.blur(field)
+    await waitFor(() => assert.equal(row.lab_record?.name, name))
+    assert.deepEqual(replayed.at(-1).credits, lab_credits)
+    assert.deepEqual(row.lab_record.credits, lab_credits)
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  }
+})
+
 test('no template button while the creature loads, or on a row that can’t change', () => {
   render(line({ onUpdate: async () => {}, entryOf: () => null }))
   assert.equal(screen.queryByRole('button', { name: /^Add a template/ }), null)
