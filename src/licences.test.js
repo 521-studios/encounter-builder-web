@@ -51,6 +51,8 @@ test('r8kxw: older text inside a remastered entry is under the OGL, whatever its
   assert.deepEqual(booksToRead(pieces), ['Core Rulebook', 'Monster Core'])
   assert.deepEqual(gatherLicences(pieces, { 'Core Rulebook': { line: 'Core Rulebook © 2019', ogl: true }, 'Monster Core': { line: 'x', ogl: false } }).older, {
     pieces: ['Ghost Commoner: Medium (Core Rulebook)', 'Noble: Medium (Core Rulebook), Sneak Attack (Bestiary)'], names: ['Ghost Commoner', 'Noble'], lines: ['Core Rulebook © 2019', '**Bestiary** © 2019'] })
+  const listed = { name: 'Hag', license: orc('Monster Core', [{ name: 'Core Rulebook', text: '**Core Rulebook** © 2019' }]), entry: {} }
+  assert.equal(gatherLicences([pieces[0], listed], { 'Core Rulebook': { line: 'Core Rulebook © 2019', ogl: true } }).older.lines.length, 1, 'bold or not, a line comes once')
   assert.deepEqual(gatherLicences(pieces.slice(0, 1), { 'Core Rulebook': null }).older.lines, ['Core Rulebook'], 'a book with no line is named')
   assert.deepEqual(gatherLicences([{ name: 'Orc', license: orc('Monster Core'), entry: {} }]).older, { pieces: [], names: [], lines: [] })
   // A record a room keeps whole with no licence of its own.

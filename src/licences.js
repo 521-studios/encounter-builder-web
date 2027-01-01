@@ -85,7 +85,8 @@ export const unreadBooks = (pieces, books) => {
 // names: ['Ghoul'], lines }, the ORC entries with text from older books in them (OGL too), none: [names of
 // the pieces that carry no licence we know] }. A creature mixed of both is in both.
 export function gatherLicences(pieces, books = {}) {
-  const lines = new Set(), none = new Set(), oldLines = new Set()
+  const lines = new Set(), none = new Set()
+  const oldLines = new Map() // by its plain words: a licence has the line in bold, a book's record without
   const ogl = new Map(), older = new Map()
   const into = (map, name, values) => map.set(name, new Set([...(map.get(name) || []), ...values]))
   for (const { name, license, entry } of pieces) {
@@ -114,14 +115,14 @@ export function gatherLicences(pieces, books = {}) {
     if (license && isOgl(license)) into(ogl, name, credits)
     else if (text.length || listed.length) {
       into(older, name, [...text.map((t) => `${t.name} (${t.books.join(', ')})`), ...listed.filter((s) => !told.has(s.name)).map((s) => s.name)])
-      for (const l of credits) oldLines.add(l)
+      for (const l of credits) oldLines.set(l.replace(/\*/g, '').replace(/\s+/g, ' ').trim(), l)
     }
   }
   const list = (s) => [...s].filter(Boolean)
   return {
     orc: list(lines),
     ogl: [...ogl].map(([name, l]) => ({ name, lines: list(l) })),
-    older: { pieces: [...older].map(([name, l]) => `${name}: ${list(l).join(', ')}`), names: [...older.keys()], lines: list(oldLines) },
+    older: { pieces: [...older].map(([name, l]) => `${name}: ${list(l).join(', ')}`), names: [...older.keys()], lines: list(oldLines.values()) },
     none: list(none),
   }
 }
