@@ -475,11 +475,15 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
   // effects can read it.
   const dirtyRef = useRef(false)
   const latestRef = useRef({ nodes: [], waypoints: {} })
+  // 65f2k: the layout as it was drawn, before anything was moved on it: the save's other half.
+  const drawnRef = useRef({})
+  const drew = (layout) => (drawnRef.current = dirtyRef.current ? { ...layout, ...drawnRef.current } : { ...drawnRef.current, ...layout })
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   useEffect(() => {
     // Seed rooms AND exit ports: a saved position wins, else the force layout (new
     // nodes auto-place). Port ids (exit:<room>:<idx>) are stable while the exit list is.
     const seeded = seedPositions([...rooms, ...exitPorts], reseedNodes(dirtyRef.current, latestRef.current.nodes, positionsRef.current), layout)
+    drew(layoutSnapshot([...rooms, ...exitPorts].map((n) => ({ id: n.id, position: seeded[n.id] })), {}))
     setNodes([
       ...rooms.map((n) => ({ id: n.id, type: 'room', position: seeded[n.id], data: { name: n.name, roomType: n.roomType, status: n.status, dead: deadEnds.has(n.id) } })).map((n) => ({ ...n, ariaLabel: roomSays(n.data) })),
       ...exitPorts.map((p) => ({ id: p.id, type: 'exit', position: seeded[p.id], data: {} })),
@@ -514,7 +518,9 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
   // muz0.4: each edge's bend points, re-seeded when the graph structure changes.
   const [waypoints, setWaypoints] = useState({})
   useEffect(() => {
-    setWaypoints(reseedBends(dirtyRef.current, latestRef.current.waypoints, positionsRef.current, [...passages, ...exitEdges].map((e) => e.id)))
+    const bends = reseedBends(dirtyRef.current, latestRef.current.waypoints, positionsRef.current, [...passages, ...exitEdges].map((e) => e.id))
+    drew(layoutSnapshot([], bends))
+    setWaypoints(bends)
   }, [passages, exitEdges])
   const onWaypointsChange = useCallback((id, pts) => {
     dirtyRef.current = true
@@ -535,7 +541,9 @@ export default function ChapterMap({ encounters, onOpenEncounter, positions, onP
     const save = () => {
       if (!dirtyRef.current || !saveRef.current) return
       dirtyRef.current = false
-      saveRef.current(layoutSnapshot(latestRef.current.nodes, latestRef.current.waypoints))
+      const now = layoutSnapshot(latestRef.current.nodes, latestRef.current.waypoints)
+      saveRef.current(now, drawnRef.current)
+      drawnRef.current = now
     }
     const off = onLeave(save) // hiding or closing the tab (byy2)
     return () => {

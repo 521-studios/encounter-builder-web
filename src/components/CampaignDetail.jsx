@@ -1,11 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { settings as settingsApi } from '../api/settings.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
 import { ClueRollup } from './Clues.jsx'
 import { errorMessage } from '../api/errors.js'
-import { store, noteLost, flushState, subscribeFlush, setKey, modKey, saveFailed, SAVE_LABEL } from '../store/store.js'
-import { PARTY_DEFAULT, partyFields, resolveParty } from '../party.js'
+import { store, noteLost, flushState, subscribeFlush, setKey, modKey, saveFailed, settingsInput, MERGED_LABEL, SAVE_LABEL } from '../store/store.js'
+import { PARTY_DEFAULT, resolveParty } from '../party.js'
 import { treasureTotalForLevel } from '../pf2eRules.js'
 import { useChapterSummary } from '../useRollup.js'
 import PartyFields from './PartyFields.jsx'
@@ -18,6 +18,8 @@ import { api } from '../api/client.js'
 import { hasLicences, isReadOnly } from '../context.js'
 import OpenModule from './OpenModule.jsx'
 import { fork } from '../revs.js'
+import { useMergedSaves } from '../useMergedSaves.js'
+import BothChanged from './BothChanged.jsx'
 import { forgetBothChanged } from '../bothChanged.js'
 
 // Campaign detail: the base of the expected-party inheritance chain. Set the
@@ -50,6 +52,14 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     const states = [setKey(campaign.id), modKey(campaign.id)].map(flushState)
     return ['error', 'saving', 'unsaved', 'unstored'].find((s) => states.includes(s)) || 'saved'
   })
+  const latest = useRef(null) // value, for what answers later
+  const show = (next) => setValue((latest.current = next))
+  const merged = useMergedSaves({ key: setKey(campaign.id), cid: campaign.id, id: campaign.id, name: campaign.name, view: 'campaign' }, {
+    toInput: settingsInput,
+    read: () => settingsInput(latest.current),
+    write: (p) => show({ ...latest.current, ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v ?? null])) }),
+    save: () => edit(latest.current),
+  })
   useEffect(() => () => settingsApi.flush(campaign.id), [campaign.id])
 
   // Campaign summary rolled up BY CHAPTER (one row per chapter, XP/treasure/target
@@ -69,7 +79,11 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     setRollupError(false)
     settingsApi
       .get(campaign.id)
-      .then((s) => alive && setValue({ party_level: s.party_level ?? null, party_size: s.party_size ?? null, edition: s.edition ?? null }))
+      .then((rec) => {
+        if (!alive) return
+        const s = merged.begin(rec) || rec // opened again before its save landed
+        show({ party_level: s.party_level ?? null, party_size: s.party_size ?? null, edition: s.edition ?? null })
+      })
       .catch((e) => alive && setError(errorMessage(e)))
     // The rollup needs both lists: chapters drive per-encounter party inheritance,
     // encounters are the loot. If either fails, flag it so the rollup shows an
@@ -82,10 +96,17 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   }, [campaign.id, reloadKey])
 
   function commit(next) {
-    setValue(next)
+    show(next)
+    edit(next)
+  }
+  function edit(next) {
     // PUT replaces the settings, so every write carries the edition too (fe1z).
-    settingsApi.edit(campaign.id, { ...partyFields(next), ...(next.edition ? { edition: next.edition } : {}) }, {
-      onSaved: (s) => onSaved && onSaved({ ...s, id: campaign.id }),
+    settingsApi.edit(campaign.id, settingsInput(next), {
+      from: merged.from(),
+      onSaved: (s) => {
+        merged.adopt(s)
+        onSaved && onSaved({ ...s, id: campaign.id })
+      },
       onError: () => onSaveError && onSaveError('campaign settings', campaign.id),
     })
   }
@@ -184,7 +205,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     <section className="detail campaign-detail" data-testid="campaign-detail">
       <div className="detail-head">
         <h2>{campaign.name}</h2>
-        {!readOnly && <span className={`save-state${saveFailed(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{SAVE_LABEL[headState]}</span>}
+        {!readOnly && <span className={`save-state${saveFailed(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{headState === 'saved' && merged.combined ? MERGED_LABEL : SAVE_LABEL[headState]}</span>}
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
       {campaign.kind === 'module' && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} disabled={readOnly} />}
@@ -197,6 +218,8 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         encounters inherit these unless they set their own.
       </p>
       {error && <p className="error" role="alert">{error}</p>}
+      <div ref={merged.root} onBlur={merged.leave}>
+      <BothChanged changes={merged.changes} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
       <PartyFields
         value={value}
         inherited={inherited}
@@ -212,6 +235,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         </select>
         {!readOnly && <span className="muted">Search lists this edition’s creatures, hazards, afflictions and items first, and picks them.</span>}
       </label>
+      </div>
 
       {campaign.kind === 'run' && <RunLink run={campaign} onChange={onCampaignChange} />}
 

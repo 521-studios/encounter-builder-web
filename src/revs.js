@@ -12,6 +12,9 @@ export const BASE = Symbol('base')
 // with what the API had filled in, and the changes of it that couldn't go in (see mergeSaves).
 export const MERGED = Symbol('merged')
 
+// On an answer: the revs its save went over, so a copy read before it can be told from a newer one.
+export const OVER = Symbol('over')
+
 export function stamp(rec) {
   if (rec?.rev) rec[BASE] = { rec }
   return rec
@@ -52,11 +55,14 @@ export async function saveOver(from, input, { put, toInput, fresh = (current) =>
   let now = line.rec
   // ponytail: grows by one body per failed save of new text while offline; keep a few if it ever shows
   if (!same(failed.at(-1), input)) line.failed = [...failed, input]
+  const over = []
   for (let tries = 1; ; tries++) {
+    over.push(now.rev)
     const { value, lost } = mergeSaves(was, mine, toInput(now), tries > 1 ? failed : undefined)
     try {
       const saved = stamp(await put({ ...value, rev: now.rev }))
       Object.assign(line, { rec: saved, sent: value, input, filled: mine, failed: undefined })
+      if (saved) saved[OVER] = over
       if (!same(value, mine)) saved[MERGED] = { sent: input, filled: mine, lost }
       return saved
     } catch (e) {

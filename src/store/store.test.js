@@ -164,7 +164,7 @@ test('settings: get is read-through, put writes through', async () => {
 // chapters, settings and create always go to the module.
 test('run context: paths split between the module and the run', async () => {
   registerContext('run:R1', { moduleId: 'M1', runId: 'R1' })
-  const calls = stubFetch((url, o) => res(o.method === 'GET' && url.endsWith('/encounters') ? [] : { id: 'e1', name: 'x' }))
+  const calls = stubFetch((url, o) => res(o.method === 'GET' && /(encounters|chapters)$/.test(url) ? [] : { id: 'e1', name: 'x' }))
   const path = (c) => `${c.method} ${new URL(c.url, 'http://x').pathname}`
   await store.encounters.list('run:R1')
   await store.encounters.update('run:R1', 'e1', { name: 'x' })

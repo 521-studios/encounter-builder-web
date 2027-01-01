@@ -2,9 +2,14 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { moduleContext } from '../context.js'
+import { forgetJoin } from '../invites.js'
 
 const GONE = 'This link doesn’t work any more: it was used or cancelled, or it’s over 14 days old. If you’ve accepted it already, the module is in your list under “Shared with you”. If not, ask for a new link.'
-const say = (e) => (e?.status === 404 ? GONE : errorMessage(e))
+const say = (e) => {
+  if (e?.status !== 404) return errorMessage(e)
+  forgetJoin() // or this page comes back with every reload
+  return GONE
+}
 
 // 65f2k: opened from a link to a module (/#join=<token>). Looking uses nothing up.
 export default function JoinModule({ token, onOpen, onCancel }) {

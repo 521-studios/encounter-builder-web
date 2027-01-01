@@ -6,10 +6,12 @@ import { api } from './api/client.js'
 import { isAnon } from './api/anon.js'
 import { registerContext } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
+import { BASE, stamp } from './revs.js'
 
 export function moduleContext(m) {
   const ctx = { id: `module:${m.id}`, kind: 'module', name: m.name, moduleId: m.id, source: m.source || null, access: m.access || 'owner', ownerName: m.owner_name || '',
-    via: m.via || '', open: m.open || null, othersWork: m.others_work || [], credits: m.credits || [] }
+    via: m.via || '', open: m.open || null, othersWork: m.others_work || [], credits: m.credits || [],
+    ...(m.rev && { [BASE]: stamp(m)[BASE] }) } // what its name and book were saved as (65f2k)
   registerContext(ctx.id, ctx)
   return ctx
 }

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { bothChangedRooms, forgetBothChanged, subscribeBoth } from './bothChanged.js'
+import { bothChangedRooms, dropBothChanged, forgetBothChanged, subscribeBoth } from './bothChanged.js'
 import { clearSaveErrorOnSave } from './model.js'
 import {
   getAccessToken,
@@ -23,6 +23,7 @@ import { setTokenProvider } from './api/token.js'
 import { ReportButton } from '@521studios/report-a-problem'
 import '@521studios/report-a-problem/style.css'
 import { callReports } from './api/reports.js'
+import { errorMessage } from './api/errors.js'
 import { chapters as chaptersApi } from './api/chapters.js'
 import { encounters as encountersApi } from './api/encounters.js'
 import { emptyContentItem } from './model.js'
@@ -147,6 +148,19 @@ export default function App() {
     setSaveError((prev) => clearSaveErrorOnSave(prev, saved))
   }
   const onSaveError = (what, id) => setSaveError({ what, id })
+  // 65f2k: the page with a choice left to make: a room's, a chapter's, or the module's settings.
+  const isShown = (r) => (r.view === 'campaign' ? view.kind === 'campaign' : r.id === (r.view === 'chapter' ? view.chapter : view.enc)?.id)
+  const openBoth = async (r) => {
+    if (r.view === 'campaign') return setView({ kind: 'campaign' })
+    if (r.view !== 'chapter') return setView({ kind: 'encounter', enc: { id: r.id } })
+    try {
+      const chapter = (await chaptersApi.list(r.cid)).find((c) => c.id === r.id)
+      if (chapter) setView({ kind: 'chapter', chapter, tab: 'config' })
+      else dropBothChanged(r.key) // someone deleted it: there's nothing left to choose
+    } catch (e) {
+      setError(errorMessage(e))
+    }
+  }
   // Any successful save of a record clears its stale error banner (id-keyed) — including
   // edits that don't change sidebar-visible state, so EncounterEditor's signature-gated
   // onSaved never fires (a description fix recovering from a failed autosave). Chapter/
@@ -440,10 +454,10 @@ export default function App() {
         )}
       </div>
 
-      {status === 'authed' && both.filter((r) => r.cid === campaign?.id && r.id !== view.enc?.id).map((r) => (
+      {status === 'authed' && both.filter((r) => r.cid === campaign?.id && !isShown(r)).map((r) => (
         <div key={r.key} className="save-error-banner both-changed-banner" role="status">
-          “{r.name || 'Untitled encounter'}” was also changed somewhere else. That version is saved; yours is kept until you choose.{' '}
-          <button type="button" className="link" onClick={() => setView({ kind: 'encounter', enc: { id: r.id } })}>Open it</button>
+          “{r.name || (r.view ? 'Untitled chapter' : 'Untitled encounter')}” was also changed somewhere else. That version is saved; yours is kept until you choose.{' '}
+          <button type="button" className="link" onClick={() => openBoth(r)}>Open it</button>
         </div>
       ))}
       {saveError && (
@@ -541,6 +555,7 @@ export default function App() {
             {/* A licences address of a module that has been closed since shows its settings. */}
             {(view.kind === 'campaign' || (view.kind === 'licences' && !hasLicences(campaign))) && (
               <CampaignDetail
+                key={campaign.id}
                 campaign={campaign}
                 onLicences={() => setView({ kind: 'licences' })}
                 onOpenCopy={(c) => setCampaign(c)}
