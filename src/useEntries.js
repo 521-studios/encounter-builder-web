@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { pfsrd2 } from './api/pfsrd2.js'
 
 // 039w7: a big module names hundreds of entries, and the rules API runs one copy of itself for each
-// request in flight. So the whole page sends this many at a time.
+// request in flight. So every useEntries on the page shares one queue, and this many go at a time.
 const AT_ONCE = 8
 const jobs = new Map() // gameId -> its job, waiting or sent: whoever else wants it shares it
 let waiting = []

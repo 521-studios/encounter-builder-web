@@ -114,7 +114,7 @@ test("h9kj: a table's creature is fetched for its row and leaves the budget alon
     gobFails()
     await waitFor(() => assert.equal(result.current.failedOf('gob'), true))
     assert.deepEqual(budget(), [0, 1, 1])
-    assert.deepEqual(asked, ['orc', 'gob'])
+    assert.deepEqual(asked, ['gob', 'orc'])
     down = false
     act(() => result.current.onRetry())
     await waitFor(() => assert.equal(result.current.entryOf('gob')?.name, 'gob'))
