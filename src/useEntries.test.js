@@ -2,7 +2,7 @@ import { test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { renderHook, waitFor, cleanup, act } from '@testing-library/react'
 import { pfsrd2 } from './api/pfsrd2.js'
-import { useEntries } from './useEntries.js'
+import { useEntries, AT_ONCE } from './useEntries.js'
 
 // 039w7. Every request waits for land(id).
 const real = pfsrd2.entryFull
@@ -26,40 +26,41 @@ const land = (...ids) => act(async () => {
 const ids = (p, n) => Array.from({ length: n }, (_, i) => `${p}${i}`)
 const hook = (list) => renderHook(({ list }) => useEntries(list), { initialProps: { list } })
 
-test('039w7: eight requests at a time for the whole page, each entry once, and all of them arrive', async () => {
-  const a = hook(ids('a', 20))
+test('039w7: so many requests at a time for the whole page, each entry once, and all of them arrive', async () => {
+  const a = hook(ids('a', 40))
   const b = hook([...ids('a', 3), 'b0', 'b0'])
-  assert.deepEqual(asked, ids('a', 8))
+  assert.equal(AT_ONCE, 16)
+  assert.deepEqual(asked, ids('a', AT_ONCE))
   while (open.size) {
-    assert.ok(open.size <= 8)
+    assert.ok(open.size <= AT_ONCE)
     await land([...open.keys()][0])
   }
-  assert.deepEqual(asked.toSorted(), [...ids('a', 20), 'b0'].toSorted())
+  assert.deepEqual(asked.toSorted(), [...ids('a', 40), 'b0'].toSorted())
   assert.deepEqual([a.result.current.loading, b.result.current.loading], [false, false])
-  assert.equal(a.result.current.entryOf('a19').name, 'a19')
+  assert.equal(a.result.current.entryOf('a39').name, 'a39')
   assert.equal(b.result.current.entryOf('a0').name, 'a0')
 })
 
 test('039w7: what was asked last goes first, and what nobody waits for any more isn’t asked', async () => {
-  const module = hook(ids('m', 20))
-  const room = hook(['m19', 'r0'])
+  const module = hook(ids('m', 40))
+  const room = hook(['m39', 'r0'])
   await land('m0', 'm1')
-  assert.deepEqual(asked.slice(8), ['m19', 'r0'])
+  assert.deepEqual(asked.slice(AT_ONCE), ['m39', 'r0'])
   module.unmount()
-  await land('m19', 'r0', ...ids('m', 8).slice(2))
+  await land('m39', 'r0', ...ids('m', AT_ONCE).slice(2))
   assert.equal(room.result.current.loading, false)
-  assert.equal(asked.length, 10)
-  const again = hook(['m15'])
-  await land('m15')
-  assert.equal(again.result.current.entryOf('m15').name, 'm15')
+  assert.equal(asked.length, AT_ONCE + 2)
+  const again = hook(['m30'])
+  await land('m30')
+  assert.equal(again.result.current.entryOf('m30').name, 'm30')
 })
 
 test('039w7: a change while loading keeps what came, and asks only for the rest', async () => {
-  const { result, rerender } = hook(ids('c', 10))
+  const { result, rerender } = hook(ids('c', 20))
   await land('c0', 'c1')
-  rerender({ list: [...ids('c', 10), 'c10'] })
+  rerender({ list: [...ids('c', 20), 'c20'] })
   while (open.size) await land(...open.keys())
-  assert.deepEqual(asked.toSorted(), ids('c', 11).toSorted())
+  assert.deepEqual(asked.toSorted(), ids('c', 21).toSorted())
   assert.equal(result.current.loading, false)
   assert.equal(result.current.entryOf('c0').name, 'c0')
 })
@@ -68,9 +69,9 @@ test('039w7: one that fails frees its place, and can be tried again', async () =
   const warn = console.warn
   console.warn = () => {}
   try {
-    const { result } = hook(ids('d', 9))
+    const { result } = hook(ids('d', AT_ONCE + 1))
     await act(async () => (open.get('d0').no(), open.delete('d0')))
-    assert.equal(asked[8], 'd8')
+    assert.equal(asked[AT_ONCE], `d${AT_ONCE}`)
     await land(...open.keys())
     assert.deepEqual([result.current.failedCount, result.current.loading], [1, false])
     act(() => result.current.onRetry())
