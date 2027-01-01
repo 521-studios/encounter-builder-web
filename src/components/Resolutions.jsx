@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import WikiMarkdown from './WikiMarkdown.jsx'
 import { outcomeOptions, ticks, tickOutcome } from '../model.js'
 import RemoveButton from './RemoveButton.jsx'
 
@@ -23,7 +24,7 @@ export function ResolutionEditor({ resolution = {}, onChange, onRemove }) {
 // ResolutionTicks is how the GM records how a run's encounter ended. Fought is
 // built in and ticked by default; each outcome shows its note beside the tick, and
 // the line below says what the ticks earn. Shown only when the encounter has rows.
-export function ResolutionTicks({ enc, xp = 0, totalXp = 0, onChange }) {
+export function ResolutionTicks({ enc, xp = 0, totalXp = 0, onChange, siblings, onOpenEncounter }) {
   const id = useId()
   const options = outcomeOptions(enc)
   if (!options.length) return null
@@ -38,7 +39,7 @@ export function ResolutionTicks({ enc, xp = 0, totalXp = 0, onChange }) {
           <input type="checkbox" checked={on.includes(o.id)} onChange={(e) => onChange(tickOutcome(enc, o.id, e.target.checked))} />
           <span>
             {o.name}
-            {o.note && <span className="muted">: {o.note}</span>}
+            {o.note && <span className="muted">: <WikiMarkdown block={false} text={o.note} encounters={siblings} onOpenEncounter={onOpenEncounter} /></span>}
           </span>
         </label>
       ))}

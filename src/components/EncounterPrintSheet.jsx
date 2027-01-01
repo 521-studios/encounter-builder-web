@@ -273,7 +273,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
             {s.outcomes && SKILL_CHECK_DEGREES.some((d) => (s.outcomes[d] || '').trim()) && (
               <ul className="print-outcomes">
                 {SKILL_CHECK_DEGREES.filter((d) => (s.outcomes[d] || '').trim()).map((d) => (
-                  <li key={d}><strong>{SKILL_CHECK_DEGREE_LABELS[d]}</strong> {s.outcomes[d]}</li>
+                  <li key={d}><strong>{SKILL_CHECK_DEGREE_LABELS[d]}</strong> <WikiMarkdown block={false} text={s.outcomes[d]} encounters={siblings} onOpenEncounter={noop} /></li>
                 ))}
               </ul>
             )}
@@ -358,7 +358,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
               <span className="print-entry-level"> — CLUE</span>
             </h3>
             {trigger && <p>{trigger}</p>}
-            {k.text && <p className="pre-line">{k.text}</p>}
+            {k.text && <WikiMarkdown text={k.text} encounters={siblings} onOpenEncounter={noop} />}
           </div>
         )
       }
@@ -371,7 +371,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
               {s.name || 'Unnamed subsystem'}
               <span className="print-entry-level"> — {(s.kind || 'subsystem').toUpperCase()}</span>
             </h3>
-            <SubsystemCard subsystem={s} print />
+            <SubsystemCard subsystem={s} siblings={siblings} onOpenEncounter={noop} print />
           </div>
         )
       }
@@ -384,7 +384,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
               {r.name || 'Unnamed resolution'}
               <span className="print-entry-level"> — RESOLUTION</span>
             </h3>
-            {r.note && <p>{r.note}</p>}
+            {r.note && <WikiMarkdown text={r.note} encounters={siblings} onOpenEncounter={noop} />}
             {r.replaces_combat_xp && <p>Its awards replace the combat XP.</p>}
           </div>
         )

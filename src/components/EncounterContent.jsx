@@ -206,7 +206,7 @@ export default function EncounterContent({
       case 'object':
         return <ObjectEditor object={c.object} onChange={(object) => setItem(c, { object })} onRemove={() => onRemove(c.id)} />
       case 'clue':
-        if (play) return <ClueCard clue={c.clue} siblings={siblings} selfId={selfId} found={found.includes(c.id)} onFound={(on) => onFound(on ? [...found, c.id] : found.filter((x) => x !== c.id))} />
+        if (play) return <ClueCard clue={c.clue} siblings={siblings} onOpenEncounter={onOpenEncounter} selfId={selfId} found={found.includes(c.id)} onFound={(on) => onFound(on ? [...found, c.id] : found.filter((x) => x !== c.id))} />
         return <ClueEditor clue={c.clue} siblings={siblings} chapters={chapters} chapterId={chapterId} selfId={selfId} onChange={(clue) => setItem(c, { clue })} onRemove={() => onRemove(c.id)} />
       case 'table':
         if (play)
@@ -218,7 +218,7 @@ export default function EncounterContent({
           onUpdate={onUpdateItem && ((fn, undo) => onUpdateItem(c.id, (x) => fn(x.table || {}), undo))} onRemove={() => onRemove(c.id)} />
       case 'subsystem':
         if (play)
-          return <SubsystemCard subsystem={c.subsystem} points={points[c.id] || 0} onPoints={(n) => onPoints({ ...points, [c.id]: n })} />
+          return <SubsystemCard subsystem={c.subsystem} siblings={siblings} onOpenEncounter={onOpenEncounter} points={points[c.id] || 0} onPoints={(n) => onPoints({ ...points, [c.id]: n })} />
         return <SubsystemEditor subsystem={c.subsystem} onChange={(subsystem) => setItem(c, { subsystem })} onRemove={() => onRemove(c.id)} />
       case 'image':
         return <ImageEditor image={c.image} disabled={released} upload={uploadImage} onChange={(image) => setItem(c, { image })} onRemove={() => onRemove(c.id)} />

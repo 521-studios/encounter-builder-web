@@ -865,8 +865,8 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           </ul>
         )}
         {isReleased && <p className="muted">Released — read-only.</p>}
-        {play && released && <ReadEnding enc={enc} xp={budget.xp} totalXp={budget.totalXp} />}
-        {play && !released && status !== 'prepared' && <ResolutionTicks enc={enc} xp={budget.xp} totalXp={budget.totalXp} onChange={(resolutions) => patch({ resolutions })} />}
+        {play && released && <ReadEnding enc={enc} xp={budget.xp} totalXp={budget.totalXp} siblings={siblingEncounters} onOpen={onOpenEncounter} />}
+        {play && !released && status !== 'prepared' && <ResolutionTicks enc={enc} xp={budget.xp} totalXp={budget.totalXp} onChange={(resolutions) => patch({ resolutions })} siblings={siblingEncounters} onOpenEncounter={onOpenEncounter} />}
         {released && enc.closeout_notes && <p className="pre-line" data-testid="closeout-notes"><span className="muted">Close-out notes:</span> {enc.closeout_notes}</p>}
         {!released && (status === 'complete' || status === 'skipped') && (
           <label className="field closeout-notes">

@@ -643,8 +643,8 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .custom-block > .facts { margin: 0.5rem 0; }
 .read-section { font-size: 1rem; margin: 0.5rem 0 0; }
 .read-section + ul { margin-top: 0.5rem; }
-:is(.read-section + .wiki-markdown, .read-row > .wiki-markdown) p:first-child { margin-top: 0; }
-:is(.read-section + .wiki-markdown, .read-row > .wiki-markdown) p:last-child { margin-bottom: 0; }
+:is(.read-section + .wiki-markdown, .read-row > .wiki-markdown, .content-table > .wiki-markdown) p:first-child { margin-top: 0; }
+:is(.read-section + .wiki-markdown, .read-row > .wiki-markdown, .content-table > .wiki-markdown) p:last-child { margin-bottom: 0; }
 .read-exits { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
 .read-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; overflow-wrap: anywhere; }
 :is(.read-row, .read-treasure, .read-ending, .read-row .rolltable td, .read-row .content-table) > p { margin: 0; }

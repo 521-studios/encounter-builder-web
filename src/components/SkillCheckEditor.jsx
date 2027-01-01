@@ -150,7 +150,7 @@ export default function SkillCheckEditor({ value, disabled, siblings, onOpenEnco
       {disabled && s.outcomes && SKILL_CHECK_DEGREES.some((d) => (s.outcomes[d] || '').trim()) && (
         <ul className="check-outcomes-ro" data-testid="check-outcomes-ro">
           {SKILL_CHECK_DEGREES.filter((d) => (s.outcomes[d] || '').trim()).map((d) => (
-            <li key={d}><strong>{SKILL_CHECK_DEGREE_LABELS[d]}</strong> {s.outcomes[d]}</li>
+            <li key={d}><strong>{SKILL_CHECK_DEGREE_LABELS[d]}</strong> <WikiMarkdown block={false} text={s.outcomes[d]} encounters={siblings} onOpenEncounter={onOpenEncounter} /></li>
           ))}
         </ul>
       )}
