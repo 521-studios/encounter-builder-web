@@ -35,7 +35,7 @@ test('ModuleList: Create module makes an untitled one and opens it to be named (
   await screen.findByText(/No modules yet/)
   fireEvent.click(screen.getByRole('button', { name: 'Create module' }))
   await waitFor(() => assert.equal(opened.length, 1))
-  assert.deepEqual(opened[0], [{ id: 'module:M9', kind: 'module', name: 'Untitled module', moduleId: 'M9', source: null, access: 'owner', ownerName: '', via: '', open: null, othersWork: [], credits: [] }, { fresh: true }])
+  assert.deepEqual(opened[0], [{ id: 'module:M9', kind: 'module', name: 'Untitled module', moduleId: 'M9', source: null, access: 'owner', ownerName: '', via: '', open: null, othersWork: [], credits: [], adaptedFrom: [] }, { fresh: true }])
   assert.ok(calls.includes('POST /api/app/modules {"name":"Untitled module"}'))
 })
 

@@ -51,6 +51,9 @@ Example modules (r8kxw, module-sharing.md section 11): an admin opens their own 
 (`OpenModule.jsx`). Someone reading it only because it's open has `via: 'open'`. `Licences.jsx` is the "Licences and credits"
 page of an open module and of any copy of one; its words, and the text the owner ticks (`OPEN_TERMS`, a version the API checks
 too), are section 11's: don't reword them here. It reads the `license` of every entry the rooms name (`licences.js`).
+Adapted modules (x7072, section 12): `Adapted.jsx` is the owner's "Adapted from" box, the short notice and the line at the foot of a printed room;
+`adapted.js` says which licence the story is under. A BY-SA source brings its own text to tick (`SHARE_ALIKE_TERMS`). Lists of modules leave out
+each row's `notice`, so read it with `useNotices`, and never save rows that came from a list.
 Signed out, an example's address opens to read (`api/anon.js` `setReading`): the signed-in shell, reading the API with no token.
 Anything new there that calls a route needing an account must be skipped while `isReading()`; `App.signedout.test.js` fails if one is called.
 

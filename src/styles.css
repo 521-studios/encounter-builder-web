@@ -1502,6 +1502,13 @@ h2[tabindex="-1"]:focus { outline: none; }
 .credit-lines { padding-left: 1.25rem; margin: 0.4rem 0; }
 .credit-lines li { margin: 0.3rem 0; }
 .ogl-text { font-size: 0.85rem; }
+.adapted-line { overflow-wrap: anywhere; }
+.adapted-line p { margin: 0.4rem 0; }
+.adapted-line a { color: var(--accent); }
+.adapted-notice { margin: 0.4rem 0; padding-left: 0.75rem; border-left: 3px solid var(--border-strong); white-space: pre-wrap; }
+.print-credit { margin-top: 1rem; padding: 0.5rem 1.5rem 1rem; border-top: 1px solid #ccc; color: #333; font-size: 0.8rem; overflow-wrap: anywhere; break-inside: avoid; }
+.print-credit p { margin: 0.2rem 0; }
+.print-credit a { color: inherit; }
 .open-module { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
 .open-module h3 { margin: 0 0 0.25rem; }
 .open-dialog { width: min(44rem, calc(100vw - 2rem)); }

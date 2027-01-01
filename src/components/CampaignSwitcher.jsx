@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
-import { moduleContext, runContext, isGuest, isReadOnly } from '../context.js'
+import { moduleContext, runAmong, isGuest, isReadOnly } from '../context.js'
 
 // 6i52 (TEAM.md common patterns): the title bar under the brand band. The module or
 // run NAME opens the switcher (✓ on the current one, the full list last); the Module /
@@ -119,7 +119,7 @@ function SwitchMenu({ list, row, moduleName, runSub, onAll }) {
           {list.modules.length > 0 && <li className="switch-group" aria-hidden="true">Modules</li>}
           {list.modules.map((m) => row(`module:${m.id}`, m.name, isGuest(m) ? `Shared by ${m.owner_name || 'its owner'}` : 'Module', () => moduleContext(m)))}
           {list.runs.length > 0 && <li className="switch-group" aria-hidden="true">Runs</li>}
-          {list.runs.map((r) => row(`run:${r.id}`, r.name, runSub(r), () => runContext(r, moduleName(r.module_id), list.modules?.find((m) => m.id === r.module_id)?.source)))}
+          {list.runs.map((r) => row(`run:${r.id}`, r.name, runSub(r), () => runAmong(r, list.modules)))}
         </ul>
       )}
       <button type="button" className="switch-all" data-testid="switch-all" onClick={onAll}>

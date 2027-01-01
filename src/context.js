@@ -7,17 +7,19 @@ import { isAnon } from './api/anon.js'
 import { registerContext } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import { BASE, stamp } from './revs.js'
+import { lineageOf } from './adapted.js'
 
 export function moduleContext(m) {
   const ctx = { id: `module:${m.id}`, kind: 'module', name: m.name, moduleId: m.id, source: m.source || null, access: m.access || 'owner', ownerName: m.owner_name || '',
-    via: m.via || '', open: m.open || null, othersWork: m.others_work || [], credits: m.credits || [],
+    via: m.via || '', open: m.open || null, othersWork: m.others_work || [], credits: m.credits || [], adaptedFrom: m.adapted_from || [],
     ...(m.rev && { [BASE]: stamp(m)[BASE] }) } // what its name and book were saved as (65f2k)
   registerContext(ctx.id, ctx)
   return ctx
 }
 
-// zo82: moduleSource is the module's book, shown on the run's title bar.
-export function runContext(r, moduleName = '', moduleSource = null) {
+// zo82: moduleSource is the module's book, shown on the run's title bar. lineage: lineageOf its module, for
+// printing (x7072), or null if that couldn't be read.
+export function runContext(r, moduleName = '', moduleSource = null, lineage = null) {
   const ctx = {
     id: `run:${r.id}`,
     kind: 'run',
@@ -26,11 +28,18 @@ export function runContext(r, moduleName = '', moduleSource = null) {
     runId: r.id,
     moduleName,
     moduleSource: moduleSource?.name ? moduleSource : null,
+    lineage,
     letsRollGameId: r.lets_roll_game_id || '',
     partyId: r.party_id || '',
   }
   registerContext(ctx.id, ctx)
   return ctx
+}
+
+// A run opened from a list, with what the same list says of its module.
+export function runAmong(r, modules) {
+  const m = modules?.find((x) => x.id === r.module_id)
+  return runContext(r, m?.name, m?.source, m && lineageOf(m))
 }
 
 // State updater for a saved context: a save can land after the GM has switched to
@@ -46,8 +55,8 @@ export const isPlay = (ctx) => !ctx || ctx.kind !== 'module'
 export const isGuest = (ctx) => Boolean(ctx?.access) && ctx.access !== 'owner'
 export const isReadOnly = (ctx) => isGuest(ctx) && ctx.access !== 'write'
 
-// r8kxw: a module with a "Licences and credits" page: open to everyone, or a copy of one that was.
-export const hasLicences = (ctx) => ctx?.kind === 'module' && Boolean(ctx.open || ctx.credits?.length)
+// r8kxw: a module with a "Licences and credits" page: open to everyone, a copy of one that was, or adapted from something (x7072).
+export const hasLicences = (ctx) => ctx?.kind === 'module' && Boolean(ctx.open || ctx.credits?.length || ctx.adaptedFrom?.length)
 
 // Resolve a URL key back to a context, or null when it names nothing the caller can
 // open. 'game:<id>' is lets-roll's deep link: the caller's run linked to that game.
@@ -63,7 +72,7 @@ export async function resolveContext(key) {
     if (kind === 'run') {
       const r = await api.run(id)
       const m = await api.module(r.module_id).catch(() => null)
-      return runContext(r, m?.name, m?.source)
+      return runContext(r, m?.name, m?.source, m && lineageOf(m))
     }
     if (kind === 'game') {
       const rs = (await api.runs()).filter((x) => String(x.lets_roll_game_id) === id)

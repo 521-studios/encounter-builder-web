@@ -134,6 +134,9 @@ test('r8kxw: opening a module: empty names, the exact text to agree to, warnings
   const go = box.getByRole('button', { name: 'Open to everyone' })
   const holder = box.getByLabelText('Who holds the copyright')
   assert.equal(holder.value, '')
+  const [no, yes] = ['No', 'Yes'].map((name) => box.getByRole('radio', { name }))
+  assert.ok(!no.checked && !yes.checked, 'whether it’s adapted needs an answer (x7072)')
+  fireEvent.click(yes)
   assert.equal(document.getElementById('open-terms').textContent, "The story, characters, places, descriptions, maps and pictures in this module are published under Creative Commons Attribution 4.0 (CC BY 4.0). Anyone may copy them, change them, share them and sell them, as long as they credit me."
     + "The game rules, including creatures and hazards I made or changed, are under the ORC License (or the OGL where listed). Anyone may use those too, and sell what they make with them, under that licence's terms."
     + "I can't take this back. If I close or delete the module, people can keep using what was published, under these licences."
@@ -159,10 +162,12 @@ test('r8kxw: opening a module: empty names, the exact text to agree to, warnings
   window.confirm = () => false
   fireEvent.click(box.getByRole('button', { name: 'Close' }))
   assert.ok(screen.getByRole('dialog'), 'what was typed stays')
+  assert.ok(go.disabled, 'yes needs a work listed')
+  fireEvent.click(no)
   assert.ok(!go.disabled)
   fireEvent.click(go)
   await screen.findByText(/^This module has been open to everyone since/)
-  assert.deepEqual(sent.at(-1), ['PUT /modules/m1/open', { holder: 'Ann Author', publisher: '', reserved: ['Old Hob', 'The Mill'], others_work: [{ name: 'GM Core', licence: 'ORC', credit: '© 2023 Paizo Inc.' }], terms: '2026-12-31' }])
+  assert.deepEqual(sent.at(-1), ['PUT /modules/m1/open', { holder: 'Ann Author', publisher: '', reserved: ['Old Hob', 'The Mill'], others_work: [{ name: 'GM Core', licence: 'ORC', credit: '© 2023 Paizo Inc.' }], licence: 'CC-BY-4.0', terms: '2026-12-31' }])
 })
 
 test('r8kxw: changing the credits keeps the list made by hand; closing asks first', async () => {

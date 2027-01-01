@@ -2,6 +2,7 @@
 // (521-architect docs/architecture/module-sharing.md §11). Every published entry carries its
 // `license`, and so does a creature made in Monster Lab.
 import { entryKey } from '@521studios/pfsrd2-display'
+import { licenceName } from './adapted.js'
 
 const ORC = 'ORC Notice'
 const OGL = 'OPEN GAME LICENSE Version 1.0a'
@@ -131,4 +132,4 @@ export function gatherLicences(pieces, books = {}) {
 export const creditLine = ({ year, holder, publisher }) => `© ${year} ${holder.trim()}.${publisher?.trim() ? ` Published by ${publisher.trim()}.` : ''}`
 
 // What a copy says of each author before it (one of its `credits`).
-export const basedOn = (c) => `Based on ${c.module}. ${creditLine(c)} Story and pictures CC BY 4.0, game rules ORC (or the OGL where listed). This copy may have been changed.`
+export const basedOn = (c) => `Based on ${c.module}. ${creditLine(c)} Story and pictures ${licenceName(c.licence)}, game rules ORC (or the OGL where listed). This copy may have been changed.`

@@ -35,6 +35,7 @@ import MonsterView from './MonsterView.jsx'
 import { overridesOf, overridesSummary } from '../instanceOverrides.js'
 import HazardView from './HazardView.jsx'
 import AfflictionView from './AfflictionView.jsx'
+import { PrintCredit } from './Adapted.jsx'
 
 // A read-only, print-friendly sheet for the CURRENT encounter — the GM's paper
 // copy. It reuses the same stat-block components the editor expands lazily
@@ -100,7 +101,7 @@ function afflictionLabel(a, entryOf) {
   return af.level != null ? `${kind} ${af.level}` : af.level_text ? `${kind} ${af.level_text}` : kind
 }
 
-export default function EncounterPrintSheet({ enc, budget, effectiveParty, siblings = [], onClose }) {
+export default function EncounterPrintSheet({ enc, budget, effectiveParty, siblings = [], module, onClose }) {
   // egmm: a Combat room with no creature/hazard/affliction gets no difficulty; other types show their name.
   const challenges = migrateContent(withRolls(enc)).some((c) => c.type === 'monster' || c.type === 'hazard' || c.type === 'affliction')
   const rated = hasThreat(budget.roomType) && challenges
@@ -463,6 +464,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       )}
 
       <TreasureBudget budget={budget} partyLevel={effectiveParty.level} partySize={effectiveParty.size} hasChallenges={challenges} />
+      {module && <PrintCredit {...module} />}
       </div>
     </div>,
     document.body,

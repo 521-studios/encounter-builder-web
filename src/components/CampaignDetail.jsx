@@ -17,6 +17,7 @@ import { RunVariantAll, setAllVariants } from './Variants.jsx'
 import { api } from '../api/client.js'
 import { hasLicences, isGuest, isReadOnly } from '../context.js'
 import OpenModule from './OpenModule.jsx'
+import AdaptedFrom, { FrontNotice } from './Adapted.jsx'
 import { fork } from '../revs.js'
 import { useMergedSaves } from '../useMergedSaves.js'
 import BothChanged from './BothChanged.jsx'
@@ -227,6 +228,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
       {guest && !readOnly && <Facts rows={[['Book', campaign.source?.name]]} />}
       {guest && !readOnly && <p className="muted">Only {campaign.ownerName || 'its owner'} can change its name and book.</p>}
       {readOnly && story}
+      {campaign.adaptedFrom?.length > 0 && <FrontNotice module={campaign} />}
       {hasLicences(campaign) && <p><button type="button" className="link" onClick={onLicences}>Licences and credits</button></p>}
       {readOnly ? <Facts rows={[['Book', campaign.source?.name], ['Expected party', partyText(base)], ['Edition', value.edition === 'legacy' ? 'Legacy' : 'Remastered']]} /> : (
         <p className="muted">
@@ -277,6 +279,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         loadError={rollupError}
         onReload={() => setReloadKey((k) => k + 1)}
       />
+      {campaign.kind === 'module' && !guest && !isAnon() && <AdaptedFrom module={campaign} onChange={onCampaignChange} />}
       {campaign.kind === 'module' && !guest && <OpenModule module={campaign} onChange={onCampaignChange} onOpenCopy={onOpenCopy} />}
       {guest && campaign.via !== 'open' && (
         <p className="delete-zone">

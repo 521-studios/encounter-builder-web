@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
-import { moduleContext, runContext, isGuest, isReadOnly } from '../context.js'
+import { moduleContext, runContext, runAmong, isGuest, isReadOnly } from '../context.js'
+import { lineageOf } from '../adapted.js'
 import CopyModuleButton, { copyOf } from './CopyModuleButton.jsx'
 import Examples from './Examples.jsx'
 
@@ -45,7 +46,7 @@ export default function ModuleList({ onOpen, gameId = '' }) {
     }
   }
   const create = act(async () => moduleContext(await api.createModule('Untitled module')), { fresh: true })
-  const runIt = act(async (m) => runContext(await api.createRun(m.id), m.name))
+  const runIt = act(async (m) => runContext(await api.createRun(m.id), m.name, m.source, lineageOf(m)))
 
   const linked = gameId ? (data?.runs || []).filter((r) => String(r.lets_roll_game_id) === gameId) : []
   const asking = linked.length > 1
@@ -63,7 +64,7 @@ export default function ModuleList({ onOpen, gameId = '' }) {
   const started = (r) => (r.created_at ? ` · started ${new Date(r.created_at).toLocaleDateString()}` : '')
   const runRow = (r) => (
     <li key={r.id}>
-      <button className="campaign run" onClick={() => onOpen(runContext(r, moduleName(r.module_id), modules.find((m) => m.id === r.module_id)?.source))}>
+      <button className="campaign run" onClick={() => onOpen(runAmong(r, modules))}>
         {r.name}
         <span className="muted run-meta">
           {r.name !== moduleName(r.module_id) && moduleName(r.module_id) ? ` · ${moduleName(r.module_id)}` : ''}

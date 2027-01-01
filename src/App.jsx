@@ -39,6 +39,7 @@ import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import Licences from './components/Licences.jsx'
 import ModuleList from './components/ModuleList.jsx'
 import SignedOut from './components/SignedOut.jsx'
+import { lineageOf } from './adapted.js'
 import { resolveContext, hasLicences, isGuest, isPlay, isReadOnly, runContext, refreshed } from './context.js'
 import CampaignSwitcher from './components/CampaignSwitcher.jsx'
 import ChapterTree from './components/ChapterTree.jsx'
@@ -614,7 +615,7 @@ export default function App() {
                   backToEmpty()
                 }}
                 onOpenRun={(r) => {
-                  setCampaign(runContext(r, campaign.name, campaign.source)) // b9wd: a run blocking its module's delete
+                  setCampaign(runContext(r, campaign.name, campaign.source, lineageOf(campaign))) // b9wd: a run blocking its module's delete
                   setView({ kind: 'campaign' })
                 }}
               />

@@ -53,6 +53,7 @@ import EncounterContent from './EncounterContent.jsx'
 import SkillInput from './SkillInput.jsx'
 import PartyFields from './PartyFields.jsx'
 import TreasureBudget from './TreasureBudget.jsx'
+import { lineageOf } from '../adapted.js'
 import EncounterPrintSheet from './EncounterPrintSheet.jsx'
 import TreasurePackage from './TreasurePackage.jsx'
 import RemoveButton from './RemoveButton.jsx'
@@ -1283,6 +1284,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           budget={budget}
           effectiveParty={effectiveParty}
           siblings={siblingEncounters}
+          module={context?.kind && (context.kind === 'run' ? { name: context.moduleName, lineage: context.lineage } : { name: context.name, lineage: lineageOf(context) })}
           onClose={() => setPrinting(false)}
         />
       )}

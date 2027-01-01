@@ -96,6 +96,8 @@ export const api = {
   // r8kxw: example modules, open to everyone. terms: the version of the text the owner ticked.
   examples: (opts) => request('GET', '/api/app/examples', opts),
   openModule: (id, body, opts) => request('PUT', `/api/app/modules/${enc(id)}/open`, { body, ...opts }),
+  // x7072: body { adapted_from, rev }.
+  setAdaptedFrom: (id, body, opts) => request('PUT', `/api/app/modules/${enc(id)}/adapted-from`, { body, ...opts }),
   closeModule: (id, opts) => request('DELETE', `/api/app/modules/${enc(id)}/open`, opts),
   runs: (opts) => request('GET', '/api/app/runs', opts),
   run: (id, opts) => request('GET', `/api/app/runs/${enc(id)}`, opts),

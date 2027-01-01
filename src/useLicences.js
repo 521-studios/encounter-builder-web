@@ -7,7 +7,7 @@ import { contentRefs, booksToRead, gatherLicences, unreadBooks } from './licence
 
 // r8kxw: the licences of everything in a module as it stands now. { ready, error, retry, orc, ogl, older, none,
 // missing: [names of entries, and of books, whose licence or credit line couldn't be fetched], legacy: [names], unlinked: [names of things made
-// in a room, which carry no licence] }.
+// in a room, which carry no licence], anyOgl, published, rooms }.
 export function useLicences(campaignId) {
   const [rooms, setRooms] = useState(null)
   const [error, setError] = useState(null)
@@ -41,9 +41,13 @@ export function useLicences(campaignId) {
   }, [wanted, books])
   const ready = loaded && wanted.every((b) => b in books)
   const found = useMemo(() => {
-    if (!ready) return { orc: [], ogl: [], older: { pieces: [], names: [], lines: [] }, none: [], missing: [], legacy: [], unlinked: [] }
+    const anyOgl = false, published = ids.length > 0
+    if (!ready) return { anyOgl, published, orc: [], ogl: [], older: { pieces: [], names: [], lines: [] }, none: [], missing: [], legacy: [], unlinked: [] }
+    const got = gatherLicences(pieces, books)
     return {
-      ...gatherLicences(pieces, books),
+      ...got,
+      anyOgl: got.ogl.length > 0 || got.older.pieces.length > 0,
+      published, // it holds entries of Paizo's
       missing: [...ids.filter(failedOf).map((id) => refs.entries.get(id) || `an entry (${id})`), ...unreadBooks(pieces, books)],
       legacy: [...new Set(pieces.filter(({ entry }) => entry.edition === 'legacy').map((p) => p.name))],
       unlinked: [...new Set(refs.own.filter((o) => !o.license && !o.base).map((o) => o.name))],
@@ -54,5 +58,5 @@ export function useLicences(campaignId) {
     onRetry()
     setBooks((b) => Object.fromEntries(Object.entries(b).filter(([, r]) => r?.line)))
   }
-  return { ready, error, retry, ...found }
+  return { ready, error, retry, rooms, ...found }
 }
