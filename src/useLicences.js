@@ -6,7 +6,7 @@ import { useEntries } from './useEntries.js'
 import { contentRefs, gatherLicences, unlistedBooks } from './licences.js'
 
 // r8kxw: the licences of everything in a module as it stands now. { ready, error, retry, orc, ogl, older, none,
-// missing: [names of entries that couldn't be fetched], legacy: [names], unlinked: [names of things made
+// missing: [names of entries, and of older books' credit lines, that couldn't be fetched], legacy: [names], unlinked: [names of things made
 // in a room, which carry no licence] }.
 export function useLicences(campaignId) {
   const [rooms, setRooms] = useState(null)
@@ -38,17 +38,21 @@ export function useLicences(campaignId) {
     return () => {
       alive = false
     }
-  }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wanted, books])
   const ready = loaded && wanted.every((b) => b in books)
   const found = useMemo(() => {
     if (!ready) return { orc: [], ogl: [], older: { pieces: [], names: [], lines: [] }, none: [], missing: [], legacy: [], unlinked: [] }
     return {
       ...gatherLicences(pieces, books),
-      missing: ids.filter(failedOf).map((id) => refs.entries.get(id) || `an entry (${id})`),
+      missing: [...ids.filter(failedOf).map((id) => refs.entries.get(id) || `an entry (${id})`), ...wanted.filter((b) => !books[b])],
       legacy: [...new Set(pieces.filter(({ entry }) => entry.edition === 'legacy').map((p) => p.name))],
       unlinked: [...new Set(refs.own.filter((o) => !o.license && !o.base).map((o) => o.name))],
     }
-  }, [ready, pieces, books, ids, refs]) // eslint-disable-line react-hooks/exhaustive-deps
-  const retry = () => (rooms ? onRetry() : setAgain((n) => n + 1))
+  }, [ready, pieces, wanted, books, ids, refs]) // eslint-disable-line react-hooks/exhaustive-deps
+  const retry = () => {
+    if (!rooms) return setAgain((n) => n + 1)
+    onRetry()
+    setBooks((b) => Object.fromEntries(Object.entries(b).filter(([, l]) => l)))
+  }
   return { ready, error, retry, ...found }
 }

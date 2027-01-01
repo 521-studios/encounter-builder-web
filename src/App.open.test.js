@@ -91,6 +91,18 @@ test('r8kxw: one remastered entry with older text in it is enough to show the OG
   assert.equal((await screen.findByTestId('open-legacy')).textContent.trim(), 'Remastered, but with text from older books in it, under the OGL: Ghoul. The licences page says which text. You can still open it.')
 })
 
+test('r8kxw: an older book whose credit line will not load is said to be missing, and Try again gets it', async () => {
+  let up = false
+  const r = routes({ ...mod, open })
+  const list = r['GET /sources']
+  await at('/?module=m1&view=licences', { ...r, 'GET /sources': () => (up ? [200, list] : [500, {}]), 'GET /entries/gone/full': { name: 'Found', license: orc } })
+  assert.match((await screen.findByTestId('licences-missing')).textContent, /the licence of: Player Core\./)
+  up = true
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await screen.findByText(/Player Core \(old\) © 2019/)
+  assert.equal(screen.queryByTestId('licences-missing'), null)
+})
+
 test('r8kxw: a copy names who it was copied from, and claims no licence for its owner', async () => {
   const credit = { module: 'The Mill', holder: 'Ann Author', year: 2027, licence: 'CC-BY-4.0', reserved: ['Old Hob'] }
   await at('/?module=m1&view=settings', routes({ ...mod, name: 'My Mill', credits: [credit] }))
@@ -99,7 +111,7 @@ test('r8kxw: a copy names who it was copied from, and claims no licence for its 
   await within(page).findByText('ORC Notice')
   assert.match(window.location.search, /view=licences/)
   const text = page.textContent.replace(/\s+/g, ' ')
-  assert.equal(text.split('Based on The Mill. © 2027 Ann Author. Story and pictures CC BY 4.0, game rules ORC. This copy may have been changed.').length, 3, 'in the notice and in its own part')
+  assert.equal(text.split('Based on The Mill. © 2027 Ann Author. Story and pictures CC BY 4.0, game rules ORC (or the OGL where listed). This copy may have been changed.').length, 3, 'in the notice and in its own part')
   assert.ok(text.includes('this page claims no licence for them') && text.includes('My Mill, by the owner of this copy.') && text.includes('Old Hob'))
 })
 

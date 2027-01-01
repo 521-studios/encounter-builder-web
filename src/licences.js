@@ -62,9 +62,12 @@ function olderText(entry) {
   return found
 }
 
+// A book's credit line in a licence, wherever in it the book is listed; '' if it isn't.
+export const bookLine = (l, book) => (l?.sections || []).reduce((was, s) => was || (s.name === book && !s.sections ? line(s) : bookLine(s, book)), '')
+
 // The older books in these pieces that their own licence has no credit line for.
 export const unlistedBooks = (pieces) => [...new Set(pieces.flatMap(({ entry, license }) =>
-  olderText(entry).flatMap((t) => t.books).filter((b) => !license?.sections?.some((s) => s.name === b))))].sort()
+  olderText(entry).flatMap((t) => t.books).filter((b) => !bookLine(license, b))))].sort()
 
 // pieces: [{ name, license, entry }], entry the whole record. books: { name: credit line } for unlistedBooks.
 // Answers { orc: [credit lines], ogl: [{ name, lines }], older: { pieces: ['Ghoul: Medium (Core Rulebook)'],
@@ -76,11 +79,14 @@ export function gatherLicences(pieces, books = {}) {
   const into = (map, name, values) => map.set(name, new Set([...(map.get(name) || []), ...values]))
   for (const { name, license, entry } of pieces) {
     let known = false
+    const listed = [] // books beside the ORC notice's four parts (Bestiary, Core Rulebook): never ORC material
     const read = (l) => {
       // Some OGL entries have the ORC's parts in them too, for the ORC books they credit.
       for (const s of [...part(l, 'Attribution'), ...part(l, 'Attributing us')]) lines.add(line(s))
-      if (isOrc(l)) known = true
-      else if (isOgl(l)) {
+      if (isOrc(l)) {
+        known = true
+        listed.push(...(l.sections || []).filter(isBook))
+      } else if (isOgl(l)) {
         known = true
         into(ogl, name, (l.sections || []).filter(isBook).map(line))
       }
@@ -91,15 +97,13 @@ export function gatherLicences(pieces, books = {}) {
       if (!known) none.add(name)
     }
     const text = olderText(entry)
-    // A book beside the ORC notice's four parts (Bestiary, Core Rulebook) is never ORC material.
-    const listed = license && isOrc(license) ? license.sections?.filter(isBook) || [] : []
-    const unlisted = unlistedBooks([{ entry, license }]).map((b) => books[b] || b)
-    if (ogl.has(name)) {
-      into(ogl, name, [...part(license, MIXED).filter((s) => s.text).map((s) => `${s.name}: ${s.text}`), ...listed.map(line), ...unlisted])
-    } else if (text.length || listed.length) {
-      const told = new Set(text.flatMap((t) => t.books))
+    const told = new Set(text.flatMap((t) => t.books))
+    const credits = [...listed.map(line), ...[...told].map((b) => bookLine(license, b) || books[b] || b)]
+    if (ogl.has(name)) into(ogl, name, part(license, MIXED).filter((s) => s.text).map((s) => `${s.name}: ${s.text}`))
+    if (license && isOgl(license)) into(ogl, name, credits)
+    else if (text.length || listed.length) {
       into(older, name, [...text.map((t) => `${t.name} (${t.books.join(', ')})`), ...listed.filter((s) => !told.has(s.name)).map((s) => s.name)])
-      for (const l of [...listed.map(line), ...unlisted]) oldLines.add(l)
+      for (const l of credits) oldLines.add(l)
     }
   }
   const list = (s) => [...s].filter(Boolean)
@@ -115,4 +119,4 @@ export function gatherLicences(pieces, books = {}) {
 export const creditLine = ({ year, holder, publisher }) => `© ${year} ${holder.trim()}.${publisher?.trim() ? ` Published by ${publisher.trim()}.` : ''}`
 
 // What a copy says of each author before it (one of its `credits`).
-export const basedOn = (c) => `Based on ${c.module}. ${creditLine(c)} Story and pictures CC BY 4.0, game rules ORC. This copy may have been changed.`
+export const basedOn = (c) => `Based on ${c.module}. ${creditLine(c)} Story and pictures CC BY 4.0, game rules ORC (or the OGL where listed). This copy may have been changed.`

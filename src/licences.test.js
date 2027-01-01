@@ -57,6 +57,19 @@ test('r8kxw: older text inside a remastered entry is under the OGL, whatever its
   assert.deepEqual(gatherLicences([{ name: 'Made here', license: null, entry: { a: old('Medium', 'Core Rulebook') } }]).older.pieces, ['Made here: Medium (Core Rulebook)'])
 })
 
+test('r8kxw: an older book is never dropped: an ORC notice nested in a record, a name shared with an OGL entry', () => {
+  const nested = orc('Monster Core', [{ name: 'Guns & Gears', text: '**Guns & Gears** © 2021' }])
+  for (const sections of [[nested], [nested, ogl('Bestiary')]]) {
+    const r = gatherLicences([{ name: 'Inverter', license: { name: 'Licences', sections } }])
+    assert.deepEqual([r.older.pieces, r.older.lines, r.ogl.length], [['Inverter: Guns & Gears'], ['**Guns & Gears** © 2021'], sections.length - 1])
+  }
+  const old = { traits: [{ name: 'Spellheart', edition: 'legacy', text: 'x', sources: [{ name: 'Secrets of Magic' }] }] }
+  const r = gatherLicences([{ name: 'Tongue', license: ogl('Bestiary') }, { name: 'Tongue', license: orc('Monster Core'), entry: old }], { 'Secrets of Magic': 'Secrets of Magic © 2021' })
+  assert.deepEqual([r.ogl.length, r.older.pieces, r.older.lines], [1, ['Tongue: Spellheart (Secrets of Magic)'], ['Secrets of Magic © 2021']])
+  // A book listed in the notice's own Attribution (an ORC adventure) needs no looking up.
+  assert.deepEqual(unlistedBooks([{ license: orc('Secrets of Magic'), entry: old }]), [])
+})
+
 test('r8kxw: the credit line, with and without a publisher', () => {
   assert.equal(creditLine({ year: 2027, holder: 'Ann Author ', publisher: 'Some Press' }), '© 2027 Ann Author. Published by Some Press.')
   assert.equal(creditLine({ year: 2027, holder: 'Ann Author', publisher: ' ' }), '© 2027 Ann Author.')

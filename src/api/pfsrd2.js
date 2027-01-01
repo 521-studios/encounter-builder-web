@@ -5,6 +5,7 @@
 // Note: a ref stores the game_id the API returned when it was picked: an md5, or,
 // for creatures picked before pfsrd2's content-addressed ids, the old
 // "Monsters:3028" / "NPCs:3025" form, which the API still resolves via aliases.
+import { bookLine } from '../licences.js'
 import { request, buildHeaders, bodyHash } from './client.js'
 import { getToken } from './token.js'
 import { config } from '../config.js'
@@ -119,7 +120,7 @@ export const pfsrd2 = {
       try {
         const { entry } = await pfsrd2.entryByAonid('Sources', list.find((s) => s.name === name).aonid)
         const { license } = await pfsrd2.entryFull(entry.entry_id)
-        return [name, license.sections.find((s) => s.name === name).text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()]
+        return [name, bookLine(license, name).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()]
       } catch (e) {
         console.warn(`no credit line for ${name}:`, e)
         return [name, '']

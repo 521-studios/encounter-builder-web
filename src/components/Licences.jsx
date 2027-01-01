@@ -59,6 +59,7 @@ export function LicencesText({ module: { name, open, othersWork, credits }, foun
       <p><a href="https://azoralaw.com/orclicense/" target="_blank" rel="noreferrer">Read the ORC License</a></p>
       <h4>Attribution</h4>
       <p>This product is based on the following Licensed Material:</p>
+      {!orc.length && !orcByHand.length && !credits.length && <p>None listed.</p>}
       <ul className="credit-lines">
         {orc.map((l) => <li key={l}><Markdown text={l} /></li>)}
         {orcByHand.map((w, i) => <li key={`h${i}`}>{w.name}. {w.credit}</li>)}
@@ -109,7 +110,7 @@ export function LicencesText({ module: { name, open, othersWork, credits }, foun
           <h3>What this was copied from</h3>
           <ul className="credit-lines">
             {credits.map((c, i) => (
-              <li key={i}>Based on {by(c.module, creditLine(c))} Story and pictures {CC}, game rules <a href="https://azoralaw.com/orclicense/" target="_blank" rel="noreferrer">ORC</a>. This copy may have been changed.</li>
+              <li key={i}>Based on {by(c.module, creditLine(c))} Story and pictures {CC}, game rules <a href="https://azoralaw.com/orclicense/" target="_blank" rel="noreferrer">ORC</a> (or the OGL where listed). This copy may have been changed.</li>
             ))}
           </ul>
         </>

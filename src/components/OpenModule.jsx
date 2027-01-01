@@ -77,7 +77,7 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
   const [error, setError] = useState(null)
   const found = useLicences(module.id)
   const oglPieces = found.ogl.map((p) => p.name)
-  const legacy = [...new Set([...found.legacy, ...oglPieces])]
+  const { legacy } = found
   const unread = [...found.missing, ...found.none]
   useEffect(() => {
     box.current.showModal()
@@ -158,7 +158,7 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
         {found.error ? <p className="error" role="alert">We couldn’t read what’s in this module, so this box can’t check its licences: {found.error} <button type="button" className="link" onClick={found.retry}>Try again</button></p>
           : !found.ready && <p role="status" className="muted">Reading the licences of everything in this module…</p>}
         {unread.length > 0 && <p className="notice" data-testid="open-unread">We couldn’t read the licence of: {unread.join(', ')}. The licences page will say so.{found.missing.length > 0 && <> <button type="button" className="link" onClick={found.retry}>Try again</button></>}</p>}
-        {(legacy.length > 0 || found.older.names.length > 0) && (
+        {(legacy.length > 0 || oglPieces.length > 0 || found.older.names.length > 0) && (
           <p className="notice" data-testid="open-legacy">
             {legacy.length > 0 && `Not all of this is remastered: ${legacy.join(', ')}. `}
             {oglPieces.length > 0 && `Under the OGL, not the ORC License: ${oglPieces.join(', ')}. `}
