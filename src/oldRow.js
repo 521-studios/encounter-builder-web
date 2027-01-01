@@ -1,5 +1,5 @@
 // 94yz: a creature row saved before Monster Lab's editor was in Encounter Builder, as the
-// record that editor opens: { name, base, steps }. Templates (or the Elite/Weak
+// record that editor opens: { name, base, steps, credits? }. Templates (or the Elite/Weak
 // adjustment) become template steps, number tweaks become bonus steps, and an alignment
 // becomes the Lab's alignment step on a legacy creature. Pronouns, the initiative note and
 // any alignment the Lab can't hold stay Encounter Builder's, in `overrides`.
@@ -78,8 +78,10 @@ export function oldRowRecord({ monster, base, stack = [], templates = [] }) {
   }
   for (const { stat, delta } of activeTweaks(ov)) steps.push(step('bonus', { ...tweakTarget(stat, layers), amount: delta, on: 'value' }))
 
+  // j9bbm: the authors' lines, which a replay from the base and steps would leave out of the licence.
+  const credits = lab && ref.json?.lab_credits
   return {
-    record: { name, base: { ...ids, game_id: base['game-id'] || ids.game_id, version: ref.base?.version || ref.version || versionOf(base) }, steps },
+    record: { name, base: { ...ids, game_id: base['game-id'] || ids.game_id, version: ref.base?.version || ref.version || versionOf(base) }, steps, ...(credits?.length ? { credits } : {}) },
     overrides: hasOverrides(rest) ? rest : null,
   }
 }
