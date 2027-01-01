@@ -1,3 +1,8 @@
+// g48j2: a save that failed, for the page it was made on.
+export const notSaved = (e) => `That wasn’t saved: ${errorMessage(e).replace(/\.$/, '')}.`
+// The server won't take what's on the page, and says what to put right.
+export const saysWhy = (e) => [400, 413, 422].includes(e?.status)
+
 // Prefer the API's specific error reason (ApiError carries the parsed
 // body, e.g. { error: "monster[0]: ref must reference content..." }) over the
 // generic "request failed: 400" message. Falls back for non-API errors.

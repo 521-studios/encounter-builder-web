@@ -580,6 +580,19 @@ test('a refused change still says so once the row is closed and the old creature
   assert.equal(screen.queryByText(/too big to save/), null, 'gone with the next change saved')
 })
 
+test('g48j2: an ordinary save the server refuses says why in the room, without the page’s banner', async () => {
+  const told = []
+  await openRoom({ onSaveError: () => told.push('failed') })
+  refusals = [[400, "couldn't read the picture you added"], [500, 'could not save encounter']]
+  fireEvent.change(screen.getByLabelText('encounter name'), { target: { value: 'A2' } })
+  await screen.findByText('That wasn’t saved: couldn\'t read the picture you added.', {}, { timeout: 3000 })
+  assert.deepEqual(told, [])
+  fireEvent.change(screen.getByLabelText('encounter name'), { target: { value: 'A3' } })
+  await screen.findByText('That wasn’t saved: could not save encounter.', {}, { timeout: 3000 })
+  assert.deepEqual(told, ['failed'])
+  await store.encounters.flush('m1', 'e1')
+})
+
 test('a change refused after the GM left the encounter is told by the page', async () => {
   const told = []
   await openRoom({ onSaveError: (what) => told.push(what) })

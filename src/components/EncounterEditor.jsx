@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { errorMessage } from '../api/errors.js'
+import { errorMessage, notSaved, saysWhy } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
-import { flushState, subscribeFlush, onLeave, anyHeld, anyStalled, encKey, refused, saveFailed, MERGED_LABEL, SAVE_LABEL } from '../store/store.js'
+import { flushState, subscribeFlush, onLeave, anyHeld, anyStalled, encKey, saveFailed, MERGED_LABEL, SAVE_LABEL } from '../store/store.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { settings as settingsApi } from '../api/settings.js'
 import { EditionContext } from '../edition.js'
@@ -391,11 +391,11 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     const el = ['textarea', '[aria-label^="edit "]', 'input, select', 'button'].map((s) => row && row.querySelector(s)).find(Boolean) || nameRef.current
     el?.focus()
   }
-  // unpi: a refusal shows here and stays after the creature's editor closes, so the page's
+  // unpi, g48j2: a refusal shows here and stays after the creature's editor closes, so the page's
   // banner is only for a GM who has left.
   const onFlushError = (e) => {
-    setError(refused(e) ? `That wasn’t saved: ${errorMessage(e)}.` : errorMessage(e))
-    if (!refused(e) || !here.current) onRetryError(e)
+    setError(notSaved(e))
+    if (!saysWhy(e) || !here.current) onRetryError(e)
   }
   const onRetryError = (e) => {
     onSaveError && onSaveError(`encounter “${encRef.current?.name || 'Untitled encounter'}”`, encounterId, e)

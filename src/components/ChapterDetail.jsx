@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { settings as settingsApi } from '../api/settings.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
-import { errorMessage } from '../api/errors.js'
+import { errorMessage, notSaved, saysWhy } from '../api/errors.js'
 import { flushState, subscribeFlush, chKey, chapterInput, saveFailed, MERGED_LABEL, SAVE_LABEL, dirtyEdit } from '../store/store.js'
 import { resolveParty } from '../party.js'
 import { carry } from '../revs.js'
@@ -89,6 +89,11 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
   // debounces the PUT. Flush a pending edit when leaving.
   const saveState = useSyncExternalStore(subscribeFlush, () => flushState(chKey(campaignId, chapter.id)))
   useEffect(() => () => chaptersApi.flush(campaignId, chapter.id), [campaignId, chapter.id])
+  const here = useRef(false) // this chapter is on the page
+  useEffect(() => {
+    here.current = true
+    return () => void (here.current = false)
+  }, [])
 
   // Always-visible chapter treasure rollup (per encounter). Called unconditionally
   // before the early return (rules of hooks); tolerates the still-loading state.
@@ -140,10 +145,14 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
     chaptersApi.edit(campaignId, chapter.id, input, {
       from: merged.from(),
       onSaved: (updated) => {
+        setError(null)
         merged.adopt(updated)
         onSaved && onSaved(updated)
       },
-      onError: (e) => onSaveError && onSaveError(`chapter “${input.name}”${what}`, chapter.id, e),
+      onError: (e) => {
+        setError(notSaved(e))
+        if (!saysWhy(e) || !here.current) onSaveError?.(`chapter “${input.name}”${what}`, chapter.id, e) // as in a room
+      },
     })
   }
 

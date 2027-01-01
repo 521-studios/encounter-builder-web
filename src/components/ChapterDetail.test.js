@@ -346,3 +346,34 @@ test('ChapterDetail: deleting a chapter drops an edit that would not save; a ref
   fireEvent.click(screen.getByRole('button', { name: /^Delete/ }))
   await waitFor(() => assert.equal(flushState(chKey('c1', 'ch1')), 'saved'))
 })
+
+// g48j2: a refused save says why here, on every tab. The app's banner is for a GM who has left.
+test('ChapterDetail: a refused save says why on the page, and only tells the app once the page is closed', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  const told = [], why = 'That wasn’t saved: couldn\'t read the picture you added.'
+  let status = 400
+  mountChapterDetail({ onSaveError: (what) => told.push(what) })
+  const get = globalThis.fetch
+  globalThis.fetch = async (url, init = {}) => (init.method === 'PUT' ? res(status === 200 ? { ...chapter, name: 'D' } : { error: "couldn't read the picture you added" }, status) : get(url, init))
+  await screen.findByRole('tablist')
+  const rename = async (value) => {
+    fireEvent.change(screen.getByLabelText('chapter name'), { target: { value } })
+    await act(() => saveAll())
+  }
+  await rename('B')
+  for (const tab of ['Summary', 'Map', 'Config']) {
+    fireEvent.click(screen.getByRole('tab', { name: tab }))
+    assert.equal(screen.getByRole('alert').textContent, why)
+  }
+  assert.deepEqual(told, [])
+  status = 500
+  await rename('C')
+  assert.deepEqual(told, ['chapter “C”'], 'a save that failed some other way still raises the banner')
+  status = 200
+  await rename('D')
+  assert.equal(screen.queryByRole('alert'), null, 'gone with the next save')
+  status = 400
+  fireEvent.change(screen.getByLabelText('chapter name'), { target: { value: 'E' } })
+  cleanup()
+  await waitFor(() => assert.deepEqual(told, ['chapter “C”', 'chapter “E”']))
+})
