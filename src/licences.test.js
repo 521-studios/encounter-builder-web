@@ -96,6 +96,38 @@ test('4qayb: our own placeholder trait names us as its source: no book to look u
   }
 })
 
+test('4qayb: a licence beside the record is read: its credits, and only the older text in it is under the OGL', () => {
+  const of = (license, others, entry = {}) => [{ name: 'Guard', license, entry: { name: 'Guard', ...entry, other_licenses: others } }]
+  const old = { abilities: [{ name: 'Grab', edition: 'legacy', text: 'x', sources: [{ name: 'Bestiary' }] }] }
+  const r = gatherLicences(of(orc('Monster Core'), [ogl('Bestiary')], old))
+  assert.deepEqual([r.ogl, r.older, r.none], [[], { pieces: ['Guard: Grab (Bestiary)'], names: ['Guard'], lines: ['**Bestiary** © 2019, Paizo Inc.'] }, []])
+  assert.deepEqual(booksToRead(of(orc('Monster Core'), [ogl('Bestiary')], old)), [], 'its line is there, so nothing to look up')
+  assert.deepEqual(gatherLicences(of(orc('Monster Core'), [ogl('Bestiary')])).older.pieces, ['Guard: Bestiary'], 'no piece says which: the book is named')
+  // An OGL creature with an ORC template: the template's book is credited under the ORC.
+  const t = gatherLicences(of(ogl('Bestiary'), [orc('Monster Core')]))
+  assert.deepEqual([t.orc.length, t.ogl.map((o) => o.name), t.older.pieces], [2, ['Guard'], []])
+  // One made here with no licence of its own, and ones we can't read.
+  assert.deepEqual(gatherLicences(of(null, [orc('Monster Core')])).orc.length, 2)
+  assert.deepEqual(gatherLicences(of({ name: 'House rules' }, [ogl('Bestiary')])).none, ['Guard'])
+  assert.deepEqual(gatherLicences(of(orc('Monster Core'), [{ name: 'House rules' }])).none, ['Guard'])
+  // The same book credited by several comes once.
+  assert.equal(gatherLicences([...of(orc('Monster Core'), [ogl('Bestiary')]), ...of(orc('Monster Core'), [ogl('Bestiary')])]).older.lines.length, 1)
+})
+
+test('4qayb: a piece marked licensed_under is under that, whatever its edition and books say', () => {
+  const books = { 'Rage of Elements': { line: 'Rage of Elements © 2023', ogl: true }, 'Monster Core': { line: '', ogl: false } }
+  const of = (p) => [{ name: 'Guard', license: orc('Monster Core'), entry: { abilities: [{ name: 'Grab', text: 'x', ...p }] } }]
+  const older = (p) => gatherLicences(of(p), books).older.pieces
+  const roe = [{ name: 'Rage of Elements' }], mc = [{ name: 'Monster Core' }]
+  assert.deepEqual(older({ licensed_under: 'ORC', edition: 'legacy', sources: roe }), [])
+  assert.deepEqual(booksToRead(of({ licensed_under: 'ORC', edition: 'legacy', sources: roe })), [])
+  assert.deepEqual(older({ licensed_under: 'OGL', edition: 'remastered', sources: mc }), ['Guard: Grab (Monster Core)'])
+  assert.deepEqual(older({ licensed_under: 'OGL' }), ['Guard: Grab'], 'with no book named')
+  assert.deepEqual(older({ licensed_under: 'OGL', text: undefined, sources: roe }), ['Guard: Grab (Rage of Elements)'], 'with no words of its own')
+  assert.deepEqual(unreadBooks(of({ licensed_under: 'OGL', sources: [{ name: 'Lost' }] }), {}), ['Lost'], 'a credit we can’t find is named')
+  for (const licensed_under of [undefined, '', 'CC-BY']) assert.deepEqual(older({ licensed_under, edition: 'remastered', sources: roe }), ['Guard: Grab (Rage of Elements)'], 'no mark we know: the book tells')
+})
+
 test('r8kxw: the credit line, with and without a publisher', () => {
   assert.equal(creditLine({ year: 2027, holder: 'Ann Author ', publisher: 'Some Press' }), '© 2027 Ann Author. Published by Some Press.')
   assert.equal(creditLine({ year: 2027, holder: 'Ann Author', publisher: ' ' }), '© 2027 Ann Author.')
