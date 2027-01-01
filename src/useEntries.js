@@ -22,7 +22,7 @@ function ask(ids) {
   })
   const first = new Set(mine.filter((job) => !job.sent))
   waiting = [...first, ...waiting.filter((job) => !first.has(job))]
-  send()
+  queueMicrotask(send) // once everything drawn together has asked, or the first to ask would take every place
   return mine
 }
 

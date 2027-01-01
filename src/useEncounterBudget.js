@@ -18,7 +18,7 @@ export function useEncounterBudget(full, partyLevel, partySize) {
   // h9kj, pugtw: a table's creatures and items, for their headers and names. Fetched apart, because a row nobody
   // rolled counts towards no total, so one still loading or failed doesn't leave the budget incomplete.
   const tables = useEntries(gameIdsInEncounter({ content: tableRows(full) }).filter((g) => !ids.includes(g)))
-  // After the tables: what's asked last goes first (039w7), and the room's own count.
+  // Asked after the tables', so they go first (039w7): these are what counts.
   const { entryOf, failedOf, loading, failedCount, onRetry } = useEntries(ids)
   const encounter = activeEncounter(withRolls(full)) // ieyli: what a run rolled counts
 
