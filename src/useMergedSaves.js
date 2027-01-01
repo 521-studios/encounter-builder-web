@@ -63,8 +63,8 @@ export function useMergedSaves(of, { toInput, read, write, save, settles = () =>
     },
     // What a save starts from.
     from: () => ({ [BASE]: line.current }),
-    // A field as last saved, for one the page can't save as it is (a name cleared, to type another).
-    last: (k) => (line.current?.failed?.at(-1) ?? line.current?.input ?? (line.current && toInput(line.current.rec)))?.[k],
+    // A field as last sent or saved, for one the page can't save as it is (a name cleared, to type another).
+    last: (k) => (pendingEdit(of.key)?.record ?? line.current?.input ?? (line.current && toInput(line.current.rec)))?.[k],
     adopt(saved) {
       if (!saved[MERGED]) return
       const { sent, filled, lost } = saved[MERGED]

@@ -101,3 +101,13 @@ test('tyqfx: a new row of mine that someone has written in since stays, though I
   assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, note('Theirs'), [note()]).value, note('Theirs'))
   assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, note(), [note()]).value, { content: [] })
 })
+
+test('tyqfx: what the API fills in or leaves out of a new row is no one writing in it', () => {
+  const row = (type, v) => ({ content: [{ id: 'n', type, [type]: v }] })
+  const gone = (type, sent, saved) => assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, row(type, saved), [row(type, sent)]).value, { content: [] })
+  gone('treasure', { ref: { game_id: 'g' }, qty: 1, identify_dc: 0, masked: false }, { ref: { game_id: 'g' }, qty: 1, state: 'intact', sale_class: 'normal' })
+  const rows = (monster, treasure) => ({ name: 'Woods', rows: [{ min: 1, max: 3, monster }, { min: 4, max: 6, treasure }] })
+  gone('table', rows({ ref: { game_id: 'm' } }, { ref: { game_id: 'g' } }), rows({ ref: { game_id: 'm' }, adjustment: 'none' }, { ref: { game_id: 'g' }, line_id: 'L1', masked: false, state: 'intact', sale_class: 'normal' }))
+  const elite = row('table', rows({ ref: { game_id: 'm' }, adjustment: 'elite' }, {}))
+  assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, elite, [row('table', rows({ ref: { game_id: 'm' } }, {}))]).value, elite)
+})

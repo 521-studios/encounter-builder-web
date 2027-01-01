@@ -17,7 +17,7 @@ import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
 import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localStore.js'
 import { buildInput, keyed } from '../model.js'
-import { MERGED, saveOver, stamp, OVER } from '../revs.js'
+import { BASE, MERGED, saveOver, stamp, OVER } from '../revs.js'
 import { partyFields } from '../party.js'
 import { addBothChanged, bothChangedRooms, dropBothChanged, forgetBothChanged } from '../bothChanged.js'
 
@@ -326,7 +326,7 @@ export function pendingEdit(key) {
 // `rec`, or what this browser has saved over it since: a list read before a save may answer after it.
 export function newestOf(key, rec) {
   const x = meta.get(key)
-  return x?.over?.has(rec?.rev) ? x.last : rec
+  return x?.over?.has(rec?.rev ?? rec?.[BASE]?.rec.rev) ? x.last : rec // a module's context has no rev of its own
 }
 function flushNow(key) {
   const x = metaOf(key)

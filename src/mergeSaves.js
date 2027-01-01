@@ -59,9 +59,12 @@ function mergeRows(was, mine, saved, failed, path, lost) {
   return order.map(keep).filter(Boolean)
 }
 
-// `b` is `a` as the API answers it: with a treasure's state and class and an item's id filled in. Anything
-// else it says more is someone's, who has edited it since.
-const within = (a, b) => same(a, b) || (isObject(a) && isObject(b) ? Object.keys({ ...a, ...b }).every((k) => (['state', 'sale_class', 'id'].includes(k) && a[k] == null) || within(a[k], b[k])) : isRows(a) && isRows(b) && a.length === b.length && a.every((r, i) => within(r, b[i])))
+// `b` is `a` as the API answers it: with these filled in, and no zero or "no" in it. Anything else
+// it says more is someone's, who has edited it since.
+const FILLED = { id: /./, line_id: /./, state: /^intact$/, sale_class: /./, adjustment: /^none$/ }
+const within = (a, b) => same(a, b) || (!a && !b)
+  || (isObject(a) && isObject(b) && Object.keys({ ...a, ...b }).every((k) => (a[k] == null && FILLED[k]?.test(b[k])) || within(a[k], b[k])))
+  || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => within(x, b[i])))
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const isRows = (v) => Array.isArray(v) && v.every((r) => isObject(r) && r.id) && new Set(v.map((r) => r.id)).size === v.length

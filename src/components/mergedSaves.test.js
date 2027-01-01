@@ -4,6 +4,7 @@ import { render, screen, cleanup, fireEvent, act, waitFor, within } from '@testi
 import ChapterDetail from './ChapterDetail.jsx'
 import CampaignDetail from './CampaignDetail.jsx'
 import { moduleContext } from '../context.js'
+import { stamp } from '../revs.js'
 import { bothChangedRooms } from '../bothChanged.js'
 import { resetStore, savedAll, store } from '../store/store.js'
 
@@ -303,4 +304,19 @@ test('65f2k: a name saved with its answer lost, then cleared to type another, is
   type('book', 'New Book')
   await flush.module()
   assert.deepEqual([s.module.name, s.module.source.name], ['Mine', 'New Book'])
+})
+
+test('65f2k: a module opened from a list read before my rename shows that rename, which is no one else', async () => {
+  const s = serve()
+  const old = moduleContext(stamp({ ...s.module }))
+  const open = async () => { const v = render(<CampaignDetail campaign={old} onCampaignChange={() => {}} onClose={() => {}} />); await screen.findByLabelText('edition'); return v }
+  const view = await open()
+  type('module name', 'Mine')
+  await flush.module()
+  view.unmount()
+  await open()
+  assert.equal(screen.getByLabelText('module name').value, 'Mine')
+  type('module name', 'Mine 2')
+  await flush.module()
+  assert.deepEqual([s.module.name, box()], ['Mine 2', null])
 })
