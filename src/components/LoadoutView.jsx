@@ -21,7 +21,7 @@ export default function LoadoutView({ loadout, disabled, onChange, onSendToTreas
             <>
               <ItemComposeView treasure={item} onChange={(it) => setItem(i, it)} disabled={disabled} />
               <div className="loadout-controls">
-                {disabled ? item.qty > 1 && <span>Quantity: {item.qty}</span> : (
+                {disabled ? (item.qty ?? 1) !== 1 && <span>Quantity: {item.qty}</span> : (
                   <input
                     type="number"
                     min="1"

@@ -219,7 +219,7 @@ export default function TreasureLine({ treasure, creatures, play = true, disable
 function TreasureText({ treasure: t, creatures, play, releasedNote }) {
   const custom = isCustomTreasure(t)
   if (!custom && !gameIdOf(t)) return <p className="muted">— no item</p>
-  const many = Number(t.qty) > 1
+  const many = Number(t.qty ?? 1) !== 1 // 0 is said too
   const from = t.from_creature && (creatures?.find((c) => c.key === t.from_creature)?.label || 'a creature that was removed')
   const tiers = DEGREES.filter(([k]) => typeof t.value_tiers?.[k] === 'number')
   const picked = tiers.find(([k]) => k === t.value_degree)

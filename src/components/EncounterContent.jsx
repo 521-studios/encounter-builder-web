@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant, monsterTitle, hasTreasureContent, REWARD_TYPES, FOUGHT } from '../model.js'
+import { gameIdOf, CONTENT_SECTIONS, CONTENT_TYPE_LABELS, emptyContentItem, creatures as listCreatures, creatureName, inVariant, monsterTitle, hasTreasureContent, REWARD_TYPES, FOUGHT } from '../model.js'
 import { refGameId, sameRef } from '../ids.js'
 import { RowVariants, TagChips } from './Variants.jsx'
 import { ResolutionEditor } from './Resolutions.jsx'
@@ -87,8 +87,11 @@ export default function EncounterContent({
 
   // n4ol: the outcomes a reward can be earned under, and the rewards still pending.
   // Fought is built in (521-architect #48), offered only once a resolution row exists.
-  const rows = content.filter((c) => c.type === 'resolution' && inVariant(content, c, active)).map((c) => ({ id: c.id, name: c.resolution?.name || 'Unnamed resolution' }))
-  const outcomes = rows.length ? [{ id: FOUGHT, name: 'Fought' }, ...rows] : []
+  const outcomesIn = (items) => {
+    const rows = items.filter((c) => c.type === 'resolution').map((c) => ({ id: c.id, name: c.resolution?.name || 'Unnamed resolution' }))
+    return rows.length ? [{ id: FOUGHT, name: 'Fought' }, ...rows] : []
+  }
+  const outcomes = outcomesIn(content.filter((c) => inVariant(content, c, active)))
   const ticks = ticked.length ? ticked : [FOUGHT]
   const pending = (c) => Boolean(c.if_resolved?.length) && !c.if_resolved.some((id) => ticks.includes(id))
   const outcomeNames = (ids) => outcomes.filter((o) => ids.includes(o.id)).map((o) => o.name).join(' or ')
@@ -130,8 +133,11 @@ export default function EncounterContent({
     c.treasure?.from_creature ? content.find((x) => x.type === 'treasure' && x.treasure && !x.treasure.from_creature && sameItem(x.treasure, c.treasure)) : null
 
   const setItem = (c, fields) => onSetItem(c.id, fields, c) // c: the row the edit was made from (cs7c)
-  // fdh8c: what a table's row places or gives, by name.
-  const gives = (r) => (r.monster ? monsterTitle(r.monster, entryOf) : hasTreasureContent(r.treasure || {}) ? treasureName(r.treasure, entryOf) : '')
+  // fdh8c: what a table's row places or gives, by name; '' until its entry has loaded.
+  const gives = (r) => {
+    const name = r.monster ? monsterTitle(r.monster, entryOf) : hasTreasureContent(r.treasure || {}) ? treasureName(r.treasure, entryOf) : ''
+    return name === gameIdOf(r.monster || r.treasure) ? '' : name
+  }
   const readerFor = (c) => {
     if (!READ_ROWS.has(c.type) || (play && c.type === 'table')) return editorFor(c)
     return <ReadRow row={c} siblings={siblings} selfId={selfId} onOpen={onOpenEncounter} found={play ? found.includes(c.id) : undefined} points={play ? points[c.id] || 0 : undefined} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetryEntries} />
@@ -276,7 +282,7 @@ export default function EncounterContent({
                 {readerFor(c)}
                 {(!play || !inVariant(content, c, active)) && !c.treasure?.from_creature && <ReadTags variants={variants} onlyIn={c.only_in} />}
                 {play && c.treasure?.from_creature && !inVariant(content, c, active) && <p className="muted">Only in {onlyInNames(c)}</p>}
-                {REWARD_TYPES.has(c.type) && (!play || pending(c)) && <ReadTags outcomes={outcomes} ifResolved={c.if_resolved} label={play ? 'Not earned: needed' : 'Earned if:'} />}
+                {REWARD_TYPES.has(c.type) && (!play || pending(c)) && <ReadTags outcomes={outcomesIn(content)} ifResolved={c.if_resolved} label={play ? 'Not earned: needed' : 'Earned if:'} />}
               </div>
             </div>
           ) : (

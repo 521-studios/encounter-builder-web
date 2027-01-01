@@ -120,3 +120,23 @@ test('a fight that was talked down is said the other way round', async () => {
   assert.match(screen.getByTestId('resolution-ticks').textContent, /^How it ended: Bribe it\. 30 XP instead of the fight’s \d+\.Bribe it: It wants its ring\. Its awards replace the combat XP\.Didn’t happen: The fight\. $/)
   assert.equal(row('x'), '30 XP: peace')
 })
+
+test('a quantity of none, an ending from another variant or a deleted one, and a row whose creature has not loaded', async () => {
+  const id = 'a'.repeat(32)
+  const content = [
+    { id: 't', type: 'treasure', treasure: { ref: item('Ring', 3000), qty: 0, sale_class: 'normal', state: 'intact' } },
+    { id: 'r', type: 'resolution', resolution: { name: 'Bribe it' }, only_in: ['v2'] },
+    { id: 'x', type: 'xp_award', xp_award: { amount: 30 }, if_resolved: ['r'] },
+    { id: 'y', type: 'xp_award', xp_award: { amount: 10 }, if_resolved: ['deleted'] },
+    { id: 'tb', type: 'table', table: { die: 'd4', rows: [{ min: 1, max: 2, monster: { ref: { game_id: id }, count: 1 } }, { min: 3, max: 4, treasure: { ref: { game_id: id }, qty: 1 } }] } },
+  ]
+  await open(reader(), { ...room, content })
+  assert.match(row('t'), /^0 × Ring — 30 gp each/)
+  assert.equal(row('x'), '30 XPEarned if: Bribe it')
+  assert.equal(row('y'), '10 XPEarned if: an outcome that’s gone')
+  cleanup()
+  resetStore()
+  await open(runContext({ id: 'r1', name: 'Tuesday', module_id: 'm1' }), { ...room, content, status: 'released' })
+  assert.equal(row('x'), '30 XPNot earned: needed Bribe it')
+  assert.match(row('tb'), /1–2A creature3–4An item/)
+})

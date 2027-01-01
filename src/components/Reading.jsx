@@ -154,7 +154,7 @@ export function ReadEnding({ enc, xp, totalXp }) {
 export function ReadTags({ variants, onlyIn, outcomes, ifResolved, label }) {
   const names = (options, ids) => either.format((options || []).filter((o) => ids?.includes(o.id)).map((o) => o.name || 'Unnamed variant'))
   const only = names(variants, onlyIn)
-  const earned = names(outcomes, ifResolved)
+  const earned = names(outcomes, ifResolved) || (ifResolved?.length && 'an outcome that’s gone')
   return (
     <>
       {only && <Sub data-testid="read-only-in">Only in {only}</Sub>}
