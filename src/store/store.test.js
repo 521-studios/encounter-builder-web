@@ -241,6 +241,14 @@ test('65f2k: a fresh get shows what someone else saved, and falls back to the ca
   assert.equal(await fresh(), 'Theirs', 'the API is down')
   answer = () => new Promise(() => {})
   assert.equal(await fresh(), 'Theirs', 'a slow answer')
+  let older
+  answer = () => new Promise((r) => { older = r })
+  const opening = fresh()
+  while (!older) await new Promise((r) => setTimeout(r)) // asked before the save
+  answer = () => res({ id: 'e1', name: 'Saved since' })
+  await store.encounters.update('c1', 'e1', { name: 'Saved since' })
+  older(res({ id: 'e1', name: 'Theirs' }))
+  assert.equal(await opening, 'Saved since', 'an answer from before a save')
   answer = () => res({ error: 'encounter not found' }, 404)
   await assert.rejects(fresh(), { status: 404 })
 })

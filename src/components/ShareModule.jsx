@@ -24,6 +24,7 @@ function ShareBox({ module, onClose }) {
   const box = useRef(null)
   const linkField = useRef(null)
   const nameField = useRef(null)
+  const pressed = useRef(null)
   const [data, setData] = useState(null) // { owner_name, members, invites }
   const [name, setName] = useState('')
   const [ownerName, setOwnerName] = useState('')
@@ -52,10 +53,13 @@ function ShareBox({ module, onClose }) {
 
   // The button or field just used was disabled or has gone, which drops the focus.
   useEffect(() => {
-    if (!busy && data && document.activeElement === document.body) nameField.current.focus()
+    if (busy || !data || document.activeElement !== document.body) return
+    const was = pressed.current
+    ;(was?.isConnected && !was.disabled ? was : nameField.current).focus()
   }, [busy, data])
 
   const act = async (fn) => {
+    pressed.current = document.activeElement
     setBusy(true)
     setError(null)
     try {
@@ -108,7 +112,7 @@ function ShareBox({ module, onClose }) {
             <option value="write">Read and change it</option>
           </select>
         </label>
-        {module.open && access === 'write' && <p className="error" role="status">{OPEN_WARNING}</p>}
+        {module.open && access === 'write' && <p className="error" role="alert">{OPEN_WARNING}</p>}
         <button type="submit" className="primary" disabled={busy || !data || !name.trim() || !ownerName.trim()}>Make a link</button>
       </form>
 
@@ -131,7 +135,7 @@ function ShareBox({ module, onClose }) {
             {data.members.map((m) => (
               <li key={m.id}>
                 <span>{m.name} <span className="muted">{CAN[m.access]}, since {day(m.joined_at)}</span></span>
-                <button type="button" className="link" disabled={busy} aria-label={m.access === 'write' ? `Let ${m.name} only read it` : `Let ${m.name} change it`}
+                <button type="button" className="link" disabled={busy} aria-label={`${m.access === 'write' ? 'Only let them read' : 'Let them change it'}: ${m.name}`}
                   onClick={() => (m.access === 'write' || !module.open || window.confirm(OPEN_WARNING)) && act(() => api.setMemberAccess(id, m.id, m.access === 'write' ? 'read' : 'write'))}>
                   {m.access === 'write' ? 'Only let them read' : 'Let them change it'}
                 </button>

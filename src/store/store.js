@@ -427,16 +427,17 @@ export const store = {
       if (dx?.dirty && dx.record) return dx.record // don't serve a stale record over unsaved edits
       const s = slice(cid)
       const k = String(id)
-      const had = s.encounters.get(k)
+      const was = s.encounters // a list replaces it; a save only the room in it
+      const had = was.get(k)
       if (had && !fresh) return had
-      // An edit made meanwhile is newer than this answer, and so may a save be once it's late.
+      // An edit made meanwhile is newer than this answer, and so is a save.
       const edited = () => { const x = meta.get(encKey(cid, id)); return x?.dirty ? x.record : null }
       const kept = () => edited() ?? s.encounters.get(k) ?? had
       let timer
       let late = false
       const read = async () => {
         const r = await backend().encounters.get(cid, id, opts)
-        if (late || edited()) return kept()
+        if (late || edited() || (s.encounters === was && was.get(k) !== had)) return kept()
         s.encounters.set(k, r)
         return r
       }

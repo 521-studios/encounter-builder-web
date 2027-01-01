@@ -391,7 +391,7 @@ test('65f2k: someone who can write changes the rooms, and nothing that is the ow
   // Their access is taken back while they type.
   put = () => [403, { error: 'you can only read this module; make your own copy to change or run it' }]
   fireEvent.change(name, { target: { value: 'Arch' } })
-  assert.ok(await screen.findByText(/wasn’t saved: you can’t change this module any more\. Copy your text/, {}, { timeout: 4000 }))
+  assert.ok(await screen.findByText(/wasn’t saved: you can’t change this module any more\. If your text is still on the page, copy it/, {}, { timeout: 4000 }))
 })
 
 test('65f2k: Share gives write access, changes it later, and warns when the module is open to everyone', async () => {
@@ -410,7 +410,7 @@ test('65f2k: Share gives write access, changes it later, and warns when the modu
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
   const box = within(document.querySelector('.share-dialog'))
-  const more = await box.findByRole('button', { name: 'Let Ann change it' })
+  const more = await box.findByRole('button', { name: 'Let them change it: Ann' })
   assert.equal(box.queryByText(WARN), null)
   fireEvent.change(box.getByLabelText('What can they do?'), { target: { value: 'write' } })
   assert.ok(box.getByText(WARN))
@@ -422,9 +422,15 @@ test('65f2k: Share gives write access, changes it later, and warns when the modu
   const asked = []
   window.confirm = (m) => (asked.push(m), asked.length > 1)
   fireEvent.click(more)
+  more.focus()
   fireEvent.click(more)
-  fireEvent.click(await box.findByRole('button', { name: 'Let Ann only read it' }))
-  assert.ok(await box.findByRole('button', { name: 'Let Ann change it' }))
+  assert.equal(more.disabled, true)
+  Object.assign(more, { disabled: false }).blur() // a browser drops the focus of a disabled button; jsdom won't
+  more.disabled = true
+  assert.equal(document.activeElement, document.body)
+  await waitFor(() => assert.equal(document.activeElement, more, 'still on the same button'))
+  fireEvent.click(await box.findByRole('button', { name: 'Only let them read: Ann' }))
+  assert.ok(await box.findByRole('button', { name: 'Let them change it: Ann' }))
   assert.equal(asked.length, 2, 'asked before giving it, not before taking it back')
   assert.match(asked[0], WARN)
   assert.deepEqual(sent.filter(([op]) => op.includes('/m2/')), [ // not the test before's last try

@@ -4,7 +4,7 @@ import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
 import { ClueRollup } from './Clues.jsx'
 import { errorMessage } from '../api/errors.js'
-import { store, noteLost, flushState, subscribeFlush, setKey, modKey, saveFailed, settingsInput, MERGED_LABEL, SAVE_LABEL } from '../store/store.js'
+import { store, noteLost, flushState, subscribeFlush, setKey, modKey, saveFailed, settingsInput, MERGED_LABEL, SAVE_LABEL, resetStore } from '../store/store.js'
 import { PARTY_DEFAULT, resolveParty } from '../party.js'
 import { treasureTotalForLevel } from '../pf2eRules.js'
 import { useChapterSummary } from '../useRollup.js'
@@ -134,10 +134,10 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     for (const [e, variant] of changes) {
       encountersApi.edit(campaign.id, e.id, { ...e, variant }, {
         onSaved: (saved) => { ok++; noteLost(campaign.id, saved); settle(); onSaved && onSaved(saved) },
-        onError: () => {
+        onError: (err) => {
           failed++
           settle()
-          onSaveError && onSaveError(`encounter “${e.name || 'Untitled encounter'}”`, e.id)
+          onSaveError && onSaveError(`encounter “${e.name || 'Untitled encounter'}”`, e.id, err)
         },
       })
       encountersApi.flush(campaign.id, e.id)
@@ -155,7 +155,8 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     try {
       await settingsApi.flush(campaign.id) // afterwards it would be refused
       await api.leaveModule(campaign.moduleId)
-      settingsApi.cancel(campaign.id)
+      resetStore(campaign.id) // drop what couldn't be saved, or every later try is refused too
+      onSaved?.({ id: campaign.id }) // and its save-failed banner
       forgetBothChanged(campaign.id)
       onDeleted && onDeleted()
     } catch (e) {

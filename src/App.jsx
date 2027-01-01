@@ -463,7 +463,7 @@ export default function App() {
       {saveError && (
         <div className="save-error-banner" role="alert" data-testid="save-error-banner">
           {[403, 404].includes(saveError.status)
-            ? `Your last change to ${saveError.what} wasn’t saved: ${saveError.status === 403 ? 'you can’t change this module any more' : 'it was deleted, or you can’t open this module any more'}. Copy your text if you still need it.`
+            ? `Your last change to ${saveError.what} wasn’t saved: ${saveError.status === 403 ? 'you can’t change this module any more' : 'it was deleted, or you can’t open this module any more'}. If your text is still on the page, copy it.`
             : `A background save failed — your last change to ${saveError.what} may not have been saved. Re-open it and check.`}{' '}
           <button type="button" className="link" onClick={() => setSaveError(null)}>Dismiss</button>
         </div>
