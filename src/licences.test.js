@@ -1,5 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { LicencesText } from './components/Licences.jsx'
 import { contentRefs, creditLine, booksToRead, gatherLicences, unreadBooks } from './licences.js'
 
 const orc = (book, extra = []) => ({ name: 'ORC Notice', license: 'Open RPG Creative license', text: 'This product is…', sections: [
@@ -33,14 +36,14 @@ test('r8kxw: ORC credits once each, with Pathfinder Open Reference; OGL piece by
   ])
   assert.deepEqual(r.orc, ['***Pathfinder Monster Core*** © 2024 Paizo Inc.', 'Pathfinder Open Reference © 2023 Masterwork Tools LLC.'])
   assert.deepEqual(r.older, { pieces: ['Hag: Bestiary 2'], names: ['Hag'], lines: ['**Bestiary 2** © 2020'] })
-  assert.deepEqual(r.ogl, [{ name: 'Rat', lines: ['**Bestiary** © 2019, Paizo Inc.', '**Core Rulebook** © 2019, Paizo Inc.'] }, { name: 'Mix', lines: ['**Bestiary** © 2019, Paizo Inc.', 'Under the ORC License: Ghoul'] }])
+  assert.deepEqual(r.ogl, [{ name: 'Rat', lines: ['**Bestiary** © 2019, Paizo Inc.', '**Core Rulebook** © 2019, Paizo Inc.'], except: [] }, { name: 'Mix', lines: ['**Bestiary** © 2019, Paizo Inc.', 'Under the ORC License: Ghoul'], except: [] }])
   assert.deepEqual(r.none, ['Odd'])
 })
 
 test('r8kxw: an OGL entry with the ORC parts in it: its ORC books are credited there, and no heading reads as a book', () => {
   const r = gatherLicences([{ name: 'Dezullon', license: { ...ogl('Bestiary'), sections: [...ogl('Bestiary').sections, ...orc('Monster Core').sections] } }])
   assert.deepEqual(r.orc, ['***Pathfinder Monster Core*** © 2024 Paizo Inc.', 'Pathfinder Open Reference © 2023 Masterwork Tools LLC.'])
-  assert.deepEqual(r.ogl, [{ name: 'Dezullon', lines: ['**Bestiary** © 2019, Paizo Inc.'] }])
+  assert.deepEqual(r.ogl, [{ name: 'Dezullon', lines: ['**Bestiary** © 2019, Paizo Inc.'], except: [] }])
 })
 
 test('r8kxw: older text inside a remastered entry is under the OGL, whatever its licence lists', () => {
@@ -105,7 +108,7 @@ test('4qayb: a licence beside the record is read: its credits, and only the olde
   assert.deepEqual(gatherLicences(of(orc('Monster Core'), [ogl('Bestiary')])).older.pieces, ['Guard: Bestiary'], 'no piece says which: the book is named')
   // An OGL creature with an ORC template: the template's book is credited under the ORC.
   const t = gatherLicences(of(ogl('Bestiary'), [orc('Monster Core')]))
-  assert.deepEqual([t.orc.length, t.ogl.map((o) => o.name), t.older.pieces], [2, ['Guard'], []])
+  assert.deepEqual([t.orc.length, t.ogl.map((o) => [o.name, o.except]), t.older.pieces], [2, [['Guard', ['Monster Core']]], []])
   // One made here with no licence of its own, and ones we can't read.
   assert.deepEqual(gatherLicences(of(null, [orc('Monster Core')])).orc.length, 2)
   assert.deepEqual(gatherLicences(of({ name: 'House rules' }, [ogl('Bestiary')])).none, ['Guard'])
@@ -126,6 +129,27 @@ test('4qayb: a piece marked licensed_under is under that, whatever its edition a
   assert.deepEqual(older({ licensed_under: 'OGL', text: undefined, sources: roe }), ['Guard: Grab (Rage of Elements)'], 'with no words of its own')
   assert.deepEqual(unreadBooks(of({ licensed_under: 'OGL', sources: [{ name: 'Lost' }] }), {}), ['Lost'], 'a credit we can’t find is named')
   for (const licensed_under of [undefined, '', 'CC-BY']) assert.deepEqual(older({ licensed_under, edition: 'remastered', sources: roe }), ['Guard: Grab (Rage of Elements)'], 'no mark we know: the book tells')
+})
+
+test('4qayb: ORC text in an entry under the OGL is named as the exception, on the page too', () => {
+  const undead = { name: 'Undead', licensed_under: 'ORC', text: 'x', sources: [{ name: 'Monster Core' }] }
+  const of = (license, others, abilities = []) => gatherLicences([{ name: 'Guard', license, entry: { name: 'Guard', abilities, other_licenses: others } }])
+  const except = (...a) => of(...a).ogl.map((o) => o.except)
+  assert.deepEqual(except(ogl('Bestiary'), [orc('Monster Core')], [undead]), [['Undead (Monster Core)']])
+  assert.deepEqual(except(ogl('Bestiary'), undefined, [undead]), [['Undead (Monster Core)']], 'the mark alone is enough')
+  // Every piece with sources is marked, so a mark that matches the record's licence says nothing new. Ours never does.
+  const ours = (licensed_under) => ({ name: '[Magical Tradition]', licensed_under, text: 'x', sources: [{ name: 'Masterwork Tools' }] })
+  const grab = { name: 'Grab', licensed_under: 'OGL', text: 'x', sources: [{ name: 'Bestiary' }] }
+  assert.deepEqual(of(ogl('Bestiary'), undefined, [grab, ours('OGL')]), { orc: [], ogl: [{ name: 'Guard', lines: ['**Bestiary** © 2019, Paizo Inc.'], except: [] }], older: { pieces: [], names: [], lines: [] }, none: [] })
+  assert.deepEqual(of(orc('Monster Core'), undefined, [undead, ours('ORC')]).older.pieces, [])
+  // An older book listed beside the ORC notice's parts is not under the ORC.
+  assert.deepEqual(except(ogl('Bestiary'), [orc('Monster Core', [{ name: 'Core Rulebook', text: '© 2019' }])]), [['Monster Core']])
+  // ORC parts in its own licence, and Monster Lab's nested shape, don't say so.
+  assert.deepEqual(except({ ...ogl('Bestiary'), sections: [...ogl('Bestiary').sections, ...orc('Monster Core').sections] }), [[]])
+  assert.deepEqual(except({ name: 'Licences', sections: [ogl('Bestiary'), orc('Monster Core')] }, undefined, [undead]), [[]])
+  const found = { ready: true, missing: [], ...of(ogl('Bestiary'), [orc('Monster Core')], [undead]) }
+  const html = renderToStaticMarkup(createElement(LicencesText, { found, module: { name: 'M', open: null, othersWork: [], credits: [] } }))
+  assert.match(html, /<strong>Guard<\/strong>, except, under the ORC License: Undead \(Monster Core\)<ul>/)
 })
 
 test('r8kxw: the credit line, with and without a publisher', () => {

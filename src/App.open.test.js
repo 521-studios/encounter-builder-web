@@ -88,7 +88,7 @@ test('r8kxw: one remastered entry with older text in it is enough to show the OG
   cleanup()
   await at('/?module=m1&view=settings', routes(mod, only))
   fireEvent.click(await screen.findByRole('button', { name: 'Open to everyone…' }))
-  assert.equal((await screen.findByTestId('open-legacy')).textContent.trim(), 'Remastered, but with text from older books in it, under the OGL: Ghoul. The licences page says which text. You can still open it.')
+  assert.equal((await screen.findByTestId('open-legacy')).textContent.trim(), 'With text from older books in it, under the OGL: Ghoul. The licences page says which text. You can still open it.')
 })
 
 test("r8kxw: a remastered piece is under the OGL or not by its book's own record", async () => {
