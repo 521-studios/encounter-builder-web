@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
-import { moduleContext, runContext } from '../context.js'
+import { moduleContext, runContext, isGuest, isReadOnly } from '../context.js'
 import CopyModuleButton, { copyOf } from './CopyModuleButton.jsx'
 
 // oxgu.2: the signed-in landing page. A module is what you write; a run is one
@@ -54,8 +54,8 @@ export default function ModuleList({ onOpen, gameId = '' }) {
 
   if (!data && !error) return <p>Loading your modules…</p>
   const { modules: all = [], runs = [] } = data || {}
-  const modules = all.filter((m) => m.access !== 'read')
-  const theirs = all.filter((m) => m.access === 'read') // 65f2k: shared with this person
+  const modules = all.filter((m) => !isGuest(m))
+  const theirs = all.filter(isGuest) // 65f2k: shared with this person
   const moduleName = (id) => modules.find((m) => m.id === id)?.name || ''
   // Two runs of one module both default to its name; their start dates tell them apart.
   const shared = (r) => runs.filter((x) => x.name === r.name).length > 1
@@ -128,7 +128,7 @@ export default function ModuleList({ onOpen, gameId = '' }) {
             {theirs.map((m) => (
               <li key={m.id} className="module-row">
                 <button className="campaign module" onClick={() => onOpen(moduleContext(m))}>{m.name}</button>
-                <span className="muted">By {m.owner_name || 'its owner'}. You can read it{copyOf(modules, m.id) ? ', and you have a copy' : ''}.</span>
+                <span className="muted">By {m.owner_name || 'its owner'}. You can {isReadOnly(m) ? 'read' : 'change'} it{copyOf(modules, m.id) ? ', and you have a copy' : ''}.</span>
                 <div className="copy-actions"><CopyModuleButton moduleId={m.id} name={m.name} have={copyOf(modules, m.id)} onOpen={onOpen} /></div>
               </li>
             ))}

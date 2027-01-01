@@ -39,7 +39,7 @@ import { savedAll, resetStore } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import Licences from './components/Licences.jsx'
 import ModuleList from './components/ModuleList.jsx'
-import { resolveContext, hasLicences, isPlay, isReadOnly, runContext, refreshed } from './context.js'
+import { resolveContext, hasLicences, isGuest, isPlay, isReadOnly, runContext, refreshed } from './context.js'
 import CampaignSwitcher from './components/CampaignSwitcher.jsx'
 import ChapterTree from './components/ChapterTree.jsx'
 import EncounterEditor from './components/EncounterEditor.jsx'
@@ -147,7 +147,7 @@ export default function App() {
     // (id-keyed), so a different record saving can't re-mask X's unsaved warning.
     setSaveError((prev) => clearSaveErrorOnSave(prev, saved))
   }
-  const onSaveError = (what, id) => setSaveError({ what, id })
+  const onSaveError = (what, id, e) => setSaveError({ what, id, status: e?.status })
   // 65f2k: the page with a choice left to make: a room's, a chapter's, or the module's settings.
   const isShown = (r) => (r.view === 'campaign' ? view.kind === 'campaign' : r.id === (r.view === 'chapter' ? view.chapter : view.enc)?.id)
   const openBoth = async (r) => {
@@ -426,7 +426,7 @@ export default function App() {
             }}
             onSettings={() => setView({ kind: 'campaign' })}
             actions={
-              campaign.kind === 'module' && (isReadOnly(campaign) ? (
+              campaign.kind === 'module' && (isGuest(campaign) ? (
                 <CopyModuleButton
                   key={campaign.id}
                   primary
@@ -462,7 +462,9 @@ export default function App() {
       ))}
       {saveError && (
         <div className="save-error-banner" role="alert" data-testid="save-error-banner">
-          A background save failed — your last change to {saveError.what} may not have been saved. Re-open it and check.{' '}
+          {[403, 404].includes(saveError.status)
+            ? `Your last change to ${saveError.what} wasn’t saved: ${saveError.status === 403 ? 'you can’t change this module any more' : 'it was deleted, or you can’t open this module any more'}. If your text is still on the page, copy it.`
+            : `A background save failed — your last change to ${saveError.what} may not have been saved. Re-open it and check.`}{' '}
           <button type="button" className="link" onClick={() => setSaveError(null)}>Dismiss</button>
         </div>
       )}
