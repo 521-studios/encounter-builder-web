@@ -10,7 +10,7 @@ import CopyModuleButton, { copyOf } from './CopyModuleButton.jsx'
 // gameId: lets-roll linked here with ?campaign=<game> and several runs share that
 // game; list those first and let the GM pick.
 export default function ModuleList({ onOpen, gameId = '' }) {
-  const [data, setData] = useState(null) // { modules, runs } | null while loading
+  const [data, setData] = useState(null) // { modules, runs, inTime } | null while loading
   const [examples, setExamples] = useState([]) // r8kxw: open to everyone
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -18,12 +18,17 @@ export default function ModuleList({ onOpen, gameId = '' }) {
 
   useEffect(() => {
     let alive = true
-    Promise.all([api.modules(), api.runs()])
-      .then(([modules, runs]) => alive && setData({ modules: modules || [], runs: runs || [] }))
+    // The page waits for the examples, which may go above everything else, but not for long. Ones that
+    // come later go at the end, so nothing moves under a finger.
+    let timer
+    const shown = api.examples().then((ms) => alive && setExamples(ms || []), (e) => console.warn('example modules:', e)).then(() => true)
+    const limit = new Promise((done) => { timer = setTimeout(done, 3000, false) })
+    Promise.all([api.modules(), api.runs(), Promise.race([shown, limit])])
+      .then(([modules, runs, inTime]) => alive && setData({ modules: modules || [], runs: runs || [], inTime }))
       .catch((e) => alive && setError(errorMessage(e)))
-    api.examples().then((ms) => alive && setExamples(ms || []), (e) => console.warn('example modules:', e))
     return () => {
       alive = false
+      clearTimeout(timer)
     }
   }, [])
 
@@ -68,6 +73,7 @@ export default function ModuleList({ onOpen, gameId = '' }) {
     </li>
   )
 
+  const examplesFirst = data?.inTime && modules.length === 0
   const exampleList = examples.length > 0 && (
     <div className="shared-modules" data-testid="example-modules">
       <h3>Example adventures</h3>
@@ -97,7 +103,7 @@ export default function ModuleList({ onOpen, gameId = '' }) {
       )}
 
       <div className="modules-col">
-      {data && modules.length === 0 && exampleList}
+      {examplesFirst && exampleList}
       <h3>Your modules</h3>
       <p>
         <button type="button" className="primary" disabled={busy} onClick={create}>Create module</button>
@@ -129,7 +135,7 @@ export default function ModuleList({ onOpen, gameId = '' }) {
           </ul>
         </div>
       )}
-      {modules.length > 0 && exampleList}
+      {data && !examplesFirst && exampleList}
       </div>
 
       {runs.length > 0 && (

@@ -32,7 +32,7 @@ function serve(routes) {
     const body = init.body ? JSON.parse(init.body) : undefined
     if (init.method && init.method !== 'GET') sent.push([op, body])
     const r = routes[op]
-    const [status, answer] = r === undefined ? [404, { error: 'nope' }] : typeof r === 'function' ? r(body) : [200, r]
+    const [status, answer] = r === undefined ? [404, { error: 'nope' }] : typeof r === 'function' ? await r(body) : [200, r]
     return new Response(JSON.stringify(answer), { status, headers: { 'Content-Type': 'application/json' } })
   }
 }
@@ -181,6 +181,24 @@ test('r8kxw: an owner who is no admin sees nothing of it', async () => {
   assert.equal(screen.queryByTestId('open-module'), null)
 })
 
+test('r8kxw: the landing page waits for slow examples, so nothing moves; a failure or a long wait does not hold it up', async () => {
+  const ex = { ...mod, access: 'read', via: 'open', owner_name: 'Ann Author', open }
+  const slow = (ms) => () => new Promise((r) => setTimeout(r, ms, [200, [ex]]))
+  const r = { ...routes(ex, { 'GET /modules': [] }) }
+  await at('/', { ...r, 'GET /examples': slow(200) })
+  await new Promise((done) => setTimeout(done, 100))
+  assert.equal(screen.queryByText('Your modules'), null)
+  await screen.findByTestId('example-modules')
+  cleanup()
+  await at('/', { ...r, 'GET /examples': () => [500, {}] })
+  await screen.findByText('Your modules')
+  cleanup()
+  await at('/', { ...r, 'GET /examples': slow(3400) })
+  const mine = await screen.findByText('Your modules', {}, { timeout: 3300 })
+  const late = await screen.findByTestId('example-modules', {}, { timeout: 2000 })
+  assert.ok(mine.compareDocumentPosition(late) & 4, 'late ones go below')
+})
+
 test('r8kxw: the examples come first for someone with no modules, and are read as an example, not left', async () => {
   const ex = { ...mod, access: 'read', via: 'open', owner_name: 'Ann Author', open }
   await at('/', routes(ex, { 'GET /modules': [], 'GET /examples': [ex] }))
@@ -189,8 +207,9 @@ test('r8kxw: the examples come first for someone with no modules, and are read a
   assert.match(list.textContent, /By Ann Author\./)
   fireEvent.click(within(list).getByRole('button', { name: 'The Mill' }))
   assert.match((await screen.findByTestId('shared-by')).textContent, /^Example by Ann Author/)
+  assert.ok(within(await screen.findByTestId('empty-main')).getByRole('button', { name: 'Licences and credits' }))
   fireEvent.click(screen.getByTestId('campaign-settings'))
-  await screen.findByRole('button', { name: 'Licences and credits' })
+  await within(await screen.findByTestId('campaign-detail')).findByRole('button', { name: 'Licences and credits' })
   assert.equal(screen.queryByRole('button', { name: 'Leave this module' }), null)
   assert.equal(screen.queryByTestId('open-module'), null)
 })

@@ -583,6 +583,7 @@ export default function App() {
             {view.kind === 'empty' && (
               <div className="empty-main" data-testid="empty-main">
                 {isReadOnly(campaign) ? 'Select an encounter to read it.' : 'Select an encounter, or create one in the sidebar.'}
+                {hasLicences(campaign) && <p><button type="button" className="link" onClick={() => setView({ kind: 'licences' })}>Licences and credits</button></p>}
               </div>
             )}
           </section>

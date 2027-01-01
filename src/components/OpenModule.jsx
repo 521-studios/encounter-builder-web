@@ -87,6 +87,7 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
   const typed = { holder: holder.trim(), publisher: publisher.trim(), reserved: lines(reserved) }
   const at = was?.at || new Date().toISOString()
   const setOther = (i, fields) => setOthers(others.map((w, j) => (j === i ? { ...w, ...fields } : w)))
+  const add = useRef(null) // takes the focus when a row goes
   const start = useRef(JSON.stringify([holder, publisher, reserved, others]))
   const leave = () => JSON.stringify([holder, publisher, reserved, others]) === start.current || window.confirm('Close this box? What you’ve typed in it goes.')
   const act = (what, fn) => async (e) => {
@@ -149,10 +150,10 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
               </label>
               {w.other && <label className="field"><span>Its terms, such as “CC BY 4.0”</span><input value={w.licence} maxLength={200} required disabled={Boolean(busy)} onChange={(e) => setOther(i, { licence: e.target.value })} /></label>}
               <label className="field"><span>Credit line</span><textarea rows={2} value={w.credit} maxLength={2000} required disabled={Boolean(busy)} onChange={(e) => setOther(i, { credit: e.target.value })} /></label>
-              <button type="button" className="link danger" aria-label={`Remove ${w.name || 'this one'}`} disabled={Boolean(busy)} onClick={() => setOthers(others.filter((_, j) => j !== i))}>Remove</button>
+              <button type="button" className="link danger" aria-label={`Remove ${w.name || 'this one'}`} disabled={Boolean(busy)} onClick={() => { setOthers(others.filter((_, j) => j !== i)); add.current.focus() }}>Remove</button>
             </div>
           ))}
-          <button type="button" disabled={Boolean(busy)} onClick={() => setOthers([...others, { name: '', licence: 'ORC', credit: '' }])}>Add other people’s work</button>
+          <button type="button" ref={add} disabled={Boolean(busy)} onClick={() => setOthers([...others, { name: '', licence: 'ORC', credit: '' }])}>Add other people’s work</button>
         </fieldset>
 
         {found.error ? <p className="error" role="alert">We couldn’t read what’s in this module, so this box can’t check its licences: {found.error} <button type="button" className="link" onClick={found.retry}>Try again</button></p>
