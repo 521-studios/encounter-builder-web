@@ -1,4 +1,7 @@
 # encounter-builder-web
 
-GM SPA for the Encounter Builder (521 cluster). Skeleton stage: owns the SPA S3
-bucket + placeholder site + deploy pipeline. See CLAUDE.md.
+The GM's web app for the Encounter Builder, part of the 521 cluster: build a module's
+chapters, rooms, creatures and treasure, then run it. React and Vite, live on staging and production.
+
+`npm install`, then `npm run dev`, and open http://localhost:5173. Everything else is in
+[CLAUDE.md](CLAUDE.md).
