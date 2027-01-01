@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AfflictionStatBlock } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { errorMessage } from '../api/errors.js'
+import { loadError } from '../api/errors.js'
 import { afflictionEntry } from '../model.js'
 
 // Renders an affliction's stat block from its game_id via the shared display library.
@@ -21,14 +21,14 @@ export default function AfflictionView({ gameId, json, print }) {
     pfsrd2
       .entryFull(gameId)
       .then((d) => alive && setData(afflictionEntry(d.entry ? d.entry : d)))
-      .catch((e) => alive && setError(errorMessage(e)))
+      .catch((e) => alive && setError(loadError(e, gameId, 'affliction')))
     return () => {
       alive = false
     }
   }, [gameId])
 
   const shown = gameId ? data : afflictionEntry(json)
-  if (gameId && error) return <p className="error">Could not load affliction: {error}</p>
+  if (gameId && error) return <p className="error">{error}</p>
   if (!shown) return <p className="muted">Loading affliction…</p>
   return (
     <div className="afflictioncard">

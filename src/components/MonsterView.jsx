@@ -9,7 +9,7 @@ import {
   parseMultipartResponse,
 } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { errorMessage } from '../api/errors.js'
+import { loadError } from '../api/errors.js'
 import { idsOf, refGameId } from '../ids.js'
 import { labRefWithOverrides } from '../monsterRef.js'
 import { fromMonsterLab, rowName } from '../creatureHeader.js'
@@ -165,7 +165,7 @@ function Block({ monster, onChange, disabled, print, hideText, onEdit, start, fo
         setLayer(l)
         setReady(true)
       } catch (e) {
-        if (alive) setError(errorMessage(e))
+        if (alive) setError(loadError(e, baseGameId, 'stat block'))
         return
       }
       if (!lab || !baseGameId) return
@@ -202,7 +202,7 @@ function Block({ monster, onChange, disabled, print, hideText, onEdit, start, fo
     onChange({ ...monster, ref: own(labRefWithOverrides(ref, next)) })
   }
 
-  if (error) return <p className="error">Could not load stat block: {error}</p>
+  if (error) return <p className="error">{error}</p>
   if (start) return <p className="muted" role="status">Opening the editor…</p>
   if (!current) return <p className="muted">Loading stat block…</p>
 

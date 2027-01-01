@@ -1,3 +1,4 @@
+import { idProblem, nameWithout } from '../entryIds.js'
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { formatGp } from '@521studios/pfsrd2-display'
@@ -68,16 +69,22 @@ export function treasureName(t, entryOf) {
   if (isCustomTreasure(t)) return t.ref?.json?.name || 'Custom item'
   if (isDerivedRef(t)) {
     const j = t.ref?.json
-    return j?.name || j?.stat_block?.name || gameIdOf(t) || 'Item'
+    return j?.name || j?.stat_block?.name || 'Item'
   }
   const gid = gameIdOf(t)
-  return (entryOf && entryOf(gid)?.name) || gid || 'Item'
+  return (entryOf && entryOf(gid)?.name) || (gid ? nameWithout(gid, 'item') : 'Item')
+}
+
+// A creature's title, as its row has it.
+const creatureName = (m, entryOf) => {
+  const name = monsterTitle(m, entryOf)
+  return name && name === gameIdOf(m) ? nameWithout(name, 'creature') : name
 }
 
 // What a table's row places or gives, as the row's own card names it.
 function rowGives(r, entryOf) {
   if (r.monster) {
-    const name = monsterTitle(r.monster, entryOf) || (r.monster.ref?.json ? 'Custom creature' : '')
+    const name = creatureName(r.monster, entryOf) || (r.monster.ref?.json ? 'Custom creature' : '')
     return name && (r.monster.count > 1 ? `${name}\u00a0(${r.monster.count})` : name)
   }
   if (!hasTreasureContent(r.treasure || {})) return ''
@@ -126,7 +133,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
     if (!gid && !m.ref?.json?.stat_block) return null // a custom creature has no id
     const hdr = creatureHeader(entryOf ? entryOf(gid) : null, m)
     const count = m.count || 1
-    const name = monsterTitle(m, entryOf) || 'Custom creature' // syys: the same title as the row
+    const name = creatureName(m, entryOf) || 'Custom creature' // syys: the same title as the row
     const own = monsterTitle({ ...m, nickname: '' }, entryOf) // pugmq: under a nickname, what it is in the book
     return (
       <div className="print-entry" data-testid="print-monster" key={key}>
@@ -215,7 +222,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         if (!gid && !h.ref?.json) return null
         const level = hazardLevel(h, entryOf)
         const count = h.count || 1
-        const name = h.nickname || lineEntry(h, entryOf)?.name || gid || 'Custom hazard'
+        const name = h.nickname || lineEntry(h, entryOf)?.name || (gid ? nameWithout(gid, 'hazard') : 'Custom hazard')
         return (
           <div className="print-entry" data-testid="print-hazard" key={key}>
             <h3 className="print-entry-head">
@@ -232,7 +239,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         if (!gid && !a.ref?.json) return null
         const label = afflictionLabel(a, entryOf)
         const count = a.count || 1
-        const name = lineEntry(a, entryOf)?.name || gid || 'Custom affliction'
+        const name = lineEntry(a, entryOf)?.name || (gid ? nameWithout(gid, 'affliction') : 'Custom affliction')
         return (
           <div className="print-entry" data-testid="print-affliction" key={key}>
             <h3 className="print-entry-head">
@@ -308,6 +315,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
             {t.masked ? ` (masked: ${t.mask_label || 'Unidentified Item'})` : ''}
             {t.state && t.state !== 'intact' ? ` — ${t.state}` : ''}
             {earnedIf(c)}
+            {!isDerivedRef(t) && gameIdOf(t) && !entryOf?.(gameIdOf(t)) && idProblem(gameIdOf(t)) && <p className="error">{idProblem(gameIdOf(t)).whole}</p>}
           </div>
         )
       }
