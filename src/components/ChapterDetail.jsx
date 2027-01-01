@@ -141,7 +141,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
         merged.adopt(updated)
         onSaved && onSaved(updated)
       },
-      onError: () => onSaveError && onSaveError(`chapter “${input.name}”${what}`, chapter.id),
+      onError: (e) => onSaveError && onSaveError(`chapter “${input.name}”${what}`, chapter.id, e),
     })
   }
 

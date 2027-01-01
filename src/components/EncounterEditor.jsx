@@ -195,7 +195,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
     setError(null)
     setLost(null)
     encounters
-      .get(campaignId, encounterId)
+      .get(campaignId, encounterId, { fresh: true }) // 65f2k: someone else may write here too
       .then((e) => {
         if (!alive) return
         const k = keyed(e)
@@ -391,10 +391,10 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // banner is only for a GM who has left.
   const onFlushError = (e) => {
     setError(refused(e) ? `That wasn’t saved: ${errorMessage(e)}.` : errorMessage(e))
-    if (!refused(e) || !here.current) onRetryError()
+    if (!refused(e) || !here.current) onRetryError(e)
   }
-  const onRetryError = () => {
-    onSaveError && onSaveError(`encounter “${encRef.current?.name || 'Untitled encounter'}”`, encounterId)
+  const onRetryError = (e) => {
+    onSaveError && onSaveError(`encounter “${encRef.current?.name || 'Untitled encounter'}”`, encounterId, e)
   }
 
   // Optimistic edit: update local state (instant render) and mirror the working

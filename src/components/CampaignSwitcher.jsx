@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
-import { moduleContext, runContext, isReadOnly } from '../context.js'
+import { moduleContext, runContext, isGuest, isReadOnly } from '../context.js'
 
 // 6i52 (TEAM.md common patterns): the title bar under the brand band. The module or
 // run NAME opens the switcher (✓ on the current one, the full list last); the Module /
@@ -97,7 +97,7 @@ export default function CampaignSwitcher({ campaign, anon = false, onOpen, onAll
       {campaign.kind === 'run' && campaign.moduleName && campaign.moduleName !== campaign.name && (
         <span className="muted titlebar-of">of {campaign.moduleName}</span>
       )}
-      {isReadOnly(campaign) && <span className="muted titlebar-of" data-testid="shared-by">{campaign.via === 'open' ? 'Example by' : 'Shared by'} {campaign.ownerName || 'its owner'} · read only</span>}
+      {isGuest(campaign) && <span className="muted titlebar-of" data-testid="shared-by">{campaign.via === 'open' ? 'Example by' : 'Shared by'} {campaign.ownerName || 'its owner'}{isReadOnly(campaign) ? ' · read only' : ' · you can change it'}</span>}
       {campaign.kind === 'run' && campaign.moduleSource && <span className="muted titlebar-of">Book: {campaign.moduleSource.name}</span>}
       {actions && <div className="titlebar-actions">{actions}</div>}
     </div>
@@ -117,7 +117,7 @@ function SwitchMenu({ list, row, moduleName, runSub, onAll }) {
       {list?.modules && (
         <ul>
           {list.modules.length > 0 && <li className="switch-group" aria-hidden="true">Modules</li>}
-          {list.modules.map((m) => row(`module:${m.id}`, m.name, m.access === 'read' ? `Shared by ${m.owner_name || 'its owner'}` : 'Module', () => moduleContext(m)))}
+          {list.modules.map((m) => row(`module:${m.id}`, m.name, isGuest(m) ? `Shared by ${m.owner_name || 'its owner'}` : 'Module', () => moduleContext(m)))}
           {list.runs.length > 0 && <li className="switch-group" aria-hidden="true">Runs</li>}
           {list.runs.map((r) => row(`run:${r.id}`, r.name, runSub(r), () => runContext(r, moduleName(r.module_id), list.modules?.find((m) => m.id === r.module_id)?.source)))}
         </ul>

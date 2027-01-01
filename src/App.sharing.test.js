@@ -90,9 +90,9 @@ const module1 = {
   'GET /me': { sub: 'gm', party_treasure: true },
 }
 
-// Nothing drawn runs, and nothing on the page can change the module.
 const READING = /^(Name|Copy|show|hide|Open|Close|All)/i
-function assertSafeAndLocked(where) {
+// Nothing drawn runs.
+function assertSafe(where) {
   assert.equal(window.pwned, undefined, where)
   assert.equal(document.querySelector('script'), null, where)
   for (const el of document.body.querySelectorAll('*')) {
@@ -102,6 +102,10 @@ function assertSafeAndLocked(where) {
     }
   }
   assert.equal(document.querySelector('img[src="x"]'), null, where)
+}
+// And nothing on the page can change the module.
+function assertSafeAndLocked(where) {
+  assertSafe(where)
   for (const el of document.querySelectorAll('.two-pane input, .two-pane select, .two-pane textarea')) {
     assert.ok(el.matches(':disabled, [type=search]'), `${where}: ${el.getAttribute('aria-label') || el.outerHTML.slice(0, 90)} can be changed`)
   }
@@ -143,6 +147,45 @@ test('a module shared to read: hostile text in every field stays text, and nothi
   await new Promise((r) => setTimeout(r, 900)) // past the autosave
   assert.deepEqual(sent, [])
 })
+
+// 65f2k: someone who can write put it there, and it's the owner who opens it.
+for (const [where, at, routes] of [
+  ['module', '?module=m1', {}],
+  ['run', '?run=r1', {
+    'GET /runs/r1': { id: 'r1', name: 'Tuesday', module_id: 'm1' }, 'GET /runs': [{ id: 'r1', name: 'Tuesday', module_id: 'm1' }],
+    'GET /runs/r1/encounters': [{ ...room, id: 'e1' }, { ...room, id: 'e2', content: [] }], 'GET /runs/r1/encounters/e1': room,
+  }],
+]) {
+  test(`hostile text a writer left stays text in the owner’s ${where}`, async () => {
+    setAnon(false)
+    localStorage.setItem(userKey, SIGNED_IN)
+    const mine = { ...shared, access: 'owner', owner_name: '' }
+    serve({ ...module1, 'GET /modules': [mine], 'GET /modules/m1': mine, ...routes })
+    window.history.replaceState({}, '', `/${at}&encounter=e1`)
+    render(<App />)
+    for (const tab of ['Config', 'Encounter', 'Exits', 'Room']) {
+      fireEvent.click(await screen.findByRole('tab', { name: tab }))
+      if (tab === 'Encounter') {
+        await waitFor(() => assert.ok(document.querySelector('.editor').textContent.split('onerror=').length > 25, 'the text is drawn'))
+        assertSafe('before editing')
+        for (const b of document.querySelectorAll('.editor button[aria-label^="edit "]')) fireEvent.click(b)
+      }
+      for (let i = 0; i < 3; i++) for (const b of document.querySelectorAll('.two-pane button[aria-expanded=false]')) fireEvent.click(b)
+      assertSafe(tab)
+    }
+    fireEvent.click(screen.getByTestId('campaign-settings'))
+    await screen.findByTestId('campaign-detail')
+    assertSafe('settings')
+    cleanup()
+    window.history.replaceState({}, '', `/${at}&chapter=c1`)
+    render(<App />)
+    for (const tab of ['Config', 'Summary', 'Map']) {
+      fireEvent.click(await screen.findByRole('tab', { name: tab }))
+      if (tab === 'Map') await waitFor(() => assert.ok(document.querySelector('.react-flow__node-room')))
+      assertSafe(`chapter ${tab}`)
+    }
+  })
+}
 
 test('the list: shared modules are apart, say whose they are and whether there is a copy, and copying opens it', async () => {
   localStorage.setItem(userKey, SIGNED_IN)
@@ -310,4 +353,82 @@ test('65f2k: a chapter, or the settings, with a choice left to make says so on o
   assert.ok(banner('Level 1') && !banner('AV'))
   fireEvent.click(screen.getByRole('button', { name: 'Keep the other' }))
   assert.equal(screen.queryByTestId('both-changed'), null)
+})
+
+test('65f2k: someone who can write changes the rooms, and nothing that is the owner’s', async () => {
+  setAnon(false)
+  localStorage.setItem(userKey, SIGNED_IN)
+  const theirs = { id: 'm1', name: 'AV', access: 'write', owner_name: 'Olive' }
+  const plain = { id: 'e1', name: 'Gate', status: 'prepared', content: [], rev: 'r1' }
+  let put = () => [200, { ...plain, name: 'Arch', rev: 'r2' }]
+  serve({
+    ...module1, 'GET /modules': [theirs], 'GET /modules/m1': theirs, 'GET /modules/m1/chapters': [],
+    'GET /modules/m1/encounters': [plain], 'GET /modules/m1/encounters/e1': { ...plain, name: 'Gate, by Olive' },
+    'PUT /modules/m1/encounters/e1': () => put(),
+    'DELETE /modules/m1/encounters/e1': () => [409, { error: 'the owner has started playing this encounter, so only they can delete it' }],
+  })
+  render(<App />)
+  const row = within(await screen.findByTestId('shared-modules'))
+  assert.ok(row.getByText(/By Olive\. You can change it/))
+  assert.equal(screen.queryByRole('button', { name: 'Run AV' }), null)
+  fireEvent.click(row.getByRole('button', { name: 'AV' }))
+  assert.match((await screen.findByTestId('shared-by')).textContent, /^Shared by Olive · you can change it$/)
+  assert.ok(await screen.findByRole('button', { name: 'Make my own copy of AV' }))
+  for (const name of ['Share', /^Run/]) assert.equal(screen.queryByRole('button', { name }), null)
+
+  fireEvent.click(screen.getByTestId('campaign-settings'))
+  await screen.findByText('Only Olive can change its name and book.')
+  assert.equal(screen.getByDisplayValue('AV').disabled, true)
+  assert.equal(screen.getByLabelText('edition').disabled, false)
+  assert.equal(screen.queryByRole('button', { name: /Delete module/ }), null)
+  assert.ok(screen.getByRole('button', { name: 'Leave this module' }))
+
+  fireEvent.click(await screen.findByRole('button', { name: /Gate/ }))
+  const name = await screen.findByDisplayValue('Gate, by Olive') // not the list's older one
+  window.confirm = () => true
+  fireEvent.click(screen.getByRole('button', { name: /^Delete/ }))
+  assert.ok(await screen.findByText(/owner has started playing this encounter/))
+  // Their access is taken back while they type.
+  put = () => [403, { error: 'you can only read this module; make your own copy to change or run it' }]
+  fireEvent.change(name, { target: { value: 'Arch' } })
+  assert.ok(await screen.findByText(/wasn’t saved: you can’t change this module any more\. Copy your text/, {}, { timeout: 4000 }))
+})
+
+test('65f2k: Share gives write access, changes it later, and warns when the module is open to everyone', async () => {
+  setAnon(false)
+  localStorage.setItem(userKey, SIGNED_IN)
+  const WARN = /^This module is open to everyone\. What they write is published too/
+  const ann = { id: 'p1', name: 'Ann', access: 'read', joined_at: '2026-12-01T12:00:00Z' }
+  serve({
+    'GET /modules/m2': { id: 'm2', name: 'Mine', access: 'owner', open: { holder: 'Olive' } },
+    'GET /modules/m2/settings': {}, 'GET /modules/m2/chapters': [], 'GET /modules/m2/encounters': [],
+    'GET /modules/m2/sharing': () => [200, { owner_name: 'Olive', members: [ann], invites: [] }],
+    'POST /modules/m2/invites': () => [201, { id: 'i1', name: 'Gus', access: 'write', expires_at: '2027-01-14T12:00:00Z', token: 'TOK' }],
+    'PUT /modules/m2/members/p1': () => { ann.access = ann.access === 'read' ? 'write' : 'read'; return [200, ann] },
+  })
+  window.history.replaceState({}, '', '/?module=m2')
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
+  const box = within(document.querySelector('.share-dialog'))
+  const more = await box.findByRole('button', { name: 'Let Ann change it' })
+  assert.equal(box.queryByText(WARN), null)
+  fireEvent.change(box.getByLabelText('What can they do?'), { target: { value: 'write' } })
+  assert.ok(box.getByText(WARN))
+  fireEvent.change(box.getByLabelText('Who is it for?'), { target: { value: 'Gus' } })
+  fireEvent.click(box.getByRole('button', { name: 'Make a link' }))
+  await box.findByLabelText('link for Gus')
+  assert.equal(box.getByLabelText('What can they do?').value, 'read', 'the next link starts at read')
+
+  const asked = []
+  window.confirm = (m) => (asked.push(m), asked.length > 1)
+  fireEvent.click(more)
+  fireEvent.click(more)
+  fireEvent.click(await box.findByRole('button', { name: 'Let Ann only read it' }))
+  assert.ok(await box.findByRole('button', { name: 'Let Ann change it' }))
+  assert.equal(asked.length, 2, 'asked before giving it, not before taking it back')
+  assert.match(asked[0], WARN)
+  assert.deepEqual(sent.filter(([op]) => op.includes('/m2/')), [ // not the test before's last try
+    ['POST /modules/m2/invites', { name: 'Gus', access: 'write', owner_name: 'Olive' }],
+    ['PUT /modules/m2/members/p1', { access: 'write' }], ['PUT /modules/m2/members/p1', { access: 'read' }],
+  ])
 })
