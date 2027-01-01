@@ -89,9 +89,10 @@ export default function EncounterContent({
   // Fought is built in (521-architect #48), offered only once a resolution row exists.
   const outcomesIn = (items) => {
     const rows = items.filter((c) => c.type === 'resolution').map((c) => ({ id: c.id, name: c.resolution?.name || 'Unnamed resolution' }))
-    return rows.length ? [{ id: FOUGHT, name: 'Fought' }, ...rows] : []
+    return [{ id: FOUGHT, name: 'Fought' }, ...rows]
   }
-  const outcomes = outcomesIn(content.filter((c) => inVariant(content, c, active)))
+  const offered = outcomesIn(content.filter((c) => inVariant(content, c, active)))
+  const outcomes = offered.length > 1 ? offered : []
   const ticks = ticked.length ? ticked : [FOUGHT]
   const pending = (c) => Boolean(c.if_resolved?.length) && !c.if_resolved.some((id) => ticks.includes(id))
   const outcomeNames = (ids) => outcomes.filter((o) => ids.includes(o.id)).map((o) => o.name).join(' or ')

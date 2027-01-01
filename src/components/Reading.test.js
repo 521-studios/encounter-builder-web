@@ -128,12 +128,16 @@ test('a quantity of none, an ending from another variant or a deleted one, and a
     { id: 'r', type: 'resolution', resolution: { name: 'Bribe it' }, only_in: ['v2'] },
     { id: 'x', type: 'xp_award', xp_award: { amount: 30 }, if_resolved: ['r'] },
     { id: 'y', type: 'xp_award', xp_award: { amount: 10 }, if_resolved: ['deleted'] },
+    { id: 'f', type: 'xp_award', xp_award: { amount: 5 }, if_resolved: ['fought'] },
+    { id: 'n', type: 'xp_award', xp_award: { amount: 1 }, if_resolved: [] },
     { id: 'tb', type: 'table', table: { die: 'd4', rows: [{ min: 1, max: 2, monster: { ref: { game_id: id }, count: 1 } }, { min: 3, max: 4, treasure: { ref: { game_id: id }, qty: 1 } }] } },
   ]
   await open(reader(), { ...room, content })
   assert.match(row('t'), /^0 × Ring — 30 gp each/)
   assert.equal(row('x'), '30 XPEarned if: Bribe it')
   assert.equal(row('y'), '10 XPEarned if: an outcome that’s gone')
+  assert.equal(row('f'), '5 XPEarned if: Fought')
+  assert.equal(row('n'), '1 XP')
   cleanup()
   resetStore()
   await open(runContext({ id: 'r1', name: 'Tuesday', module_id: 'm1' }), { ...room, content, status: 'released' })
