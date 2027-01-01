@@ -100,8 +100,8 @@ export function onUserChange(cb) {
   }
 }
 
-export function login() {
-  return userManager.signinRedirect({ url_state: window.location.pathname + window.location.search }) // back to the page they were on
+export function login(back = window.location.pathname + window.location.search) {
+  return userManager.signinRedirect({ url_state: back }) // the page they were on, unless told
 }
 
 // Called on /auth/callback: exchanges the code (+ PKCE verifier) for tokens and

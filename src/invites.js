@@ -17,5 +17,18 @@ export function takeJoinLink(win = window) {
   return true
 }
 
+// r8kxw: "Make my own copy" pressed while signed out: the module to copy after signing in. Any other
+// sign-in clears it, and the page takes it once, so it can't make a copy nobody asked for.
+const COPY = 'eb.copy'
+export function askCopy(moduleId, win = window) {
+  if (moduleId) win.sessionStorage.setItem(COPY, moduleId)
+  else win.sessionStorage.removeItem(COPY)
+}
+export function takeCopy(win = window) {
+  const id = win.sessionStorage.getItem(COPY)
+  win.sessionStorage.removeItem(COPY)
+  return id
+}
+
 export const joinToken = (win = window) => win.sessionStorage.getItem(KEY)
 export const forgetJoin = (win = window) => win.sessionStorage.removeItem(KEY)
