@@ -15,10 +15,11 @@ export function useEncounterBudget(full, partyLevel, partySize) {
   // Entries for every row (other variants' rows still render); totals for the
   // active variant only (gql1.4).
   const ids = gameIdsInEncounter(full)
-  const { entryOf, failedOf, loading, failedCount, onRetry } = useEntries(ids)
   // h9kj, pugtw: a table's creatures and items, for their headers and names. Fetched apart, because a row nobody
   // rolled counts towards no total, so one still loading or failed doesn't leave the budget incomplete.
   const tables = useEntries(gameIdsInEncounter({ content: tableRows(full) }).filter((g) => !ids.includes(g)))
+  // Asked after the tables', so they go first (039w7): these are what counts.
+  const { entryOf, failedOf, loading, failedCount, onRetry } = useEntries(ids)
   const encounter = activeEncounter(withRolls(full)) // ieyli: what a run rolled counts
 
   const { cp, unpriced } = treasureValueCp(contentTreasure(encounter), contentCurrency(encounter), entryOf)

@@ -4,7 +4,7 @@ import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
 import { ClueRollup } from './Clues.jsx'
 import { errorMessage } from '../api/errors.js'
-import { store, noteLost, flushState, subscribeFlush, setKey, modKey, saveFailed, settingsInput, MERGED_LABEL, SAVE_LABEL } from '../store/store.js'
+import { store, noteLost, flushState, subscribeFlush, setKey, modKey, saveFailed, settingsInput, MERGED_LABEL, SAVE_LABEL, resetStore } from '../store/store.js'
 import { PARTY_DEFAULT, resolveParty } from '../party.js'
 import { treasureTotalForLevel } from '../pf2eRules.js'
 import { useChapterSummary } from '../useRollup.js'
@@ -15,7 +15,7 @@ import RunLink from './RunLink.jsx'
 import { ModuleFields } from './PageCite.jsx'
 import { RunVariantAll, setAllVariants } from './Variants.jsx'
 import { api } from '../api/client.js'
-import { hasLicences, isReadOnly } from '../context.js'
+import { hasLicences, isGuest, isReadOnly } from '../context.js'
 import OpenModule from './OpenModule.jsx'
 import { fork } from '../revs.js'
 import { useMergedSaves } from '../useMergedSaves.js'
@@ -37,6 +37,7 @@ const DELETE_CONFIRM = {
 export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted, onOpenRun, onLicences, onOpenCopy, fresh = false }) {
   const [value, setValue] = useState(null) // { party_level, party_size, edition } | null while loading
   const readOnly = isReadOnly(campaign)
+  const guest = isGuest(campaign) // its name and book, opening it and deleting it are the owner's
   const [allChapters, setAllChapters] = useState([]) // for per-encounter inheritance in the rollup
   const [allEncounters, setAllEncounters] = useState([]) // every encounter (campaign-wide rollup)
   const [error, setError] = useState(null)
@@ -107,7 +108,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         merged.adopt(s)
         onSaved && onSaved({ ...s, id: campaign.id })
       },
-      onError: () => onSaveError && onSaveError('campaign settings', campaign.id),
+      onError: (e) => onSaveError && onSaveError('campaign settings', campaign.id, e),
     })
   }
 
@@ -133,10 +134,10 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     for (const [e, variant] of changes) {
       encountersApi.edit(campaign.id, e.id, { ...e, variant }, {
         onSaved: (saved) => { ok++; noteLost(campaign.id, saved); settle(); onSaved && onSaved(saved) },
-        onError: () => {
+        onError: (err) => {
           failed++
           settle()
-          onSaveError && onSaveError(`encounter “${e.name || 'Untitled encounter'}”`, e.id)
+          onSaveError && onSaveError(`encounter “${e.name || 'Untitled encounter'}”`, e.id, err)
         },
       })
       encountersApi.flush(campaign.id, e.id)
@@ -152,7 +153,10 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     if (!window.confirm(`Leave "${campaign.name}"? It goes from your list, and you’d need a new link to come back. Copies you’ve made stay.`)) return
     setDeleteError(null)
     try {
+      await settingsApi.flush(campaign.id) // afterwards it would be refused
       await api.leaveModule(campaign.moduleId)
+      resetStore(campaign.id) // drop what couldn't be saved, or every later try is refused too
+      onSaved?.({ id: campaign.id }) // and its save-failed banner
       forgetBothChanged(campaign.id)
       onDeleted && onDeleted()
     } catch (e) {
@@ -208,7 +212,8 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         {!readOnly && <span className={`save-state${saveFailed(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{headState === 'saved' && merged.combined ? MERGED_LABEL : SAVE_LABEL[headState]}</span>}
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
-      {campaign.kind === 'module' && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} disabled={readOnly} />}
+      {campaign.kind === 'module' && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} disabled={guest} />}
+      {guest && !readOnly && <p className="muted">Only {campaign.ownerName || 'its owner'} can change its name and book.</p>}
       {hasLicences(campaign) && <p><button type="button" className="link" onClick={onLicences}>Licences and credits</button></p>}
       <p className="muted">
         {campaign.kind === 'run' && (
@@ -255,13 +260,13 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         loadError={rollupError}
         onReload={() => setReloadKey((k) => k + 1)}
       />
-      {campaign.kind === 'module' && !readOnly && <OpenModule module={campaign} onChange={onCampaignChange} onOpenCopy={onOpenCopy} />}
-      {readOnly && campaign.via !== 'open' && (
+      {campaign.kind === 'module' && !guest && <OpenModule module={campaign} onChange={onCampaignChange} onOpenCopy={onOpenCopy} />}
+      {guest && campaign.via !== 'open' && (
         <p className="delete-zone">
           <button type="button" className="link danger" onClick={leave}>Leave this module</button>
         </p>
       )}
-      {DELETE_CONFIRM[campaign.kind] && !readOnly && (
+      {DELETE_CONFIRM[campaign.kind] && !guest && (
         // ilm8: Delete lives at the bottom, away from Close.
         <p className="delete-zone">
           <button type="button" className="link danger" aria-label={`Delete ${campaign.kind} ${campaign.name}`} onClick={del}>

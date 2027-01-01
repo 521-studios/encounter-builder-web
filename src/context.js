@@ -41,8 +41,10 @@ export const refreshed = (ctx) => (current) => (current?.id === ctx.id ? ctx : c
 // the no-sign-in builder (whose one local campaign is both).
 export const isPlay = (ctx) => !ctx || ctx.kind !== 'module'
 
-// 65f2k: someone else's module, shared with the caller to read. They copy it to change or run it.
-export const isReadOnly = (ctx) => ctx?.access === 'read'
+// 65f2k: someone else's module, shared with the caller. Anyone but its owner copies it to run it;
+// shared to write, they can change its chapters, rooms and settings, and nothing else about it.
+export const isGuest = (ctx) => Boolean(ctx?.access) && ctx.access !== 'owner'
+export const isReadOnly = (ctx) => isGuest(ctx) && ctx.access !== 'write'
 
 // r8kxw: a module with a "Licences and credits" page: open to everyone, or a copy of one that was.
 export const hasLicences = (ctx) => ctx?.kind === 'module' && Boolean(ctx.open || ctx.credits?.length)

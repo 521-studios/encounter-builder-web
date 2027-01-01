@@ -16,3 +16,15 @@ export function setAnon(v) {
 export function isAnon() {
   return anon
 }
+
+// r8kxw: reading an example module while signed out. Unlike the quick builder it reads the
+// API, with no token; whatever needs an account isn't asked for.
+let reading = false
+
+export function setReading(v) {
+  reading = Boolean(v)
+}
+
+export function isReading() {
+  return reading
+}
