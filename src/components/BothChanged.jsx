@@ -51,6 +51,8 @@ export default function BothChanged({ changes, enc, labels, entryOf, chapters = 
   const box = useRef(null)
   const [away, setAway] = useState(false) // scrolled off, on a phone
   const some = changes.length > 0
+  const place = (c) => c.path[0] === 'map_positions' // one line for the map, however many rooms we both moved
+  const lines = changes.filter((c, i) => !place(c) || changes.findIndex(place) === i)
   useEffect(() => {
     if (!some || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting))
@@ -71,10 +73,10 @@ export default function BothChanged({ changes, enc, labels, entryOf, chapters = 
         <div className="release-gaps both-changed" data-testid="both-changed" ref={box} tabIndex={-1}>
           <p className="release-gaps-head">This was also changed somewhere else. That version is on the page now; yours is below.</p>
           <ul className="release-gaps-list">
-            {changes.map((c, i) => {
+            {lines.map((c, i) => {
               const name = what(c, enc, entryOf, labels)
               const mine = words(c.mine, { path: c.path, siblings: { chapters, rooms }, entryOf })
-              const cleared = c.path[0] !== 'edition' && (c.mine == null || c.mine === '' || c.mine?.length === 0)
+              const cleared = c.path[0] !== 'edition' && !place(c) && (c.mine == null || c.mine === '' || c.mine?.length === 0)
               const there = c.path[0] !== 'content' || !c.path[1] || enc.content.some((r) => r.id === c.path[1])
               return (
                 <li key={c.path.join()}>
@@ -90,7 +92,7 @@ export default function BothChanged({ changes, enc, labels, entryOf, chapters = 
             })}
           </ul>
           <div className="release-gaps-actions">
-            <button type="button" onClick={onKeepOther}>{changes.length > 1 ? 'Keep the others' : 'Keep the other'}</button>
+            <button type="button" onClick={onKeepOther}>{lines.length > 1 ? 'Keep the others' : 'Keep the other'}</button>
           </div>
         </div>
       )}

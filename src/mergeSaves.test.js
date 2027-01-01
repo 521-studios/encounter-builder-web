@@ -95,3 +95,9 @@ test('tyqfx: a new row of mine, saved with its answer lost and then deleted, sta
   assert.deepEqual(run(stored), [])
   assert.equal(run({ ...stored, treasure: { ...stored.treasure, qty: 3 } }).length, 1, 'someone else changed it since')
 })
+
+test('tyqfx: a new row of mine that someone has written in since stays, though I deleted it', () => {
+  const note = (body) => ({ content: [{ id: 'n', type: 'markdown', markdown: { title: 'Door', ...(body && { body }) } }] })
+  assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, note('Theirs'), [note()]).value, note('Theirs'))
+  assert.deepEqual(mergeSaves({ content: [] }, { content: [] }, note(), [note()]).value, { content: [] })
+})

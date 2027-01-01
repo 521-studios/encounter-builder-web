@@ -17,7 +17,7 @@ import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
 import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localStore.js'
 import { buildInput, keyed } from '../model.js'
-import { MERGED, saveOver, stamp } from '../revs.js'
+import { MERGED, saveOver, stamp, OVER } from '../revs.js'
 import { partyFields } from '../party.js'
 import { addBothChanged, bothChangedRooms, dropBothChanged, forgetBothChanged } from '../bothChanged.js'
 
@@ -281,6 +281,7 @@ async function flushLoop(x) {
       waiting = x.waiters
       x.waiters = []
       const saved = await x.persist(rec)
+      if (saved?.[OVER]) Object.assign(x, { last: saved, over: new Set([...(x.over || []), ...saved[OVER]]) })
       waiting.forEach((w) => w.resolve())
       waiting = []
       x.onSaved && x.onSaved(saved)
@@ -321,6 +322,11 @@ export const dirtyEdit = (key) => Boolean(meta.get(key)?.dirty)
 export function pendingEdit(key) {
   const x = meta.get(key)
   return x && (x.dirty || x.saving) ? x : null
+}
+// `rec`, or what this browser has saved over it since: a list read before a save may answer after it.
+export function newestOf(key, rec) {
+  const x = meta.get(key)
+  return x?.over?.has(rec?.rev) ? x.last : rec
 }
 function flushNow(key) {
   const x = metaOf(key)
@@ -376,6 +382,7 @@ export async function savedAll(ms = 5000) {
   let timer
   await Promise.race([saveAll(), new Promise((r) => (timer = setTimeout(r, ms)))])
   clearTimeout(timer)
+  for (const fn of leaving) fn() // what those saves' answers held back
   return !unsaved()
 }
 export function guardUnload(win = window) {

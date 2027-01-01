@@ -30,6 +30,9 @@ const CHAPTER_TABS = [
   { id: 'map', label: 'Map' },
 ]
 
+// The last opened page of each chapter, by chKey: an upload from a closed one goes through it.
+const newest = new Map()
+
 // Chapter detail: the chapter's name + expected-party override, and rename/delete.
 // Edits persist on change (no Save button); party fields inherit from campaign
 // settings when left empty. Every save sends the whole chapter, its map too (chapterInput),
@@ -125,8 +128,9 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
   // Persist on change — but never PUT an empty name (the API requires one); the
   // field then shows a "name is required" hint until it's filled back in.
   function commit(next) {
+    const was = latest.current.name
     show(next)
-    if (next.name.trim()) edit()
+    if (next.name.trim() || next.name === was) edit()
   }
   function edit(what = '') {
     const input = body()
@@ -146,6 +150,9 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
     show({ ...latest.current, ...patch })
     edit(' map')
   }
+  const saveMapRef = useRef(saveMap)
+  saveMapRef.current = saveMap
+  useEffect(() => void newest.set(chKey(campaignId, chapter.id), saveMapRef), [campaignId, chapter.id])
   // The map saves every room's place. Only what was moved since it was drawn is a change; a room
   // with no place saved yet keeps the one it was given, unless either of us has moved it.
   const given = useRef({})
@@ -266,7 +273,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
         <div role="tabpanel" id="chpanel-map" aria-labelledby="chtab-map">
           {/* Uploads need the API; the no-account (anon) builder has no bucket. */}
           {!isAnon() && !readOnly && (
-            <MapImageUpload upload={(file) => uploadMapImage(campaignId, chapter.id, file)} mapImage={value.map_image} onChange={(map_image) => saveMap({ map_image })} />
+            <MapImageUpload upload={(file) => uploadMapImage(campaignId, chapter.id, file)} mapImage={value.map_image} onChange={(map_image) => newest.get(chKey(campaignId, chapter.id)).current({ map_image })} />
           )}
           <ChapterMap
             encounters={chapterEncounters}

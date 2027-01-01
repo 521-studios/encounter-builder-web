@@ -1,11 +1,11 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { render, screen, cleanup, fireEvent, act, within } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, act, waitFor, within } from '@testing-library/react'
 import ChapterDetail from './ChapterDetail.jsx'
 import CampaignDetail from './CampaignDetail.jsx'
 import { moduleContext } from '../context.js'
 import { bothChangedRooms } from '../bothChanged.js'
-import { resetStore, store } from '../store/store.js'
+import { resetStore, savedAll, store } from '../store/store.js'
 
 // 65f2k: two people saving one chapter, one module's settings, or its name and book.
 const realFetch = globalThis.fetch
@@ -23,7 +23,7 @@ function serve() {
     chapter: { id: 'ch1', name: 'One', order: 0, party_level: 3, map_positions: { a: { x: 1, y: 1 }, b: { x: 2, y: 2 } }, rev: 'c0' },
     settings: { party_level: 2, rev: 'none' },
     module: { id: 'm1', name: 'Mill', access: 'owner', source: { name: 'Book' }, rev: 'm0' },
-    puts: [], gate: null, lose: false,
+    puts: [], gate: null, lose: false, rooms: [], upload: null,
   }
   let n = 0
   s.they = (kind, fields) => { s[kind] = { ...s[kind], ...fields, rev: `r${++n}` } }
@@ -42,6 +42,9 @@ function serve() {
       if (s.lose) { s.lose = false; throw new TypeError('Failed to fetch') }
       return res(s[kind])
     }
+    if (path.endsWith('/upload-url')) return res({ key: 'maps/new.png', url: 'https://bucket.test', fields: {} })
+    if (String(url) === 'https://bucket.test') { await s.upload; return res({}) }
+    if (path === '/encounters') return res(s.rooms)
     if (kind) return res(s[kind])
     return res(path === '/chapters' ? [s.chapter] : [])
   }
@@ -212,4 +215,92 @@ test('65f2k: a save of mine whose answer was lost is no one else', async () => {
   type('chapter name', 'Mine 2')
   await flush.chapter()
   assert.deepEqual([s.chapter.name, box()], ['Mine 2', null])
+})
+
+test('65f2k: a change that waits is in the box once the tab is left or the GM signs out', async () => {
+  const s = serve()
+  await chapter(s)
+  act(() => screen.getByLabelText('chapter name').focus())
+  s.they('chapter', { name: 'Theirs' })
+  type('chapter name', 'Mine')
+  let saved
+  await act(async () => { saved = await savedAll() })
+  assert.equal(saved, false)
+  assert.equal(bothChangedRooms()[0].changes[0].mine, 'Mine')
+})
+
+test('65f2k: the map: Use mine puts back only the room we both moved', async () => {
+  const s = serve()
+  s.rooms = [{ id: 'a', chapter_id: 'ch1', name: 'A1', content: [], exits: [{ to_encounter_id: 'b' }] }, { id: 'b', chapter_id: 'ch1', name: 'A2', content: [], exits: [] }]
+  await chapter(s, { initialTab: 'map' })
+  const room = () => document.querySelector('.react-flow__node[data-id="a"]')
+  await waitFor(() => assert.ok(room()))
+  await act(() => new Promise((r) => setTimeout(r, 50)))
+  s.they('chapter', { map_positions: { a: { x: 700, y: 700 }, b: { x: 900, y: 900 } } })
+  const mouse = (t, name, x) => fireEvent(t, new window.MouseEvent(name, { bubbles: true, clientX: x, clientY: x, button: 0, view: window }))
+  await act(async () => {
+    mouse(room(), 'mousedown', 10)
+    mouse(window, 'mousemove', 60)
+    mouse(window, 'mousemove', 110)
+    await new Promise((r) => setTimeout(r, 30))
+    mouse(window, 'mouseup', 110)
+  })
+  await act(() => savedAll())
+  assert.deepEqual(s.chapter.map_positions, { a: { x: 700, y: 700 }, b: { x: 900, y: 900 } })
+  const mine = bothChangedRooms()[0].changes[0].mine
+  fireEvent.click(within(box()).getByRole('button', { name: 'Use mine: Map layout' }))
+  await flush.chapter()
+  assert.deepEqual(s.chapter.map_positions, { a: mine, b: { x: 900, y: 900 } })
+  assert.equal(box(), null)
+})
+
+test('65f2k: an upload that ends after its chapter was closed and opened again keeps what was typed there', async () => {
+  const s = serve()
+  globalThis.createImageBitmap = async () => ({ width: 12, height: 9, close() {} })
+  try {
+    let go
+    s.upload = new Promise((r) => (go = r))
+    const view = await chapter(s, { initialTab: 'map' })
+    fireEvent.change(screen.getByLabelText(/Upload map image/), { target: { files: [new File(['x'], 'm.png', { type: 'image/png' })] } })
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    view.unmount()
+    await chapter(s)
+    type('chapter name', 'Mine')
+    go()
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    await flush.chapter()
+    assert.deepEqual([s.chapter.name, s.chapter.map_image?.key], ['Mine', 'maps/new.png'])
+    type('chapter name', 'Mine 2')
+    await flush.chapter()
+    assert.deepEqual([s.chapter.name, s.chapter.map_image?.key, box()], ['Mine 2', 'maps/new.png', null])
+  } finally {
+    delete globalThis.createImageBitmap
+  }
+})
+
+test('65f2k: a chapter opened from a list read before my save shows that save, which is no one else', async () => {
+  const s = serve()
+  const old = { ...(await store.chapters.list('module:m1'))[0] }
+  const view = await chapter(s)
+  type('chapter name', 'Mine')
+  await flush.chapter()
+  view.unmount()
+  await chapter(s, { chapter: old })
+  assert.equal(screen.getByLabelText('chapter name').value, 'Mine')
+  type('chapter name', 'Mine 2')
+  await flush.chapter()
+  assert.deepEqual([s.chapter.name, box()], ['Mine 2', null])
+})
+
+test('65f2k: a name saved with its answer lost, then cleared to type another, is never put back to the older one', async () => {
+  console.error = () => {}
+  const s = serve()
+  await settings(s)
+  s.lose = true
+  type('module name', 'Mine')
+  await flush.module()
+  type('module name', '')
+  type('book', 'New Book')
+  await flush.module()
+  assert.deepEqual([s.module.name, s.module.source.name], ['Mine', 'New Book'])
 })

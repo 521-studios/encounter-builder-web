@@ -3,7 +3,7 @@ import { BASE, MERGED, carry, fork, lineFrom } from './revs.js'
 import { mergeSaves, putAt, valueAt } from './mergeSaves.js'
 import { same } from './mergeLate.js'
 import { addBothChanged, bothChanged, dropBothChanged, subscribeBoth } from './bothChanged.js'
-import { dirtyEdit, pendingEdit } from './store/store.js'
+import { dirtyEdit, newestOf, onLeave, pendingEdit } from './store/store.js'
 
 // 65f2k: a page of one small record (a chapter, the settings, a module's name and book) that
 // someone else may be saving too. What they saved goes on the page; where we both changed one
@@ -27,7 +27,7 @@ export function useMergedSaves(of, { toInput, read, write, save, settles = () =>
     return () => clearTimeout(t)
   }, [combined])
 
-  const typing = () => Boolean(root.current?.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'))
+  const typing = () => document.visibilityState !== 'hidden' && Boolean(root.current?.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'))
   const put = (now, next) => {
     const patch = Object.fromEntries([...new Set([...Object.keys(now), ...Object.keys(next)])].filter((k) => !same(now[k], next[k])).map((k) => [k, next[k]]))
     if (Object.keys(patch).length) write(patch)
@@ -47,22 +47,24 @@ export function useMergedSaves(of, { toInput, read, write, save, settles = () =>
   const settleRef = useRef(settle)
   settleRef.current = settle
   useEffect(() => () => settleRef.current(), []) // declared before the page's own flush on leaving
+  useEffect(() => onLeave(() => settleRef.current()), []) // hiding or closing the tab, signing out
 
   return {
     root,
     changes,
     combined,
     // The page has read `rec`. An edit of it still on its way out (the page was closed and opened
-    // again) goes on: its line, and its body to show.
+    // again) goes on: its line, and its body to show. So does one saved since `rec` was read.
     begin(rec) {
       const pending = pendingEdit(of.key)
-      line.current = pending?.from?.[BASE] ?? fork(rec)?.[BASE]
-      return pending?.record
+      const now = newestOf(of.key, rec)
+      line.current = pending?.from?.[BASE] ?? fork(now)?.[BASE]
+      return pending?.record ?? (now === rec ? undefined : toInput(now))
     },
     // What a save starts from.
     from: () => ({ [BASE]: line.current }),
     // A field as last saved, for one the page can't save as it is (a name cleared, to type another).
-    last: (k) => (line.current?.input ?? (line.current && toInput(line.current.rec)))?.[k],
+    last: (k) => (line.current?.failed?.at(-1) ?? line.current?.input ?? (line.current && toInput(line.current.rec)))?.[k],
     adopt(saved) {
       if (!saved[MERGED]) return
       const { sent, filled, lost } = saved[MERGED]
@@ -71,9 +73,7 @@ export function useMergedSaves(of, { toInput, read, write, save, settles = () =>
       const merged = mergeSaves(filled, carry(sent, now, filled), body)
       const clashes = [...held.current, ...lost, ...merged.lost]
       const value = clashes.filter((c) => settles(c) === 'mine').reduce((out, c) => putAt(out, c.path, c.mine), merged.value)
-      // The map's layout is one choice, however many rooms we both moved.
-      const at = (c) => (c.path[0] === 'map_positions' ? c.path.slice(0, 1) : c.path)
-      const clash = new Map(clashes.filter((c) => !settles(c)).map((c) => [at(c).join('\n'), at(c)]))
+      const clash = new Map(clashes.filter((c) => !settles(c)).map((c) => [c.path.join('\n'), c.path]))
       const both = [...clash.values()].map((path) => ({ path, mine: valueAt(now, path), saved: valueAt(body, path) })).filter((c) => !same(c.mine, c.saved))
       held.current = typing() ? both : []
       const holding = (v) => held.current.reduce((out, c) => putAt(out, c.path, valueAt(now, c.path)), v)
@@ -86,10 +86,12 @@ export function useMergedSaves(of, { toInput, read, write, save, settles = () =>
     leave: () => settle(),
     useMine(change) {
       const now = read()
-      const is = valueAt(now, change.path)
-      if (!same(is, change.saved) && !same(is, change.mine) && !window.confirm('This has been changed again since. Replace it with yours?')) return
-      put(now, putAt(now, change.path, change.mine))
-      dropBothChanged(of.key, change)
+      // The map's layout is one choice, however many rooms we both moved.
+      const all = changes.filter((c) => c === change || [c, change].every((x) => x.path[0] === 'map_positions'))
+      const again = ({ path, mine, saved }) => ![mine, saved].some((v) => same(v, valueAt(now, path)))
+      if (all.some(again) && !window.confirm('This has been changed again since. Replace it with yours?')) return
+      put(now, all.reduce((out, c) => putAt(out, c.path, c.mine), now))
+      all.forEach((c) => dropBothChanged(of.key, c))
       save()
     },
     keepOther: () => dropBothChanged(of.key),

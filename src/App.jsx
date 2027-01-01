@@ -555,6 +555,7 @@ export default function App() {
             {/* A licences address of a module that has been closed since shows its settings. */}
             {(view.kind === 'campaign' || (view.kind === 'licences' && !hasLicences(campaign))) && (
               <CampaignDetail
+                key={campaign.id}
                 campaign={campaign}
                 onLicences={() => setView({ kind: 'licences' })}
                 onOpenCopy={(c) => setCampaign(c)}
