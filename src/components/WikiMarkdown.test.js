@@ -34,7 +34,7 @@ test('WikiMarkdown does not hijack an ordinary markdown link', () => {
 })
 
 test('cktmm: a line of text keeps the dash, number or mark it starts with', () => {
-  for (const text of ['-', '+', '*', '- 2 to the DC', '-2 to the DC', '1987. The flood', '3) Run', '# of guards: 4', '> 5 HP', '---', '===', '***', '```', '    far in', 'One\n---', 'One\n- two\n- three']) {
+  for (const text of ['-', '+', '*', '- 2 to the DC', '-2 to the DC', '1987. The flood', '3) Run', '# of guards: 4', '> 5 HP', '---', '===', '***', '```', '    far in', 'One\n---', 'One\n=', 'One\n\n=', '= 5', 'One\n- two\n- three']) {
     const { container } = render(<WikiMarkdown block={false} text={text} encounters={[]} />)
     assert.equal(container.textContent.trim().replace(/\s+/g, ' '), text.trim().replace(/\s+/g, ' '))
     assert.equal(container.querySelector('ul, ol, h1, h2, hr, pre, code, blockquote'), null, text)
@@ -42,4 +42,12 @@ test('cktmm: a line of text keeps the dash, number or mark it starts with', () =
   }
   const { container } = render(<WikiMarkdown block={false} text={'*Slow* and **sure**\n__then__ fast'} encounters={[]} />)
   assert.equal(container.querySelectorAll('em, strong, br').length, 4)
+})
+
+test('cktmm: a line of text keeps its blank lines, and adds none at its end', () => {
+  for (const text of ['One.\n\nTwo.\n\n', 'One.\r\n\r\nTwo.', '\nOne.\n  \n\nTwo.']) {
+    const { container } = render(<WikiMarkdown block={false} text={text} encounters={[]} />)
+    assert.equal(container.querySelector('.Markdown').innerHTML.replace(/\s*<br>\s*/g, '|').replaceAll('&nbsp;', '_'), 'One.|_|Two.', JSON.stringify(text))
+    cleanup()
+  }
 })

@@ -182,7 +182,7 @@ function ReadClue({ clue = {}, found, siblings, selfId, onOpen }) {
   )
 }
 
-function ReadTable({ table = {}, itemId, ...entries }) {
+function ReadTable({ table = {}, itemId, siblings, onOpen, ...entries }) {
   return (
     <>
       <Head name={table.name || 'Unnamed table'} />
@@ -198,7 +198,7 @@ function ReadTable({ table = {}, itemId, ...entries }) {
             <tr key={r._key || i}>
               <td className="nowrap">{rangeLabel(r, table.die)}</td>
               <td>
-                {r.text && <p className="pre-line">{r.text}</p>}
+                {r.text && <p><WikiMarkdown block={false} text={r.text} encounters={siblings} onOpenEncounter={onOpen} /></p>}
                 {r.monster && <MonsterLine monster={r.monster} itemId={`${itemId}-row${i}`} {...entries} disabled />}
                 {r.treasure && <TreasureLine treasure={r.treasure} creatures={[]} play={false} disabled />}
               </td>
@@ -248,7 +248,7 @@ export function ReadRow({ row: c, siblings, selfId, onOpen, found, points, ...en
     case 'clue':
       return <ReadClue clue={c.clue} found={found} siblings={siblings} selfId={selfId} onOpen={onOpen} />
     case 'table':
-      return <ReadTable table={c.table} itemId={c.id} {...entries} />
+      return <ReadTable table={c.table} itemId={c.id} siblings={siblings} onOpen={onOpen} {...entries} />
     case 'subsystem':
       return <><Head name={c.subsystem?.name || 'Unnamed subsystem'} kind={(c.subsystem?.kind || 'subsystem').toUpperCase()} /><SubsystemCard subsystem={c.subsystem} points={points} siblings={siblings} onOpenEncounter={onOpen} print /></>
     default:

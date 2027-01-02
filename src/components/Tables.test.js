@@ -53,7 +53,7 @@ test('run: mark a physical roll; a rolled creature row is highlighted, takes kil
       onSetItem={() => {}} onAdd={() => {}} onRemove={() => {}} onReorder={() => {}}
       play rolled={{ t1: [{ id: 'r1', value: 5 }] }} onRolled={(r) => calls.push(r)} onKill={(k, on) => kills.push([k, on])} />,
   )
-  assert.match(screen.getByText(/^Goblins/).closest('tr').className, /rolled/)
+  assert.match(screen.getByRole('cell', { name: /^Goblins/ }).closest('tr').className, /rolled/)
   fireEvent.click(screen.getAllByTestId('monster-kills')[0].querySelector('input'))
   assert.equal(kills[0][0], 't1/r1:1') // the API's rolled item key
   const confirm = window.confirm

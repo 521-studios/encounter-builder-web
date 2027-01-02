@@ -5,8 +5,10 @@ import { preprocessWikiLinks, wikiTargetId } from '../wikiLinks.js'
 // what was typed: "- 2 to the DC", "1987. The flood", or "-" for nothing (cktmm).
 const plainStarts = (text) =>
   text
+    .trim()
     .replace(/^[ \t]+/gm, '')
-    .replace(/^(?=[-+*](?:\s|$)|#{1,6}(?:\s|$)|>|([-=*_])(?:[ \t]*\1)+[ \t]*$|```|~~~)/gm, '\\')
+    .replace(/\n(?:\r?\n)+/g, '\n\u00a0\n') // a blank line stays one
+    .replace(/^(?=[-+*=](?:\s|$)|#{1,6}(?:\s|$)|>|([-=*_])(?:[ \t]*\1)+[ \t]*$|```|~~~)/gm, '\\')
     .replace(/^(\d+)(?=[.)](?:\s|$))/gm, '$1\\')
 
 // Renders GM markdown with [[wiki-links]] resolved to clickable encounter links

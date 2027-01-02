@@ -191,7 +191,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
                   {shown.map((r, n) => (
                     <tr key={n}>
                       <td className="nowrap">{rangeLabel(r, die)}</td>
-                      <td>{r.text}{r.text && r.gives ? ' ' : ''}{r.gives && <strong>{r.gives}</strong>}</td>
+                      <td>{r.text && <WikiMarkdown block={false} text={r.text} encounters={siblings} onOpenEncounter={noop} />}{r.text && r.gives ? ' ' : ''}{r.gives && <strong>{r.gives}</strong>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -200,8 +200,8 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
                 <ul className="table-rolls" data-testid="print-rolls">
                   {rolls.map((x) => {
                     const r = rows[rowFor(rows, x.value)]
-                    const what = r && (r.text?.trim() || rowGives(r, entryOf))
-                    return <li key={x.id}>{r ? `Rolled ${rangeLabel(r, die)}${what ? `: ${what}` : ''}` : `Rolled ${x.value}: no row covers it.`}</li>
+                    const what = r && (r.text?.trim() ? <WikiMarkdown block={false} text={r.text} encounters={siblings} onOpenEncounter={noop} /> : rowGives(r, entryOf))
+                    return <li key={x.id}>{r ? <>Rolled {rangeLabel(r, die)}{what && <>: {what}</>}</> : `Rolled ${x.value}: no row covers it.`}</li>
                   })}
                 </ul>
               )}
@@ -448,7 +448,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       {enc.notes && (
         <section className="print-section">
           <h2>GM Notes</h2>
-          <p className="print-notes">{enc.notes}</p>
+          <WikiMarkdown text={enc.notes} encounters={siblings} onOpenEncounter={noop} />
         </section>
       )}
 
