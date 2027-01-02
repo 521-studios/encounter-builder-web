@@ -27,7 +27,7 @@ export default function BookItemSearch({ line, onPick, ...props }) {
       const fields = await pickedLine(row, latest.current.line.qty)
       if (mine === turn.current) latest.current.onPick(fields)
     } catch (e) {
-      if (mine === turn.current) setFailed(`Couldn't add ${row.name}: ${errorMessage(e)}. Pick it again.`)
+      if (mine === turn.current) setFailed(`Couldn't add ${row.name}: ${errorMessage(e).replace(/\.$/, '')}. Pick it again.`)
     }
     if (mine === turn.current) setAdding('')
   }

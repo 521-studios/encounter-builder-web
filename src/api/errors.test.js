@@ -26,3 +26,7 @@ test('errorMessage shows an auth error description, not its RFC 6750 code', () =
 test('errorMessage says in plain words that a creature is too big', () => {
   assert.equal(errorMessage(new ApiError(400, { error: 'content[3]: lab_record is over 96 KB' })), 'that change makes the creature too big to save')
 })
+
+test('errorMessage says too many requests in plain words, not the raw answer (woq45)', () => {
+  assert.equal(errorMessage(new ApiError(429, { Reason: 'ReservedFunctionConcurrentInvocationLimitExceeded', Type: 'User', message: 'Rate Exceeded.' })), 'Too many requests. Wait a minute, then try again.')
+})
