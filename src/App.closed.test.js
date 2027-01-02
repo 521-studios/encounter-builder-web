@@ -208,6 +208,18 @@ test('closed while they work: a notice, their page stays, the text can be copied
   await waitFor(() => assert.equal(puts, 2), { timeout: 3000 })
 })
 
+test('closed while they work on a chapter: the notice says it, and the chapter doesn’t say it again', async () => {
+  signedIn(APPS)
+  const chapter = { id: 'c1', name: 'One', order: 0, rev: '1' }
+  at('/?module=m1&chapter=c1', { routes: { ...MODULE, 'GET /modules/m1/chapters': [chapter], 'PUT /modules/m1/chapters/c1': () => [403, { error: 'not_open', app: 'encounter-builder' }] } })
+  const name = await screen.findByRole('textbox', { name: 'chapter name' })
+  fireEvent.change(name, { target: { value: 'Two' } })
+  await screen.findByText(/has been closed for now, so your last change wasn't saved/, {}, { timeout: 3000 })
+  assert.equal(name.value, 'Two')
+  assert.equal(screen.queryByText(/That wasn’t saved/), null)
+  assert.equal(screen.queryByTestId('save-error-banner'), null)
+})
+
 test('closed to everyone, but perhaps not to whoever is signed in elsewhere: nothing is said until that’s known', async () => {
   window.sessionStorage.removeItem('eb.silentSignin')
   UserManager.prototype.signinRedirect = async () => {}
