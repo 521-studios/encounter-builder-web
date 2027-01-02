@@ -25,6 +25,7 @@ import Story, { useStory } from './Story.jsx'
 import { isAnon } from '../api/anon.js'
 import { uploadModuleImage } from '../api/mapUpload.js'
 import { partyText } from './Reading.jsx'
+import { rowsFromInput } from '../model.js'
 import { forgetBothChanged } from '../bothChanged.js'
 
 // Campaign detail: the base of the expected-party inheritance chain. Set the
@@ -63,7 +64,10 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   const merged = useMergedSaves({ key: setKey(campaign.id), cid: campaign.id, id: campaign.id, name: campaign.name, view: 'campaign' }, {
     toInput: settingsInput,
     read: () => settingsInput(latest.current),
-    write: (p) => show({ ...latest.current, ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v ?? null])) }),
+    write: (p) => show({
+      ...latest.current, ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v ?? null])),
+      ...(p.content && { content: rowsFromInput(latest.current.content, p.content) }),
+    }),
     save: () => edit(latest.current),
   })
   useEffect(() => () => settingsApi.flush(campaign.id), [campaign.id])

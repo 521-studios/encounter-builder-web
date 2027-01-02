@@ -13,7 +13,7 @@ import BothChanged from './BothChanged.jsx'
 import Facts from './Facts.jsx'
 import { partyText } from './Reading.jsx'
 import ThreatShort from './ThreatShort.jsx'
-import { isCombatRoom, hasThreat, roomTypeLabel } from '../model.js'
+import { isCombatRoom, hasThreat, roomTypeLabel, rowsFromInput } from '../model.js'
 import { naturalSort } from '../sort.js'
 import { useRollup } from '../useRollup.js'
 import PartyFields from './PartyFields.jsx'
@@ -60,6 +60,7 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
       ...latest.current, ...p,
       ...('party_level' in p && { party_level: p.party_level ?? null }),
       ...('party_size' in p && { party_size: p.party_size ?? null }),
+      ...(p.content && { content: rowsFromInput(latest.current.content, p.content) }),
       ...(p.map_image && { map_image: { ...p.map_image, url: `/${p.map_image.key}` } }), // as uploadMapImage answers
     }),
     save: () => edit(),

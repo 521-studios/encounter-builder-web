@@ -402,6 +402,20 @@ for (const what of ['settings', 'chapter']) {
     assert.deepEqual(bodies(s), ['mine again', 'theirs', 'C'])
   })
 
+  test(`qkv8e: ${what}: a title being typed keeps its last space when someone else’s row comes in`, async () => {
+    const s = serve()
+    s[what].content = [row('a', 'A'), row('b', 'B')]
+    await open(s)
+    fireEvent.click(within(document.querySelector('#content-item-a')).getByRole('button', { name: /^edit/i }))
+    const title = screen.getByLabelText('section title')
+    act(() => title.focus())
+    s.they(what, { content: [row('a', 'A'), row('b', 'theirs')] })
+    fireEvent.change(title, { target: { value: 'The ' } })
+    await flush[what]()
+    assert.deepEqual([title.value, bodies(s)], ['The ', ['A', 'theirs']])
+    assert.ok(screen.getByText('theirs'))
+  })
+
   test(`qkv8e: ${what}: + Add offers text, box text and a picture; an upload keeps what’s typed meanwhile`, async () => {
     const s = serve()
     const realConfirm = window.confirm
