@@ -222,7 +222,9 @@ production. **First** the check with the app really closed on staging, `04mpl.6`
 - an invite lets that person in;
 - the app closes while someone is working: nothing typed is lost, and the page says so.
 
-Then production: web first or together, then the API. The way back is the API first.
+Then production: web first or together, then the API. The way back is the API first. **Before the API goes, check that a
+fresh production sign-in's token has an `apps` claim that names `encounter-builder`.** The API reads a missing claim as an
+empty list, so without it everybody is refused.
 
 ### Open PRs, in merge order
 
