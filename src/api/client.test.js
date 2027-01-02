@@ -90,3 +90,19 @@ test('request returns null on 204', async () => {
   const fetchImpl = fakeFetch({ ok: true, status: 204, text: async () => '' })
   assert.equal(await request('DELETE', '/api/app/campaigns/g1/encounters/e1', { tokenProvider: async () => 't', fetchImpl }), null)
 })
+
+test('a read refused for too many requests is asked again twice; a change, or a long wait, is not (woq45)', async () => {
+  const run = async (method, answers, after) => {
+    const waits = []
+    let calls = 0
+    const fetchImpl = async () => new Response('{"ok":1}', { status: answers[calls++], headers: after ? { 'Retry-After': after } : {} })
+    const got = await request(method, '/x', { tokenProvider: async () => 't', fetchImpl, wait: async (ms) => waits.push(ms) }).catch((e) => e.status)
+    return { got, calls, waits }
+  }
+  assert.deepEqual((await run('GET', [429, 200])).got, { ok: 1 })
+  const never = await run('GET', [429, 429, 429, 200])
+  assert.deepEqual([never.got, never.calls], [429, 3])
+  assert.ok(never.waits[0] >= 400 && never.waits[0] < 800 && never.waits[1] >= 1200 && never.waits[1] < 2400, String(never.waits))
+  assert.deepEqual((await run('GET', [429, 200], '3')).waits, [3000])
+  for (const [method, after] of [['GET', '60'], ['PUT', undefined], ['POST', '1']]) assert.deepEqual([(await run(method, [429, 200], after)).calls], [1])
+})

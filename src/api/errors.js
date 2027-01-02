@@ -8,6 +8,7 @@ import { notOpen } from '../access.js'
 export const NOT_OPEN = 'Encounter Builder isn’t open to this account.'
 export function errorMessage(e) {
   if (notOpen(e)) return NOT_OPEN
+  if (e?.status === 429) return 'Too many requests. Wait a minute, then try again.' // the Rules Reference's words
   const b = e && e.body
   if (/lab_record is over/.test(b?.error)) return 'that change makes the creature too big to save'
   if (b && typeof b === 'object' && (b.error_description || b.error)) return b.error_description || b.error
