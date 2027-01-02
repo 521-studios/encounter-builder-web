@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import WikiMarkdown from './WikiMarkdown.jsx'
 import RemoveButton from './RemoveButton.jsx'
 import SkillInput from './SkillInput.jsx'
 
@@ -134,7 +135,7 @@ export function SubsystemEditor({ subsystem = {}, onChange, onRemove }) {
 }
 
 // print: under a heading of its own; its points are said if there are any to say (fdh8c), not counted here.
-export function SubsystemCard({ subsystem = {}, points: tally, print, onPoints }) {
+export function SubsystemCard({ subsystem = {}, points: tally, print, onPoints, siblings, onOpenEncounter }) {
   const s = subsystem
   const points = tally ?? 0
   const counted = !print || tally != null
@@ -157,7 +158,7 @@ export function SubsystemCard({ subsystem = {}, points: tally, print, onPoints }
         </div>
       )}
       {print && counted && <p><strong>Points</strong> {points}</p>}
-      {s.text && <p className="pre-line">{s.text}</p>}
+      {s.text && <WikiMarkdown text={s.text} encounters={siblings} onOpenEncounter={onOpenEncounter} />}
       {degrees.length > 0 && <p className="muted">{degrees.map(([k, label]) => `${label} ${signed(s.degrees[k])}`).join(' · ')}</p>}
       {(s.obstacles || []).length > 0 && (
         <ul className="subsystem-obstacles">
@@ -166,7 +167,7 @@ export function SubsystemCard({ subsystem = {}, points: tally, print, onPoints }
               <strong>{o.name || `Obstacle ${i + 1}`}</strong>
               {set(o.points) ? ` (${o.points} ${Math.abs(o.points) === 1 ? 'point' : 'points'})` : ''}
               {(o.checks || []).length > 0 && `: ${o.checks.map((c) => `${c.skill || 'Skill'}${Number(c.dc) > 0 ? ` DC ${c.dc}` : ''}`).join(' or ')}`}
-              {o.text && <div className="muted pre-line">{o.text}</div>}
+              {o.text && <div className="muted"><WikiMarkdown block={false} text={o.text} encounters={siblings} onOpenEncounter={onOpenEncounter} /></div>}
             </li>
           ))}
         </ul>
@@ -196,7 +197,7 @@ export function SubsystemCard({ subsystem = {}, points: tally, print, onPoints }
               return (
                 <tr key={i} className={reached ? 'rolled' : undefined}>
                   <td className="nowrap">{t.points}</td>
-                  <td>{t.text}{reached ? ' (reached)' : ''}</td>
+                  <td><WikiMarkdown block={false} text={t.text} encounters={siblings} onOpenEncounter={onOpenEncounter} />{reached ? ' (reached)' : ''}</td>
                 </tr>
               )
             })}

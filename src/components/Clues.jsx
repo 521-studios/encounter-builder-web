@@ -1,4 +1,5 @@
 import RemoveButton from './RemoveButton.jsx'
+import WikiMarkdown from './WikiMarkdown.jsx'
 import { groupEncountersByChapter } from '../chapters.js'
 
 // gql1.10 clues (521-architect, encounter-lifecycle-bridge.md "Clues"): a clue row in
@@ -63,7 +64,7 @@ export function ClueEditor({ clue = {}, siblings = [], chapters = [], chapterId,
 }
 
 // ClueCard is a clue at the table: name, trigger, text and a Found tick.
-export function ClueCard({ clue = {}, siblings, selfId, found, onFound }) {
+export function ClueCard({ clue = {}, siblings, selfId, found, onFound, onOpenEncounter }) {
   const trigger = clueTrigger(clue, siblings, selfId)
   return (
     <div className="content-clue" data-testid="clue-card">
@@ -72,7 +73,7 @@ export function ClueCard({ clue = {}, siblings, selfId, found, onFound }) {
         <span><strong>Clue: {clue.name || 'Unnamed clue'}</strong>{found ? ' (found)' : ''}</span>
       </label>
       {trigger && <p className="muted" data-testid="clue-trigger">{trigger}</p>}
-      {clue.text && <p>{clue.text}</p>}
+      {clue.text && <WikiMarkdown text={clue.text} encounters={siblings} onOpenEncounter={onOpenEncounter} />}
     </div>
   )
 }

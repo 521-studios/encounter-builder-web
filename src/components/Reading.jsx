@@ -128,19 +128,19 @@ export function ReadVariant({ enc }) {
 }
 
 // How a released room ended, and the endings that didn't come about.
-export function ReadEnding({ enc, xp, totalXp }) {
+export function ReadEnding({ enc, xp, totalXp, siblings, onOpen }) {
   const options = outcomeOptions(enc)
   if (!options.length) return null
   const on = ticks(enc)
   const happened = options.filter((o) => on.includes(o.id))
   const replaced = happened.some((o) => o.replaces)
-  const about = (o) => [o.note, o.replaces && 'Its awards replace the combat XP.'].filter(Boolean).join(' ')
+  const about = (o) => <>{o.note && <WikiMarkdown block={false} text={o.note} encounters={siblings} onOpenEncounter={onOpen} />}{o.note && o.replaces && ' '}{o.replaces && 'Its awards replace the combat XP.'}</>
   return (
     <div className="read-ending" data-testid="resolution-ticks">
       <p data-testid="resolution-state">
         <span className="muted">How it ended:</span> {both.format(happened.map((o) => o.name))}. {totalXp} XP{replaced && ` instead of the fight’s ${xp}`}.
       </p>
-      {happened.filter(about).map((o) => <p key={o.id}>{o.name}: {about(o)}</p>)}
+      {happened.filter((o) => o.note || o.replaces).map((o) => <p key={o.id}>{o.name}: {about(o)}</p>)}
       {options.filter((o) => !on.includes(o.id)).map((o) => (
         <p key={o.id}><span className="muted">Didn’t happen:</span> {o.id === FOUGHT ? 'The fight' : o.name}. {about(o)}</p>
       ))}
@@ -177,7 +177,7 @@ function ReadClue({ clue = {}, found, siblings, selfId, onOpen }) {
           {after.length > 0 && <span className="muted"> first</span>}
         </p>
       )}
-      {clue.text && <p className="pre-line">{clue.text}</p>}
+      {clue.text && <WikiMarkdown text={clue.text} encounters={siblings} onOpenEncounter={onOpen} />}
     </>
   )
 }
@@ -233,7 +233,7 @@ export function ReadRow({ row: c, siblings, selfId, onOpen, found, points, ...en
     }
     case 'resolution': {
       const r = c.resolution || {}
-      return <><Head name={r.name || 'Unnamed resolution'} kind="RESOLUTION" />{r.note && <p>{r.note}</p>}{r.replaces_combat_xp && <p>Its awards replace the combat XP.</p>}</>
+      return <><Head name={r.name || 'Unnamed resolution'} kind="RESOLUTION" />{text(r.note)}{r.replaces_combat_xp && <p>Its awards replace the combat XP.</p>}</>
     }
     case 'object': {
       const stats = objectStatLine(c.object)
@@ -250,7 +250,7 @@ export function ReadRow({ row: c, siblings, selfId, onOpen, found, points, ...en
     case 'table':
       return <ReadTable table={c.table} itemId={c.id} {...entries} />
     case 'subsystem':
-      return <><Head name={c.subsystem?.name || 'Unnamed subsystem'} kind={(c.subsystem?.kind || 'subsystem').toUpperCase()} /><SubsystemCard subsystem={c.subsystem} points={points} print /></>
+      return <><Head name={c.subsystem?.name || 'Unnamed subsystem'} kind={(c.subsystem?.kind || 'subsystem').toUpperCase()} /><SubsystemCard subsystem={c.subsystem} points={points} siblings={siblings} onOpenEncounter={onOpen} print /></>
     default:
       return null
   }

@@ -464,10 +464,10 @@ test('xmjp2: a chase prints its checks and thresholds with no tally; a clue and 
   render(<EncounterPrintSheet enc={{ ...baseEnc, id: 'e1', content }} siblings={[{ id: 'e2', name: 'The Dock' }]} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
   const chase = screen.getByTestId('print-subsystem')
   assert.equal(chase.querySelector('h3').textContent, 'Chasing Phinick — CHASE')
-  assert.match(chase.textContent, /Three rounds\..*Success \+1 · Failure 0.*Crowded market \(2 points\): Acrobatics DC 18 or Society DC 16.*0He is gone\.6Caught\./)
+  assert.match(chase.textContent.replaceAll('\n', ''), /Three rounds\..*Success \+1 · Failure 0.*Crowded market \(2 points\): Acrobatics DC 18 or Society DC 16.*0He is gone\.6Caught\./)
   assert.equal(chase.querySelector('input, button, .rolled'), null)
-  assert.equal(screen.getByTestId('print-clue').textContent, 'Ralso’s journal — CLUEPerception DC 18 · needs The Dock firstNames the ferryman.')
-  assert.equal(screen.getByTestId('print-resolution').textContent, 'Talked down — RESOLUTIONDiplomacy DC 20.Its awards replace the combat XP.')
+  assert.equal(screen.getByTestId('print-clue').textContent.trim(), 'Ralso’s journal — CLUEPerception DC 18 · needs The Dock firstNames the ferryman.')
+  assert.equal(screen.getByTestId('print-resolution').textContent.replaceAll('\n', ''), 'Talked down — RESOLUTIONDiplomacy DC 20.Its awards replace the combat XP.')
 })
 
 test('h972h: a run’s sheet says what was rolled under the table; a module’s doesn’t', () => {

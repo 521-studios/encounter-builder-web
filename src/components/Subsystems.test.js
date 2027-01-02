@@ -59,7 +59,7 @@ test('run: a negative threshold is reached going down, a positive one going up',
   assert.deepEqual(reached(-15), ['Hated (reached)', 'Disliked (reached)'])
   assert.deepEqual(reached(5), ['Liked (reached)'])
   assert.ok(screen.getByText(/\(1 point\)$/))
-  assert.equal(screen.getByText(/^One\./).className, 'pre-line') // printed rules keep their paragraphs
+  assert.deepEqual([...document.querySelectorAll('.wiki-markdown p')].map((p) => p.textContent), ['One.', 'Two.']) // printed rules keep their paragraphs
 })
 
 test('run: a released encounter shows the tally but moves nothing', () => {
