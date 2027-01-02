@@ -51,3 +51,16 @@ test('cktmm: a line of text keeps its blank lines, and adds none at its end', ()
     cleanup()
   }
 })
+
+test('20xf6: in longer text a lone sign and number keeps its sign, and a list stays a list', () => {
+  const drawn = (text) => {
+    cleanup()
+    const { container } = render(<WikiMarkdown text={text} encounters={[]} />)
+    return [container.querySelectorAll('li').length, container.textContent.trim().replace(/\s+/g, ' ')]
+  }
+  assert.deepEqual(drawn('It waits.\n- 2 to the DC\n\nThen it rings.'), [0, 'It waits. - 2 to the DC Then it rings.'])
+  assert.deepEqual(drawn('+ 2 to the DC'), [0, '+ 2 to the DC'])
+  assert.deepEqual(drawn('- 2 goblins\n- 3 orcs'), [2, '2 goblins 3 orcs'])
+  assert.deepEqual(drawn('- 2 goblins\n\n- a cage'), [2, '2 goblins a cage'])
+  assert.deepEqual(drawn('- a cage'), [1, 'a cage'])
+})
