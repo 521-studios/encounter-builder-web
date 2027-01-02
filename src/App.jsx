@@ -333,7 +333,7 @@ export default function App() {
       let can = await ask().catch((e) => (console.warn('could not renew the sign-in', e), { ...access.checking, state: 'unknown' }))
       if (can.state === 'open') letIn.current = false
       if (!user && stored && can.state === 'closed') can = { ...can, state: 'unknown' } // someone is signed in, and can't be asked about now
-      know(can)
+      if (user) know(can)
       const open = can.state === 'open'
       if (!user) {
         if (tookSignedOut()) setSignedOutNote(true)
@@ -343,8 +343,11 @@ export default function App() {
         try { wasAnon = localStorage.getItem(ANON_ACTIVE_KEY) === '1' } catch { /* non-fatal */ }
         const { campaignId, view: linked } = parseLocation(window.location.search)
         const needsSignIn = joinToken() || linked.kind === 'reports' || (campaignId && campaignId !== LOCAL_CAMPAIGN.id) // bsdti: keep the link for after it
-        if (open && wasAnon && !needsSignIn) await enterAnon(true)
-        else if (callbackFailed || stored || !(await trySilentLogin().catch((e) => (console.warn('silent sign-in failed', e), false)))) { // signed in elsewhere? (once per tab)
+        if (open && wasAnon && !needsSignIn) {
+          know(can)
+          await enterAnon(true)
+        } else if (callbackFailed || stored || !(await trySilentLogin().catch((e) => (console.warn('silent sign-in failed', e), false)))) { // signed in elsewhere? (once per tab)
+          know(can) // not before: it may be open to who that finds
           // r8kxw: an example's address opens to read. Any other keeps its link for after signing in.
           const example = open && !joinToken() && campaignId?.startsWith('module:') && (await resolveContext(campaignId).catch(() => null))
           if (example) {
@@ -408,8 +411,10 @@ export default function App() {
       if (!u) return leftSignedOut()
       if (who.current && u.profile.sub !== who.current) return window.location.reload() // someone else signed in, in another tab: nothing here is theirs
       if (now.current === 'authed') return
-      if (isAnon()) window.location.reload() // they left the quick builder
-      else start()
+      if (isAnon()) return window.location.reload() // they left the quick builder
+      if (now.current !== 'shut') return start()
+      // Their token was renewed, as it is each time they come back to the tab: only news if they're let in now.
+      access.check({ token: u.access_token }).then((s) => s.state === 'open' && now.current === 'shut' && start())
     })
   }, [start])
 

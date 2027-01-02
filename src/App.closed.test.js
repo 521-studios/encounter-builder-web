@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { UserManager } from 'oidc-client-ts'
 import { config } from './config.js'
-import { resetStore, saveAll } from './store/store.js'
+import { resetStore, saveAll, store, unsavedText } from './store/store.js'
+import { stamp } from './revs.js'
 import { resetPartyTreasure } from './partyTreasure.js'
 import { setAnon, setReading } from './api/anon.js'
 import { setCan } from './access.js'
@@ -200,9 +201,48 @@ test('closed while they work: a notice, their page stays, the text can be copied
   await screen.findByText('Copied.')
   assert.match(copied, /name: The long yard/)
   await act(() => saveAll()) // what a hidden tab does
+  await act(() => store.encounters.flush('module:m1', 'e1')) // and leaving the room
   assert.equal(puts, 1)
   fireEvent.change(name, { target: { value: 'The longer yard' } }) // their own next change is
   await waitFor(() => assert.equal(puts, 2), { timeout: 3000 })
+})
+
+test('closed to everyone, but perhaps not to whoever is signed in elsewhere: nothing is said until that’s known', async () => {
+  window.sessionStorage.removeItem('eb.silentSignin')
+  UserManager.prototype.signinRedirect = async () => {}
+  let discovery
+  at('/', { everyone: NONE })
+  const answer = globalThis.fetch
+  globalThis.fetch = (url, init) => /openid-configuration/.test(url) ? new Promise((done) => { discovery = () => done(new Response(JSON.stringify({ issuer: config.authority, end_session_endpoint: `${config.authority}/out`, authorization_endpoint: `${config.authority}/in` }), { headers: { 'Content-Type': 'application/json' } })) }) : answer(url, init)
+  await new Promise((r) => setTimeout(r, 50))
+  assert.equal(screen.queryByText(/isn't open yet/), null)
+  discovery?.()
+})
+
+test('coming back to the tab renews the token: the invite’s page stays, until they’re let in', async () => {
+  signedIn(NONE)
+  at('/#join=OLD', { routes: MODULE })
+  await heading(/This invite doesn't work any more/)
+  const renewed = (apps) => act(async () => {
+    signedIn(apps)
+    await new UserManager({ authority: config.authority, client_id: config.clientId, redirect_uri: 'x' }).getUser()
+    window.dispatchEvent(new window.Event('visibilitychange'))
+    document.dispatchEvent(new window.Event('visibilitychange'))
+    await new Promise((r) => setTimeout(r, 50))
+  })
+  await renewed(NONE)
+  await heading(/This invite doesn't work any more/)
+  await renewed(APPS)
+  await screen.findByText('The Mill')
+})
+
+test('the text to copy has every change, numbers too, and nothing that was saved', () => {
+  const quiet = { onSaved() {}, onError() {} }
+  const was = Object.assign({ name: 'Yard', party_level: 3, content: [] })
+  const line = { rec: { ...was, notes: 'Ogre' } }
+  const BASE = Object.getOwnPropertySymbols(stamp({ rev: '1' }))[0]
+  store.settings.edit('module:m1', { ...was, notes: 'Ogre', party_level: 19, title: 'Ogre' }, { ...quiet, from: { [BASE]: line } })
+  assert.equal(unsavedText(), 'Yard\nparty level: 19\ntitle: Ogre')
 })
 
 test('signed out elsewhere while it’s closed to everyone: the closed page, not the sign-in screen', async () => {

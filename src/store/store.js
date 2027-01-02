@@ -267,7 +267,7 @@ export function resetFlush() {
 function runFlush(key) {
   const x = metaOf(key)
   if (x.saving) return x.inflight
-  if (!x.dirty) return Promise.resolve()
+  if (!x.dirty || x.shut) return Promise.resolve() // shut, 04mpl.6: refused as the app is closed to them, so only their next edit sends it again
   x.inflight = flushLoop(x)
   return x.inflight
 }
@@ -380,10 +380,9 @@ export function onLeave(fn) {
   leaving.add(fn)
   return () => leaving.delete(fn)
 }
-// 04mpl.6: not a save refused because the app has been closed to them: only their next edit sends that again.
 export function saveAll() {
   for (const fn of leaving) fn()
-  return Promise.all([...meta].filter(([, x]) => (x.dirty && !x.shut) || x.saving).map(([key]) => flushNow(key)))
+  return Promise.all([...meta].filter(([, x]) => x.dirty || x.saving).map(([key]) => flushNow(key)))
 }
 const unsaved = () => held.size > 0 || bothChangedRooms().length > 0 || localUnsaved() || (!isAnon() && (writing() || [...meta.values()].some((x) => x.dirty || x.saving)))
 // Save before Stop or Sign out, without hanging on a stuck save. False when something is still unsaved.
@@ -403,16 +402,18 @@ export function guardUnload(win = window) {
     if (unsaved()) e.preventDefault()
   })
 }
-// 04mpl.6: the text in every edit that isn't saved, for someone to copy: what the record it began from doesn't have.
+// 04mpl.6: what every edit that isn't saved changed, as text for someone to copy.
 export function unsavedText() {
-  const walk = (v, key, out) => {
-    if (typeof v === 'string') !/(^|_)(id|key|rev|url|at|type|status|kind|state)$/.test(key) && v.trim() && out.push([key, v])
-    else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, Array.isArray(v) ? key : k, out))
+  // { path: [words, value] } of all that's in a record but its own bookkeeping. A row is known by its id.
+  const walk = (v, path = [], words = [], out = new Map()) => {
+    if (v && typeof v === 'object') {
+      Object.entries(v).forEach(([k, x]) => Array.isArray(v) ? walk(x, [...path, x?.id ?? k], words, out) : /(^|_)(id|key|rev|url|at)$/.test(k) || walk(x, [...path, k], [...words, k.replace(/_/g, ' ')], out))
+    } else if (v != null) out.set(JSON.stringify(path), [words.slice(-2).join(' '), v])
     return out
   }
   return [...meta.values()].filter((x) => x.dirty && x.record).map((x) => {
-    const had = new Set(walk((x.from || x.record)[BASE]?.rec, '', []).map(([, v]) => v))
-    const lines = walk(x.record, '', []).filter(([, v]) => !had.has(v)).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`)
+    const was = walk((x.from || x.record)[BASE]?.rec)
+    const lines = [...walk(x.record)].filter(([path, [, v]]) => v !== '' && v !== was.get(path)?.[1]).map(([, [words, v]]) => `${words}: ${v}`)
     return lines.length ? [x.record.name, ...lines].filter(Boolean).join('\n') : ''
   }).filter(Boolean).join('\n\n')
 }
