@@ -11,17 +11,10 @@ const plainStarts = (text) =>
     .replace(/^(?=[-+*=](?:\s|$)|#{1,6}(?:\s|$)|>|([-=*_])(?:[ \t]*\1)+[ \t]*$|```|~~~)/gm, '\\')
     .replace(/^(\d+)(?=[.)](?:\s|$))/gm, '$1\\')
 
-// "- 2 to the DC" alone is a minus. Next to another list row, "- 2 goblins" is a list (20xf6).
-const listRow = /^[ \t]*[-+*][ \t]/
-const loneSigns = (text) => {
-  const lines = text.split('\n')
-  const rows = lines.map((line, i) => line.trim() && i).filter((i) => i !== '')
-  rows.forEach((i, n) => {
-    const near = [rows[n - 1], rows[n + 1]].some((j) => j !== undefined && listRow.test(lines[j]))
-    if (/^[ \t]*[-+][ \t]+\d/.test(lines[i]) && !near) lines[i] = lines[i].replace(/[-+]/, '\\$&')
-  })
-  return lines.join('\n')
-}
+// "- 2 to the DC" is a modifier, not a list row: closed up, "-2" starts no list (20xf6).
+// "- 2 goblins" and "- 2 to 4 goblins" stay rows.
+const modifiers = (text) =>
+  text.replace(/^([ \t]*[-+])[ \t]+(?=\d+[ \t]+(?:(?:circumstance|item|status|untyped)[ \t]+)?(?:bonus|penalty|to(?![ \t]+\d))\b)/gm, '$1')
 
 // Renders GM markdown with [[wiki-links]] resolved to clickable encounter links
 // (w08f). Wraps the shared Markdown renderer and intercepts clicks on the resolved
@@ -30,7 +23,7 @@ const loneSigns = (text) => {
 // line of text inside a sentence, a label or a list row.
 export default function WikiMarkdown({ text, encounters, onOpenEncounter, block = true }) {
   const linked = preprocessWikiLinks(text, encounters)
-  const processed = block ? loneSigns(linked) : plainStarts(linked)
+  const processed = block ? modifiers(linked) : plainStarts(linked)
   const onClick = (e) => {
     const a = e.target.closest && e.target.closest('a')
     if (!a) return

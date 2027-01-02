@@ -52,15 +52,19 @@ test('cktmm: a line of text keeps its blank lines, and adds none at its end', ()
   }
 })
 
-test('20xf6: in longer text a lone sign and number keeps its sign, and a list stays a list', () => {
+test('20xf6: in longer text a modifier keeps its sign, and a list stays a list', () => {
   const drawn = (text) => {
     cleanup()
     const { container } = render(<WikiMarkdown text={text} encounters={[]} />)
     return [container.querySelectorAll('li').length, container.textContent.trim().replace(/\s+/g, ' ')]
   }
-  assert.deepEqual(drawn('It waits.\n- 2 to the DC\n\nThen it rings.'), [0, 'It waits. - 2 to the DC Then it rings.'])
-  assert.deepEqual(drawn('+ 2 to the DC'), [0, '+ 2 to the DC'])
-  assert.deepEqual(drawn('- 2 goblins\n- 3 orcs'), [2, '2 goblins 3 orcs'])
-  assert.deepEqual(drawn('- 2 goblins\n\n- a cage'), [2, '2 goblins a cage'])
-  assert.deepEqual(drawn('- a cage'), [1, 'a cage'])
+  assert.deepEqual(drawn('It waits.\n- 2 to the DC\n\nThen it rings.'), [0, 'It waits. -2 to the DC Then it rings.'])
+  assert.deepEqual(drawn('- 2 to Stealth\r\n- 1 to AC'), [0, '-2 to Stealth -1 to AC'])
+  assert.deepEqual(drawn('+ 1 status bonus to saves'), [0, '+1 status bonus to saves'])
+  for (const list of ['- 2 goblins\n  hiding in the rafters\n- 3 orcs', '- 2 to 4 goblins\n- 1 item', '1. Room\n   - 2 goblins', '- 2 goblins\n---\nmore']) {
+    const before = drawn(list)
+    assert.ok(before[0] > 0, list)
+    assert.ok(!/[-+\\]/.test(before[1]), before[1])
+  }
+  assert.deepEqual(drawn('```\n- 2 to the DC\n```'), [0, '-2 to the DC'])
 })

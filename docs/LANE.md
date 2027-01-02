@@ -114,7 +114,7 @@ changed together), the licence notices, and everything in `module-sharing.md` se
 - **A row whose entry hasn't loaded** is named by `nameWithout` in `src/entryIds.js`, never by its id. So don't find out
   whether it loaded by comparing its name with the id.
 - **Word a refused save with `notSaved`.** It says nothing for `not_open`, because the page's own notice does.
-- **Typed text goes through `WikiMarkdown`.** A lone "- 2 to the DC" is a minus, not a list; `block={false}` is for one line.
+- **Typed text goes through `WikiMarkdown`.** "- 2 to the DC" is drawn as "-2", not as a list row; `block={false}` is for one line.
 
 **Git and packages**
 - **Merging a PR deletes its branch, and GitHub then closes any PR based on it.** Point stacked PRs at `main` first:
@@ -221,7 +221,7 @@ State on 2027-01-02. Each ticket has a handoff comment with the details and the 
 ### Released, and what waits
 
 The "isn't open yet" page (web #402, API #147) is in production, and the app is closed to the public since 2027-01-02.
-Seven reviewed PRs (#403, #394 to #399) are on `main` with #405, each as its own merge commit. To take #394 back, take
+Seven reviewed PRs (#403, #394 to #399) are on `main` with #405, each as its own merge commit, and not in production yet. To take #394 back, take
 #396 to #399 back first: a fix in them uses its `nameWithout`.
 
 ### Open PRs, in merge order
