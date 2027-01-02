@@ -1,7 +1,10 @@
 # encounter-builder-web
 
+**New here? Read `docs/LANE.md` first**: what this repo and encounter-builder-api own, traps, checks before a merge and a
+release, what is waiting.
+
 GM single-page app for the Encounter Builder, part of the 521 cluster. Authenticates
-against lets-roll's OIDC provider (Authorization Code + PKCE) and calls
+against auth-service (Authorization Code + PKCE) and calls
 encounter-builder-api at `/api/app/*`. Architecture:
 `../521-architect/docs/architecture/encounter-treasure-cluster.md`.
 
@@ -77,7 +80,7 @@ encounter-builder-web/
 ## Dev
 ```bash
 npm install
-npm run dev     # http://localhost:5173 — auths against staging lets-roll,
+npm run dev     # http://localhost:5173 — auths against staging auth-service,
                 # proxies /api to the staging edge (vite.config.js)
 npm test        # node --test — pure logic AND React component/hook tests (no Jest/Vitest;
                 # jsdom + @testing-library/react via test/support/setup-dom.mjs).
