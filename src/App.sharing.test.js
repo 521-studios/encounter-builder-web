@@ -108,8 +108,9 @@ function assertSafe(where) {
 // And nothing on the page can change the module.
 function assertSafeAndLocked(where) {
   assertSafe(where)
-  for (const el of document.querySelectorAll('.two-pane input, .two-pane select, .two-pane textarea')) {
-    assert.ok(el.matches(':disabled, [type=search]'), `${where}: ${el.getAttribute('aria-label') || el.outerHTML.slice(0, 90)} can be changed`)
+  // fdh8c: nothing that looks like a field either; only which variant to preview is theirs to pick.
+  for (const el of document.querySelectorAll('.two-pane :is(input, select, textarea)')) {
+    assert.ok(el.matches('[type=search], .variant-picker select'), `${where}: ${el.getAttribute('aria-label') || el.outerHTML.slice(0, 90)} can be changed`)
   }
   for (const el of document.querySelectorAll('.two-pane button:not(:disabled)')) {
     const says = el.getAttribute('aria-label') || el.textContent
@@ -129,7 +130,6 @@ test('a module shared to read: hostile text in every field stays text, and nothi
     if (tab === 'Encounter') await waitFor(() => assert.ok(document.querySelector('.editor').textContent.split('onerror=').length > 25, 'the text is drawn'))
     assertSafeAndLocked(tab)
   }
-  fireEvent.change(screen.getByLabelText('encounter name'), { target: { value: 'changed anyway' } }) // as if the lock were off
   assert.equal(screen.queryByText('Released — read-only.'), null)
   assert.equal(screen.queryByRole('button', { name: 'Run this module' }), null)
   assert.match(screen.getByTestId('shared-by').textContent, /^Shared by Olive/)
@@ -369,7 +369,7 @@ test('65f2k: someone who can write changes the rooms, and nothing that is the ow
 
   fireEvent.click(screen.getByTestId('campaign-settings'))
   await screen.findByText('Only Olive can change its name and book.')
-  assert.equal(screen.getByDisplayValue('AV').disabled, true)
+  assert.equal(screen.queryByDisplayValue('AV'), null)
   assert.equal(screen.getByLabelText('edition').disabled, false)
   assert.equal(screen.queryByRole('button', { name: /Delete module/ }), null)
   assert.ok(screen.getByRole('button', { name: 'Leave this module' }))

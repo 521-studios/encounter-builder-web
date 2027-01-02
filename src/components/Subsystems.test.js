@@ -65,7 +65,8 @@ test('run: a negative threshold is reached going down, a positive one going up',
 test('run: a released encounter shows the tally but moves nothing', () => {
   mount({ play: true, points: { s1: 2 }, released: true })
   assert.equal(screen.queryByRole('button', { name: 'one point more' }), null)
-  assert.ok(screen.getByLabelText('Chasing Phinick points').disabled)
+  assert.equal(screen.queryByLabelText('Chasing Phinick points'), null)
+  assert.ok([...document.querySelectorAll('p')].some((p) => p.textContent === 'Points 2'))
 })
 
 test('module: edits reach the row; + obstacle, + check and + threshold add one', () => {

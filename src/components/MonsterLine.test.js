@@ -152,7 +152,7 @@ test('MonsterLine shows one killed toggle per creature only when onKill is given
   assert.deepEqual(calls, [['m1:1', true]])
 
   rerender(<MonsterLine monster={monster} itemId="m1" kills={kills} onKill={noop} disabled entryOf={entryOf} onChange={noop} onRemove={noop} />)
-  assert.equal(screen.getByLabelText('Goblin Warrior #2 killed').disabled, true) // released: read-only
+  assert.equal(screen.getByTestId('monster-kills').textContent, 'Killed: #2 of 2') // released: said, not a tick box
 })
 
 test('MonsterLine shows hzg8 override lines and an initiative override in place of Perception', () => {

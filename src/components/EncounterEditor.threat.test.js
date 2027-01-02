@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { render, screen, cleanup, fireEvent, act } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react'
 import EncounterEditor from './EncounterEditor.jsx'
 import { resetStore } from '../store/store.js'
 
@@ -18,7 +18,7 @@ async function open(content, over = {}) {
   const enc = { id: 'e1', name: 'Den', status: 'prepared', room_type: 'combat', party_level: 1, party_size: 4, printed_threat: 'low', content: [...content, { id: 'c', type: 'coin', coin: { gp: 20 } }], exits: [], ...over }
   globalThis.fetch = async (url) => (String(url).endsWith('/encounters/e1') ? res(enc) : res(/\/(encounters|chapters)$/.test(String(url)) ? [] : {}))
   const { container } = render(<EncounterEditor campaignId="c1" encounterId="e1" onClose={() => {}} />)
-  await screen.findByDisplayValue('Den')
+  await waitFor(() => assert.ok(container.querySelector('.title-input')))
   return container
 }
 
