@@ -228,15 +228,18 @@ Seven reviewed PRs (#403, #394 to #399) are on `main` with #405, each as its own
 
 | Order | PR | Based on | Condition |
 |---|---|---|---|
-| 1 | API #143, hidden picture data | main | After #405 is in production |
-| 2 | API #144, text on modules and chapters | API #143 | Live before #401 |
-| 3 | web #401, the same in the web | main | Merge `main` in. Needs #144 live |
-| 4 | API #145, adapted modules | API #144 | Not ready: what to fix first is on `x7072` |
-| 5 | web branch `feat/adapted-from`, no PR | #401 | Not ready: see `x7072` |
+| 1 | API #149 (branch `train/pictures-and-text`): #143, hidden picture data, and #144, text on modules and chapters | main | After web #405 is in production |
+| 2 | web #401, the same text in the web | main | `main` is merged in on `worker/bd_521Studios-axp20`. Only once #149 is live: see below |
+| 3 | API #145, adapted modules | API #149 | Not ready: what to fix first is on `x7072` |
+| 4 | web branch `feat/adapted-from`, no PR | #401 | Not ready: see `x7072` |
 
-Any time: web #400 (docs: running it on your own computer). To close, not merge: web #388, once `dsl49` is done.
-#401 and API #143 and #144 were reviewed and had a design PASS at an earlier head. Merging `main` makes a new head, so each
+Any time: web #400 (docs: running it on your own computer). To close, not merge: web #388, once `dsl49` is done; API #143 and
+#144, once #149 is merged.
+#401, #143 and #144 were reviewed and had a design PASS at an earlier head. Merging `main` makes a new head, so each
 needs CI, a look at the merge itself, and the PASS confirmed.
+
+**#401 before #149 is live stops every save of a chapter and of a module's or run's settings**, even of a name or the party:
+the page always sends `content`, and the older API answers 400, `unknown field "content"`. Rooms still save. To go back, take the web back first.
 
 ### Example modules: the rule before opening one
 
