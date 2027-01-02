@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { inviteURL } from '../invites.js'
+import { access as visibility } from '../access.js'
 
 const day = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -33,6 +34,8 @@ function ShareBox({ module, onClose }) {
   const [copied, setCopied] = useState('') // what became of Copy link
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [openToAll, setOpenToAll] = useState(null)
+  useEffect(() => { visibility.openToAll().then(setOpenToAll) }, [])
   const id = module.moduleId
 
   const load = async () => {
@@ -112,6 +115,7 @@ function ShareBox({ module, onClose }) {
             <option value="write">Read and change it</option>
           </select>
         </label>
+        {openToAll === false && <p>Encounter Builder isn’t open to everyone yet. Whoever accepts this can usually get into it too.</p>}
         {module.open && access === 'write' && <p className="error" role="alert">{OPEN_WARNING}</p>}
         <button type="submit" className="primary" disabled={busy || !data || !name.trim() || !ownerName.trim()}>Make a link</button>
       </form>

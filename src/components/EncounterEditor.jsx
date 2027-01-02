@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { errorMessage } from '../api/errors.js'
+import { errorMessage, NOT_OPEN } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
 import { flushState, subscribeFlush, onLeave, anyHeld, anyStalled, encKey, refused, saveFailed, MERGED_LABEL, SAVE_LABEL } from '../store/store.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
@@ -39,6 +39,7 @@ import {
 } from '../model.js'
 import { resolveParty } from '../party.js'
 import { usePartyTreasure, useCombatPush, receipt } from '../partyTreasure.js'
+import { sees } from '../access.js'
 import { config } from '../config.js'
 import { naturalSort } from '../sort.js'
 import { BAND_LABELS, BASE_PARTY, treasureBudget, bandLabel, bandClass } from '../pf2eRules.js'
@@ -111,7 +112,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
   // once it has a party and pushes only once it's linked to a lets-roll game.
   const play = isPlay(context)
   const partyTreasure = usePartyTreasure() && play && (context?.kind !== 'run' || Boolean(context.partyId)) // 6m14
-  const combatPush = useCombatPush() && Boolean(context?.letsRollGameId) // we5k.2.3
+  const combatPush = useCombatPush() && sees('lets-roll') && Boolean(context?.letsRollGameId) // we5k.2.3
   const [pushing, setPushing] = useState(false)
   const gapsRef = useRef(null) // the gaps panel — focused when it appears so keyboard/SR users land on it
   const [printing, setPrinting] = useState(false) // full-screen print/PDF sheet overlay
@@ -883,7 +884,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
         {enc.combat_push && (
           <p className="muted combat-push" data-testid="combat-push">
             In lets-roll as encounter #{enc.combat_push.lets_roll_encounter_id}
-            {config.letsRollUrl && (
+            {config.letsRollUrl && sees('lets-roll') && (
               <>
                 {' · '}
                 <a href={`${config.letsRollUrl.replace(/\/$/, '')}/games/${context?.letsRollGameId}`} target="_blank" rel="noreferrer">
@@ -895,7 +896,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               ` · lets-roll kept ${enc.combat_push.kept.length} removed ${enc.combat_push.kept.length === 1 ? 'monster' : 'monsters'} that already took damage or were killed`}
           </p>
         )}
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && error !== NOT_OPEN && <p className="error" role="alert">{error}</p>} {/* the page's notice says that one */}
         <BothChanged
           changes={bothChanges}
           enc={enc}

@@ -1,8 +1,9 @@
-import { test, afterEach } from 'node:test'
+import { test, afterEach, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { UserManager } from 'oidc-client-ts'
 import { config } from './config.js'
+import { token, publicApps } from '../test/support/open-apps.mjs'
 import { setAnon } from './api/anon.js'
 
 config.authority = 'https://auth.test'
@@ -10,6 +11,7 @@ const { default: App } = await import('./App.jsx')
 
 window.sessionStorage.setItem('eb.silentSignin', '1') // no silent try: there's no network here
 const real = UserManager.prototype.signinRedirect
+beforeEach(() => publicApps())
 afterEach(() => { cleanup(); localStorage.clear(); UserManager.prototype.signinRedirect = real; window.history.replaceState({}, '', '/') })
 
 // Answers where signing in would return to.
@@ -87,7 +89,7 @@ test('the Report a problem button: signed in only, and it leaves every email out
   const seen = []
   const sent = []
   const realFetch = globalThis.fetch
-  const token = (claims) => `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`
+  const theirs = token({ sub: '2' })
   config.reports = true
   window.HTMLDialogElement.prototype.showModal = function () { this.open = true } // jsdom has none
   window.HTMLDialogElement.prototype.close = function () { this.open = false }
@@ -95,7 +97,7 @@ test('the Report a problem button: signed in only, and it leaves every email out
   globalThis.fetch = async (url, init = {}) => {
     seen.push(String(url))
     if (/report\/reports$/.test(url)) sent.push(JSON.parse(init.body))
-    const target = JSON.stringify(init.headers ?? {}).includes('as-target')
+    const target = JSON.stringify(init.headers ?? {}).includes(theirs)
     const body = /\/runs\/5$/.test(url) ? { id: 5, module_id: 3, name: 'Run', lets_roll_game_id: 77 } : /report\/summary/.test(url) ? { unread: false } : /openid-configuration/.test(url) ? { issuer: config.authority, userinfo_endpoint: `${config.authority}/userinfo` } : /userinfo/.test(url) ? { email: target ? 'player@example.com' : 'gm@example.com' } : []
     return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
   }
@@ -112,7 +114,7 @@ test('the Report a problem button: signed in only, and it leaves every email out
     assert.ok((await screen.findByText('gm@example.com')).closest('[data-report-hide]'))
     cleanup()
 
-    window.sessionStorage.setItem('eb.impersonation', JSON.stringify({ ticket: 't', token: 'as-target', exp: Date.now() + 9e5, sub: '2', act: '1' }))
+    window.sessionStorage.setItem('eb.impersonation', JSON.stringify({ ticket: 't', token: theirs, exp: Date.now() + 9e5, sub: '2', act: '1' }))
     window.history.replaceState({}, '', '/?run=5&encounter=9')
     render(<App />)
     assert.ok((await screen.findByText('player@example.com')).closest('[data-report-hide]'))
@@ -135,18 +137,17 @@ test('34y24: a sign-in refused while the app is starting ends signed out', async
   const key = `oidc.user:${config.authority}:${config.clientId}`
   window.sessionStorage.setItem('eb.renewed', String(Date.now())) // asked auth-service just now: no redirect
   let answer
-  globalThis.fetch = () => new Promise((resolve) => { answer = () => resolve(new Response('{}', { status: 404 })) }) // the run's own lookup, still on its way
+  globalThis.fetch = (url) => /apps\.json$/.test(url) ? Promise.resolve(new Response('', { status: 503 })) : new Promise((resolve) => { answer = () => resolve(new Response('{}', { status: 404 })) }) // the run's own lookup, still on its way
   UserManager.prototype.signinSilent = async () => { throw Object.assign(new Error('used'), { error: 'invalid_grant' }) }
   try {
-    localStorage.setItem(key, JSON.stringify({ access_token: 'a', refresh_token: 'r', token_type: 'Bearer', profile: { sub: 'gm' }, expires_at: Math.floor(Date.now() / 1000) + 600 }))
+    localStorage.setItem(key, JSON.stringify({ access_token: token(), refresh_token: 'r', token_type: 'Bearer', profile: { sub: 'gm' }, expires_at: Math.floor(Date.now() / 1000) + 600 }))
     window.history.replaceState({}, '', '/?run=r1')
     render(<App />)
     await waitFor(() => assert.ok(answer))
     document.dispatchEvent(new window.Event('visibilitychange')) // the check
     await waitFor(() => assert.equal(localStorage.getItem(key), null))
     answer()
-    await new Promise((r) => setTimeout(r, 50))
-    assert.ok(screen.getByRole('button', { name: 'Sign in' }))
+    assert.ok(await screen.findByRole('button', { name: 'Sign in' }))
     assert.equal(screen.queryByRole('button', { name: 'Sign out' }), null)
   } finally {
     globalThis.fetch = realFetch
@@ -165,7 +166,7 @@ test('r0j20: a room opens at its top, and closing it goes back to where the list
   window.scrollTo = (_x, to) => { y = to }
   Object.defineProperty(window, 'scrollY', { get: () => y, configurable: true })
   try {
-    localStorage.setItem(key, JSON.stringify({ access_token: 'a', token_type: 'Bearer', profile: { sub: 'gm' } }))
+    localStorage.setItem(key, JSON.stringify({ access_token: token(), token_type: 'Bearer', profile: { sub: 'gm' } }))
     window.history.replaceState({}, '', '/?module=m1')
     render(<App />)
     const a = await screen.findByRole('button', { name: 'Room a' })

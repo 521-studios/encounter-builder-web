@@ -16,6 +16,7 @@
 import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
 import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localStore.js'
+import { notOpen } from '../access.js'
 import { buildInput, keyed } from '../model.js'
 import { BASE, MERGED, saveOver, stamp, OVER } from '../revs.js'
 import { partyFields } from '../party.js'
@@ -266,7 +267,7 @@ export function resetFlush() {
 function runFlush(key) {
   const x = metaOf(key)
   if (x.saving) return x.inflight
-  if (!x.dirty) return Promise.resolve()
+  if (!x.dirty || x.shut) return Promise.resolve() // shut, 04mpl.6: refused as the app is closed to them, so only their next edit sends it again
   x.inflight = flushLoop(x)
   return x.inflight
 }
@@ -300,6 +301,7 @@ async function flushLoop(x) {
     setFlushState(x, 'error')
     x.waiters = [...waiting, ...x.waiters]
     if (refused(e)) x.waiters.splice(0).forEach((w) => w.reject(e))
+    x.shut = notOpen(e)
     x.onError && x.onError(e)
   } finally {
     x.saving = false
@@ -318,6 +320,7 @@ function flushEdit(key, record, { persist, from, onSaved, onError }) {
   x.onSaved = onSaved
   x.onError = onError
   x.dirty = true
+  x.shut = false
   if (x.state !== 'saving') setFlushState(x, 'unsaved')
   if (x.timer) clearTimeout(x.timer)
   x.timer = setTimeout(() => runFlush(key), AUTOSAVE_MS)
@@ -398,6 +401,21 @@ export function guardUnload(win = window) {
     saveAll()
     if (unsaved()) e.preventDefault()
   })
+}
+// 04mpl.6: what every edit that isn't saved changed, as text for someone to copy.
+export function unsavedText() {
+  // { path: [words, value] } of all that's in a record but its own bookkeeping. A row is known by its id.
+  const walk = (v, path = [], words = [], out = new Map()) => {
+    if (v && typeof v === 'object') {
+      Object.entries(v).forEach(([k, x]) => Array.isArray(v) ? walk(x, [...path, x?.id ?? k], words, out) : /(^|_)(id|key|rev|url|at)$/.test(k) || walk(x, [...path, k], [...words, k.replace(/_/g, ' ')], out))
+    } else if (v != null) out.set(JSON.stringify(path), [words.slice(-2).join(' '), v])
+    return out
+  }
+  return [...meta.values()].filter((x) => x.dirty && x.record).map((x) => {
+    const was = walk((x.from || x.record)[BASE]?.rec)
+    const lines = [...walk(x.record)].filter(([path, [, v]]) => v !== '' && v !== was.get(path)?.[1]).map(([, [words, v]]) => `${words}: ${v}`)
+    return lines.length ? [x.record.name, ...lines].filter(Boolean).join('\n') : ''
+  }).filter(Boolean).join('\n\n')
 }
 // Returns the save already in flight (or a resolved promise): it can't be called
 // back, so a caller deleting the record awaits it, or its PUT can land after the

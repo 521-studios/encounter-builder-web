@@ -126,14 +126,15 @@ const FRESH_FOR = 15 * 60 - 5
 // refresh failed for any other reason (the user is kept). A refused refresh goes to
 // renew(user), which answers false when it can't help; only then is the user signed out.
 // `paused(user)`: true when no check may run (34y24, see oidc.js).
+// force: refresh however new the token is, for a list of apps that may just have changed (04mpl.6).
 export function createSessionCheck({ manager, locks, renew = async () => false, paused = () => false, now = () => Date.now() / 1000 }) {
-  const check = async () => {
+  const check = async (force) => {
     const u = await manager.getUser()
     // No user: nothing to check. Not removeUser: that raises UserUnloaded, which would
     // throw a quick-mode GM (no OIDC user) back to sign-in. The storage event covers
     // a user removed in another tab.
     if (!u || paused(u)) return
-    if (u.expires_at - now() > FRESH_FOR) {
+    if (!force && u.expires_at - now() > FRESH_FOR) {
       manager.events.load(u) // another tab's tokens: move this tab's expiry timer onto them
       return
     }
@@ -152,7 +153,16 @@ export function createSessionCheck({ manager, locks, renew = async () => false, 
       await manager.removeUser()
     }
   }
-  return () => (locks ? locks.request('oidc-refresh', check) : check())
+  return (force = false) => (locks ? locks.request('oidc-refresh', () => check(force)) : check(force))
+}
+
+// 04mpl.6: a new access token now. Throws if there's none.
+export const createRenewal = ({ getUser, check }) => async () => {
+  const old = (await getUser())?.access_token
+  await check(true)
+  const u = await getUser()
+  if (!u || u.access_token === old) throw new Error('the sign-in was not renewed')
+  return u.access_token
 }
 
 // Runs the check on load (with a stored user), when the tab comes back into view,

@@ -16,7 +16,13 @@ import {
   getImpersonation,
   stopImpersonation,
   userinfoEmail,
+  refreshAccessToken,
 } from './auth/oidc.js'
+import { ClosedNotice, ClosedPage } from '@521studios/access'
+import { access, APP, notOpen, setCan, typed } from './access.js'
+import { onNotOpen } from './api/client.js'
+import SavedWork from './components/SavedWork.jsx'
+import { SIGNED_OUT_NOTE } from './auth/sso.js'
 import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
 import { ReportButton } from '@521studios/report-a-problem'
@@ -34,7 +40,7 @@ import ShareModule from './components/ShareModule.jsx'
 import CopyModuleButton from './components/CopyModuleButton.jsx'
 import JoinModule from './components/JoinModule.jsx'
 import { takeJoinLink, joinToken, forgetJoin, askCopy, takeCopy } from './invites.js'
-import { savedAll, resetStore } from './store/store.js'
+import { savedAll, resetStore, unsavedText } from './store/store.js'
 import { LOCAL_CAMPAIGN } from './store/localStore.js'
 import Licences from './components/Licences.jsx'
 import ModuleList from './components/ModuleList.jsx'
@@ -71,6 +77,9 @@ const unsavedWork = async () => inUse() || !(await savedAll()) || inUse()
 // The API clients pull the bearer from the live OIDC session.
 setTokenProvider(getAccessToken)
 
+// 04mpl.6: what someone may want to copy once their changes are no longer saved: those, and what's in the boxes.
+const unsavedWords = () => [unsavedText(), typed()].filter(Boolean).join('\n\n')
+
 // auth-service's /account (public-api.md §3), reached from the email in the header;
 // impersonation starts there. lets-roll, the prod issuer until its cut-over, has
 // none: there the authority is also the lets-roll host.
@@ -85,7 +94,7 @@ const accountURL =
 const ANON_ACTIVE_KEY = 'eb:anon:active'
 
 export default function App() {
-  const [status, setStatus] = useState('loading') // loading | anon | authed
+  const [status, setStatus] = useState('loading') // loading | anon | authed | shut (signed in, but not in the app: 04mpl.6)
   const [error, setError] = useState(null)
   const [signedOutNote, setSignedOutNote] = useState(false)
   const [campaign, setCampaign] = useState(null)
@@ -144,6 +153,22 @@ export default function App() {
     askCopy(copyId)
     return login(copyId && urlFor(`module:${copyId}`)).catch((e) => setError(e.message || String(e)))
   }
+  // 04mpl.6: who this page is for and what they can see. Asked before the app is drawn and never while it is,
+  // so their work is never swapped for the closed page.
+  const [seen, setSeen] = useState(access.checking)
+  const [invite, setInvite] = useState(null) // why the link can't let them in: bad | refused | failed
+  const [closedNow, setClosedNow] = useState(false) // closed while they're in it
+  const who = useRef(null) // the sub, kept after they sign out
+  const starting = useRef(true)
+  const gone = useRef(false) // signed out while starting: the load check was refused
+  const letIn = useRef(false) // by a link just now, and no token says so yet
+  const now = useRef(status)
+  now.current = status
+  const know = (s) => {
+    setCan(s.can)
+    setSeen(s)
+  }
+  useEffect(() => onNotOpen(() => setClosedNow(true)), [])
   const copyNext = useRef(null)
   // Dropped once they leave the module. Not by status: signing in says 'authed' before the module is here.
   useEffect(() => campaign ? () => { copyNext.current = null } : undefined, [campaign])
@@ -155,7 +180,7 @@ export default function App() {
     // (id-keyed), so a different record saving can't re-mask X's unsaved warning.
     setSaveError((prev) => clearSaveErrorOnSave(prev, saved))
   }
-  const onSaveError = (what, id, e) => setSaveError({ what, id, status: e?.status })
+  const onSaveError = (what, id, e) => notOpen(e) || setSaveError({ what, id, status: e?.status }) // ClosedNotice says that one
   // 65f2k: the page with a choice left to make: a room's, a chapter's, or the module's settings.
   const isShown = (r) => (r.view === 'campaign' ? view.kind === 'campaign' : r.id === (r.view === 'chapter' ? view.chapter : view.enc)?.id)
   const openBoth = async (r) => {
@@ -282,15 +307,87 @@ export default function App() {
     window.history.replaceState({}, '', '/') // signing in returns to the address, and ?campaign=local isn't theirs
   }
 
+  // Who's here, whether Encounter Builder is open to them, and then the page their address asks for. Again after Try
+  // again, a sign-in in another tab, or an invite that let them in.
+  const start = useCallback(async ({ callbackFailed = false, copyId = null } = {}) => {
+    starting.current = true
+    gone.current = false
+    setStatus('loading')
+    know(access.checking)
+    setInvite(null)
+    setClosedNow(false)
+    try {
+      const { user, stored } = await loadUser() // jgtn: an expired user is refreshed first
+      who.current = user?.profile.sub || who.current
+      if (user && accountURL) userinfoEmail(user.access_token).then(setEmail, () => {})
+      const s = user ? await getImpersonation().catch((e) => setError(`Impersonation failed: ${e.message || e}`)) : null
+      if (s) {
+        setImp({ sub: s.sub, email: null })
+        userinfoEmail(s.token).then((e) => setImp((i) => i && { ...i, email: e }), () => {})
+      }
+      const ask = async () => {
+        if (!user) return access.check()
+        if (impersonation.active()) return s ? access.check({ token: s.token }) : { ...access.checking, state: 'unknown' } // never our own in its place
+        return access.check({ token: letIn.current ? await refreshAccessToken() : user.access_token, refresh: refreshAccessToken })
+      }
+      let can = await ask().catch((e) => (console.warn('could not renew the sign-in', e), { ...access.checking, state: 'unknown' }))
+      if (can.state === 'open') letIn.current = false
+      if (!user && stored && can.state === 'closed') can = { ...can, state: 'unknown' } // someone is signed in, and can't be asked about now
+      if (user) know(can)
+      const open = can.state === 'open'
+      if (!user) {
+        if (tookSignedOut()) setSignedOutNote(true)
+        // Auto-re-enter the quick builder if that's where the user was; else the
+        // sign-in screen (which also offers the no-sign-in path).
+        let wasAnon = false
+        try { wasAnon = localStorage.getItem(ANON_ACTIVE_KEY) === '1' } catch { /* non-fatal */ }
+        const { campaignId, view: linked } = parseLocation(window.location.search)
+        const needsSignIn = joinToken() || linked.kind === 'reports' || (campaignId && campaignId !== LOCAL_CAMPAIGN.id) // bsdti: keep the link for after it
+        if (open && wasAnon && !needsSignIn) {
+          know(can)
+          await enterAnon(true)
+        } else if (callbackFailed || stored || !(await trySilentLogin().catch((e) => (console.warn('silent sign-in failed', e), false)))) { // signed in elsewhere? (once per tab)
+          know(can) // not before: it may be open to who that finds
+          // r8kxw: an example's address opens to read. Any other keeps its link for after signing in.
+          const example = open && !joinToken() && campaignId?.startsWith('module:') && (await resolveContext(campaignId).catch(() => null))
+          if (example) {
+            setReading(true)
+            await restoreFromSearch(window.location.search)
+          }
+          setStatus(example ? 'authed' : 'anon')
+        }
+      } else if (!open) {
+        if (!gone.current) setStatus('shut')
+      } else {
+        // Restore the deep-linked view before revealing the app, so a reload lands back
+        // on the same encounter/chapter instead of flashing the campaign list.
+        copyNext.current = copyId
+        await restoreFromSearch(window.location.search)
+        if (!gone.current) setStatus('authed')
+      }
+    } catch (e) {
+      setError(`Couldn't start: ${e.message || e}`)
+      setSeen((was) => (was.state === 'checking' ? { ...was, state: 'unknown' } : was))
+      setStatus('anon')
+    }
+    starting.current = false
+    if (gone.current) leftSignedOut()
+  }, [restoreFromSearch, enterAnon])
+  const leftSignedOut = () => {
+    setStatus('anon')
+    now.current = 'anon' // the list may answer before the page is drawn again
+    know(access.checking)
+    access.check().then((s) => now.current === 'anon' && know(s))
+  }
+
   useEffect(() => {
     if (booted.current) return // once, even under StrictMode (the auth code is single-use)
     booted.current = true
-    let callbackFailed = false
-    let gone = false // signed out while starting: the load check was refused
     takeJoinLink() // first: nothing may keep an address with the token in it
     setJoin(joinToken())
     const copyId = takeCopy()
     ;(async () => {
+      let callbackFailed = false
       if (window.location.pathname === '/auth/callback') {
         let back = '/'
         try {
@@ -305,49 +402,21 @@ export default function App() {
       const rest = impersonation.take(window.location.hash)
       if (rest !== null) window.history.replaceState({}, '', window.location.pathname + window.location.search + rest)
       if (impersonation.takeEnded()) setError('The impersonation session has ended.')
-      const { user, stored } = await loadUser() // jgtn: an expired user is refreshed first
-      if (user && accountURL) userinfoEmail(user.access_token).then(setEmail, () => {})
-      const s = user ? await getImpersonation().catch((e) => setError(`Impersonation failed: ${e.message || e}`)) : null
-      if (s) {
-        setImp({ sub: s.sub, email: null })
-        userinfoEmail(s.token).then((e) => setImp((i) => i && { ...i, email: e }), () => {})
-      }
-      if (!user) {
-        if (tookSignedOut()) setSignedOutNote(true)
-        // Auto-re-enter the quick builder if that's where the user was; else the
-        // sign-in screen (which also offers the no-sign-in path).
-        let wasAnon = false
-        try { wasAnon = localStorage.getItem(ANON_ACTIVE_KEY) === '1' } catch { /* non-fatal */ }
-        const { campaignId, view: linked } = parseLocation(window.location.search)
-        const needsSignIn = joinToken() || linked.kind === 'reports' || (campaignId && campaignId !== LOCAL_CAMPAIGN.id) // bsdti: keep the link for after it
-        if (wasAnon && !needsSignIn) await enterAnon(true)
-        else if (callbackFailed || stored || !(await trySilentLogin().catch((e) => (console.warn('silent sign-in failed', e), false)))) { // signed in elsewhere? (once per tab)
-          // r8kxw: an example's address opens to read. Any other keeps its link for after signing in.
-          const example = !joinToken() && campaignId?.startsWith('module:') && (await resolveContext(campaignId).catch(() => null))
-          if (example) {
-            setReading(true)
-            await restoreFromSearch(window.location.search)
-          }
-          setStatus(example ? 'authed' : 'anon')
-        }
-        return
-      }
-      // Restore the deep-linked view before revealing the app, so a reload lands back
-      // on the same encounter/chapter instead of flashing the campaign list.
-      copyNext.current = copyId
-      await restoreFromSearch(window.location.search)
-      if (!gone) setStatus('authed')
-    })().catch((e) => {
-      setError(`Couldn't start: ${e.message || e}`)
-      setStatus('anon')
-    })
+      await start({ callbackFailed, copyId })
+    })()
     onRenewal(unsavedWork, setRenewing)
     return onUserChange((u) => {
+      if (starting.current) return (gone.current = !u)
       if (isReading()) return u && window.location.reload() // signed in after all, perhaps in another tab; there's nothing unsaved
-      gone = !u
-      setStatus(u ? 'authed' : 'anon')
+      if (!u) return leftSignedOut()
+      if (who.current && u.profile.sub !== who.current) return window.location.reload() // someone else signed in, in another tab: nothing here is theirs
+      if (now.current === 'authed') return
+      if (isAnon()) return window.location.reload() // they left the quick builder
+      if (now.current !== 'shut') return start()
+      // Their token was renewed, as it is each time they come back to the tab: only news if they're let in now.
+      access.check({ token: u.access_token }).then((s) => s.state === 'open' && now.current === 'shut' && start())
     })
-  }, [restoreFromSearch, enterAnon])
+  }, [start])
 
   // Reflect the current nav state in the URL so reload/back/forward and shareable
   // deep-links work. Guarded on a real change so restore (which sets state to match
@@ -384,12 +453,15 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
   const reading = status === 'authed' && isReading()
-  const joining = status === 'authed' && Boolean(join) && !isAnon() && !reading
+  const joining = (status === 'authed' || status === 'shut') && Boolean(join) && !invite && !isAnon() && !reading
+  // 04mpl.6: the closed page, or one of an invite's, in place of the app. What it says is the package's.
+  const shut = (status === 'loading' && seen.state !== 'open') || (status === 'anon' && (Boolean(join) || seen.state !== 'open')) || (status === 'shut' && !joining)
+  const signedIn = !reading && !isAnon() && (status === 'authed' || status === 'shut')
 
   const impName = imp && (imp.email || `user ${imp.sub}`)
   return (
     <>
-    <main className="app">
+    <div className="app" role={shut ? undefined : 'main'}>
       {/* drhj: the band and title bar stay put when the page scrolls (TEAM.md). */}
       <div className="app-head" ref={headRef}>
         {imp && (
@@ -407,7 +479,7 @@ export default function App() {
           </div>
         )}
         <header className="topbar">
-          <AppMenu accountURL={accountURL} />
+          <AppMenu accountURL={accountURL} can={seen.can} />
           {status === 'authed' && isAnon() ? (
             <button className="link" onClick={exitAnon}>Exit</button>
           ) : reading ? (
@@ -416,7 +488,7 @@ export default function App() {
                 <button className="link" onClick={() => signIn()}>Sign in</button>
               </span>
             )
-          ) : status === 'authed' ? (
+          ) : signedIn ? (
             <span className="who">
               {accountURL && email ? (
                 <span className="account" data-report-hide title={imp ? `${email} (as ${impName})` : email}>
@@ -424,7 +496,7 @@ export default function App() {
                   {imp ? <span className="as"> (as {impName})</span> : null}
                 </span>
               ) : null}
-              {config.reports && (
+              {config.reports && status === 'authed' && (
                 <ReportButton app="encounter-builder" version={config.build} call={callReports} adminHref="/?view=reports"
                   context={{ game_id: campaign?.letsRollGameId || undefined, encounter_id: view.enc?.id }} />
               )}
@@ -432,7 +504,8 @@ export default function App() {
             </span>
           ) : null}
         </header>
-        {status === 'authed' && !reading && (joining || !campaign) && (
+        {closedNow && status === 'authed' && <ClosedNotice app={APP} unsaved={unsavedWords} />}
+        {(joining || (status === 'authed' && !reading && !campaign)) && (
           <div className="titlebar">
             <h2 className="titlebar-name">{joining ? 'A module shared with you' : view.kind === 'reports' ? 'Problem reports' : 'Your modules and runs'}</h2>
             {view.kind === 'reports' && !joining && (
@@ -506,14 +579,27 @@ export default function App() {
         </div>
       )}
 
-      {status === 'loading' && <p>Loading…</p>}
-      {(status === 'anon' || (reading && !campaign)) && (
+      {shut && (
+        <ClosedPage
+          seen={seen}
+          email={imp ? imp.email : email}
+          invite={status === 'anon' && join ? 'signed-out' : status === 'shut' ? invite : null}
+          line={signedOutNote && status === 'anon' ? SIGNED_OUT_NOTE : null}
+          onSignIn={() => signIn()}
+          onSignUp={accountURL ? () => window.location.assign(`${config.authority}/signup`) : undefined}
+          onSwitch={imp ? undefined : () => login(undefined, { switching: true }).catch((e) => setError(e.message || String(e)))}
+          onRetry={() => (invite ? setInvite(null) : start())}
+        >
+          {seen.state === 'closed' && <SavedWork />}
+        </ClosedPage>
+      )}
+      {status === 'loading' && !shut && <p>Loading…</p>}
+      {((status === 'anon' && !shut) || (reading && !campaign)) && (
         <SignedOut
-          joining={Boolean(join)}
           back={reading}
           note={signedOutNote}
           onSignIn={() => signIn()}
-          onQuick={() => (leaveJoin(), enterAnon(false))}
+          onQuick={() => enterAnon(false)}
           onCopy={signIn}
           onOpen={(c) => {
             setAnon(false)
@@ -528,9 +614,20 @@ export default function App() {
         <JoinModule
           key={join}
           token={join}
+          closed={seen.state === 'closed'}
+          onShut={(why) => {
+            if (!why || why === 'bad') leaveJoin() // it would come back with every reload
+            setInvite(why)
+            setStatus('shut')
+          }}
           onCancel={leaveJoin}
           onOpen={(c) => {
             leaveJoin()
+            if (status === 'shut') { // let in just now, which only a new token says
+              letIn.current = true
+              window.history.replaceState({}, '', urlFor(c.id, { kind: 'empty' }))
+              return start()
+            }
             setCampaign(c)
             backToEmpty()
           }}
@@ -649,7 +746,7 @@ export default function App() {
         </div>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-    </main>
+    </div>
     </>
   )
 }

@@ -3,6 +3,7 @@ import { api } from '../api/client.js'
 import { errorMessage } from '../api/errors.js'
 import { moduleContext } from '../context.js'
 import { forgetJoin } from '../invites.js'
+import { notOpen, shutBy } from '../access.js'
 
 const GONE = 'This link doesn’t work any more: it was used or cancelled, or it’s over 14 days old. If you’ve accepted it already, the module is in your list under “Shared with you”. If not, ask for a new link.'
 const say = (e) => {
@@ -12,7 +13,9 @@ const say = (e) => {
 }
 
 // 65f2k: opened from a link to a module (/#join=<token>). Looking uses nothing up.
-export default function JoinModule({ token, onOpen, onCancel }) {
+// closed: Encounter Builder isn't open to this person yet, so accepting also lets them in (04mpl.6). onShut says
+// why it can't: 'bad' (the link), 'refused', 'failed', or null when it has nothing to do with the link.
+export default function JoinModule({ token, closed, onShut, onOpen, onCancel }) {
   const [offer, setOffer] = useState(null)
   const [name, setName] = useState('')
   const [error, setError] = useState(null)
@@ -28,7 +31,11 @@ export default function JoinModule({ token, onOpen, onCancel }) {
         setOffer(o)
         setName(o.name || '')
       },
-      (e) => alive && setError(say(e)),
+      (e) => {
+        if (!alive) return
+        if (closed && e?.status === 404) return onShut('bad')
+        setError(say(e))
+      },
     )
     return () => {
       alive = false
@@ -42,6 +49,8 @@ export default function JoinModule({ token, onOpen, onCancel }) {
     try {
       onOpen(moduleContext(await get()))
     } catch (err) {
+      if (shutBy(err) || notOpen(err)) return onShut(shutBy(err))
+      if (closed && err?.status === 404) return onShut('bad')
       setError(say(err))
       setBusy(false)
     }

@@ -60,6 +60,11 @@ so the bearer sent to the API is `user.access_token`. It rides in **`X-Access-To
 `automaticSilentRenew`. The redirect URI is derived from `window.location.origin`,
 so one build works on localhost/staging/prod.
 
+Who sees the app (04mpl.6, `../521-architect/docs/architecture/admin-app.md` section 3; `src/access.js`): `start()` in App.jsx
+asks `@521studios/access` before it draws anything, and again after Try again or an accepted invite (which needs a new token
+first). Never while someone is working: a change the API refuses as `not_open` shows ClosedNotice above their page, and that
+save goes again only with their next edit. Links to other apps ask `sees(app)`. In tests, `test/support/open-apps.mjs`.
+
 ## Layout
 ```
 encounter-builder-web/
