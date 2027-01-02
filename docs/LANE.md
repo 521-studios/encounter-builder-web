@@ -110,11 +110,13 @@ changed together), the licence notices, and everything in `module-sharing.md` se
 
 ## Traps
 
-**Git and packages**
+**Names, text and saves**
 - **A row whose entry hasn't loaded** is named by `nameWithout` in `src/entryIds.js`, never by its id. So don't find out
   whether it loaded by comparing its name with the id.
 - **Word a refused save with `notSaved`.** It says nothing for `not_open`, because the page's own notice does.
 - **Typed text goes through `WikiMarkdown`.** A lone "- 2 to the DC" is a minus, not a list; `block={false}` is for one line.
+
+**Git and packages**
 - **Merging a PR deletes its branch, and GitHub then closes any PR based on it.** Point stacked PRs at `main` first:
   `gh pr edit <n> --base main`. If it happened: push the base branch back at its old commit, reopen the PR, change its
   base, delete the branch again.
