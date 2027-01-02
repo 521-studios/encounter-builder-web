@@ -3,7 +3,7 @@ import { settings as settingsApi } from '../api/settings.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
 import { ClueRollup } from './Clues.jsx'
-import { errorMessage } from '../api/errors.js'
+import { errorMessage, notSaved, saysWhy } from '../api/errors.js'
 import { store, noteLost, flushState, subscribeFlush, setKey, modKey, saveFailed, settingsInput, MERGED_LABEL, SAVE_LABEL, resetStore } from '../store/store.js'
 import { PARTY_DEFAULT, resolveParty } from '../party.js'
 import { treasureTotalForLevel } from '../pf2eRules.js'
@@ -71,6 +71,11 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     save: () => edit(latest.current),
   })
   useEffect(() => () => settingsApi.flush(campaign.id), [campaign.id])
+  const here = useRef(false) // these settings are on the page
+  useEffect(() => {
+    here.current = true
+    return () => void (here.current = false)
+  }, [])
 
   // Campaign summary rolled up BY CHAPTER (one row per chapter, XP/treasure/target
   // summed). Called unconditionally before the early return (rules of hooks).
@@ -115,10 +120,14 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     settingsApi.edit(campaign.id, settingsInput(next), {
       from: merged.from(),
       onSaved: (s) => {
+        setError(null)
         merged.adopt(s)
         onSaved && onSaved({ ...s, id: campaign.id })
       },
-      onError: (e) => onSaveError && onSaveError('campaign settings', campaign.id, e),
+      onError: (e) => {
+        setError(notSaved(e))
+        if (!saysWhy(e) || !here.current) onSaveError?.('campaign settings', campaign.id, e) // as in a chapter
+      },
     })
   }
 
@@ -226,6 +235,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
         <h2>{campaign.name}</h2>
         {!readOnly && <span className={`save-state${saveFailed(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{headState === 'saved' && merged.combined ? MERGED_LABEL : SAVE_LABEL[headState]}</span>}
         <button type="button" className="link" onClick={onClose}>Close</button>
+        {error && <p className="error" role="alert">{error}</p>}
       </div>
       {campaign.kind === 'module' && !guest && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} />}
       {guest && !readOnly && <Facts rows={[['Book', campaign.source?.name]]} />}
@@ -241,7 +251,6 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
           encounters inherit these unless they set their own.
         </p>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
       {!readOnly && (
         <div ref={merged.root} onBlur={merged.leave}>
         <BothChanged changes={merged.changes} enc={value} rooms={allEncounters} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
