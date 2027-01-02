@@ -114,7 +114,7 @@ changed together), the licence notices, and everything in `module-sharing.md` se
 - **A row whose entry hasn't loaded** is named by `nameWithout` in `src/entryIds.js`, never by its id. So don't find out
   whether it loaded by comparing its name with the id.
 - **Word a refused save with `notSaved`.** It says nothing for `not_open`, because the page's own notice does.
-- **Typed text goes through `WikiMarkdown`.** "- 2 to the DC" is drawn as "-2", not as a list row; `block={false}` is for one line.
+- **Typed text goes through `WikiMarkdown`.** A list row worded as a modifier ("- 2 to the DC") keeps its sign; `block={false}` is for one line.
 
 **Git and packages**
 - **Merging a PR deletes its branch, and GitHub then closes any PR based on it.** Point stacked PRs at `main` first:
