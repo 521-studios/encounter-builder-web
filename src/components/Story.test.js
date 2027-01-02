@@ -46,3 +46,34 @@ test('the module’s page: a refused save says why there, once, and only tells t
   cleanup()
   await waitFor(() => assert.deepEqual(told, [['campaign settings', 'm1', 400]]))
 })
+
+const body = '- 2 to the DC\n\nA *cold* hall, then [[Bell Room]].'
+const content = [
+  { id: 't', type: 'markdown', markdown: { title: 'Introduction', body } },
+  { id: 'b', type: 'box_text', markdown: { title: '', body } },
+  { id: 'i', type: 'image', image: { key: 'maps/m1/settings/a.png', url: '/maps/m1/settings/a.png', caption: 'The inn', alt: 'An inn' } },
+]
+const room = { id: 'e2', name: 'Bell Room', content: [], exits: [] }
+for (const where of ['module', 'chapter']) {
+  for (const access of ['owner', 'read']) {
+    test(`${where}, ${access}: the text is drawn as a room’s is: signs kept, formatted, links that open the room`, async () => {
+      const opened = []
+      globalThis.fetch = async (url) => res(String(url).endsWith('/settings') ? { party_level: 3, content: where === 'module' ? content : undefined } : String(url).endsWith('/encounters') ? [room] : [])
+      const readOnly = access === 'read'
+      render(where === 'module'
+        ? <CampaignDetail campaign={{ id: 'm1', kind: 'module', moduleId: 'm1', name: 'Mill', access }} onCampaignChange={() => {}} onClose={() => {}} onOpenEncounter={(id) => opened.push(id)} />
+        : <ChapterDetail campaignId="m1" readOnly={readOnly} chapter={{ id: 'c1', name: 'One', order: 0, content }} onClose={() => {}} onOpenEncounter={(id) => opened.push(id)} />)
+      const links = await screen.findAllByRole('link', { name: 'Bell Room' })
+      const story = screen.getByTestId('story')
+      assert.equal(links.length, 2)
+      links.forEach((a) => fireEvent.click(a))
+      assert.deepEqual(opened, ['e2', 'e2'])
+      assert.deepEqual([...story.querySelectorAll('li')].map((li) => li.textContent.trim()), ['-2 to the DC', '-2 to the DC'])
+      assert.deepEqual([...story.querySelectorAll('em')].map((e) => e.textContent), ['cold', 'cold'])
+      assert.doesNotMatch(story.textContent, /\*|\[\[/)
+      assert.equal(story.querySelector('img').getAttribute('src'), '/maps/m1/settings/a.png')
+      assert.equal(story.querySelectorAll('input, textarea, button, select').length > 0, !readOnly)
+      if (readOnly) assert.ok(screen.getByText('The inn'))
+    })
+  }
+}
