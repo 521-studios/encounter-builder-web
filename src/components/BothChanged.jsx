@@ -46,8 +46,40 @@ function words(v, { path, siblings, entryOf }) {
   ].filter(Boolean).join(', ') || null
 }
 
+// 9ivcj: leaving a field can add a line here, and a press is what leaves it: the page moved under the
+// press, which then did nothing. So what's shown waits until the press is over. A list opened by a press,
+// and a drag, can end without a mouseup; what comes next ends those.
+const RELEASES = ['mouseup', 'click', 'contextmenu', 'dragend', 'change', 'keydown']
+function useAfterPress(value) {
+  const pressed = useRef(false)
+  const shown = useRef(value)
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    const down = () => { pressed.current = true }
+    const up = (e) => {
+      if (!pressed.current || (e.type === 'change' && e.target.tagName !== 'SELECT')) return // the field left sends one too
+      if (e.type === 'click') pressed.current = false // it has its button, and what the button does shows at once
+      // A mouseup's click follows at once.
+      setTimeout(() => {
+        pressed.current = false
+        redraw((n) => n + 1)
+      })
+    }
+    window.addEventListener('mousedown', down, true) // a tap sends one too, before the field is left
+    RELEASES.forEach((e) => window.addEventListener(e, up, true))
+    return () => {
+      window.removeEventListener('mousedown', down, true)
+      RELEASES.forEach((e) => window.removeEventListener(e, up, true))
+    }
+  }, [])
+  if (!pressed.current) shown.current = value
+  return shown.current
+}
+
+// onKeepOther gets the lines on show: one that came during the press hasn't been seen, so it stays.
 // enc: the room; a chapter, the settings and a module have no rows, and `labels` for their fields.
-export default function BothChanged({ changes, enc, labels, entryOf, chapters = [], rooms = [], onUseMine, onKeepOther }) {
+export default function BothChanged({ changes: now, enc, labels, entryOf, chapters = [], rooms = [], onUseMine, onKeepOther }) {
+  const changes = useAfterPress(now)
   const box = useRef(null)
   const [away, setAway] = useState(false) // scrolled off, on a phone
   const some = changes.length > 0
@@ -61,7 +93,7 @@ export default function BothChanged({ changes, enc, labels, entryOf, chapters = 
   }, [some])
   // The button pressed goes; keyboard focus lands on the next one.
   const useMine = (change, i) => {
-    onUseMine(change)
+    onUseMine(now.find((c) => c.path.join('\n') === change.path.join('\n')) || change) // mine as it is now, if this press left that field
     requestAnimationFrame(() => {
       const left = box.current?.querySelectorAll('.both-changed-use') || []
       left[Math.min(i, left.length - 1)]?.focus()
@@ -92,7 +124,7 @@ export default function BothChanged({ changes, enc, labels, entryOf, chapters = 
             })}
           </ul>
           <div className="release-gaps-actions">
-            <button type="button" onClick={onKeepOther}>{lines.length > 1 ? 'Keep the others' : 'Keep the other'}</button>
+            <button type="button" onClick={() => onKeepOther(changes)}>{lines.length > 1 ? 'Keep the others' : 'Keep the other'}</button>
           </div>
         </div>
       )}

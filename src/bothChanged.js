@@ -33,6 +33,7 @@ export function addBothChanged(room, changes) {
   const old = bothChanged(room.key).filter((c) => !changes.some((n) => at(n) === at(c)))
   set([...rooms.filter((r) => r.key !== room.key), { ...room, changes: [...old, ...changes] }])
 }
+// change: the very object, so one that has replaced it stays. Without it, all of them.
 export function dropBothChanged(key, change) {
   set(rooms.map((r) => (r.key === key ? { ...r, changes: change ? r.changes.filter((c) => c !== change) : NONE } : r)).filter((r) => r.changes.length))
 }

@@ -904,9 +904,9 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
           chapters={chapters}
           rooms={siblingEncounters}
           onUseMine={released ? null : useMine}
-          onKeepOther={() => {
-            focusChange(bothChanges[0])
-            dropBothChanged(encKey(campaignId, encounterId))
+          onKeepOther={(shown) => {
+            focusChange(shown[0])
+            shown.forEach((c) => dropBothChanged(encKey(campaignId, encounterId), c))
           }}
         />
         {lost && (
