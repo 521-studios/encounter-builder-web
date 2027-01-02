@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { errorMessage } from '../api/errors.js'
+import { errorMessage, NOT_OPEN } from '../api/errors.js'
 import { encounters } from '../api/encounters.js'
 import { flushState, subscribeFlush, onLeave, anyHeld, anyStalled, encKey, refused, saveFailed, MERGED_LABEL, SAVE_LABEL } from '../store/store.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
@@ -896,7 +896,7 @@ export default function EncounterEditor({ campaignId, context, encounterId, focu
               ` · lets-roll kept ${enc.combat_push.kept.length} removed ${enc.combat_push.kept.length === 1 ? 'monster' : 'monsters'} that already took damage or were killed`}
           </p>
         )}
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && error !== NOT_OPEN && <p className="error" role="alert">{error}</p>} {/* the page's notice says that one */}
         <BothChanged
           changes={bothChanges}
           enc={enc}

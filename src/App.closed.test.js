@@ -78,7 +78,7 @@ test('closed, signed out: every address says so, asks the API for nothing, and o
     assert.equal(window.location.pathname + window.location.search, address)
     assert.equal(screen.queryByText('Use without signing in'), null)
     assert.equal(screen.queryByRole('button', { name: 'Download your work' }), null)
-    assert.deepEqual(rows(), ["Let's Roll", 'Encounter Builder', 'Rules reference', 'Your account'])
+    assert.deepEqual(rows(), ["Let's Roll", 'Encounter Builder', 'Rules Reference', 'Your account'])
     cleanup()
   }
   assert.deepEqual(sent, [])
@@ -200,6 +200,7 @@ test('closed while they work: a notice, their page stays, the text can be copied
   fireEvent.click(screen.getByRole('button', { name: 'Copy unsaved text' }))
   await screen.findByText('Copied.')
   assert.match(copied, /name: The long yard/)
+  assert.equal(screen.queryByText(/isn’t open to this account/), null) // the notice says it
   await act(() => saveAll()) // what a hidden tab does
   await act(() => store.encounters.flush('module:m1', 'e1')) // and leaving the room
   assert.equal(puts, 1)

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { config } from '../config.js'
 
 // srpk: the app menu every 521 app carries, as Let's Roll's (_navigation_bar.html.erb).
@@ -10,13 +10,15 @@ const APPS = [
   ['encounter-builder', 'Encounter Builder', '(Alpha)', `https://encounters${env}.521studios.com`],
   ['party-treasure', 'Party Treasure', '(Alpha)', `https://party-treasure${env}.521studios.com`],
   ['monster-lab', 'Monster Lab', '(Alpha)', MONSTER_LAB],
-  ['rules-reference', 'Rules reference', '(Beta)', `https://display.pfsrd2${env}.521studios.com`],
+  ['rules-reference', 'Rules Reference', '(Beta)', `https://display.pfsrd2${env}.521studios.com`],
 ]
 const HERE = 'Encounter Builder'
 
 // accountURL: null where the environment has no account page. can(app): whether this person sees it (04mpl.6).
 export default function AppMenu({ accountURL = null, can }) {
   const menu = useRef(null)
+  const shown = APPS.filter(([id, name]) => name === HERE || can(id))
+  const [kept, setKept] = useState(null) // while it's open, the rows it opened with: none moves under the pointer
   useEffect(() => {
     const close = (e) => {
       const el = menu.current
@@ -33,13 +35,13 @@ export default function AppMenu({ accountURL = null, can }) {
   }, [])
 
   return (
-    <details className="app-menu" ref={menu} data-testid="app-menu">
+    <details className="app-menu" ref={menu} data-testid="app-menu" onToggle={(e) => setKept(e.currentTarget.open ? shown : null)}>
       <summary aria-label={`${HERE} (Alpha), switch app`}>
         <h1>{HERE}&nbsp;<span className="release-tag">(Alpha)</span></h1>
         <span className="app-menu-caret" aria-hidden="true">▼</span>
       </summary>
       <ul>
-        {APPS.filter(([id, name]) => name === HERE || can(id)).map(([, name, tag, url]) => (
+        {(kept || shown).map(([, name, tag, url]) => (
           <li key={name}>
             <a href={url} aria-current={name === HERE ? 'page' : undefined}>
               <span className="app-menu-check" aria-hidden="true">{name === HERE ? '✓' : ''}</span>

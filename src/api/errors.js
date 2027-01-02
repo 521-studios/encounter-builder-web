@@ -5,8 +5,9 @@ import { notOpen } from '../access.js'
 // generic "request failed: 400" message. Falls back for non-API errors.
 // Auth 401/403s put an RFC 6750 code in `error` and the human text in
 // `error_description` (public-api.md §2), so that wins when present.
+export const NOT_OPEN = 'Encounter Builder isn’t open to this account.'
 export function errorMessage(e) {
-  if (notOpen(e)) return 'Encounter Builder isn’t open to this account.'
+  if (notOpen(e)) return NOT_OPEN
   const b = e && e.body
   if (/lab_record is over/.test(b?.error)) return 'that change makes the creature too big to save'
   if (b && typeof b === 'object' && (b.error_description || b.error)) return b.error_description || b.error
