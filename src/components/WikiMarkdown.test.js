@@ -51,3 +51,19 @@ test('cktmm: a line of text keeps its blank lines, and adds none at its end', ()
     cleanup()
   }
 })
+
+test('20xf6: in longer text a modifier keeps its sign, and every list stays as it was', () => {
+  const rows = (text) => {
+    cleanup()
+    const { container } = render(<WikiMarkdown text={text} encounters={[]} />)
+    assert.equal(container.querySelector('h1, h2'), null, text)
+    return [...container.querySelectorAll('li')].map((li) => li.textContent.trim().replace(/\s+/g, ' '))
+  }
+  assert.deepEqual(rows('It waits.\n- 2 to the DC\n\nThen it rings.'), ['-2 to the DC'])
+  assert.deepEqual(rows('- 2 to Stealth\r\n- 1 to AC'), ['-2 to Stealth', '-1 to AC'])
+  assert.deepEqual(rows('+ 1 status bonus to saves\n+ 2 bonus'), ['+1 status bonus to saves', '+2 bonus'])
+  assert.deepEqual(rows('- a rope\n- 2 to the DC\n---\nmore'), ['a rope', '-2 to the DC'])
+  assert.deepEqual(rows('- Climb\n  - 2 to the DC\n- Loot'), ['Climb -2 to the DC', '-2 to the DC', 'Loot'])
+  assert.deepEqual(rows('- 2 goblins\n  in the rafters\n- 2 to 4 orcs\n- 3 to guard the door\n- 1 bonus die\n- 3 penalty tokens'),
+    ['2 goblins in the rafters', '2 to 4 orcs', '3 to guard the door', '1 bonus die', '3 penalty tokens'])
+})

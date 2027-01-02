@@ -110,6 +110,12 @@ changed together), the licence notices, and everything in `module-sharing.md` se
 
 ## Traps
 
+**Names, text and saves**
+- **A row whose entry hasn't loaded** is named by `nameWithout` in `src/entryIds.js`, never by its id. So don't find out
+  whether it loaded by comparing its name with the id.
+- **Word a refused save with `notSaved`.** It says nothing for `not_open`, because the page's own notice does.
+- **Typed text goes through `WikiMarkdown`.** A list row worded as a modifier ("- 2 to the DC") keeps its sign; `block={false}` is for one line.
+
 **Git and packages**
 - **Merging a PR deletes its branch, and GitHub then closes any PR based on it.** Point stacked PRs at `main` first:
   `gh pr edit <n> --base main`. If it happened: push the base branch back at its old commit, reopen the PR, change its
@@ -212,43 +218,25 @@ The table can be restored to any moment of the last 35 days. The picture bucket 
 
 State on 2027-01-02. Each ticket has a handoff comment with the details and the next steps in order.
 
-### Release now held: closed pages
+### Released, and what waits
 
-Web #392 (Vite 6) and #402 (the "isn't open yet" page) and API #147 (the 403) are on `main` and staging, not in
-production. **First** the check with the app really closed on staging, `04mpl.6`:
-
-- the closed page, signed out and signed in without access;
-- the API answers 403 `not_open`;
-- an invite lets that person in;
-- the app closes while someone is working: nothing typed is lost, and the page says so.
-
-Then production: web first or together, then the API. The way back is the API first. **Before the API goes, check that a
-fresh production sign-in's token has an `apps` claim that names `encounter-builder`.** The API reads a missing claim as an
-empty list, so without it everybody is refused.
+The "isn't open yet" page (web #402, API #147) is in production, and the app is closed to the public since 2027-01-02.
+Seven reviewed PRs (#403, #394 to #399) are on `main` with #405, each as its own merge commit, and not in production yet. To take #394 back, take
+#396 to #399 back first: a fix in them uses its `nameWithout`.
 
 ### Open PRs, in merge order
 
-None of them may go to production before the release above is out, and none is part of it.
+| Order | PR | Based on | Condition |
+|---|---|---|---|
+| 1 | API #143, hidden picture data | main | After #405 is in production |
+| 2 | API #144, text on modules and chapters | API #143 | Live before #401 |
+| 3 | web #401, the same in the web | main | Merge `main` in. Needs #144 live |
+| 4 | API #145, adapted modules | API #144 | Not ready: what to fix first is on `x7072` |
+| 5 | web branch `feat/adapted-from`, no PR | #401 | Not ready: see `x7072` |
 
-| Order | PR | Head | Based on | Condition |
-|---|---|---|---|---|
-| 1 | web #403, ask again when busy | `1d333d3ed206dee52cae249e517d48f18e130a3d` | main | Merge `main` in (conflicts: `App.closed.test.js`, `api/errors.js`) |
-| 2 | web #394, print never shows an id | `e9bfa7967dd03797406d094aaf14e15bf7ade68b` | main | Merge `main` in (conflicts: `errors.js`, `ItemComposeView.jsx`, `entryIds.js` and its test) |
-| 3 | web #395, a press isn't lost | `aaa5363b8496e73e31c223d6f51f8320052b1cf7` | main | No conflict; any time |
-| 4 | web #396, reading view | `e462627cc095e444ca5eaa758419906d7caf0fbc` | main | Merge `main` in (conflict: `EncounterEditor.jsx`) |
-| 5 | web #397, typed asterisks | `de57f1eff50d5f9adcec54c91a002033c858c713` | #396 | Merge the new #396 in, not `main`, until #396 is merged |
-| 6 | web #398, the same in tables and print | `44677e3d823a6313b5b29d0924fa3f2e6018d7f0` | #397 | As above |
-| 7 | web #399, a refused save says why | `a8aa8ffa67c6f334f27508fe1f5322a000f0ea6e` | #398 | In `errors.js` keep both #394's and #399's additions |
-| 8 | API #143, hidden picture data | `9e03a0ff8d19f958e6ec855c8b15cae61887325c` | main | Live after #399, or together |
-| 9 | API #144, text on modules and chapters | `dadd3970fc918c5303a1d85e1c544246c1681e8c` | API #143 | Live before #401 |
-| 10 | web #401, the same in the web | `53afb3053b2b5c09fdd5f8b86dc0eac1da1bbbbe` | #399 | Needs #144 live |
-| 11 | API #145, adapted modules | `b18644b80717f8b30fd114ab202fb6b79fdf6229` | API #144 | Not ready: what to fix first is on `x7072` |
-| 12 | web branch `feat/adapted-from`, no PR | `1139ef09764cc6088aa098eedd713db5254e4460` | #401 | Not ready: see `x7072` |
-
-Any time: web #400 (`c934a5ea55d5beecd6b97cbe6b7972da2b16791a`, docs: running it on your own computer).
-To close, not merge: web #388 (`a25a6eb68b8ecc0100f3e7e4e56c004981e37b36`), once `dsl49` is done.
-#394 to #399, #401 and API #143 and #144 were reviewed and had a design PASS at an earlier head or this one. Merging
-`main` makes a new head, so each needs CI, a look at the merge itself, and the PASS confirmed.
+Any time: web #400 (docs: running it on your own computer). To close, not merge: web #388, once `dsl49` is done.
+#401 and API #143 and #144 were reviewed and had a design PASS at an earlier head. Merging `main` makes a new head, so each
+needs CI, a look at the merge itself, and the PASS confirmed.
 
 ### Example modules: the rule before opening one
 
