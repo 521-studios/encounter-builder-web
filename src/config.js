@@ -13,7 +13,7 @@ export const config = {
   clientId: env.VITE_OIDC_CLIENT_ID || 'encounter-builder-web',
   // API is same-origin (CloudFront routes /api/*); '' keeps fetch paths relative.
   apiBase: env.VITE_API_BASE || '',
-  // The Report a problem button (tpp4w.5). Staging only until the whole feature is released.
+  // The Report a problem button (tpp4w.5).
   reports: env.VITE_REPORTS === '1',
   build: env.VITE_BUILD || 'dev', // the commit, sent with a report
 }
