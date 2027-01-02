@@ -473,7 +473,6 @@ export default function App() {
             <button type="button" onClick={() => renewSignIn().catch((e) => setError(e.message || String(e)))}>Renew sign-in</button>
           </div>
         )}
-        {closedNow && status === 'authed' && <ClosedNotice app={APP} unsaved={unsavedWords} />}
         <header className="topbar">
           <AppMenu accountURL={accountURL} can={seen.can} />
           {status === 'authed' && isAnon() ? (
@@ -500,6 +499,7 @@ export default function App() {
             </span>
           ) : null}
         </header>
+        {closedNow && status === 'authed' && <ClosedNotice app={APP} unsaved={unsavedWords} />}
         {(joining || (status === 'authed' && !reading && !campaign)) && (
           <div className="titlebar">
             <h2 className="titlebar-name">{joining ? 'A module shared with you' : view.kind === 'reports' ? 'Problem reports' : 'Your modules and runs'}</h2>
