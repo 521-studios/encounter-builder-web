@@ -18,8 +18,8 @@
     "@521studios/report-a-problem": "git+https://github.com/521-studios/report-service.git#51e209659df7d4aa0355645dcc9bc4d9e70f9b47",
     "@xyflow/react": "^12.11.3",
     "oidc-client-ts": "^3.1.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
