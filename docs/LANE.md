@@ -111,6 +111,10 @@ changed together), the licence notices, and everything in `module-sharing.md` se
 ## Traps
 
 **Git and packages**
+- **A row whose entry hasn't loaded** is named by `nameWithout` in `src/entryIds.js`, never by its id. So don't find out
+  whether it loaded by comparing its name with the id.
+- **Word a refused save with `notSaved`.** It says nothing for `not_open`, because the page's own notice does.
+- **Typed text goes through `WikiMarkdown`.** A lone "- 2 to the DC" is a minus, not a list; `block={false}` is for one line.
 - **Merging a PR deletes its branch, and GitHub then closes any PR based on it.** Point stacked PRs at `main` first:
   `gh pr edit <n> --base main`. If it happened: push the base branch back at its old commit, reopen the PR, change its
   base, delete the branch again.
@@ -140,10 +144,6 @@ changed together), the licence notices, and everything in `module-sharing.md` se
 `bd list --status open --limit 0 | grep -iE 'encounter.builder|EB'`.
 Two worth knowing early: two people changing only play state in one run overwrite each other (`65f2k`), and after write
 access is taken away the page stays editable until a reload (`lk0qv`).
-- **A row whose entry hasn't loaded** is named by `nameWithout` in `src/entryIds.js`, never by its id. So don't find out
-  whether it loaded by comparing its name with the id.
-- **Word a refused save with `notSaved`.** It says nothing for `not_open`, because the page's own notice does.
-- **Typed text goes through `WikiMarkdown`.** A lone "- 2 to the DC" is a minus, not a list; `block={false}` is for one line.
 
 ## Before a merge
 
