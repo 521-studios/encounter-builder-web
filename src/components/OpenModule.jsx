@@ -163,7 +163,7 @@ function OpenBox({ module, onClose, onSaved, onOpenCopy }) {
           <p className="notice" data-testid="open-legacy">
             {legacy.length > 0 && `Not all of this is remastered: ${legacy.join(', ')}. `}
             {oglPieces.length > 0 && `Under the OGL, not the ORC License: ${oglPieces.join(', ')}. `}
-            {found.older.names.length > 0 && `Remastered, but with text from older books in it, under the OGL: ${found.older.names.join(', ')}. The licences page says which text. `}
+            {found.older.names.length > 0 && `With text from older books in it, under the OGL: ${found.older.names.join(', ')}. The licences page says which text. `}
             You can still open it.
           </p>
         )}
