@@ -99,7 +99,7 @@ export async function createChapter(page, name) {
 }
 
 // Add a content row via the Encounter tab's "+ Add" dialog, by its type label
-// (Markdown section, Box text, Monster, Hazard, Affliction, Skill check,
+// (Text, Box text, Monster, Hazard, Affliction, Skill check,
 // Treasure pool, Treasure, Coin, XP award, Reward).
 export async function addContent(page, label) {
   await page.getByTestId('add-content').click()
@@ -145,7 +145,7 @@ export async function deleteChapter(page, name) {
   await page.getByRole('button', { name: `Open chapter ${name}` }).click()
   const detail = page.getByTestId('chapter-detail')
   await expect(detail).toBeVisible()
-  await detail.getByRole('tab', { name: 'Config' }).click() // ilm8: Delete is at the foot of Config
+  await detail.getByRole('tab', { name: 'About' }).click() // ilm8: Delete is at its foot
   page.once('dialog', (d) => d.accept())
   await detail.getByRole('button', { name: `Delete chapter ${name}` }).click()
   await expect(page.getByRole('button', { name: `Open chapter ${name}` })).toHaveCount(0)

@@ -21,6 +21,9 @@ import { fork } from '../revs.js'
 import { useMergedSaves } from '../useMergedSaves.js'
 import BothChanged from './BothChanged.jsx'
 import Facts from './Facts.jsx'
+import Story, { useStory } from './Story.jsx'
+import { isAnon } from '../api/anon.js'
+import { uploadModuleImage } from '../api/mapUpload.js'
 import { partyText } from './Reading.jsx'
 import { forgetBothChanged } from '../bothChanged.js'
 
@@ -36,8 +39,8 @@ const DELETE_CONFIRM = {
   module: (c) => `Delete the module "${c.name}" with all its chapters and encounters? If you’ve shared it, the people you invited lose it too, but copies they’ve made stay. This can't be undone.`,
 }
 
-export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted, onOpenRun, onLicences, onOpenCopy, fresh = false }) {
-  const [value, setValue] = useState(null) // { party_level, party_size, edition } | null while loading
+export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted, onOpenRun, onLicences, onOpenCopy, onOpenEncounter, fresh = false }) {
+  const [value, setValue] = useState(null) // { party_level, party_size, edition, content } | null while loading
   const readOnly = isReadOnly(campaign)
   const guest = isGuest(campaign) // its name and book, opening it and deleting it are the owner's
   const [allChapters, setAllChapters] = useState([]) // for per-encounter inheritance in the rollup
@@ -85,7 +88,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
       .then((rec) => {
         if (!alive) return
         const s = merged.begin(rec) || rec // opened again before its save landed
-        show({ party_level: s.party_level ?? null, party_size: s.party_size ?? null, edition: s.edition ?? null })
+        show({ party_level: s.party_level ?? null, party_size: s.party_size ?? null, edition: s.edition ?? null, content: s.content || [] })
       })
       .catch((e) => alive && setError(errorMessage(e)))
     // The rollup needs both lists: chapters drive per-encounter party inheritance,
@@ -98,6 +101,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     }
   }, [campaign.id, reloadKey])
 
+  const changeStory = useStory(setKey(campaign.id), (fn) => commit({ ...latest.current, content: fn(latest.current.content) }), value !== null)
   function commit(next) {
     show(next)
     edit(next)
@@ -207,6 +211,11 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   // Design (#215): the header never says "Saved" beside a failed "play every encounter as".
   const headState = variantNote?.error ? 'error' : variantNote?.saving ? 'saving' : saveState
 
+  const story = (
+    <Story of={setKey(campaign.id)} place="module" content={value.content} readOnly={readOnly} rooms={allEncounters} onOpenEncounter={onOpenEncounter}
+      upload={isAnon() ? undefined : (file) => uploadModuleImage(campaign.id, file)}
+      change={changeStory} />
+  )
   return (
     <section className="detail campaign-detail" data-testid="campaign-detail">
       <div className="detail-head">
@@ -217,6 +226,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
       {campaign.kind === 'module' && !guest && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} />}
       {guest && !readOnly && <Facts rows={[['Book', campaign.source?.name]]} />}
       {guest && !readOnly && <p className="muted">Only {campaign.ownerName || 'its owner'} can change its name and book.</p>}
+      {readOnly && story}
       {hasLicences(campaign) && <p><button type="button" className="link" onClick={onLicences}>Licences and credits</button></p>}
       {readOnly ? <Facts rows={[['Book', campaign.source?.name], ['Expected party', partyText(base)], ['Edition', value.edition === 'legacy' ? 'Legacy' : 'Remastered']]} /> : (
         <p className="muted">
@@ -230,7 +240,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
       {error && <p className="error" role="alert">{error}</p>}
       {!readOnly && (
         <div ref={merged.root} onBlur={merged.leave}>
-        <BothChanged changes={merged.changes} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
+        <BothChanged changes={merged.changes} enc={value} rooms={allEncounters} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
         <PartyFields
           value={value}
           inherited={inherited}
@@ -245,6 +255,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
           </select>
           <span className="muted">Search lists this edition’s creatures, hazards, afflictions and items first, and picks them.</span>
         </label>
+        {story}
         </div>
       )}
 

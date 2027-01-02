@@ -29,7 +29,7 @@ test('GM builds and releases an encounter end-to-end', async ({ page, baseURL })
   await expect(page.locator('.statblock')).toBeVisible()
 
   // Give it a markdown section and confirm the library Markdown renders it.
-  await addContent(page, 'Markdown section')
+  await addContent(page, 'Text')
   await page.locator('.description-input').fill('# The Vault\n\nA **giant** guards the door.')
   await page.locator('.text-block').getByRole('button', { name: 'Done' }).click()
   await expect(page.locator('.description-preview h1')).toHaveText('The Vault')

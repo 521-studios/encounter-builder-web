@@ -80,12 +80,13 @@ const room = {
     { type: 'object', object: { name: HOSTILE, ac: 12, text: HOSTILE } },
   ].map((c, i) => ({ id: `i${i}`, ...c })),
 }
-const chapter = { id: 'c1', name: `Chapter ${HOSTILE}`, order: 0, source: { name: HOSTILE, page: 2 }, map_positions: { e1: { x: 0, y: 0 } }, map_image: { key: 'maps/m1/c1/m.png', url: '/maps/m1/c1/m.png', width: 800, height: 600 } }
+const story = room.content.filter((c) => ['markdown', 'box_text', 'image'].includes(c.type)) // qkv8e
+const chapter = { id: 'c1', content: story, name: `Chapter ${HOSTILE}`, order: 0, source: { name: HOSTILE, page: 2 }, map_positions: { e1: { x: 0, y: 0 } }, map_image: { key: 'maps/m1/c1/m.png', url: '/maps/m1/c1/m.png', width: 800, height: 600 } }
 const module1 = {
   'GET /modules': [shared],
   'GET /runs': [],
   'GET /modules/m1': shared,
-  'GET /modules/m1/settings': { party_level: 3 },
+  'GET /modules/m1/settings': { party_level: 3, content: story },
   'GET /modules/m1/chapters': [chapter],
   'GET /modules/m1/encounters': [room, { ...room, id: 'e2', content: [] }],
   'GET /modules/m1/encounters/e1': room,
@@ -136,12 +137,13 @@ test('a module shared to read: hostile text in every field stays text, and nothi
 
   fireEvent.click(screen.getByRole('button', { name: 'About this module' }))
   assert.ok(await screen.findByRole('button', { name: 'Leave this module' }))
+  assert.equal(screen.getByTestId('story').textContent.split('onerror=').length, 6) // qkv8e: two titles, two texts, a caption
   assertSafeAndLocked('settings')
 
   cleanup()
   window.history.replaceState({}, '', '/?module=m1&chapter=c1')
   render(<App />)
-  for (const tab of ['Config', 'Summary', 'Map']) {
+  for (const tab of ['About', 'Summary', 'Map']) {
     fireEvent.click(await screen.findByRole('tab', { name: tab }))
     if (tab === 'Map') await waitFor(() => assert.ok(document.querySelector('.react-flow__node-room') && document.querySelector('.map-image-controls')))
     assertSafeAndLocked(`chapter ${tab}`)
@@ -181,7 +183,7 @@ for (const [where, at, routes] of [
     cleanup()
     window.history.replaceState({}, '', `/${at}&chapter=c1`)
     render(<App />)
-    for (const tab of ['Config', 'Summary', 'Map']) {
+    for (const tab of ['About', 'Summary', 'Map']) {
       fireEvent.click(await screen.findByRole('tab', { name: tab }))
       if (tab === 'Map') await waitFor(() => assert.ok(document.querySelector('.react-flow__node-room')))
       assertSafe(`chapter ${tab}`)

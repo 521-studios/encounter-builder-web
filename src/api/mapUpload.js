@@ -21,6 +21,11 @@ export function uploadMapImage(campaignId, chapterId, file, opts) {
   return asWrite(() => uploadTo(`${modBase(campaignId)}/chapters/${encodeURIComponent(chapterId)}/map-image/upload-url`, file, opts))
 }
 
+// qkv8e: a picture in the module's own text. A chapter's goes where its map does.
+export function uploadModuleImage(campaignId, file, opts) {
+  return asWrite(() => uploadTo(`${modBase(campaignId)}/settings/image/upload-url`, file, opts))
+}
+
 // muz0.7: an encounter's own room image, overriding its crop of the chapter map.
 export function uploadEncounterImage(campaignId, encounterId, file, opts) {
   return asWrite(() => uploadTo(`${modBase(campaignId)}/encounters/${encodeURIComponent(encounterId)}/map-image/upload-url`, file, opts))

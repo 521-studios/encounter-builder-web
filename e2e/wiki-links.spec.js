@@ -16,7 +16,7 @@ test('wiki-links: [[Name]] in a description links to and opens that encounter', 
     await createEncounter(page, roomA) // opens A's editor
 
     // Author a wiki-link to B in A's description; it renders as a clickable link.
-    await addContent(page, 'Markdown section')
+    await addContent(page, 'Text')
     await page.locator('.description-input').fill(`Cross to [[${roomB}]] to continue.`)
     await page.locator('.text-block').getByRole('button', { name: 'Done' }).click()
     await expect(page.getByTestId('save-state')).toHaveText('Saved')

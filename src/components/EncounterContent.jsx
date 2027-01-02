@@ -61,6 +61,8 @@ export default function EncounterContent({
   selfId,
   chapters = [], // gql1.10: for the clue's needs-first picker
   chapterId,
+  types, // qkv8e: the only ones offered, outside a room (Story.jsx)
+  place = 'encounter',
 }) {
   const dialogRef = useRef(null)
   const [dragId, setDragId] = useState(null)
@@ -321,13 +323,13 @@ export default function EncounterContent({
           <button type="button" className="add-challenge" data-testid="add-content" onClick={() => dialogRef.current?.showModal()}>
             + Add
           </button>
-          <dialog ref={dialogRef} className="challenge-dialog" aria-label="Add to the encounter">
-            <h3 className="challenge-dialog-title">Add to the encounter</h3>
-            {CONTENT_SECTIONS.map((section) => (
+          <dialog ref={dialogRef} className="challenge-dialog" aria-label={`Add to the ${place}`}>
+            <h3 className="challenge-dialog-title">Add to the {place}</h3>
+            {CONTENT_SECTIONS.filter((s) => !types || s.types.some((t) => types.includes(t))).map((section) => (
               <div key={section.label} className="content-add-section">
                 <span className="content-add-section-label">{section.label}</span>
                 <div className="challenge-type-grid">
-                  {section.types.filter((t) => (t !== 'image' || uploadImage) && !(play && t === 'resolution')).map((t) => ( // outcomes are authored in the module
+                  {section.types.filter((t) => (!types || types.includes(t)) && (t !== 'image' || uploadImage) && !(play && t === 'resolution')).map((t) => ( // outcomes are authored in the module
                     <button key={t} type="button" className="challenge-type" onClick={() => add(t)}>
                       {CONTENT_TYPE_LABELS[t]}
                     </button>

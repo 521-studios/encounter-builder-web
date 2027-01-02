@@ -29,7 +29,7 @@ test('chapter map: linked rooms render as a graph; clicking a node opens the enc
   await page.locator('.chapter-name', { hasText: chName }).click()
   const detail = page.getByTestId('chapter-detail')
   await expect(detail).toBeVisible()
-  await openTab(page, 'Map') // chapter detail opens on Config
+  await openTab(page, 'Map') // chapter detail opens on About
 
   // The map: two nodes, at least one edge, and the title stats.
   // (React Flow canvas: room nodes + passage edges.)

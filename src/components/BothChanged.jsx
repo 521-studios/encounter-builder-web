@@ -24,7 +24,7 @@ function what({ path: [field, id, part, ...rest] }, enc, entryOf, labels) {
   const title = titleOf(row.type, row[part || Object.keys(row).find((k) => k !== 'id' && k !== 'type')], entryOf)
   const name = `${(CONTENT_TYPE_LABELS[row.type] || word(row.type)).replace(/ \(.*\)$/, '')}${title ? ` “${title}”` : ''}`
   const key = rest.at(-1) ?? (part === 'monster' || part === row.type || part === 'markdown' ? null : part)
-  return key && key !== 'ref' ? `${name}, ${word(key)}` : name
+  return key && key !== 'ref' && key !== 'body' ? `${name}, ${word(key)}` : name
 }
 
 // What yours was, in words.

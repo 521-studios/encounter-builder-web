@@ -463,7 +463,7 @@ export const CHALLENGE_TYPE_LABELS = {
   hazard: 'Hazard',
   affliction: 'Affliction',
   skill_check: 'Skill check',
-  markdown: 'Markdown section',
+  markdown: 'Text',
 }
 
 export function emptyChallenge(type) {
@@ -572,7 +572,7 @@ export const CONTENT_TYPE_LABELS = {
   clue: 'Clue',
   table: 'Rollable table',
   subsystem: 'Subsystem (chase, VP, influence…)',
-  markdown: 'Markdown section',
+  markdown: 'Text',
   box_text: 'Box text',
   image: 'Image',
   monster: 'Monster',
