@@ -246,6 +246,24 @@ test('the text to copy has every change, numbers too, and nothing that was saved
   assert.equal(unsavedText(), 'Yard\nparty level: 19\ntitle: Ogre')
 })
 
+test('Back twice, and the first answer comes last: the page is the one in the address (woq45)', async () => {
+  signedIn(APPS)
+  at('/?module=m1', { routes: { ...MODULE, 'GET /modules/m2': { id: 'm2', name: 'The Slow One', access: 'owner' }, 'GET /modules/m2/encounters': [], 'GET /modules/m2/chapters': [], 'GET /modules/m2/settings': {} } })
+  await screen.findByText('The Mill')
+  const answer = globalThis.fetch
+  let release
+  globalThis.fetch = async (url, init) => { if (/modules\/m2$/.test(url)) await new Promise((done) => (release = done)); return answer(url, init) }
+  const go = (q) => { window.history.pushState({}, '', q); window.dispatchEvent(new window.PopStateEvent('popstate')) }
+  go('/?module=m2')
+  await waitFor(() => assert.ok(release))
+  go('/?module=m1')
+  await new Promise((r) => setTimeout(r, 30))
+  await act(async () => { release(); await new Promise((r) => setTimeout(r, 30)) })
+  assert.equal(window.location.search, '?module=m1')
+  assert.ok(screen.getByText('The Mill'))
+  assert.equal(screen.queryByText('The Slow One'), null)
+})
+
 test('signed out elsewhere while it’s closed to everyone: the closed page, not the sign-in screen', async () => {
   signedIn(APPS)
   at('/', { everyone: NONE, routes: MODULE })

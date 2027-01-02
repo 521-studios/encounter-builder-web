@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { MAP_IMAGE_TYPES } from '../api/mapUpload.js'
+import { errorMessage } from '../api/errors.js'
 
 // Upload, replace or remove a map image (a chapter's map, muz0.5, or an encounter's
 // own room image, muz0.7). `upload(file)` sends the file straight to S3 and resolves
@@ -16,7 +17,7 @@ export default function MapImageUpload({ upload, mapImage, onChange, noun = 'map
     try {
       onChange(await upload(file))
     } catch (err) {
-      setError(err.message || 'Map image upload failed.')
+      setError(errorMessage(err) || 'Map image upload failed.')
     } finally {
       setBusy(false)
     }

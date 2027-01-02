@@ -208,7 +208,9 @@ export default function App() {
   // failed fetch) degrades to the campaign list; a failure to resolve a chapter
   // within a loaded campaign keeps the campaign and shows its empty pane. Stable
   // (only setters + module imports), so effects can depend on it.
+  const restores = useRef(0)
   const restoreFromSearch = useCallback(async (search) => {
+    const mine = ++restores.current // Back again while this one waits: only the last may set the page (woq45)
     const toCampaignList = () => {
       copyNext.current = null
       if (isReading()) window.history.replaceState({}, '', '/') // else Back onto an address that needs a sign-in would be sent here for ever
@@ -225,6 +227,7 @@ export default function App() {
     try {
       // oxgu.2: a module, a run, or lets-roll's ?campaign=<game> link (that game's run).
       const c = await resolveContext(campaignId)
+      if (mine !== restores.current) return
       // A game linked to several runs lands on the list, which asks which one.
       if (!c && campaignId.startsWith('game:')) setLinkedGame(campaignId.slice(5))
       if (!c) return toCampaignList()
@@ -252,9 +255,11 @@ export default function App() {
       } else {
         nextView = { kind: 'empty' }
       }
+      if (mine !== restores.current) return
       setCampaign(c)
       setView(nextView)
     } catch (e) {
+      if (mine !== restores.current) return
       // Stale link / context fetch failed: degrade to the campaign list (which surfaces
       // its own load error), logging so the failure isn't silent.
       console.error('Encounter Builder: could not restore navigation from the URL:', e)
