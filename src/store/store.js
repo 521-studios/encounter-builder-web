@@ -16,6 +16,7 @@
 import { request, writing, forgetWrites } from '../api/client.js'
 import { isAnon } from '../api/anon.js'
 import { localStore, localUnsaved, onLocalUnsaved, keepOmitted } from './localStore.js'
+import { notOpen } from '../access.js'
 import { buildInput, keyed } from '../model.js'
 import { BASE, MERGED, saveOver, stamp, OVER } from '../revs.js'
 import { partyFields } from '../party.js'
@@ -300,6 +301,7 @@ async function flushLoop(x) {
     setFlushState(x, 'error')
     x.waiters = [...waiting, ...x.waiters]
     if (refused(e)) x.waiters.splice(0).forEach((w) => w.reject(e))
+    x.shut = notOpen(e)
     x.onError && x.onError(e)
   } finally {
     x.saving = false
@@ -318,6 +320,7 @@ function flushEdit(key, record, { persist, from, onSaved, onError }) {
   x.onSaved = onSaved
   x.onError = onError
   x.dirty = true
+  x.shut = false
   if (x.state !== 'saving') setFlushState(x, 'unsaved')
   if (x.timer) clearTimeout(x.timer)
   x.timer = setTimeout(() => runFlush(key), AUTOSAVE_MS)
@@ -377,9 +380,10 @@ export function onLeave(fn) {
   leaving.add(fn)
   return () => leaving.delete(fn)
 }
+// 04mpl.6: not a save refused because the app has been closed to them: only their next edit sends that again.
 export function saveAll() {
   for (const fn of leaving) fn()
-  return Promise.all([...meta].filter(([, x]) => x.dirty || x.saving).map(([key]) => flushNow(key)))
+  return Promise.all([...meta].filter(([, x]) => (x.dirty && !x.shut) || x.saving).map(([key]) => flushNow(key)))
 }
 const unsaved = () => held.size > 0 || bothChangedRooms().length > 0 || localUnsaved() || (!isAnon() && (writing() || [...meta.values()].some((x) => x.dirty || x.saving)))
 // Save before Stop or Sign out, without hanging on a stuck save. False when something is still unsaved.
@@ -398,6 +402,19 @@ export function guardUnload(win = window) {
     saveAll()
     if (unsaved()) e.preventDefault()
   })
+}
+// 04mpl.6: the text in every edit that isn't saved, for someone to copy: what the record it began from doesn't have.
+export function unsavedText() {
+  const walk = (v, key, out) => {
+    if (typeof v === 'string') !/(^|_)(id|key|rev|url|at|type|status|kind|state)$/.test(key) && v.trim() && out.push([key, v])
+    else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, Array.isArray(v) ? key : k, out))
+    return out
+  }
+  return [...meta.values()].filter((x) => x.dirty && x.record).map((x) => {
+    const had = new Set(walk((x.from || x.record)[BASE]?.rec, '', []).map(([, v]) => v))
+    const lines = walk(x.record, '', []).filter(([, v]) => !had.has(v)).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`)
+    return lines.length ? [x.record.name, ...lines].filter(Boolean).join('\n') : ''
+  }).filter(Boolean).join('\n\n')
 }
 // Returns the save already in flight (or a resolved promise): it can't be called
 // back, so a caller deleting the record awaits it, or its PUT can land after the

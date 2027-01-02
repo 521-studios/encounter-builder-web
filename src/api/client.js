@@ -5,6 +5,7 @@
 // works identically for local dev (Vite proxies /api to the staging edge).
 import { config } from '../config.js'
 import { getToken } from './token.js'
+import { notOpen } from '../access.js'
 
 export class ApiError extends Error {
   constructor(status, body) {
@@ -42,6 +43,10 @@ async function parseBody(res) {
   }
 }
 
+// Told when the API refuses a change because Encounter Builder has been closed to this person (04mpl.6).
+let closed = () => {}
+export const onNotOpen = (cb) => (closed = cb)
+
 // Writes on their way (byy2: closing the tab asks while there are any).
 let writes = 0
 export const writing = () => writes > 0
@@ -50,6 +55,9 @@ export async function asWrite(fn) {
   writes++
   try {
     return await fn()
+  } catch (e) {
+    if (notOpen(e)) closed()
+    throw e
   } finally {
     writes = Math.max(0, writes - 1)
   }

@@ -12,6 +12,7 @@
     "e2e:install": "playwright install --with-deps chromium"
   },
   "dependencies": {
+    "@521studios/access": "github:521-studios/access#be7855afbb26eceb09e8df4358db735bda2cfac5",
     "@521studios/monster-lab": "git+https://github.com/521-studios/monster-lab.git#63313f2d786546913084a7dd264b13e643a864ca",
     "@521studios/pfsrd2-display": "git+https://github.com/521-studios/pfsrd2-display.git#9a3e7b6085da3d177882f002384f9eb233deb584",
     "@521studios/report-a-problem": "git+https://github.com/521-studios/report-service.git#51e209659df7d4aa0355645dcc9bc4d9e70f9b47",

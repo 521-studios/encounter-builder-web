@@ -14,6 +14,7 @@ import RemoveButton from './RemoveButton.jsx'
 import MonsterImage from './MonsterImage.jsx'
 import CreatureCard, { pendingTitle, EntryPending } from './CreatureCard.jsx'
 import { MONSTER_LAB } from './AppMenu.jsx'
+import { sees } from '../access.js'
 import { labGap, onlyTyped, roadMapLevel, roadMapRecord } from '../labBase.js'
 import { withFields } from '../labSession.js'
 import { ROAD_MAPS } from '@521studios/monster-lab/roadmaps'
@@ -241,13 +242,13 @@ function MonsterPicker({ onPick }) {
   }
   return (
     <div className="monster-search grow">
-      <div className="LabCreatureSearch__tabs" role="group" aria-label="Where from">
+      {sees('monster-lab') && <div className="LabCreatureSearch__tabs" role="group" aria-label="Where from">
         {[['published', 'Published'], ['lab', 'Monster Lab']].map(([s, label]) => (
           <button key={s} type="button" className="LabCreatureSearch__tab" aria-pressed={source === s} data-testid={`monster-source-${s}`} onClick={() => choose(s)}>
             {label}
           </button>
         ))}
-      </div>
+      </div>}
       {source === 'published' ? (
         <CreatureSearch
           search={search}
@@ -337,7 +338,7 @@ export function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
 // json: the row's block. onBuilt(fields): it was started from a road map, see RoadMapStart.
 function LabGap({ missing, tooBig, json, ...start }) {
   if (tooBig) return <p className="muted" data-testid="lab-gap">This stat block is too big to add templates to.</p>
-  const paste = <>Paste one here, or <a href={MONSTER_LAB} target="_blank" rel="noopener noreferrer">build it in Monster Lab</a> and pick it from the Monster Lab tab.</>
+  const paste = !sees('monster-lab') ? 'Paste one here.' : <>Paste one here, or <a href={MONSTER_LAB} target="_blank" rel="noopener noreferrer">build it in Monster Lab</a> and pick it from the Monster Lab tab.</>
   return (
     <div className="lab-gap" data-testid="lab-gap">
       <p className="muted">

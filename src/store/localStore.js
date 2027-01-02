@@ -72,6 +72,12 @@ function persist() {
   if (unsaved !== was) onChange()
 }
 
+// 04mpl.6: everything kept here, as the text of a file, or null when there's nothing made yet.
+export const savedWork = () => {
+  const kept = load()
+  return Object.keys(kept.encounters).length + Object.keys(kept.chapters).length ? JSON.stringify(kept, null, 2) : null
+}
+
 // Reset — used by tests and (later) a "clear my work" control.
 export function resetLocalStore() {
   state = emptyState()

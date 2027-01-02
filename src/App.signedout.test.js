@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import React from 'react'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { config } from './config.js'
+import { token, publicApps } from '../test/support/open-apps.mjs'
 import { resetStore } from './store/store.js'
 import { resetPartyTreasure } from './partyTreasure.js'
 import { setAnon, setReading } from './api/anon.js'
@@ -14,7 +15,8 @@ const { default: App } = await import('./App.jsx')
 const USER = `oidc.user:${config.authority}:${config.clientId}`
 const realFetch = globalThis.fetch
 let calls
-beforeEach(() => {
+beforeEach(async () => {
+  await publicApps()
   calls = []
   window.sessionStorage.setItem('eb.silentSignin', '1')
 })
@@ -44,7 +46,7 @@ function at(search, routes = OPEN) {
   window.history.replaceState({}, '', search)
   render(React.createElement(App))
 }
-const signedIn = () => localStorage.setItem(USER, JSON.stringify({ access_token: 't', token_type: 'Bearer', profile: { sub: 'gm' } }))
+const signedIn = () => localStorage.setItem(USER, JSON.stringify({ access_token: token(), token_type: 'Bearer', profile: { sub: 'gm' } }))
 const button = (name) => screen.findByRole('button', { name })
 
 test('r8kxw: an example’s address opens to read while signed out, and asks for nothing that needs an account', async () => {
@@ -91,7 +93,7 @@ test('r8kxw: an API that answers nobody without a token leaves the sign-in scree
 })
 
 test('r8kxw: an expired sign-in reads as signed out, without its token', async () => {
-  localStorage.setItem(USER, JSON.stringify({ access_token: 'old', token_type: 'Bearer', expires_at: 1, profile: { sub: 'gm' } }))
+  localStorage.setItem(USER, JSON.stringify({ access_token: token(), token_type: 'Bearer', expires_at: 1, profile: { sub: 'gm' } }))
   at('/?module=m1')
   await button('Yard')
   assert.deepEqual(calls.filter(([, token]) => token), [])

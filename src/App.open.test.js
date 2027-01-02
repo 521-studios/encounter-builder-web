@@ -2,6 +2,7 @@ import { test, afterEach, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { config } from './config.js'
+import { token } from '../test/support/open-apps.mjs'
 import { resetStore } from './store/store.js'
 import { resetPartyTreasure } from './partyTreasure.js'
 
@@ -13,7 +14,7 @@ let sent
 beforeEach(() => {
   sent = []
   window.sessionStorage.setItem('eb.silentSignin', '1')
-  localStorage.setItem(`oidc.user:${config.authority}:${config.clientId}`, JSON.stringify({ access_token: 't', token_type: 'Bearer', profile: { sub: 'gm' } }))
+  localStorage.setItem(`oidc.user:${config.authority}:${config.clientId}`, JSON.stringify({ access_token: token(), token_type: 'Bearer', profile: { sub: 'gm' } }))
   window.HTMLDialogElement.prototype.showModal = function () { this.open = true }
   window.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new window.Event('close')) }
 })

@@ -6,16 +6,16 @@ import { config } from '../config.js'
 const env = /\.staging\./.test(config.letsRollUrl || '') ? '.staging' : ''
 export const MONSTER_LAB = `https://monsterlab${env}.521studios.com`
 const APPS = [
-  ["Let's Roll", null, `https://lets-roll${env}.521studios.com`],
-  ['Encounter Builder', '(Alpha)', `https://encounters${env}.521studios.com`],
-  ['Party Treasure', '(Alpha)', `https://party-treasure${env}.521studios.com`],
-  ['Monster Lab', '(Alpha)', MONSTER_LAB],
-  ['Rules reference', '(Beta)', `https://display.pfsrd2${env}.521studios.com`],
+  ['lets-roll', "Let's Roll", null, `https://lets-roll${env}.521studios.com`],
+  ['encounter-builder', 'Encounter Builder', '(Alpha)', `https://encounters${env}.521studios.com`],
+  ['party-treasure', 'Party Treasure', '(Alpha)', `https://party-treasure${env}.521studios.com`],
+  ['monster-lab', 'Monster Lab', '(Alpha)', MONSTER_LAB],
+  ['rules-reference', 'Rules reference', '(Beta)', `https://display.pfsrd2${env}.521studios.com`],
 ]
 const HERE = 'Encounter Builder'
 
-// accountURL: null where the environment has no account page.
-export default function AppMenu({ accountURL = null }) {
+// accountURL: null where the environment has no account page. can(app): whether this person sees it (04mpl.6).
+export default function AppMenu({ accountURL = null, can }) {
   const menu = useRef(null)
   useEffect(() => {
     const close = (e) => {
@@ -39,7 +39,7 @@ export default function AppMenu({ accountURL = null }) {
         <span className="app-menu-caret" aria-hidden="true">▼</span>
       </summary>
       <ul>
-        {APPS.map(([name, tag, url]) => (
+        {APPS.filter(([id, name]) => name === HERE || can(id)).map(([, name, tag, url]) => (
           <li key={name}>
             <a href={url} aria-current={name === HERE ? 'page' : undefined}>
               <span className="app-menu-check" aria-hidden="true">{name === HERE ? '✓' : ''}</span>

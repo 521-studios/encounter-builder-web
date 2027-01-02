@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { UserManager } from 'oidc-client-ts'
 import { config } from './config.js'
+import { token, publicApps } from '../test/support/open-apps.mjs'
 import { chKey, modKey, resetStore } from './store/store.js'
 import { setAnon } from './api/anon.js'
 import { addBothChanged } from './bothChanged.js'
@@ -12,13 +13,14 @@ const { default: App } = await import('./App.jsx')
 
 // 65f2k: reading a module someone else wrote. HOSTILE goes in every text field it has.
 const HOSTILE = '<img src=x onerror="window.pwned=1"><script>window.pwned=1</script> [click](javascript:window.pwned=1) <a href="javascript:window.pwned=1">x</a>'
-const SIGNED_IN = JSON.stringify({ access_token: 't', token_type: 'Bearer', profile: { sub: 'gm' } })
+const SIGNED_IN = JSON.stringify({ access_token: token(), token_type: 'Bearer', profile: { sub: 'gm' } })
 const userKey = `oidc.user:${config.authority}:${config.clientId}`
 
 const realFetch = globalThis.fetch
 const realRedirect = UserManager.prototype.signinRedirect
 let sent // every /api/app request that isn't a GET
-beforeEach(() => {
+beforeEach(async () => {
+  await publicApps()
   sent = []
   window.sessionStorage.setItem('eb.silentSignin', '1')
   window.HTMLDialogElement.prototype.showModal = function () { this.open = true } // jsdom has none
@@ -224,7 +226,7 @@ test('a link: the token leaves the address, lasts through signing in, and accept
   })
   window.history.replaceState({}, '', '/#join=SECRET')
   render(<App />)
-  assert.ok(await screen.findByText(/New here\? Make your account, then open this link again\./))
+  assert.ok(await screen.findByText(/New here\? Create your account, then open this link again\./))
   assert.equal(window.location.hash, '')
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
   assert.ok(!JSON.stringify(asked).includes('SECRET'))
@@ -317,17 +319,6 @@ test('a copy still being made when its page is left opens nothing, and leaves th
   finish()
   await new Promise((r) => setTimeout(r, 50))
   assert.match(window.location.search, /module=m5/)
-})
-
-test('a link not accepted is dropped by using the builder without signing in', async () => {
-  serve({})
-  window.history.replaceState({}, '', '/#join=SECRET')
-  render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Use without signing in' }))
-  await waitFor(() => assert.match(window.location.search, /campaign=local/))
-  cleanup()
-  render(<App />)
-  assert.ok(await screen.findByRole('button', { name: 'Exit' }), 'a reload stays in the builder')
 })
 
 test('65f2k: a chapter, or the settings, with a choice left to make says so on other pages, and opens from there', async () => {

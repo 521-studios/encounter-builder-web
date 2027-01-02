@@ -10,7 +10,7 @@ import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
 import { isAnon } from '../api/anon.js'
 import { createImpersonation } from './impersonation.js'
-import { createSso, takeSignedOut, createSessionCheck, keepSessionFresh, expiredHandler, loadUser as loadStoredUser } from './sso.js'
+import { createSso, takeSignedOut, createSessionCheck, createRenewal, keepSessionFresh, expiredHandler, loadUser as loadStoredUser } from './sso.js'
 
 if (!config.authority) {
   // Fail loud: a missing authority silently breaks login otherwise.
@@ -65,16 +65,19 @@ const waiting = () => waitingOn !== null
 userManager.events.addUserLoaded(() => wait(null))
 userManager.events.addUserUnloaded(() => wait(null))
 
+const checkSession = createSessionCheck({
+  manager: userManager,
+  locks: navigator.locks,
+  renew,
+  // On the callback page the code is about to replace a user whose refresh token is used up.
+  // And a refused token isn't sent again while the GM is asked.
+  paused: (u) => window.location.pathname === '/auth/callback' || (waiting() && u.refresh_token === waitingOn),
+})
+export const refreshAccessToken = createRenewal({ getUser, check: checkSession })
+
 const session = keepSessionFresh({
   manager: userManager,
-  checkSession: createSessionCheck({
-    manager: userManager,
-    locks: navigator.locks,
-    renew,
-    // On the callback page the code is about to replace a user whose refresh token is used up.
-    // And a refused token isn't sent again while the GM is asked.
-    paused: (u) => window.location.pathname === '/auth/callback' || (waiting() && u.refresh_token === waitingOn),
-  }),
+  checkSession,
   waiting,
   win: window,
   doc: document,
@@ -100,8 +103,9 @@ export function onUserChange(cb) {
   }
 }
 
-export function login(back = window.location.pathname + window.location.search) {
-  return userManager.signinRedirect({ url_state: back }) // the page they were on, unless told
+// switching asks for the password again: without it the same account comes straight back.
+export function login(back = window.location.pathname + window.location.search, { switching = false } = {}) {
+  return userManager.signinRedirect({ url_state: back, ...(switching ? { prompt: 'login' } : {}) }) // the page they were on, unless told
 }
 
 // Called on /auth/callback: exchanges the code (+ PKCE verifier) for tokens and
