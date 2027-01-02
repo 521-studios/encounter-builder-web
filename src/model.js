@@ -463,7 +463,7 @@ export const CHALLENGE_TYPE_LABELS = {
   hazard: 'Hazard',
   affliction: 'Affliction',
   skill_check: 'Skill check',
-  markdown: 'Markdown section',
+  markdown: 'Text',
 }
 
 export function emptyChallenge(type) {
@@ -572,7 +572,7 @@ export const CONTENT_TYPE_LABELS = {
   clue: 'Clue',
   table: 'Rollable table',
   subsystem: 'Subsystem (chase, VP, influence…)',
-  markdown: 'Markdown section',
+  markdown: 'Text',
   box_text: 'Box text',
   image: 'Image',
   monster: 'Monster',
@@ -1425,25 +1425,30 @@ function overlayRows(cur, was, next) {
   return out
 }
 
-// 65f2k: the page's room `cur` with a merged save body put into it. What reads the same stays the
+// 65f2k: the page's rows `cur` with a merged save body's `rows` put into them. What reads the same stays the
 // same object, so a field being typed in keeps its focus and its unsaved spaces. `saved` is the
-// server's answer, if there is one: it has what a save body leaves out (a picture's address).
-export function fromInput(cur, input, saved) {
-  const now = toEncounterInput(cur)
-  const keep = (k, make) => (same(input[k], now[k]) ? cur[k] : make(input[k]))
-  const row = (rows, want) => rows?.find((r) => r.id === want.id && same(contentInput({ content: [r] })[0], want))
-  const theirs = keyed({ content: saved?.content || [] }).content
+// server's rows, if there is an answer: they have what a save body leaves out (a picture's address).
+export function rowsFromInput(cur, rows, saved = []) {
+  const row = (among, want) => among.find((r) => r.id === want.id && same(contentInput({ content: [r] })[0], want))
+  const theirs = keyed({ content: saved }).content
   const merged = (want) => {
-    const mine = cur.content?.find((r) => r.id === want.id)
+    const mine = cur.find((r) => r.id === want.id)
     const next = row(theirs, want) || keyed({ content: [want] }).content[0]
     return mine ? overlay(mine, contentInput({ content: [mine] })[0], next) : next
   }
+  return rows.map((r) => row(cur, r) || merged(r))
+}
+
+// The page's room `cur` with a merged save body put into it, the same way.
+export function fromInput(cur, input, saved) {
+  const now = toEncounterInput(cur)
+  const keep = (k, make) => (same(input[k], now[k]) ? cur[k] : make(input[k]))
   const picture = [cur, saved].map((e) => e?.map_image).find((i) => i?.key && i.key === input.map_image?.key)
   const out = { ...cur }
   for (const k of new Set([...Object.keys(now), ...Object.keys(input)])) out[k] = keep(k, (v) => v)
   return {
     ...out,
-    content: input.content.map((r) => row(cur.content, r) || merged(r)),
+    content: rowsFromInput(cur.content || [], input.content, saved?.content || []),
     map_image: keep('map_image', (v) => (picture ? { ...picture, ...v } : v)),
     exits: keep('exits', (v) => v.map(withKey)),
     preconditions: keep('preconditions', (v) => v.map(withKey)),

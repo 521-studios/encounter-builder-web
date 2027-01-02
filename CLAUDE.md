@@ -47,6 +47,9 @@ never put the token in a query string, a path or a log.
 What a reader sees, there and in a released room, is text (fdh8c): `Reading.jsx` and `Facts.jsx`, never a disabled field. A new field
 needs its words there too, or a reader loses it.
 
+A module's and a chapter's own text and pictures (qkv8e) are `Story.jsx`, which is a room's `EncounterContent` with three row types.
+They're saved as `content` in the settings and the chapter, so `settingsInput` and `chapterInput` always send it. They aren't printed: only rooms are.
+
 Example modules (r8kxw, module-sharing.md section 11): an admin opens their own module to everyone from its settings page
 (`OpenModule.jsx`). Someone reading it only because it's open has `via: 'open'`. `Licences.jsx` is the "Licences and credits"
 page of an open module and of any copy of one; its words, and the text the owner ticks (`OPEN_TERMS`, a version the API checks

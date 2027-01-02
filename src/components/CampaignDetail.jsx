@@ -3,7 +3,7 @@ import { settings as settingsApi } from '../api/settings.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
 import { ClueRollup } from './Clues.jsx'
-import { errorMessage } from '../api/errors.js'
+import { errorMessage, notSaved, saysWhy } from '../api/errors.js'
 import { store, noteLost, flushState, subscribeFlush, setKey, modKey, saveFailed, settingsInput, MERGED_LABEL, SAVE_LABEL, resetStore } from '../store/store.js'
 import { PARTY_DEFAULT, resolveParty } from '../party.js'
 import { treasureTotalForLevel } from '../pf2eRules.js'
@@ -21,7 +21,11 @@ import { fork } from '../revs.js'
 import { useMergedSaves } from '../useMergedSaves.js'
 import BothChanged from './BothChanged.jsx'
 import Facts from './Facts.jsx'
+import Story, { useStory } from './Story.jsx'
+import { isAnon } from '../api/anon.js'
+import { uploadModuleImage } from '../api/mapUpload.js'
 import { partyText } from './Reading.jsx'
+import { rowsFromInput } from '../model.js'
 import { forgetBothChanged } from '../bothChanged.js'
 
 // Campaign detail: the base of the expected-party inheritance chain. Set the
@@ -36,8 +40,8 @@ const DELETE_CONFIRM = {
   module: (c) => `Delete the module "${c.name}" with all its chapters and encounters? If you’ve shared it, the people you invited lose it too, but copies they’ve made stay. This can't be undone.`,
 }
 
-export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted, onOpenRun, onLicences, onOpenCopy, fresh = false }) {
-  const [value, setValue] = useState(null) // { party_level, party_size, edition } | null while loading
+export default function CampaignDetail({ campaign, onCampaignChange, onClose, onSaved, onSaveError, onDeleted, onOpenRun, onLicences, onOpenCopy, onOpenEncounter, fresh = false }) {
+  const [value, setValue] = useState(null) // { party_level, party_size, edition, content } | null while loading
   const readOnly = isReadOnly(campaign)
   const guest = isGuest(campaign) // its name and book, opening it and deleting it are the owner's
   const [allChapters, setAllChapters] = useState([]) // for per-encounter inheritance in the rollup
@@ -60,10 +64,18 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   const merged = useMergedSaves({ key: setKey(campaign.id), cid: campaign.id, id: campaign.id, name: campaign.name, view: 'campaign' }, {
     toInput: settingsInput,
     read: () => settingsInput(latest.current),
-    write: (p) => show({ ...latest.current, ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v ?? null])) }),
+    write: (p) => show({
+      ...latest.current, ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v ?? null])),
+      ...(p.content && { content: rowsFromInput(latest.current.content, p.content) }),
+    }),
     save: () => edit(latest.current),
   })
   useEffect(() => () => settingsApi.flush(campaign.id), [campaign.id])
+  const here = useRef(false) // these settings are on the page
+  useEffect(() => {
+    here.current = true
+    return () => void (here.current = false)
+  }, [])
 
   // Campaign summary rolled up BY CHAPTER (one row per chapter, XP/treasure/target
   // summed). Called unconditionally before the early return (rules of hooks).
@@ -85,7 +97,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
       .then((rec) => {
         if (!alive) return
         const s = merged.begin(rec) || rec // opened again before its save landed
-        show({ party_level: s.party_level ?? null, party_size: s.party_size ?? null, edition: s.edition ?? null })
+        show({ party_level: s.party_level ?? null, party_size: s.party_size ?? null, edition: s.edition ?? null, content: s.content || [] })
       })
       .catch((e) => alive && setError(errorMessage(e)))
     // The rollup needs both lists: chapters drive per-encounter party inheritance,
@@ -98,6 +110,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     }
   }, [campaign.id, reloadKey])
 
+  const changeStory = useStory(setKey(campaign.id), (fn) => commit({ ...latest.current, content: fn(latest.current.content) }), value !== null)
   function commit(next) {
     show(next)
     edit(next)
@@ -107,10 +120,14 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
     settingsApi.edit(campaign.id, settingsInput(next), {
       from: merged.from(),
       onSaved: (s) => {
+        setError(null)
         merged.adopt(s)
         onSaved && onSaved({ ...s, id: campaign.id })
       },
-      onError: (e) => onSaveError && onSaveError('campaign settings', campaign.id, e),
+      onError: (e) => {
+        setError(notSaved(e))
+        if (!saysWhy(e) || !here.current) onSaveError?.('campaign settings', campaign.id, e) // as in a chapter
+      },
     })
   }
 
@@ -207,16 +224,25 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   // Design (#215): the header never says "Saved" beside a failed "play every encounter as".
   const headState = variantNote?.error ? 'error' : variantNote?.saving ? 'saving' : saveState
 
+  const story = (
+    <Story of={setKey(campaign.id)} place="module" content={value.content} readOnly={readOnly} rooms={allEncounters} onOpenEncounter={onOpenEncounter}
+      upload={isAnon() ? undefined : (file) => uploadModuleImage(campaign.id, file)}
+      change={changeStory} />
+  )
   return (
     <section className="detail campaign-detail" data-testid="campaign-detail">
-      <div className="detail-head">
-        <h2>{campaign.name}</h2>
-        {!readOnly && <span className={`save-state${saveFailed(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{headState === 'saved' && merged.combined ? MERGED_LABEL : SAVE_LABEL[headState]}</span>}
-        <button type="button" className="link" onClick={onClose}>Close</button>
+      <div className="detail-header">
+        <div className="detail-head">
+          <h2>{campaign.name}</h2>
+          {!readOnly && <span className={`save-state${saveFailed(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{headState === 'saved' && merged.combined ? MERGED_LABEL : SAVE_LABEL[headState]}</span>}
+          <button type="button" className="link" onClick={onClose}>Close</button>
+        </div>
+        {error && <p className="error" role="alert">{error}</p>}
       </div>
       {campaign.kind === 'module' && !guest && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} />}
       {guest && !readOnly && <Facts rows={[['Book', campaign.source?.name]]} />}
       {guest && !readOnly && <p className="muted">Only {campaign.ownerName || 'its owner'} can change its name and book.</p>}
+      {readOnly && story}
       {hasLicences(campaign) && <p><button type="button" className="link" onClick={onLicences}>Licences and credits</button></p>}
       {readOnly ? <Facts rows={[['Book', campaign.source?.name], ['Expected party', partyText(base)], ['Edition', value.edition === 'legacy' ? 'Legacy' : 'Remastered']]} /> : (
         <p className="muted">
@@ -227,10 +253,9 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
           encounters inherit these unless they set their own.
         </p>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
       {!readOnly && (
         <div ref={merged.root} onBlur={merged.leave}>
-        <BothChanged changes={merged.changes} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
+        <BothChanged changes={merged.changes} enc={value} rooms={allEncounters} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
         <PartyFields
           value={value}
           inherited={inherited}
@@ -245,6 +270,7 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
           </select>
           <span className="muted">Search lists this edition’s creatures, hazards, afflictions and items first, and picks them.</span>
         </label>
+        {story}
         </div>
       )}
 

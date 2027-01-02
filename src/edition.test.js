@@ -56,13 +56,13 @@ test('the module page sets the edition; a party edit after it keeps it (PUT repl
   assert.equal(sel.value, '')
   fireEvent.change(sel, { target: { value: 'legacy' } })
   settingsApi.flush('m1')
-  await waitFor(() => assert.deepEqual(puts.at(-1), { party_level: 3, edition: 'legacy' }))
+  await waitFor(() => assert.deepEqual(puts.at(-1), { party_level: 3, edition: 'legacy', content: [] }))
   fireEvent.change(screen.getByLabelText('party size'), { target: { value: '5' } })
   settingsApi.flush('m1')
-  await waitFor(() => assert.deepEqual(puts.at(-1), { party_level: 3, party_size: 5, edition: 'legacy' }))
+  await waitFor(() => assert.deepEqual(puts.at(-1), { party_level: 3, party_size: 5, edition: 'legacy', content: [] }))
   fireEvent.change(sel, { target: { value: '' } })
   settingsApi.flush('m1')
-  await waitFor(() => assert.deepEqual(puts.at(-1), { party_level: 3, party_size: 5 }))
+  await waitFor(() => assert.deepEqual(puts.at(-1), { party_level: 3, party_size: 5, content: [] }))
 })
 
 test('wf91: a legacy module’s treasure search picks the legacy item', async () => {

@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { localStore, resetLocalStore, LOCAL_CAMPAIGN } from './localStore.js'
+import { localStore, resetLocalStore, savedWork, LOCAL_CAMPAIGN } from './localStore.js'
 import { resetStore } from './store.js'
 import { setAnon } from '../api/anon.js'
 import { encounters } from '../api/encounters.js'
@@ -105,4 +105,11 @@ test('markKill stores a kill that a later full-replace update keeps (we5k.2.4)',
   const saved = localStore.encounters.update(a.id, { name: 'K2' })
   assert.equal(saved.kills['m1:1'].killed, true)
   assert.throws(() => localStore.encounters.markKill('nope', 'm1:1', true))
+})
+
+test('the work offered for download counts text on the settings page too, but not a party alone', () => {
+  localStore.settings.put({ party_level: 3, content: [] })
+  assert.equal(savedWork(), null)
+  localStore.settings.put({ content: [{ id: 'a', type: 'markdown', markdown: { title: 'Plot', body: 'The mill burns.' } }] })
+  assert.equal(JSON.parse(savedWork()).settings.content[0].markdown.body, 'The mill burns.')
 })

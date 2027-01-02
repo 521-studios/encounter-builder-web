@@ -262,7 +262,7 @@ test('ChapterDetail: a party edit during an upload is not reverted by the image 
     fireEvent.click(screen.getByRole('tab', { name: 'Map' }))
     fireEvent.change(screen.getByLabelText(/Upload map image/), { target: { files: [new File(['x'], 'm.png', { type: 'image/png' })] } })
     await screen.findByText(/Uploading/)
-    fireEvent.click(screen.getByRole('tab', { name: 'Config' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }))
     fireEvent.change(screen.getByLabelText('party level'), { target: { value: '7' } })
     release()
     await screen.findByRole('tab', { name: 'Map' })
@@ -361,7 +361,7 @@ test('ChapterDetail: a refused save says why on the page, and only tells the app
     await act(() => saveAll())
   }
   await rename('B')
-  for (const tab of ['Summary', 'Map', 'Config']) {
+  for (const tab of ['Summary', 'Map', 'About']) {
     fireEvent.click(screen.getByRole('tab', { name: tab }))
     assert.equal(screen.getByRole('alert').textContent, why)
   }
