@@ -231,10 +231,12 @@ export default function CampaignDetail({ campaign, onCampaignChange, onClose, on
   )
   return (
     <section className="detail campaign-detail" data-testid="campaign-detail">
-      <div className="detail-head">
-        <h2>{campaign.name}</h2>
-        {!readOnly && <span className={`save-state${saveFailed(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{headState === 'saved' && merged.combined ? MERGED_LABEL : SAVE_LABEL[headState]}</span>}
-        <button type="button" className="link" onClick={onClose}>Close</button>
+      <div className="detail-header">
+        <div className="detail-head">
+          <h2>{campaign.name}</h2>
+          {!readOnly && <span className={`save-state${saveFailed(headState) ? ' save-state--error' : ' muted'}`} data-testid="settings-saved">{headState === 'saved' && merged.combined ? MERGED_LABEL : SAVE_LABEL[headState]}</span>}
+          <button type="button" className="link" onClick={onClose}>Close</button>
+        </div>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
       {campaign.kind === 'module' && !guest && <ModuleFields key={campaign.id} module={campaign} onChange={onCampaignChange} onSaved={onSaved} onSaveError={onSaveError} fresh={fresh} />}

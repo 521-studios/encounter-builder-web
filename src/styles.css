@@ -994,7 +994,14 @@ button.chapter-name:hover { color: var(--gold); }
 .detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .detail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .detail-head h2 { margin: 0; }
-.detail-head > .error { flex-basis: 100%; margin: 0; } /* qkv8e: why a save was refused, in sight however long the text below */
+/* qkv8e: why a module's save was refused pins under the title row, in sight however long the text below.
+   On a phone only the title row, with "Save failed", stays: the reason would cover what has to be shortened. */
+.campaign-detail .detail-header { display: contents; }
+.campaign-detail .detail-header > .error { margin: 0; }
+@media (min-width: 40.01rem) {
+  .campaign-detail .detail-header { display: grid; gap: 0.5rem; position: sticky; top: 0; z-index: 5; background: var(--panel); margin: 0 -1.5rem; padding: 1.25rem 1.5rem 0.6rem; border-bottom: 1px solid var(--border); }
+  .campaign-detail .detail-header .detail-head { position: static; margin: 0; padding: 0; border-bottom: none; }
+}
 .party-fields .line { gap: 1rem; align-items: flex-start; }
 .party-fields .field input { width: 5rem; }
 .party-inherit-hint { font-size: 0.78rem; }
