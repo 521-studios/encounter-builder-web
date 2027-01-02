@@ -1,3 +1,4 @@
+import { idProblem, nameWithout } from '../entryIds.js'
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { formatGp } from '@521studios/pfsrd2-display'
@@ -68,10 +69,10 @@ export function treasureName(t, entryOf) {
   if (isCustomTreasure(t)) return t.ref?.json?.name || 'Custom item'
   if (isDerivedRef(t)) {
     const j = t.ref?.json
-    return j?.name || j?.stat_block?.name || gameIdOf(t) || 'Item'
+    return j?.name || j?.stat_block?.name || 'Item'
   }
   const gid = gameIdOf(t)
-  return (entryOf && entryOf(gid)?.name) || gid || 'Item'
+  return (entryOf && entryOf(gid)?.name) || (gid ? nameWithout(gid, 'item') : 'Item')
 }
 
 // What a table's row places or gives, as the row's own card names it.
@@ -131,7 +132,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
     return (
       <div className="print-entry" data-testid="print-monster" key={key}>
         <h3 className="print-entry-head">
-          {name}{own !== name && own !== gid && <span className="print-entry-own"> ({own})</span>}{count > 1 ? `\u00a0(${count})` : ''}
+          {name}{own && own !== name && (entryOf?.(gid) || m.ref?.json) && <span className="print-entry-own"> ({own})</span>}{count > 1 ? `\u00a0(${count})` : ''}
           {hdr.level != null && <span className="print-entry-level"> — CREATURE {hdr.level}</span>}
           {from && <span className="print-entry-own"> · from {from}</span>}
         </h3>
@@ -215,7 +216,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         if (!gid && !h.ref?.json) return null
         const level = hazardLevel(h, entryOf)
         const count = h.count || 1
-        const name = h.nickname || lineEntry(h, entryOf)?.name || gid || 'Custom hazard'
+        const name = h.nickname || lineEntry(h, entryOf)?.name || (gid ? nameWithout(gid, 'hazard') : 'Custom hazard')
         return (
           <div className="print-entry" data-testid="print-hazard" key={key}>
             <h3 className="print-entry-head">
@@ -232,7 +233,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         if (!gid && !a.ref?.json) return null
         const label = afflictionLabel(a, entryOf)
         const count = a.count || 1
-        const name = lineEntry(a, entryOf)?.name || gid || 'Custom affliction'
+        const name = lineEntry(a, entryOf)?.name || (gid ? nameWithout(gid, 'affliction') : 'Custom affliction')
         return (
           <div className="print-entry" data-testid="print-affliction" key={key}>
             <h3 className="print-entry-head">
@@ -302,12 +303,15 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       case 'treasure': {
         const t = c.treasure || {}
         if (!hasTreasureContent(t)) return null
+        const gid = isDerivedRef(t) ? '' : gameIdOf(t)
+        const why = !entryOf?.(gid) && (idProblem(gid)?.pick || budget.failedOf?.(gid)) ? idProblem(gid) : null // not while it's only loading
         return (
           <div className="print-treasure-line" data-testid="print-treasure-item" key={key}>
             {(t.qty || 1) > 1 ? `${t.qty} × ` : ''}{treasureName(t, entryOf)}
             {t.masked ? ` (masked: ${t.mask_label || 'Unidentified Item'})` : ''}
             {t.state && t.state !== 'intact' ? ` — ${t.state}` : ''}
             {earnedIf(c)}
+            {why && <p className="error">{why.whole}</p>}
           </div>
         )
       }

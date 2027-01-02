@@ -6,7 +6,7 @@ import { monsterLab, labRefError } from '../api/monsterlab.js'
 import { errorMessage } from '../api/errors.js'
 import { isAnon } from '../api/anon.js'
 import { idsOf } from '../ids.js'
-import { gameIdOf, isCustomRef, creatureText, customBlockEmpty, emptyLoadoutItem } from '../model.js'
+import { gameIdOf, isCustomRef, creatureText, customBlockEmpty, emptyLoadoutItem, monsterTitle } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import { creatureHeader, rowName, fromMonsterLab, namedInLab } from '../creatureHeader.js'
 import MonsterView from './MonsterView.jsx'
@@ -176,7 +176,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
           {disabled && picture}
           {pending && <EntryPending gameId={gameId} what={monster.nickname?.trim() || 'creature'} failed={failed} onRetry={onRetry} onPick={disabled ? undefined : () => set({ ref: { game_id: '' } })} />}
           <Equipment loadout={monster.loadout || []} disabled={disabled} state={equipment} setState={setEquipment} onChange={(loadout) => onChange({ ...monster, loadout })} />
-          {onKill && <KillToggles name={monster.nickname?.trim() || bookName || gameId} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
+          {onKill && <KillToggles name={monsterTitle(monster, entryOf)} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
         </>
       }
       startOpen={custom && customBlockEmpty(snapshot, 'monster')}

@@ -1,4 +1,5 @@
 import { notOpen } from '../access.js'
+import { idProblem } from '../entryIds.js'
 
 // Prefer the API's specific error reason (ApiError carries the parsed
 // body, e.g. { error: "monster[0]: ref must reference content..." }) over the
@@ -14,3 +15,6 @@ export function errorMessage(e) {
   if (b && typeof b === 'object' && (b.error_description || b.error)) return b.error_description || b.error
   return (e && e.message) || String(e)
 }
+
+// Why a row's `noun` with this id isn't there, in place of it. `what` goes before the error.
+export const loadError = (e, gameId, noun, what = '') => (e?.status === 409 && idProblem(gameId, noun)?.whole) || `Could not load ${noun}: ${what}${errorMessage(e)}`

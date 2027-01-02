@@ -1017,6 +1017,7 @@ button.chapter-name:hover { color: var(--gold); }
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
+.print-sheet .error, .print-sheet .error .link { color: #a3271f; } /* on0km: 7.3:1 on the white page; --danger is for the dark one (3:1) */
 /* The page itself — a centered white column with book-ish measure. */
 .print-sheet > *:not(.print-toolbar) {
   max-width: 44rem;

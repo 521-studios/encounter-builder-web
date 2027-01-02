@@ -122,7 +122,7 @@ test('an answer that comes too late still leaves the row saying to reload, until
 test('entries with different names are listed, and without names the row still says why', async () => {
   RULES.two = [{ entry_id: '1', type: 'weapons', name: 'Cane' }, { entry_id: '2', type: 'equipment', name: 'Old Cane' }]
   await fillEntryIds({ treasure: [{ ref: { game_id: 'two' } }], monsters: [{ ref: { game_id: 'barding' } }] }, { post })
-  assert.equal(idProblem('two').item, 'Could not load item: more than one entry in the rules has its id (“Cane”, “Old Cane”), so we can’t tell which one it is.')
+  assert.equal(idProblem('two').whole, 'Could not load item: more than one entry in the rules has its id (“Cane”, “Old Cane”), so we can’t tell which one it is.')
   assert.equal(idProblem('barding').line, 'More than one entry in the rules has its id, so we can’t tell which one it is.')
 })
 
