@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CONTENT_TYPE_LABELS, OBJECT_STATS, monsterTitle, gameIdOf } from '../model.js'
+import { CONTENT_TYPE_LABELS, OBJECT_STATS, monsterTitle } from '../model.js'
 
 // 65f2k: a change of yours lost to one made somewhere else to the same field. That one is on the
 // page; this keeps yours, so nothing you typed goes without a word (module-sharing.md §5).
@@ -12,7 +12,7 @@ const FIELDS = {
   ...Object.fromEntries(OBJECT_STATS.map(([k, label]) => [k, label])),
 }
 const word = (key) => FIELDS[key] || key.replace(/_/g, ' ')
-const titleOf = (type, v, entryOf) => (['monster', 'hazard', 'affliction', 'treasure'].includes(type) ? v?.name || monsterTitle(v, entryOf) : v?.title || v?.name || v?.skill) || ''
+const titleOf = (type, v, entryOf) => (['monster', 'hazard', 'affliction', 'treasure'].includes(type) ? v?.name || monsterTitle(v, entryOf, type === 'monster' ? 'creature' : type === 'treasure' ? 'item' : type) : v?.title || v?.name || v?.skill) || ''
 
 // "Room name", "Skill check “Athletics”, DC": the row's kind and title, then the field.
 function what({ path: [field, id, part, ...rest] }, enc, entryOf, labels) {
@@ -37,17 +37,49 @@ function words(v, { path, siblings, entryOf }) {
   if (typeof v === 'boolean') return v ? 'yes' : 'no'
   if (typeof v !== 'object') return String(v)
   if (Array.isArray(v)) return v.map((x) => words(x, { path: [], siblings, entryOf })).filter(Boolean).join('\n') || null
-  if (key === 'ref') return monsterTitle({ ref: v }, entryOf)
+  if (key === 'ref') return monsterTitle({ ref: v }, entryOf, 'entry')
   const room = siblings.rooms.find((r) => r.id === (v.to_encounter_id || v.after_encounter_id))?.name
   const inner = v.monster || v.treasure
   return [
-    v.ref ? v.name || monsterTitle(v, entryOf) || gameIdOf(v) : v.title || v.name || v.label, room && `to ${room}`, v.skill, v.dc ? `DC ${v.dc}` : '', v.page ? `p. ${v.page}` : '',
+    v.ref ? v.name || monsterTitle(v, entryOf, 'entry') : v.title || v.name || v.label, room && `to ${room}`, v.skill, v.dc ? `DC ${v.dc}` : '', v.page ? `p. ${v.page}` : '',
     inner && words(inner, { path: [], siblings, entryOf }), v.text || v.body || v.note,
   ].filter(Boolean).join(', ') || null
 }
 
+// 9ivcj: leaving a field can add a line here, and a press is what leaves it: the page moved under the
+// press, which then did nothing. So what's shown waits until the press is over. A list opened by a press,
+// and a drag, can end without a mouseup; what comes next ends those.
+const RELEASES = ['mouseup', 'click', 'contextmenu', 'dragend', 'change', 'keydown']
+function useAfterPress(value) {
+  const pressed = useRef(false)
+  const shown = useRef(value)
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    const down = () => { pressed.current = true }
+    const up = (e) => {
+      if (!pressed.current || (e.type === 'change' && e.target.tagName !== 'SELECT')) return // the field left sends one too
+      if (e.type === 'click') pressed.current = false // it has its button, and what the button does shows at once
+      // A mouseup's click follows at once.
+      setTimeout(() => {
+        pressed.current = false
+        redraw((n) => n + 1)
+      })
+    }
+    window.addEventListener('mousedown', down, true) // a tap sends one too, before the field is left
+    RELEASES.forEach((e) => window.addEventListener(e, up, true))
+    return () => {
+      window.removeEventListener('mousedown', down, true)
+      RELEASES.forEach((e) => window.removeEventListener(e, up, true))
+    }
+  }, [])
+  if (!pressed.current) shown.current = value
+  return shown.current
+}
+
+// onKeepOther gets the lines on show: one that came during the press hasn't been seen, so it stays.
 // enc: the room; a chapter, the settings and a module have no rows, and `labels` for their fields.
-export default function BothChanged({ changes, enc, labels, entryOf, chapters = [], rooms = [], onUseMine, onKeepOther }) {
+export default function BothChanged({ changes: now, enc, labels, entryOf, chapters = [], rooms = [], onUseMine, onKeepOther }) {
+  const changes = useAfterPress(now)
   const box = useRef(null)
   const [away, setAway] = useState(false) // scrolled off, on a phone
   const some = changes.length > 0
@@ -61,7 +93,7 @@ export default function BothChanged({ changes, enc, labels, entryOf, chapters = 
   }, [some])
   // The button pressed goes; keyboard focus lands on the next one.
   const useMine = (change, i) => {
-    onUseMine(change)
+    onUseMine(now.find((c) => c.path.join('\n') === change.path.join('\n')) || change) // mine as it is now, if this press left that field
     requestAnimationFrame(() => {
       const left = box.current?.querySelectorAll('.both-changed-use') || []
       left[Math.min(i, left.length - 1)]?.focus()
@@ -92,7 +124,7 @@ export default function BothChanged({ changes, enc, labels, entryOf, chapters = 
             })}
           </ul>
           <div className="release-gaps-actions">
-            <button type="button" onClick={onKeepOther}>{lines.length > 1 ? 'Keep the others' : 'Keep the other'}</button>
+            <button type="button" onClick={() => onKeepOther(changes)}>{lines.length > 1 ? 'Keep the others' : 'Keep the other'}</button>
           </div>
         </div>
       )}

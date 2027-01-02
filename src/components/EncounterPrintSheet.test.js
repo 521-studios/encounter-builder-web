@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import EncounterPrintSheet, { treasureName } from './EncounterPrintSheet.jsx'
 import { CONTENT_TYPE_LABELS } from '../model.js'
+import { fillEntryIds, forgetEntryIds } from '../entryIds.js'
 
 afterEach(() => cleanup())
 
@@ -80,8 +81,8 @@ test('EncounterPrintSheet lists treasure by name+qty (catalog, custom, derived, 
   assert.doesNotMatch(document.body.textContent, /Items:1|Items:9/)       // never a raw game_id
 })
 
-test('treasureName: a nameless derived item falls back to the id it is looked up by', () => {
-  assert.equal(treasureName({ ref: { base: { entry_id: 'w1', game_id: 'shared' }, modifications: [], json: {} } }), 'w1')
+test('treasureName: a nameless derived item is an item, not its id (on0km)', () => {
+  assert.equal(treasureName({ ref: { base: { entry_id: 'w1', game_id: 'shared' }, modifications: [], json: {} } }), 'Item')
 })
 
 test('EncounterPrintSheet header shows the room type (not a difficulty band) for a non-combat room', () => {
@@ -463,10 +464,10 @@ test('xmjp2: a chase prints its checks and thresholds with no tally; a clue and 
   render(<EncounterPrintSheet enc={{ ...baseEnc, id: 'e1', content }} siblings={[{ id: 'e2', name: 'The Dock' }]} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
   const chase = screen.getByTestId('print-subsystem')
   assert.equal(chase.querySelector('h3').textContent, 'Chasing Phinick — CHASE')
-  assert.match(chase.textContent, /Three rounds\..*Success \+1 · Failure 0.*Crowded market \(2 points\): Acrobatics DC 18 or Society DC 16.*0He is gone\.6Caught\./)
+  assert.match(chase.textContent.replaceAll('\n', ''), /Three rounds\..*Success \+1 · Failure 0.*Crowded market \(2 points\): Acrobatics DC 18 or Society DC 16.*0He is gone\.6Caught\./)
   assert.equal(chase.querySelector('input, button, .rolled'), null)
-  assert.equal(screen.getByTestId('print-clue').textContent, 'Ralso’s journal — CLUEPerception DC 18 · needs The Dock firstNames the ferryman.')
-  assert.equal(screen.getByTestId('print-resolution').textContent, 'Talked down — RESOLUTIONDiplomacy DC 20.Its awards replace the combat XP.')
+  assert.equal(screen.getByTestId('print-clue').textContent.trim(), 'Ralso’s journal — CLUEPerception DC 18 · needs The Dock firstNames the ferryman.')
+  assert.equal(screen.getByTestId('print-resolution').textContent.replaceAll('\n', ''), 'Talked down — RESOLUTIONDiplomacy DC 20.Its awards replace the combat XP.')
 })
 
 test('h972h: a run’s sheet says what was rolled under the table; a module’s doesn’t', () => {
@@ -520,4 +521,50 @@ test('7xeg7: a reward earned only under an outcome says which; the rest say noth
   render(<EncounterPrintSheet enc={{ ...baseEnc, content: fought }} budget={budget} effectiveParty={effectiveParty} onClose={noop} />)
   assert.equal(screen.getByTestId('print-coin').textContent, 'Coin: 5 gp')
   assert.equal(document.querySelector('.print-xp').textContent, '30 XP') // no reason, no dash
+})
+
+test('on0km: a row whose entry isn’t there prints its name and why, never an id', async () => {
+  const shared = { servant: 'Unseen Servant', spikes: 'Wheel Spikes' }
+  const type = { servant: 'spells', spikes: 'weapons' }
+  const post = async () => ({ ok: true, json: async () => Object.entries(shared).map(([game_id, name]) => ({ game_id, entry_id: null, candidates: [{ entry_id: '1', type: type[game_id], name }, { entry_id: '2', type: type[game_id], name }] })) })
+  const row = (type, game_id, more) => ({ id: type + game_id, type, monster: { ref: { game_id }, count: 3, ...more } })
+  const content = [row('monster', 'servant', { adjustment: 'none', loadout: [] }), row('hazard', 'servant'), row('affliction', 'servant'), { id: 't', type: 'treasure', treasure: { ref: { game_id: 'spikes' }, qty: 2 } },
+    { id: 'tb', type: 'table', table: { name: 'Finds', die: 'd4', rows: [{ id: 'r', min: 1, max: 4, treasure: { ref: { game_id: 'spikes' }, qty: 1 } }] } }, row('hazard', 'missing')]
+  await fillEntryIds({ content: content.slice(0, 5) }, { post })
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (url) => (/missing/.test(url) ? new Response('{"error":"not found"}', { status: 404 }) : new Response('{"error":"several entries share this id","candidates":[]}', { status: 409 }))
+  try {
+    render(<EncounterPrintSheet enc={{ ...baseEnc, content }} budget={{ ...budget, entryOf: () => null }} effectiveParty={effectiveParty} onClose={noop} />)
+    const why = 'Could not load Unseen Servant: it matches more than one entry in the rules, so we can’t tell which one this is.'
+    await waitFor(() => assert.equal(screen.getAllByText(why).length, 3))
+    await screen.findByText('Could not load hazard: not found')
+    for (const kind of ['monster', 'hazard', 'affliction']) assert.match(screen.getAllByTestId(`print-${kind}`)[0].querySelector('h3').textContent, /^Unseen Servant\u00a0\(3\)/)
+    assert.match(screen.getAllByTestId('print-hazard')[1].querySelector('h3').textContent, /^Hazard \(not loaded\)/)
+    assert.match(screen.getByTestId('print-treasure-item').textContent, /^2 × Wheel Spikes.*Could not load Wheel Spikes: it matches/)
+    assert.doesNotMatch(document.querySelector('.print-sheet').textContent, /servant|spikes|missing|share this id/)
+  } finally {
+    globalThis.fetch = realFetch
+    forgetEntryIds()
+  }
+})
+
+test('on0km: a row that is only loading says nothing went wrong; a nickname stands alone', async () => {
+  const warn = console.warn
+  console.warn = () => {}
+  await fillEntryIds({ treasure: [{ ref: { game_id: 'slow' } }] }, { post: async () => ({ ok: false, status: 503 }) })
+  const realFetch = globalThis.fetch
+  globalThis.fetch = () => new Promise(() => {})
+  const content = [{ id: 't', type: 'treasure', treasure: { ref: { game_id: 'slow' }, qty: 1 } }, { id: 'm', type: 'monster', monster: { ref: { game_id: 'slow' }, count: 1, nickname: 'Bob', loadout: [] } }]
+  const sheet = (failed) => <EncounterPrintSheet enc={{ ...baseEnc, content }} budget={{ ...budget, entryOf: () => null, failedOf: () => failed }} effectiveParty={effectiveParty} onClose={noop} />
+  try {
+    const { rerender } = render(sheet(false))
+    assert.equal(screen.getByTestId('print-treasure-item').textContent, 'Item (not loaded)')
+    assert.equal(screen.getByTestId('print-monster').querySelector('h3').textContent, 'Bob')
+    rerender(sheet(true))
+    assert.match(screen.getByTestId('print-treasure-item').textContent, /the rules didn’t answer/)
+  } finally {
+    globalThis.fetch = realFetch
+    console.warn = warn
+    forgetEntryIds()
+  }
 })

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Facts from './Facts.jsx'
 import { customBlock, customField, setCustomField, customBlockEmpty, creatureText, parsePastedBlock, setCreatureText } from '../model.js'
 
 // The add slot's way out of the search: a fresh custom block of this kind.
@@ -12,7 +13,7 @@ export function WriteOwn({ kind, onPick }) {
 
 // gql1.7 PR 2: the fields of a GM-written stat block (kind: monster | hazard |
 // affliction). Every change goes straight to onChange (the encounter autosaves); none
-// is required (show, don't block). Read-only when disabled. `children` is the
+// is required (show, don't block). Said, not offered, when disabled. `children` is the
 // rendered block, shown under the fields, or "No details yet" while it's empty.
 // busy: the block is about to be replaced, so it can't be changed. fields: false leaves only the block. note: said under the paste link once there's a name or level.
 // A creature's text is either its box or drawn, never both. children may be a function of whether the box is open on it.
@@ -29,7 +30,13 @@ export default function CustomBlockEditor({ kind, json, disabled, busy, fields =
   const noun = kind === 'monster' ? 'creature' : kind
   return (
     <div className="custom-block">
-      {fields && <fieldset className="custom-block-fields" disabled={disabled || busy}>
+      {disabled && (
+        <Facts rows={[
+          ['Name', val('name')], ['Level', String(val('level'))], ['HP', kind === 'monster' && String(val('hp'))],
+          ['Complexity', kind === 'hazard' && val('complexity')], ['Type', kind === 'affliction' && (val('affliction_type') === 'curse' ? 'Curse' : 'Disease')],
+        ]} />
+      )}
+      {fields && !disabled && <fieldset className="custom-block-fields" disabled={busy}>
         <label>
           Name <input aria-label={`custom ${noun} name`} value={val('name')} onChange={(e) => set('name', e.target.value)} />
         </label>

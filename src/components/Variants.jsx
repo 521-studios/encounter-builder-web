@@ -4,12 +4,12 @@ import { VARIANT_KINDS, activeVariant, newVariant, removeVariant } from '../mode
 // One content list; each row says which variants it plays in (none = all).
 
 // VariantsEditor is the Config tab's list of variants plus the PFS bundle count.
-export function VariantsEditor({ enc, disabled, patch }) {
+export function VariantsEditor({ enc, patch }) {
   const variants = enc.variants || []
   const add = () => patch({ variants: [...variants, newVariant(variants)] })
   // Opt-in (Devon): nothing new shows until a GM adds a variant.
   if (!variants.length) {
-    return disabled ? null : (
+    return (
       <p className="variants-add">
         <button type="button" className="link" data-testid="add-variant" onClick={add}>
           + Variant (subtier, party size or condition)
@@ -24,34 +24,30 @@ export function VariantsEditor({ enc, disabled, patch }) {
       <p className="muted">Subtiers, party sizes or conditions the book prints. Tag each row with the variants it appears in.</p>
       {variants.map((v, i) => (
         <div key={v.id} className="variant-row">
-          <input aria-label={`variant ${i + 1} name`} placeholder="e.g. Subtier 3-4" value={v.name} disabled={disabled} onChange={(e) => set(i, { name: e.target.value })} />
-          <select aria-label={`variant ${i + 1} kind`} value={v.kind} disabled={disabled} onChange={(e) => set(i, { kind: e.target.value })}>
+          <input aria-label={`variant ${i + 1} name`} placeholder="e.g. Subtier 3-4" value={v.name} onChange={(e) => set(i, { name: e.target.value })} />
+          <select aria-label={`variant ${i + 1} kind`} value={v.kind} onChange={(e) => set(i, { kind: e.target.value })}>
             {Object.entries(VARIANT_KINDS).map(([k, label]) => (
               <option key={k} value={k}>{label}</option>
             ))}
           </select>
           <label>
-            <input type="radio" name={`variant-default-${enc.id}`} checked={!!v.default} disabled={disabled} onChange={() => set(i, { default: true })} /> Default
+            <input type="radio" name={`variant-default-${enc.id}`} checked={!!v.default} onChange={() => set(i, { default: true })} /> Default
           </label>
-          {!disabled && (
-            <button type="button" className="link danger" aria-label={`Remove variant ${v.name || i + 1}`} onClick={() => patch(removeVariant(enc, v.id))}>
-              Remove
-            </button>
-          )}
+          <button type="button" className="link danger" aria-label={`Remove variant ${v.name || i + 1}`} onClick={() => patch(removeVariant(enc, v.id))}>
+            Remove
+          </button>
         </div>
       ))}
-      {!disabled && (
-        <p className="variants-add">
-          <button type="button" className="link" data-testid="add-variant" onClick={add}>
-            + Variant
-          </button>
-        </p>
-      )}
+      <p className="variants-add">
+        <button type="button" className="link" data-testid="add-variant" onClick={add}>
+          + Variant
+        </button>
+      </p>
       {/* PFS-only, so only once a subtier exists. */}
       {variants.some((v) => v.kind === 'subtier') && (
         <label className="field variants-bundles">
           <span>Treasure bundles</span>
-          <input type="number" min="0" aria-label="treasure bundles" value={enc.treasure_bundles || ''} disabled={disabled} onChange={(e) => patch({ treasure_bundles: e.target.value })} />
+          <input type="number" min="0" aria-label="treasure bundles" value={enc.treasure_bundles || ''} onChange={(e) => patch({ treasure_bundles: e.target.value })} />
         </label>
       )}
     </fieldset>
@@ -62,13 +58,13 @@ const label = (v) => v.name || 'Unnamed variant'
 
 // VariantPicker chooses the variant being played: saved per run; in a module it
 // previews (the budget follows it) and isn't saved.
-export function VariantPicker({ enc, play, disabled, onPick }) {
+export function VariantPicker({ enc, play, onPick }) {
   const variants = enc.variants || []
   if (!variants.length) return null
   return (
     <label className="field variant-picker">
       <span>{play ? 'Playing' : 'Preview as'}</span>
-      <select aria-label="variant" value={activeVariant(enc)} disabled={disabled} onChange={(e) => onPick(e.target.value)}>
+      <select aria-label="variant" value={activeVariant(enc)} onChange={(e) => onPick(e.target.value)}>
         {variants.map((v) => (
           <option key={v.id} value={v.id}>{label(v)}{v.default ? ' (default)' : ''}</option>
         ))}
@@ -112,13 +108,13 @@ export function setAllVariants(encounters, name) {
 // RowVariants tags one content row with the variants it plays in; none pressed =
 // every variant. Authoring only: a run shows no tags. Gear follows its creature,
 // so it shows none either.
-export function RowVariants({ variants, onlyIn = [], disabled, onChange }) {
-  return <TagChips label="appears in variants" prefix="In:" none="all" options={variants} selected={onlyIn} disabled={disabled} onChange={onChange} />
+export function RowVariants({ variants, onlyIn = [], onChange }) {
+  return <TagChips label="appears in variants" prefix="In:" none="all" options={variants} selected={onlyIn} onChange={onChange} />
 }
 
 // TagChips is a row of toggle chips over options [{id, name}]; none pressed =
 // `none` (variants: every variant; n4ol resolutions: always earned).
-export function TagChips({ label: groupLabel, prefix, none, options, selected = [], disabled, onChange }) {
+export function TagChips({ label: groupLabel, prefix, none, options, selected = [], onChange }) {
   if (!options?.length) return null
   const toggle = (id) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id])
   return (
@@ -126,7 +122,7 @@ export function TagChips({ label: groupLabel, prefix, none, options, selected = 
       <span className="muted" aria-hidden="true">{prefix}</span>
       {!selected.length && <span className="muted">{none} ·</span>}
       {options.map((v) => (
-        <button key={v.id} type="button" className="chip" aria-pressed={selected.includes(v.id)} disabled={disabled} onClick={() => toggle(v.id)}>
+        <button key={v.id} type="button" className="chip" aria-pressed={selected.includes(v.id)} onClick={() => toggle(v.id)}>
           {label(v)}
         </button>
       ))}

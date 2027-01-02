@@ -2,6 +2,7 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react'
 import EncounterEditor from './EncounterEditor.jsx'
+import BothChanged from './BothChanged.jsx'
 import { registerContext, resetStore, savedAll, store } from '../store/store.js'
 import { moduleContext } from '../context.js'
 import { resetPartyTreasure } from '../partyTreasure.js'
@@ -295,4 +296,77 @@ test("65f2k: leaving the row that waits doesn't make my own lost save someone el
   await flush()
   assert.equal(s.room.name, 'Hall 12')
   assert.doesNotMatch(box().textContent, /Room name/)
+})
+
+const line = { path: ['name'], mine: 'Mine', saved: 'Theirs' }
+const draw = (changes, onUseMine = () => {}) => (
+  <>
+    <input aria-label="left" />
+    <select aria-label="list" />
+    <BothChanged changes={changes} labels={{ name: 'Name' }} onUseMine={onUseMine} onKeepOther={() => {}} />
+  </>
+)
+const tick = () => act(() => new Promise((r) => setTimeout(r, 5)))
+
+test('9ivcj: a line that comes during a press waits until the press is over', async () => {
+  const { rerender } = render(draw([]))
+  for (const end of ['mouseUp', 'contextMenu', 'change', 'keyDown', 'dragEnd']) {
+    fireEvent.mouseDown(document.body)
+    window.dispatchEvent(new window.Event('change')) // no element: not a list
+    screen.getByLabelText('left').dispatchEvent(new window.Event('change', { bubbles: true })) // the field typed in, as it's left
+    rerender(draw([line]))
+    await tick()
+    assert.equal(box(), null, 'the page stays put')
+    screen.getByLabelText('list').dispatchEvent(new window.Event(end.toLowerCase(), { bubbles: true }))
+    assert.equal(box(), null, 'until the click is through')
+    await tick()
+    assert.ok(box(), end)
+    rerender(draw([]))
+    assert.equal(box(), null)
+  }
+})
+
+test('9ivcj: with nothing pressed it shows at once, and what its own button does shows at the click', () => {
+  const { rerender } = render(draw([]))
+  rerender(draw([line], () => rerender(draw([]))))
+  const use = screen.getByText('Use mine')
+  fireEvent.mouseDown(use)
+  fireEvent.mouseUp(use)
+  fireEvent.click(use)
+  assert.equal(box(), null)
+})
+
+test("9ivcj: a line that comes as Keep the other is pressed isn't dropped unseen, and Use mine takes what was typed last", async () => {
+  const s = serve([text('a', 'One', 'x'), text('b', 'Two', 'y')])
+  await open()
+  const clash = (fields, mine, el) => {
+    act(() => el.focus())
+    type(el, mine)
+    s.they(fields)
+    return flush()
+  }
+  const name = screen.getByLabelText('encounter name')
+  await clash({ name: 'Their hall' }, 'My hall', name)
+  act(() => name.blur())
+  assert.match(box().textContent, /My hall/)
+
+  const press = (button, leave) => {
+    fireEvent.mouseDown(button)
+    act(() => leave.blur())
+    fireEvent.mouseUp(button)
+    fireEvent.click(button)
+    return tick()
+  }
+  edit('b')
+  const body = document.querySelector('#content-item-b textarea')
+  await clash({ content: [s.room.content[0], text('b', 'Two', 'theirs')] }, 'typed, never shown', body)
+  assert.doesNotMatch(box().textContent, /never shown/, 'it waits while I type')
+  await press(screen.getByRole('button', { name: 'Keep the other' }), body)
+  assert.match(box().textContent, /typed, never shown/)
+  assert.doesNotMatch(box().textContent, /My hall/)
+
+  await clash({ content: [s.room.content[0], text('b', 'Two', 'theirs again')] }, 'typed last', body)
+  await press(screen.getByRole('button', { name: /^Use mine/ }), body)
+  await flush()
+  assert.equal(s.room.content[1].markdown.body, 'typed last')
 })

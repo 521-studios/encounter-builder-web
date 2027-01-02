@@ -1,3 +1,4 @@
+import { idProblem, nameWithout } from '../entryIds.js'
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { formatGp } from '@521studios/pfsrd2-display'
@@ -68,10 +69,10 @@ export function treasureName(t, entryOf) {
   if (isCustomTreasure(t)) return t.ref?.json?.name || 'Custom item'
   if (isDerivedRef(t)) {
     const j = t.ref?.json
-    return j?.name || j?.stat_block?.name || gameIdOf(t) || 'Item'
+    return j?.name || j?.stat_block?.name || 'Item'
   }
   const gid = gameIdOf(t)
-  return (entryOf && entryOf(gid)?.name) || gid || 'Item'
+  return (entryOf && entryOf(gid)?.name) || (gid ? nameWithout(gid, 'item') : 'Item')
 }
 
 // What a table's row places or gives, as the row's own card names it.
@@ -131,7 +132,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
     return (
       <div className="print-entry" data-testid="print-monster" key={key}>
         <h3 className="print-entry-head">
-          {name}{own !== name && own !== gid && <span className="print-entry-own"> ({own})</span>}{count > 1 ? `\u00a0(${count})` : ''}
+          {name}{own && own !== name && (entryOf?.(gid) || m.ref?.json) && <span className="print-entry-own"> ({own})</span>}{count > 1 ? `\u00a0(${count})` : ''}
           {hdr.level != null && <span className="print-entry-level"> — CREATURE {hdr.level}</span>}
           {from && <span className="print-entry-own"> · from {from}</span>}
         </h3>
@@ -190,7 +191,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
                   {shown.map((r, n) => (
                     <tr key={n}>
                       <td className="nowrap">{rangeLabel(r, die)}</td>
-                      <td>{r.text}{r.text && r.gives ? ' ' : ''}{r.gives && <strong>{r.gives}</strong>}</td>
+                      <td>{r.text && <WikiMarkdown block={false} text={r.text} encounters={siblings} onOpenEncounter={noop} />}{r.text && r.gives ? ' ' : ''}{r.gives && <strong>{r.gives}</strong>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -199,8 +200,8 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
                 <ul className="table-rolls" data-testid="print-rolls">
                   {rolls.map((x) => {
                     const r = rows[rowFor(rows, x.value)]
-                    const what = r && (r.text?.trim() || rowGives(r, entryOf))
-                    return <li key={x.id}>{r ? `Rolled ${rangeLabel(r, die)}${what ? `: ${what}` : ''}` : `Rolled ${x.value}: no row covers it.`}</li>
+                    const what = r && (r.text?.trim() ? <WikiMarkdown block={false} text={r.text} encounters={siblings} onOpenEncounter={noop} /> : rowGives(r, entryOf))
+                    return <li key={x.id}>{r ? <>Rolled {rangeLabel(r, die)}{what && <>: {what}</>}</> : `Rolled ${x.value}: no row covers it.`}</li>
                   })}
                 </ul>
               )}
@@ -215,7 +216,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         if (!gid && !h.ref?.json) return null
         const level = hazardLevel(h, entryOf)
         const count = h.count || 1
-        const name = h.nickname || lineEntry(h, entryOf)?.name || gid || 'Custom hazard'
+        const name = h.nickname || lineEntry(h, entryOf)?.name || (gid ? nameWithout(gid, 'hazard') : 'Custom hazard')
         return (
           <div className="print-entry" data-testid="print-hazard" key={key}>
             <h3 className="print-entry-head">
@@ -232,7 +233,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
         if (!gid && !a.ref?.json) return null
         const label = afflictionLabel(a, entryOf)
         const count = a.count || 1
-        const name = lineEntry(a, entryOf)?.name || gid || 'Custom affliction'
+        const name = lineEntry(a, entryOf)?.name || (gid ? nameWithout(gid, 'affliction') : 'Custom affliction')
         return (
           <div className="print-entry" data-testid="print-affliction" key={key}>
             <h3 className="print-entry-head">
@@ -273,7 +274,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
             {s.outcomes && SKILL_CHECK_DEGREES.some((d) => (s.outcomes[d] || '').trim()) && (
               <ul className="print-outcomes">
                 {SKILL_CHECK_DEGREES.filter((d) => (s.outcomes[d] || '').trim()).map((d) => (
-                  <li key={d}><strong>{SKILL_CHECK_DEGREE_LABELS[d]}</strong> {s.outcomes[d]}</li>
+                  <li key={d}><strong>{SKILL_CHECK_DEGREE_LABELS[d]}</strong> <WikiMarkdown block={false} text={s.outcomes[d]} encounters={siblings} onOpenEncounter={noop} /></li>
                 ))}
               </ul>
             )}
@@ -302,12 +303,15 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       case 'treasure': {
         const t = c.treasure || {}
         if (!hasTreasureContent(t)) return null
+        const gid = isDerivedRef(t) ? '' : gameIdOf(t)
+        const why = !entryOf?.(gid) && (idProblem(gid)?.pick || budget.failedOf?.(gid)) ? idProblem(gid) : null // not while it's only loading
         return (
           <div className="print-treasure-line" data-testid="print-treasure-item" key={key}>
             {(t.qty || 1) > 1 ? `${t.qty} × ` : ''}{treasureName(t, entryOf)}
             {t.masked ? ` (masked: ${t.mask_label || 'Unidentified Item'})` : ''}
             {t.state && t.state !== 'intact' ? ` — ${t.state}` : ''}
             {earnedIf(c)}
+            {why && <p className="error">{why.whole}</p>}
           </div>
         )
       }
@@ -358,7 +362,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
               <span className="print-entry-level"> — CLUE</span>
             </h3>
             {trigger && <p>{trigger}</p>}
-            {k.text && <p className="pre-line">{k.text}</p>}
+            {k.text && <WikiMarkdown text={k.text} encounters={siblings} onOpenEncounter={noop} />}
           </div>
         )
       }
@@ -371,7 +375,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
               {s.name || 'Unnamed subsystem'}
               <span className="print-entry-level"> — {(s.kind || 'subsystem').toUpperCase()}</span>
             </h3>
-            <SubsystemCard subsystem={s} print />
+            <SubsystemCard subsystem={s} siblings={siblings} onOpenEncounter={noop} print />
           </div>
         )
       }
@@ -384,7 +388,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
               {r.name || 'Unnamed resolution'}
               <span className="print-entry-level"> — RESOLUTION</span>
             </h3>
-            {r.note && <p>{r.note}</p>}
+            {r.note && <WikiMarkdown text={r.note} encounters={siblings} onOpenEncounter={noop} />}
             {r.replaces_combat_xp && <p>Its awards replace the combat XP.</p>}
           </div>
         )
@@ -444,7 +448,7 @@ export default function EncounterPrintSheet({ enc, budget, effectiveParty, sibli
       {enc.notes && (
         <section className="print-section">
           <h2>GM Notes</h2>
-          <p className="print-notes">{enc.notes}</p>
+          <WikiMarkdown text={enc.notes} encounters={siblings} onOpenEncounter={noop} />
         </section>
       )}
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { settings as settingsApi } from '../api/settings.js'
 import { chapters as chaptersApi } from '../api/chapters.js'
 import { encounters as encountersApi } from '../api/encounters.js'
-import { errorMessage } from '../api/errors.js'
+import { errorMessage, notSaved, saysWhy } from '../api/errors.js'
 import { flushState, subscribeFlush, chKey, chapterInput, saveFailed, MERGED_LABEL, SAVE_LABEL, dirtyEdit } from '../store/store.js'
 import { resolveParty } from '../party.js'
 import { carry } from '../revs.js'
@@ -10,6 +10,8 @@ import { same } from '../mergeLate.js'
 import { useMergedSaves } from '../useMergedSaves.js'
 import { dropBothChanged } from '../bothChanged.js'
 import BothChanged from './BothChanged.jsx'
+import Facts from './Facts.jsx'
+import { partyText } from './Reading.jsx'
 import ThreatShort from './ThreatShort.jsx'
 import { isCombatRoom, hasThreat, roomTypeLabel } from '../model.js'
 import { naturalSort } from '../sort.js'
@@ -87,6 +89,11 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
   // debounces the PUT. Flush a pending edit when leaving.
   const saveState = useSyncExternalStore(subscribeFlush, () => flushState(chKey(campaignId, chapter.id)))
   useEffect(() => () => chaptersApi.flush(campaignId, chapter.id), [campaignId, chapter.id])
+  const here = useRef(false) // this chapter is on the page
+  useEffect(() => {
+    here.current = true
+    return () => void (here.current = false)
+  }, [])
 
   // Always-visible chapter treasure rollup (per encounter). Called unconditionally
   // before the early return (rules of hooks); tolerates the still-loading state.
@@ -138,10 +145,14 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
     chaptersApi.edit(campaignId, chapter.id, input, {
       from: merged.from(),
       onSaved: (updated) => {
+        setError(null)
         merged.adopt(updated)
         onSaved && onSaved(updated)
       },
-      onError: (e) => onSaveError && onSaveError(`chapter “${input.name}”${what}`, chapter.id, e),
+      onError: (e) => {
+        setError(notSaved(e))
+        if (!saysWhy(e) || !here.current) onSaveError?.(`chapter “${input.name}”${what}`, chapter.id, e) // as in a room
+      },
     })
   }
 
@@ -189,19 +200,20 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
           under them, and its width is isolated so a wide map can't push the header. */}
       <div className="detail-header">
         <div className="detail-head">
-          <input
-            className="title-input"
-            aria-label="chapter name"
-            value={value.name}
-            autoFocus={!readOnly}
-            disabled={readOnly}
-            onChange={(e) => commit({ ...value, name: e.target.value })}
-          />
+          {readOnly ? <h2 className="title-input read-title">{value.name || 'Untitled chapter'}</h2> : (
+            <input
+              className="title-input"
+              aria-label="chapter name"
+              value={value.name}
+              autoFocus
+              onChange={(e) => commit({ ...value, name: e.target.value })}
+            />
+          )}
           <PageCite source={value.source} label="chapter" disabled={readOnly} onChange={(source) => commit({ ...value, source })} />
           {!readOnly && <span className={`save-state${saveFailed(saveState) ? ' save-state--error' : ' muted'}`} data-testid="chapter-saved">{saveState === 'saved' && merged.combined ? MERGED_LABEL : SAVE_LABEL[saveState]}</span>}
           <button type="button" className="link" onClick={onClose}>Close</button>
         </div>
-        {nameMissing && <p className="error" role="alert">Name is required.</p>}
+        {nameMissing && !readOnly && <p className="error" role="alert">Name is required.</p>}
         {error && <p className="error" role="alert">{error}</p>}
         <BothChanged changes={merged.changes} labels={{ name: 'Chapter name', source: 'Page', map_image: 'Map picture' }} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
 
@@ -229,17 +241,25 @@ export default function ChapterDetail({ campaignId, chapter, onClose, onSaved, o
       <div className="tab-panel">
       {tab === 'config' && (
         <div role="tabpanel" id="chpanel-config" aria-labelledby="chtab-config">
-          <p className="muted">
-            Expected party for this chapter. Its encounters inherit these unless they set their
-            own{readOnly ? '.' : '; leave a field empty to inherit from the module.'}
-          </p>
-          <PartyFields
-            value={value}
-            inherited={inherited}
-            inheritedError={settingsError}
-            disabled={readOnly}
-            onChange={(next) => commit({ ...value, ...next })}
-          />
+          {readOnly ? (
+            <>
+              {settingsError && <p className="error" role="alert">Couldn’t load the module’s party, so the one shown may be wrong.</p>}
+              <Facts rows={[['Expected party', partyText(resolveParty({ chapter: value, campaign: campaignSettings }))]]} />
+            </>
+          ) : (
+            <>
+              <p className="muted">
+                Expected party for this chapter. Its encounters inherit these unless they set their
+                own; leave a field empty to inherit from the module.
+              </p>
+              <PartyFields
+                value={value}
+                inherited={inherited}
+                inheritedError={settingsError}
+                onChange={(next) => commit({ ...value, ...next })}
+              />
+            </>
+          )}
           {/* ilm8: Delete lives at the bottom of Config, away from Close. */}
           {!readOnly && (
             <p className="delete-zone">

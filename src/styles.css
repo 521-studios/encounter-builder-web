@@ -609,6 +609,7 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .content-object .object-stats label { display: inline-flex; align-items: center; gap: 0.3rem; }
 .content-object .object-stats input { width: 4.5rem; }
 .print-sheet .print-object p { margin: 0 0 0.3rem; }
+:is(.print-sheet .print-object, .content-clue) .wiki-markdown p + p { margin-top: 0.8rem; } /* paragraphs stay apart (cktmm) */
 .resolution-ticks { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
 .resolution-ticks .check { min-height: 44px; display: flex; align-items: center; gap: 0.4rem; }
 .resolution-ticks .check > span, .table-head > strong, .content-clue label.check > span, .skill-check-head > .check-label { min-width: 0; }
@@ -627,6 +628,39 @@ button.encounter { flex: 1; min-width: 0; text-align: left; padding: 0.2rem 0.6r
 .content-coin input, .content-xp .award-amount { width: 4.5rem; }
 .content-item-label { font-weight: 600; }
 .content-reward { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+
+.variant-picker { margin-bottom: 0.5rem; }
+/* fdh8c: what someone who can only read sees: text, where a writer has fields. */
+.read-title { margin: 0; font-size: 1.3rem; overflow-wrap: anywhere; }
+.read-title:focus { outline: none; }
+:is(.editor-head, .detail-head) .title-input.read-title { flex-basis: 12rem; }
+.facts { display: grid; grid-template-columns: minmax(8.5rem, max-content) minmax(0, 1fr); gap: 0.45rem 1.25rem; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 40rem) {
+  .facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .facts dd { margin-bottom: 0.6rem; }
+}
+.custom-block > .facts { margin: 0.5rem 0; }
+.read-section { font-size: 1rem; margin: 0.5rem 0 0; }
+.read-section + ul { margin-top: 0.5rem; }
+.print-sheet .wiki-markdown :is(h1, h2) { color: #5e0000; } /* the page's gold is lost on white */
+.print-sheet .wiki-markdown pre { white-space: pre-wrap; }
+.print-sheet .wiki-markdown a { color: #0000ee; } /* as it prints; the dark page's pale one is lost on white */
+.wiki-markdown a:not(.print-sheet *) { color: var(--accent); } /* as the other links; the browser's own colour is dim here */
+:is(.read-section + .wiki-markdown, .read-row > .wiki-markdown, .content-table > .wiki-markdown) p:first-child { margin-top: 0; }
+:is(.read-section + .wiki-markdown, .read-row > .wiki-markdown, .content-table > .wiki-markdown) p:last-child { margin-bottom: 0; }
+.read-exits { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.read-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; overflow-wrap: anywhere; }
+:is(.read-row, .read-treasure, .read-ending, .read-row .rolltable td, .read-row .content-table) > p { margin: 0; }
+.challenge-row--off .read-row { padding: 0.5rem 0.7rem; }
+.read-row .check-label { font-weight: 600; }
+.read-ending { display: grid; gap: 0.3rem; margin: 0.5rem 0; }
+.read-head { margin: 0; font-size: 1rem; }
+.read-kind { color: var(--gold); font-weight: 600; font-size: 0.85em; }
+.read-pool { border-bottom: 1px solid var(--border-strong); padding-bottom: 0.4rem; }
+.read-row .content-table { padding-right: 0; }
+.read-kills { margin: 0; }
 
 /* Box text — the module read-aloud/highlighted callout. */
 .text-block--box { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
@@ -1017,6 +1051,7 @@ button.chapter-name:hover { color: var(--gold); }
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
+.print-sheet .error, .print-sheet .error .link { color: #a3271f; } /* on0km: 7.3:1 on the white page; --danger is for the dark one (3:1) */
 /* The page itself — a centered white column with book-ish measure. */
 .print-sheet > *:not(.print-toolbar) {
   max-width: 44rem;
@@ -1116,7 +1151,6 @@ button.chapter-name:hover { color: var(--gold); }
   letter-spacing: 0.03em;
 }
 .print-sheet .print-entry-own { color: #555; font-size: 0.9rem; font-weight: 400; }
-.print-sheet .print-notes { white-space: pre-wrap; }
 .print-sheet .print-treasure { margin: 0; padding-left: 1.25rem; }
 .print-sheet .print-treasure li { margin: 0.15rem 0; }
 

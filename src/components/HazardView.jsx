@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { HazardStatBlock } from '@521studios/pfsrd2-display'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { errorMessage } from '../api/errors.js'
+import { loadError } from '../api/errors.js'
 
 // Renders a hazard's stat block from its game_id via the shared display library.
 // Hazards are flat-doc entities (not creature-shaped), so this uses HazardStatBlock,
@@ -20,14 +20,14 @@ export default function HazardView({ gameId, json, print }) {
     pfsrd2
       .entryFull(gameId)
       .then((d) => alive && setData(d.entry ? d.entry : d))
-      .catch((e) => alive && setError(errorMessage(e)))
+      .catch((e) => alive && setError(loadError(e, gameId, 'hazard')))
     return () => {
       alive = false
     }
   }, [gameId])
 
   const shown = gameId ? data : json
-  if (gameId && error) return <p className="error">Could not load hazard: {error}</p>
+  if (gameId && error) return <p className="error">{error}</p>
   if (!shown) return <p className="muted">Loading hazard…</p>
   return (
     <div className="hazardcard">

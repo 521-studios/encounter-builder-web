@@ -59,13 +59,14 @@ test('run: a negative threshold is reached going down, a positive one going up',
   assert.deepEqual(reached(-15), ['Hated (reached)', 'Disliked (reached)'])
   assert.deepEqual(reached(5), ['Liked (reached)'])
   assert.ok(screen.getByText(/\(1 point\)$/))
-  assert.equal(screen.getByText(/^One\./).className, 'pre-line') // printed rules keep their paragraphs
+  assert.deepEqual([...document.querySelectorAll('.wiki-markdown p')].map((p) => p.textContent), ['One.', 'Two.']) // printed rules keep their paragraphs
 })
 
 test('run: a released encounter shows the tally but moves nothing', () => {
   mount({ play: true, points: { s1: 2 }, released: true })
   assert.equal(screen.queryByRole('button', { name: 'one point more' }), null)
-  assert.ok(screen.getByLabelText('Chasing Phinick points').disabled)
+  assert.equal(screen.queryByLabelText('Chasing Phinick points'), null)
+  assert.ok([...document.querySelectorAll('p')].some((p) => p.textContent === 'Points 2'))
 })
 
 test('module: edits reach the row; + obstacle, + check and + threshold add one', () => {

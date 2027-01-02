@@ -26,7 +26,7 @@ export default function PageCite({ source, onChange, disabled, label }) {
 // A module's name, and the book it's printed in (its rows' pages refer to it).
 // The PUT replaces both, so every edit sends both; while the name is blank the
 // saved one goes instead, so a book edit isn't lost.
-export function ModuleFields({ module, onChange, onSaved, onSaveError, fresh, disabled }) {
+export function ModuleFields({ module, onChange, onSaved, onSaveError, fresh }) {
   const latest = useRef(null)
   const merged = useMergedSaves({ key: modKey(module.id), cid: module.id, id: module.id, name: module.name, view: 'campaign' }, {
     toInput: moduleInput,
@@ -72,12 +72,12 @@ export function ModuleFields({ module, onChange, onSaved, onSaveError, fresh, di
       <BothChanged changes={merged.changes} labels={{ name: 'Name', source: 'Book' }} onUseMine={merged.useMine} onKeepOther={merged.keepOther} />
       <label className="field">
         <span>Name</span>
-        <input aria-label="module name" ref={nameRef} value={value.name} maxLength={200} disabled={disabled} onChange={(e) => commit({ name: e.target.value })} />
+        <input aria-label="module name" ref={nameRef} value={value.name} maxLength={200} onChange={(e) => commit({ name: e.target.value })} />
       </label>
       {!value.name.trim() && <p className="error" role="alert">Name is required.</p>}
       <label className="field">
         <span>Book</span>
-        <input aria-label="book" value={value.book} maxLength={200} disabled={disabled} placeholder={disabled ? undefined : 'The book this module is printed in'} onChange={(e) => commit({ book: e.target.value })} />
+        <input aria-label="book" value={value.book} maxLength={200} placeholder="The book this module is printed in" onChange={(e) => commit({ book: e.target.value })} />
       </label>
     </div>
   )

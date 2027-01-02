@@ -6,7 +6,7 @@ import { monsterLab, labRefError } from '../api/monsterlab.js'
 import { errorMessage } from '../api/errors.js'
 import { isAnon } from '../api/anon.js'
 import { idsOf } from '../ids.js'
-import { gameIdOf, isCustomRef, creatureText, customBlockEmpty, emptyLoadoutItem } from '../model.js'
+import { gameIdOf, isCustomRef, creatureText, customBlockEmpty, emptyLoadoutItem, monsterTitle } from '../model.js'
 import CustomBlockEditor, { WriteOwn } from './CustomBlockEditor.jsx'
 import { creatureHeader, rowName, fromMonsterLab, namedInLab } from '../creatureHeader.js'
 import MonsterView from './MonsterView.jsx'
@@ -176,7 +176,7 @@ export default function MonsterLine({ monster, itemId, entryOf, entryFailed, onR
           {disabled && picture}
           {pending && <EntryPending gameId={gameId} what={monster.nickname?.trim() || 'creature'} failed={failed} onRetry={onRetry} onPick={disabled ? undefined : () => set({ ref: { game_id: '' } })} />}
           <Equipment loadout={monster.loadout || []} disabled={disabled} state={equipment} setState={setEquipment} onChange={(loadout) => onChange({ ...monster, loadout })} />
-          {onKill && <KillToggles name={monster.nickname?.trim() || bookName || gameId} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
+          {onKill && <KillToggles name={monsterTitle(monster, entryOf)} itemId={itemId} count={monster.count} kills={kills} disabled={disabled} onKill={onKill} />}
         </>
       }
       startOpen={custom && customBlockEmpty(snapshot, 'monster')}
@@ -308,6 +308,7 @@ const listOf = new Intl.ListFormat('en-GB') // en-GB: no comma before "and"
 export function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
   const n = Math.min(100, Math.max(1, Math.floor(Number(count)) || 1)) // a sane cap: one toggle per creature
   const keys = Array.from({ length: n }, (_, i) => `${itemId}:${i + 1}`)
+  if (disabled) return <KillText keys={keys} kills={kills} />
   // One line for the whole row: "#1, #3 and #4 down", "#1 down and #2 back up".
   const notSent = [[true, 'down'], [false, 'back up']].flatMap(([killed, way]) => {
     const who = keys.flatMap((k, i) => (kills?.[k]?.notSent && !!kills[k].killed === killed ? [n > 1 ? `#${i + 1}` : name] : []))
@@ -321,7 +322,6 @@ export function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
             type="checkbox"
             aria-label={n > 1 ? `${name} #${i + 1} killed` : `${name} killed`} // contains the visible text (label-in-name)
             checked={!!kills?.[key]?.killed}
-            disabled={disabled}
             onChange={(e) => onKill(key, e.target.checked)}
           />{' '}
           {n > 1 ? `#${i + 1} killed` : 'killed'}
@@ -331,6 +331,18 @@ export function KillToggles({ name, itemId, count, kills, disabled, onKill }) {
         {notSent.length > 0 && <p>{`Saved here, but Let's Roll didn't get it. Mark ${notSent.join(' and ')} there too.`}</p>}
       </div>
     </div>
+  )
+}
+
+// fdh8c: for someone who can only read.
+function KillText({ keys, kills }) {
+  const down = keys.flatMap((k, i) => (kills?.[k]?.killed ? [`#${i + 1}`] : []))
+  return (
+    <p className="read-kills" data-testid="monster-kills">
+      {keys.length === 1 ? (down.length ? 'Killed' : 'Not killed') : (
+        <><span className="muted">Killed:</span> {down.length === keys.length ? `all ${keys.length}` : `${down.length ? listOf.format(down) : 'none'} of ${keys.length}`}</>
+      )}
+    </p>
   )
 }
 

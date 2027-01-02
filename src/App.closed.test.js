@@ -208,6 +208,18 @@ test('closed while they work: a notice, their page stays, the text can be copied
   await waitFor(() => assert.equal(puts, 2), { timeout: 3000 })
 })
 
+test('closed while they work on a chapter: the notice says it, and the chapter doesn’t say it again', async () => {
+  signedIn(APPS)
+  const chapter = { id: 'c1', name: 'One', order: 0, rev: '1' }
+  at('/?module=m1&chapter=c1', { routes: { ...MODULE, 'GET /modules/m1/chapters': [chapter], 'PUT /modules/m1/chapters/c1': () => [403, { error: 'not_open', app: 'encounter-builder' }] } })
+  const name = await screen.findByRole('textbox', { name: 'chapter name' })
+  fireEvent.change(name, { target: { value: 'Two' } })
+  await screen.findByText(/has been closed for now, so your last change wasn't saved/, {}, { timeout: 3000 })
+  assert.equal(name.value, 'Two')
+  assert.equal(screen.queryByText(/That wasn’t saved/), null)
+  assert.equal(screen.queryByTestId('save-error-banner'), null)
+})
+
 test('closed to everyone, but perhaps not to whoever is signed in elsewhere: nothing is said until that’s known', async () => {
   window.sessionStorage.removeItem('eb.silentSignin')
   UserManager.prototype.signinRedirect = async () => {}
@@ -244,6 +256,24 @@ test('the text to copy has every change, numbers too, and nothing that was saved
   const BASE = Object.getOwnPropertySymbols(stamp({ rev: '1' }))[0]
   store.settings.edit('module:m1', { ...was, notes: 'Ogre', party_level: 19, title: 'Ogre' }, { ...quiet, from: { [BASE]: line } })
   assert.equal(unsavedText(), 'Yard\nparty level: 19\ntitle: Ogre')
+})
+
+test('Back twice, and the first answer comes last: the page is the one in the address (woq45)', async () => {
+  signedIn(APPS)
+  at('/?module=m1', { routes: { ...MODULE, 'GET /modules/m2': { id: 'm2', name: 'The Slow One', access: 'owner' }, 'GET /modules/m2/encounters': [], 'GET /modules/m2/chapters': [], 'GET /modules/m2/settings': {} } })
+  await screen.findByText('The Mill')
+  const answer = globalThis.fetch
+  let release
+  globalThis.fetch = async (url, init) => { if (/modules\/m2$/.test(url)) await new Promise((done) => (release = done)); return answer(url, init) }
+  const go = (q) => { window.history.pushState({}, '', q); window.dispatchEvent(new window.PopStateEvent('popstate')) }
+  go('/?module=m2')
+  await waitFor(() => assert.ok(release))
+  go('/?module=m1')
+  await new Promise((r) => setTimeout(r, 30))
+  await act(async () => { release(); await new Promise((r) => setTimeout(r, 30)) })
+  assert.equal(window.location.search, '?module=m1')
+  assert.ok(screen.getByText('The Mill'))
+  assert.equal(screen.queryByText('The Slow One'), null)
 })
 
 test('signed out elsewhere while it’s closed to everyone: the closed page, not the sign-in screen', async () => {

@@ -152,7 +152,7 @@ test('MonsterLine shows one killed toggle per creature only when onKill is given
   assert.deepEqual(calls, [['m1:1', true]])
 
   rerender(<MonsterLine monster={monster} itemId="m1" kills={kills} onKill={noop} disabled entryOf={entryOf} onChange={noop} onRemove={noop} />)
-  assert.equal(screen.getByLabelText('Goblin Warrior #2 killed').disabled, true) // released: read-only
+  assert.equal(screen.getByTestId('monster-kills').textContent, 'Killed: #2 of 2') // released: said, not a tick box
 })
 
 test('MonsterLine shows hzg8 override lines and an initiative override in place of Perception', () => {
@@ -305,4 +305,10 @@ test("MonsterLine names the creatures Let's Roll didn't hear about in one line",
     assert.deepEqual([...lines].map((p) => p.textContent), [`Saved here, but Let's Roll didn't get it. Mark ${mark} there too.`])
     unmount()
   }
+})
+
+test('on0km: an unloaded creature’s kill box names it without its id', () => {
+  const { container } = render(<MonsterLine monster={{ ref: { game_id: 'M:9' }, count: 1, loadout: [] }} itemId="c1" entryOf={() => null} kills={{}} onKill={noop} onChange={noop} onRemove={noop} />)
+  assert.ok(container.querySelector('[aria-label="Creature (not loaded) killed"]'), container.innerHTML)
+  assert.doesNotMatch(container.innerHTML, /M:9/)
 })

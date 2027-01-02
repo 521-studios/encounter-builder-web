@@ -1,4 +1,5 @@
 import RemoveButton from './RemoveButton.jsx'
+import WikiMarkdown from './WikiMarkdown.jsx'
 import MonsterLine, { KillToggles } from './MonsterLine.jsx'
 import TreasureLine from './TreasureLine.jsx'
 import { emptyMonster, emptyTreasure, monsterTitle, rolledTreasure, rowFor, withKey } from '../model.js'
@@ -49,7 +50,7 @@ export function rowProblems(rows, die) {
 const num = (v) => (v === '' ? '' : Number(v))
 
 // onUpdate(fn, undo): changes the table as it is by then, see EncounterEditor's updateContentItem.
-export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry, disabled, onChange, onUpdate, onRemove }) {
+export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry, onChange, onUpdate, onRemove }) {
   const rows = table.rows || []
   const set = (fields) => onChange({ ...table, ...fields })
   const setRow = (i, fields) => set({ rows: rows.map((r, j) => (j === i ? { ...r, ...fields } : r)) })
@@ -72,37 +73,37 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
   }
   return (
     <div className="content-table" data-testid="table">
-      {!disabled && <RemoveButton className="remove-x-abs" label="table" onRemove={onRemove} />}
+      <RemoveButton className="remove-x-abs" label="table" onRemove={onRemove} />
       <span className="content-item-label">Table</span>
       <div className="line table-head">
         <label className="field grow">
           <span>Table name</span>
-          <input aria-label="table name" placeholder="e.g. Wandering monsters" value={table.name || ''} disabled={disabled} onChange={(e) => set({ name: e.target.value })} />
+          <input aria-label="table name" placeholder="e.g. Wandering monsters" value={table.name || ''} onChange={(e) => set({ name: e.target.value })} />
         </label>
         <label className="field table-die">
           <span>Die</span>
-          <input aria-label="table die" placeholder="d20" value={table.die || ''} disabled={disabled} onChange={(e) => set({ die: e.target.value })} />
+          <input aria-label="table die" placeholder="d20" value={table.die || ''} onChange={(e) => set({ die: e.target.value })} />
         </label>
       </div>
       <ol className="table-rows">
         {rows.map((r, i) => (
           <li key={r._key || i} className="table-row-edit">
             <div className="line">
-              <input aria-label={`row ${i + 1} from`} type="number" value={r.min} disabled={disabled} onChange={(e) => setRow(i, { min: num(e.target.value) })} />
+              <input aria-label={`row ${i + 1} from`} type="number" value={r.min} onChange={(e) => setRow(i, { min: num(e.target.value) })} />
               <span>–</span>
-              <input aria-label={`row ${i + 1} to`} type="number" value={r.max} disabled={disabled} onChange={(e) => setRow(i, { max: num(e.target.value) })} />
-              <select aria-label={`row ${i + 1} result`} value={kind(r)} disabled={disabled} onChange={(e) => setKind(i, e.target.value)}>
+              <input aria-label={`row ${i + 1} to`} type="number" value={r.max} onChange={(e) => setRow(i, { max: num(e.target.value) })} />
+              <select aria-label={`row ${i + 1} result`} value={kind(r)} onChange={(e) => setKind(i, e.target.value)}>
                 <option value="text">Text only</option>
                 <option value="creature">Places a creature</option>
                 <option value="item">Gives an item</option>
               </select>
-              {!disabled && <RemoveButton label={`row ${i + 1}`} onRemove={() => removeRow(i)} />}
+              <RemoveButton label={`row ${i + 1}`} onRemove={() => removeRow(i)} />
             </div>
-            <textarea rows={3} aria-label={`row ${i + 1} text`} placeholder="The printed result" value={r.text || ''} disabled={disabled} onChange={(e) => setRow(i, { text: e.target.value })} />
+            <textarea rows={3} aria-label={`row ${i + 1} text`} placeholder="The printed result" value={r.text || ''} onChange={(e) => setRow(i, { text: e.target.value })} />
             {r.monster && (
-              <MonsterLine monster={r.monster} itemId={`${itemId}-row${i}`} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetry} disabled={disabled} onChange={(monster) => setRow(i, { monster })} onUpdate={onUpdate && updateMonster(i)} onRemove={() => setKind(i, 'text')} />
+              <MonsterLine monster={r.monster} itemId={`${itemId}-row${i}`} entryOf={entryOf} entryFailed={entryFailed} onRetry={onRetry} onChange={(monster) => setRow(i, { monster })} onUpdate={onUpdate && updateMonster(i)} onRemove={() => setKind(i, 'text')} />
             )}
-            {r.treasure && <TreasureLine treasure={r.treasure} creatures={[]} play={false} disabled={disabled} onChange={(treasure) => setRow(i, { treasure })} onRemove={() => setKind(i, 'text')} />}
+            {r.treasure && <TreasureLine treasure={r.treasure} creatures={[]} play={false} onChange={(treasure) => setRow(i, { treasure })} onRemove={() => setKind(i, 'text')} />}
           </li>
         ))}
       </ol>
@@ -111,16 +112,15 @@ export function TableEditor({ table = {}, itemId, entryOf, entryFailed, onRetry,
           {p}
         </p>
       ))}
-      {!disabled && (
-        <button type="button" className="link" onClick={addRow}>
-          + row
-        </button>
-      )}
+      <button type="button" className="link" onClick={addRow}>
+        + row
+      </button>
     </div>
   )
 }
 
-export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed, onRetry, kills, onKill, disabled, releasedNotes = {}, onRolls, random }) {
+// gives(row): the name of what a row places or gives.
+export function TableCard({ table = {}, gives = () => '', itemId, rolls = [], entryOf, entryFailed, onRetry, kills, onKill, disabled, releasedNotes = {}, onRolls, random, siblings, onOpenEncounter }) {
   const rows = table.rows || []
   const die = table.die || ''
   const add = (value) => onRolls([...rolls, { id: crypto.randomUUID().slice(0, 8), value }])
@@ -128,7 +128,7 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
   return (
     <div className="content-table" data-testid="table-card">
       <div className="line table-head">
-        <strong>{table.name || 'Unnamed table'}</strong>
+        {disabled ? <h3 className="read-head">{table.name || 'Unnamed table'}</h3> : <strong>{table.name || 'Unnamed table'}</strong>}
         {!disabled &&
           (rollDie(die, () => 0) != null ? (
             <button type="button" onClick={roll}>
@@ -143,7 +143,7 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
           <tr>
             <th scope="col">{die || 'Roll'}</th>
             <th scope="col">Result</th>
-            <th scope="col" aria-label="mark rolled" />
+            {!disabled && <th scope="col" aria-label="mark rolled" />}
           </tr>
         </thead>
         <tbody>
@@ -152,8 +152,8 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
             return (
               <tr key={i} className={hits ? 'rolled' : undefined}>
                 <td className="nowrap">{rangeLabel(r, die)}</td>
-                <td>{r.text || (r.monster ? 'A creature' : r.treasure ? 'An item' : '')}{hits > 1 ? ` (×${hits})` : ''}</td>
-                <td>{!disabled && <button type="button" className="link" aria-label={`mark row ${rangeLabel(r, die)} rolled`} onClick={() => add(Number(r.min) || 0)}>Mark</button>}</td>
+                <td>{r.text ? <WikiMarkdown block={false} text={r.text} encounters={siblings} onOpenEncounter={onOpenEncounter} /> : gives(r) || (r.monster ? 'A creature' : r.treasure ? 'An item' : '')}{hits > 1 ? ` (×${hits})` : ''}</td>
+                {!disabled && <td><button type="button" className="link" aria-label={`mark row ${rangeLabel(r, die)} rolled`} onClick={() => add(Number(r.min) || 0)}>Mark</button></td>}
               </tr>
             )
           })}
@@ -175,7 +175,7 @@ export function TableCard({ table = {}, itemId, rolls = [], entryOf, entryFailed
             return (
               <li key={x.id}>
                 <div className="line roll-line">
-                  <span>Rolled {rangeLabel(r, die)}{r.text ? `: ${r.text}` : ''}</span>
+                  <span>Rolled {rangeLabel(r, die)}{r.text && <>: <WikiMarkdown block={false} text={r.text} encounters={siblings} onOpenEncounter={onOpenEncounter} /></>}</span>
                   {!disabled && <RemoveButton label={`roll ${rangeLabel(r, die)}`} onRemove={() => onRolls(rolls.filter((y) => y.id !== x.id))} />}
                 </div>
                 {r.monster && (

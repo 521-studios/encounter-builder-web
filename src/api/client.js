@@ -67,7 +67,14 @@ export async function asWrite(fn) {
 export async function request(method, path, opts) {
   return method === 'GET' ? send(method, path, opts) : asWrite(() => send(method, path, opts))
 }
-async function send(method, path, { body, tokenProvider = getToken, fetchImpl = fetch } = {}) {
+// woq45: a read refused for too many requests is asked again twice, after the wait the answer names or a short one
+// that differs per call, so those refused together don't come back together. A long wait is the GM's to choose.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+function waitFor(res, tries) {
+  const named = Number(res.headers?.get('Retry-After')) * 1000 // a date isn't a number, so it's the short wait
+  return Math.max(named || 0, 400 * 3 ** tries * (1 + Math.random()))
+}
+async function send(method, path, { body, tokenProvider = getToken, fetchImpl = fetch, wait = sleep } = {}, tries = 0) {
   const token = await tokenProvider()
   const bodyStr = body !== undefined ? JSON.stringify(body) : undefined
   const headers = buildHeaders(token, { json: bodyStr !== undefined })
@@ -75,6 +82,11 @@ async function send(method, path, { body, tokenProvider = getToken, fetchImpl = 
     headers['x-amz-content-sha256'] = await bodyHash(bodyStr) // required for OAC SigV4 on bodied requests
   }
   const res = await fetchImpl(config.apiBase + path, { method, headers, body: bodyStr })
+  const ms = res.status === 429 && method === 'GET' && tries < 2 && waitFor(res, tries)
+  if (ms && ms <= 5000) {
+    await wait(ms)
+    return send(method, path, { body, tokenProvider, fetchImpl, wait }, tries + 1)
+  }
   if (!res.ok) throw new ApiError(res.status, await parseBody(res))
   return res.status === 204 ? null : parseBody(res)
 }

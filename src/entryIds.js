@@ -27,20 +27,23 @@ let quietUntil = 0 // after no answer in time, rooms don't wait again for a whil
 export const forgetEntryIds = () => (found.clear(), unclear.clear(), unanswered.clear(), (quietUntil = 0)) // for tests
 
 const capital = (s) => s[0].toUpperCase() + s.slice(1)
-// Why a row with this game_id can't load, when it's the id: { line } under a creature's title, { item }
-// in place of an item, and pick when only picking it again helps. Otherwise null.
-export function idProblem(gameId) {
+const namesOf = (gameId) => (unclear.has(gameId) ? [...new Set(found.get(gameId).map((e) => e.name).filter(Boolean))] : [])
+// What to call a row whose entry isn't here: never by its id.
+export const nameWithout = (gameId, noun) => (namesOf(gameId).length === 1 ? namesOf(gameId)[0] : `${capital(noun)} (not loaded)`)
+// Why a row with this game_id can't load, when it's the id: { line } under a creature's title, { whole }
+// in place of a `noun`, and pick when only picking it again helps. Otherwise null.
+export function idProblem(gameId, noun = 'item') {
   if (unclear.has(gameId)) {
-    const names = [...new Set(found.get(gameId).map((e) => e.name).filter(Boolean))]
+    const names = namesOf(gameId)
     if (names.length === 1) {
       const why = 'more than one entry in the rules, so we can’t tell which one this is.'
-      return { line: `“${names[0]}” matches ${why}`, item: `Could not load ${names[0]}: it matches ${why}`, pick: true }
+      return { line: `“${names[0]}” matches ${why}`, whole: `Could not load ${names[0]}: it matches ${why}`, pick: true }
     }
     const why = `more than one entry in the rules has its id${names.length ? ` (${names.map((n) => `“${n}”`).join(', ')})` : ''}, so we can’t tell which one it is.`
-    return { line: capital(why), item: `Could not load item: ${why}`, pick: true }
+    return { line: capital(why), whole: `Could not load ${noun}: ${why}`, pick: true }
   }
   const why = 'the rules didn’t answer when this page loaded. Reload the page to try again.'
-  return unanswered.has(gameId) ? { line: capital(why), item: `Could not load item: ${why}`, pick: false } : null
+  return unanswered.has(gameId) ? { line: capital(why), whole: `Could not load ${noun}: ${why}`, pick: false } : null
 }
 
 // A copy of v in which each ref with only a game_id is what fill(gameId, types) says of it: an entry id, or nothing.
